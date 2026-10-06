@@ -37,18 +37,18 @@ const NODES = [
   ['uprising-copy', 'Beast Wars: Uprising', ['asdasd-copy', 'uprising'], null, null, undefined, {pos:[450, 90], colors:['#20242b'], square:true}],
   ['asdasd', 'asda{{u:double|sdи}}', null, null, '{{m:nagahurt}}', null, {pos:[-90, 180], colors:['#20242b', '#c2c'], tags:['local multiverse', 'fan-fiction', 'multiversal hub'], border:'wavy'}],
   ['asdasd-copy', 'asdasd[1]', 'asdasd', null, null, null, {pos:[5, 180], colors:['#20242b'], border:'wavy'}],
-  ['beast-wars-uprising-copy', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[-95, 324.5], tags:['fan-fiction'], colors:['#20242b'], square:true}],
+  ['beast-wars-uprising-copy', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[-85, 314.5], tags:['fan-fiction'], colors:['#20242b'], square:true}],
   ['beast-wars-uprising-copy-2', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[46, 324.5], colors:['#20242b'], square:true}],
   ['beast-wars-uprising-copy-3', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[185, 324.5], colors:['#20242b'], square:true}],
   ['beast-wars-uprising-copy-4', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[326, 324.5], colors:['#20242b'], square:true}],
   ['beast-wars-uprising-copy-5', 'Beast Wars: Uprising', ['beast-wars-uprising-copy', 'beast-wars-uprising-copy-2', 'beast-wars-uprising-copy-3', 'beast-wars-uprising-copy-4', 'beast-wars-uprising-copy-6'], null, null, 'amalgam', {pos:[194.5, 494.5], colors:['#20242b'], square:true}],
-  ['beast-wars-uprising-copy-6', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[465, 324.5], colors:['#20242b'], square:true}],
+  ['beast-wars-uprising-copy-6', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[464, 324], colors:['#20242b'], square:true}],
   ['beast-wars-uprising-copy-7', 'Beast Wars: Uprising', 'beast-wars-uprising-copy', undefined, undefined, undefined, {pos:[-260, 324.5], colors:['#20242b'], square:true}],
-  ['callout', 'year 1914', null, null, null, 'callout', {pos:[575.5, 165.05], leader:{from:'asdasd-copy', to:'uprising-copy', at:0.8957}}],
-  ['callout-2', '', null, null, null, 'callout', {pos:[7.51, 450.5], leader:{from:'beast-wars-uprising-copy', to:'beast-wars-uprising-copy-5', at:0.6515}}],
+  ['callout', 'year 1914dhdhd', null, null, null, 'callout', {pos:[575.5, 165.05], leader:{from:'asdasd-copy', to:'uprising-copy', at:0.8957}}],
+  ['callout-2', '', null, null, null, 'callout', {pos:[11.83, 450.5], leader:{from:'beast-wars-uprising-copy', to:'beast-wars-uprising-copy-5', at:0.6762}}],
   ['asdasd-1-copy', 'asdasd[1]', undefined, undefined, undefined, null, {colors:['#20242b'], pos:[210, 60], border:'wavy'}],
-  ['asdasd-1-copy-2', 'asdasd[1]', undefined, undefined, undefined, undefined, {colors:['#20242b'], pos:[120, 150], tags:['local multiverse'], size:[70, 24]}],
-  ['node', 'asdsa', undefined, undefined, undefined, 'ellipse', {pos:[-70, -0.5], colors:['#20242b'], image:'data:,'}],
+  ['asdasd-1-copy-2', 'asdasd[1]', undefined, undefined, undefined, undefined, {colors:['#20242b'], pos:[140, 150], tags:['local multiverse'], size:[70, 24]}],
+  ['node', 'asdsa', undefined, undefined, undefined, 'ellipse', {pos:[-70, -0.5], colors:['#20242b'], image:'data:,', tags:['unreleased']}],
   ['node-2', 'фыв', undefined, undefined, undefined, 'textbox', {pos:[0, 70]}],
 ];
 /* @@EDIT:NODES:END@@ */
@@ -104,6 +104,7 @@ const MEDIA = [
 const TAG_CATS = [
   {name:'фывфыв', tags:[]},
   {name:'фыв', tags:[]},
+  {name:'__ungrouped__', tags:['unreleased']},
 ];
 /* @@EDIT:TAGCATS:END@@ */
 
