@@ -44,12 +44,14 @@ const NODES = [
   ['beast-wars-uprising-copy-5', 'Beast Wars: Uprising', ['beast-wars-uprising-copy', 'beast-wars-uprising-copy-2', 'beast-wars-uprising-copy-3', 'beast-wars-uprising-copy-4', 'beast-wars-uprising-copy-6'], null, null, 'amalgam', {pos:[194.5, 494.5], colors:['#20242b'], square:true}],
   ['beast-wars-uprising-copy-6', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[464, 324], colors:['#20242b'], square:true}],
   ['beast-wars-uprising-copy-7', 'Beast Wars: Uprising', 'beast-wars-uprising-copy', undefined, undefined, undefined, {pos:[-260, 324.5], colors:['#20242b'], square:true}],
-  ['callout', 'year 1914dhdhd', null, null, null, 'callout', {pos:[575.5, 139.08], leader:{from:'asdasd-copy', to:'uprising-copy', at:0.9353}}],
+  ['callout', 'year 1914dhdhd', null, null, null, 'callout', {pos:[575.5, 140], leader:{from:'asdasd-copy', to:'uprising-copy', at:0.9337}}],
   ['callout-2', '', null, null, null, 'callout', {pos:[11.83, 450.5], leader:{from:'beast-wars-uprising-copy', to:'beast-wars-uprising-copy-5', at:0.6762}}],
   ['asdasd-1-copy', 'Dghdhx', undefined, undefined, undefined, null, {colors:['#20242b'], pos:[150.93, 110.87], border:'double'}],
   ['asdasd-1-copy-2', 'a', undefined, undefined, undefined, undefined, {colors:['#20242b'], pos:[150, 143.8], tags:['local multiverse'], square:true}],
   ['node', 'asdsa', undefined, undefined, undefined, 'ellipse', {pos:[-70, -0.5], colors:['#20242b'], image:'data:,', tags:['unreleased']}],
   ['node-2', 'фыв', undefined, undefined, undefined, 'textbox', {pos:[0, 70]}],
+  ['node-3', 'Прчоао', undefined, undefined, undefined, undefined, {pos:[-110.77, 123.95]}],
+  ['node-4', 'Човьлы', 'node-3', undefined, undefined, undefined, {pos:[-171.24, 194.44]}],
 ];
 /* @@EDIT:NODES:END@@ */
 
@@ -139,5 +141,6 @@ const EDGE_STYLES = [
   {from:'asdasd', to:'asdasd-copy', routing:'orthogonal', dash:'solid', arrow:true, arrowIn:true, bends:[[-20.14, 161.12]], fromSide:'top', toSide:'top', fromRing:1, square:true},
   {from:'beast-wars-uprising-copy', to:'beast-wars-uprising-copy-7', routing:'orthogonal', dash:'solid', arrow:true, fromSide:'bottom', toSide:'bottom', square:true},
   {from:'asdasd-1-copy', to:'uprising', routing:'orthogonal', dash:'double', arrow:true, fromSide:'right', toSide:'bottom'},
+  {from:'node-3', to:'node-4', routing:'orthogonal', dash:'solid', arrow:true, bends:[[-140.98, 201.4]], fromSide:'bottom', toSide:'bottom'},
 ];
 /* @@EDIT:EDGESTYLES:END@@ */
