@@ -38,22 +38,32 @@ const NODES = [
   ['asdasd', 'asda{{u:double|sdи}}', null, null, '{{m:nagahurt}}', null, {pos:[-39.65, 115.83], colors:['#20242b', '#c2c'], tags:['local multiverse', 'fan-fiction', 'multiversal hub'], border:'wavy', size:[50.35, 20.14]}],
   ['asdasd-copy', 'asdasd', 'asdasd', null, null, null, {pos:[34.61, 109.51], colors:['#20242b'], border:'dashdot'}],
   ['beast-wars-uprising-copy', 'Beast Wars: Uprising', null, null, null, null, {pos:[-85, 314.5], tags:['fan-fiction'], colors:['#20242b'], square:true}],
-  ['beast-wars-uprising-copy-2', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[46, 324.5], colors:['#22cc'], square:true}],
-  ['beast-wars-uprising-copy-3', 'Beast Wars: Uprising', null, null, null, null, {pos:[189.5, 324], colors:['#20242b'], square:true}],
-  ['beast-wars-uprising-copy-4', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[326, 324.5], colors:['#2c2'], square:true}],
-  ['beast-wars-uprising-copy-5', 'Beast Wars: Uprising', ['beast-wars-uprising-copy', 'beast-wars-uprising-copy-2', 'beast-wars-uprising-copy-3', 'beast-wars-uprising-copy-4', 'beast-wars-uprising-copy-6'], null, null, 'amalgam', {pos:[189.5, 488.62], colors:['#20242b'], square:true}],
-  ['beast-wars-uprising-copy-6', 'Beast Wars: Uprising', null, null, null, undefined, {pos:[464, 324], colors:['#cccc'], square:true}],
+  ['beast-wars-uprising-copy-2', 'Beast Wars: Uprising', null, null, null, null, {pos:[46, 324.5], colors:['#22cc'], square:true, multiLang:true, link:'https://github.com/cccarrrottt/cccarrrottt.github.io'}],
+  ['beast-wars-uprising-copy-3', 'Beast Wars: Uprising', null, null, null, null, {pos:[189.5, 313.93], colors:['#20242b'], square:true}],
+  ['beast-wars-uprising-copy-4', 'Beast Wars: Uprising', null, null, null, null, {pos:[326, 324.5], colors:['#2c2'], square:true}],
+  ['beast-wars-uprising-copy-5', 'Beast Wars: Uprising', ['beast-wars-uprising-copy', 'beast-wars-uprising-copy-2', 'beast-wars-uprising-copy-3', 'beast-wars-uprising-copy-4', 'beast-wars-uprising-copy-6'], null, null, 'amalgam', {pos:[189.5, 438.27], colors:['#20242b'], square:true}],
+  ['beast-wars-uprising-copy-6', 'Beast Wars: Uprising', null, null, null, null, {pos:[464, 324], colors:['#cccc'], square:true}],
   ['beast-wars-uprising-copy-7', 'Beast Wars: Uprising', 'beast-wars-uprising-copy', null, null, null, {pos:[-260, 324.5], colors:['#20242b'], square:true}],
-  ['callout', 'year 1914dhdhd', null, null, null, 'callout', {pos:[573.48, 118.71], leader:{from:'asdasd-copy', to:'uprising-copy', at:0.9574}}],
-  ['callout-2', 'sdafsdf', null, null, null, 'callout', {pos:[28.75, 456.32], leader:{from:'beast-wars-uprising-copy', to:'beast-wars-uprising-copy-5', at:0.6762}}],
+  ['callout', 'year 1914dhdhd', null, null, null, 'callout', {pos:[573.48, 97.24], leader:{from:'asdasd-copy', to:'uprising-copy', at:0.9999}}],
+  ['callout-2', 'sdafsdf', null, null, null, 'callout', {pos:[30.08, 456.31], leader:{from:'beast-wars-uprising-copy', to:'beast-wars-uprising-copy-5', at:0.6762}}],
   ['asdasd-1-copy', 'Dghdhx', null, null, null, null, {colors:['#20242b'], pos:[150.93, 110.87], border:'double'}],
   ['asdasd-1-copy-2', 'a', null, null, null, null, {colors:['#20242b'], pos:[210.42, 224.36], tags:['local multiverse'], square:true}],
-  ['node', 'asdsa', null, null, null, 'ellipse', {pos:[-54, 15.5], colors:['#20242b'], image:'data:,', tags:['unreleased'], size:[20, 20]}],
+  ['node', 'asdsa', null, null, null, 'ellipse', {pos:[-54, 15.5], colors:['#20242b'], image:'data:,', tags:['unreleased']}],
   ['node-2', 'фыв', null, null, null, 'textbox', {pos:[130.91, 231.12]}],
   ['node-3', 'Прчоао', null, null, null, null, {pos:[-130.91, 134.02]}],
   ['node-4', 'Човьлы', 'node-3', null, null, null, {pos:[-191.38, 134.02]}],
   ['node-5', 'Пролл', null, null, null, null, {pos:[-142.71, 243.63]}],
   ['node-6', 'Гаягкягкч', 'node-5', null, null, null, {pos:[-70.49, 244.79]}],
+  ['node-7', 'фывфыв', null, null, null, null, {pos:[-654.55, 174.3], colors:['#22cc']}],
+  ['node-copy', 'фывфыв', null, null, null, null, {pos:[-654.55, 220.26], colors:['#ccc']}],
+  ['node-copy-2', 'фывфыв', null, null, null, null, {pos:[-654.55, 266.21], colors:['#cc2c']}],
+  ['node-copy-3', 'фывфыв', null, null, null, null, {pos:[-654.55, 312.17], colors:['#c2c']}],
+  ['node-8', 'xzzcxzxc', ['node-7', 'node-copy', 'node-copy-2', 'node-copy-3'], null, null, 'amalgam', {pos:[-563.92, 243.63]}],
+  ['node-copy-4', 'фывфыв', null, null, null, null, {colors:['#22cc'], pos:[-765.32, 211.47]}],
+  ['node-copy-5', 'фывфыв', null, null, null, null, {colors:['#ccc'], pos:[-825.74, 211.47]}],
+  ['node-copy-6', 'фывфыв', null, null, null, null, {colors:['#cc2c'], pos:[-896.23, 211.47]}],
+  ['node-copy-7', 'фывфыв', null, null, null, null, {colors:['#c2c'], pos:[-956.65, 211.47]}],
+  ['xzzcxzxc-copy', 'xzzcxzxc', ['node-copy-4', 'node-copy-5', 'node-copy-6', 'node-copy-7'], null, null, 'amalgam', {pos:[-860.57, 405.82]}],
 ];
 /* @@EDIT:NODES:END@@ */
 
@@ -106,8 +116,6 @@ const MEDIA = [
    set up before the entries that will use it exist. */
 /* @@EDIT:TAGCATS:START@@ */
 const TAG_CATS = [
-  {name:'фывфыв', tags:[]},
-  {name:'фыв', tags:[]},
   {name:'__ungrouped__', tags:['unreleased']},
 ];
 /* @@EDIT:TAGCATS:END@@ */
@@ -126,13 +134,17 @@ const SETTINGS = {refColor: '#c23b22'};
 
 /* @@EDIT:REFS:START@@ */
 const REFS = [
-  {key:'ref', title:'', detail:'йфвы'},
+  {key:'ref', title:'', detail:'жэ', url:'https://github.com/cccarrrottt/cccarrrottt.github.io'},
+  {key:'ref-2', title:'', detail:'ываыав'},
+  {key:'sdfsdf', title:'', detail:'sdfsdf'},
+  {key:'zxczcxczx', title:'', detail:'zxczcxczx'},
+  {key:'12132', title:'', detail:'12132'},
 ];
 /* @@EDIT:REFS:END@@ */
 
 /* @@EDIT:EDGESTYLES:START@@ */
 const EDGE_STYLES = [
-  {from:'asdasd-copy', to:'uprising-copy', routing:'orthogonal', dash:'solid', arrow:true, color:'#c2c', colorFixed:true, fromSide:'bottom', toSide:'bottom', square:true},
+  {from:'asdasd-copy', to:'uprising-copy', routing:'orthogonal', dash:'solid', arrow:true, note:'фыв', color:'#c2c', colorFixed:true, fromSide:'bottom', toSide:'bottom', square:true},
   {from:'uprising', to:'uprising-copy', routing:'orthogonal', dash:'solid', arrow:true, note:'фыв', notePos:'below', fromSide:'top', toSide:'top', square:true},
   {from:'uprising-copy', to:'uprising', routing:'orthogonal', dash:'solid', arrow:true, fromSide:'left', toSide:'right', square:true},
   {from:'beast-wars-uprising-copy', to:'beast-wars-uprising-copy-5', routing:'orthogonal', dash:'solid', arrow:true, color:'#c2c', colorFixed:true, fromSide:'bottom', toSide:'top', square:true},
@@ -145,5 +157,13 @@ const EDGE_STYLES = [
   {from:'asdasd-1-copy', to:'uprising', routing:'orthogonal', dash:'double', arrow:true, fromSide:'right', toSide:'bottom', square:true},
   {from:'node-3', to:'node-4', routing:'orthogonal', dash:'solid', arrow:true, fromSide:'bottom', toSide:'bottom', square:true},
   {from:'node-5', to:'node-6', routing:'orthogonal', dash:'solid', arrow:true, fromSide:'top', toSide:'top', square:true},
+  {from:'node-copy-4', to:'xzzcxzxc-copy', routing:'orthogonal', dash:'solid', arrow:true, fromSide:'bottom', toSide:'top'},
+  {from:'node-copy-5', to:'xzzcxzxc-copy', routing:'orthogonal', dash:'solid', arrow:true, fromSide:'bottom', toSide:'top'},
+  {from:'node-copy-6', to:'xzzcxzxc-copy', routing:'orthogonal', dash:'solid', arrow:true, fromSide:'bottom', toSide:'top'},
+  {from:'node-copy-7', to:'xzzcxzxc-copy', routing:'orthogonal', dash:'solid', arrow:true, fromSide:'bottom', toSide:'top'},
+  {from:'node-7', to:'node-8', routing:'orthogonal', dash:'dashed', arrow:true, fromSide:'right', toSide:'right'},
+  {from:'node-copy', to:'node-8', routing:'orthogonal', dash:'solid', arrow:true, sinusoid:true, fromSide:'right', toSide:'right'},
+  {from:'node-copy-2', to:'node-8', routing:'orthogonal', dash:'double', arrow:true, fromSide:'right', toSide:'right'},
+  {from:'node-copy-3', to:'node-8', routing:'orthogonal', dash:'dotted', arrow:true, fromSide:'right', toSide:'bottom'},
 ];
 /* @@EDIT:EDGESTYLES:END@@ */
