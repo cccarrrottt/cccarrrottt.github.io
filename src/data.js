@@ -37,42 +37,43 @@
 // Inside label: **bold**, *italic*, [[base|ruby]] (a small annotation above a word/phrase).
 /* @@EDIT:NODES:START@@ */
 const NODES = [
-  ['uprising', '{{#cc22cc|{{u:solid|Beast Wars: }}}}{{u:solid|[[Upris|{{z:20|readin}}g]]ing}}{{s:images}}{{u:solid|фыву}}', ['uprising-copy', 'asdasd-1-copy'], null, null, null, {pos:[-60.02, -21.79], colors:['#20242b'], square:true}],
-  ['uprising-copy', 'Beast Wars: Uprising', 'uprising', null, null, null, {pos:[292.98, 62.71], colors:['#20242b'], border:'dashdot'}],
-  ['asdasd', 'asda{{u:double|sdи}}', null, null, '{{m:nagahurt}}', null, {pos:[-196.67, 88.54], colors:['#20242b', '#c2c'], tags:['local multiverse', 'fan-fiction', 'multiversal hub'], border:'wavy', size:[50.35, 20.14]}],
-  ['asdasd-copy', 'asdasd', 'asdasd', null, null, null, {pos:[-122.41, 82.22], colors:['#20242b'], border:'dashdot'}],
-  ['beast-wars-uprising-copy', 'Beast Wars: Uprising', null, null, null, null, {pos:[-242, 297.28], tags:['fan-fiction'], colors:['#20242b'], square:true}],
-  ['beast-wars-uprising-copy-2', 'Beast Wars: Uprising', null, null, null, null, {pos:[-111.02, 297.21], colors:['#22cc'], square:true, link:'https://cccarrrottt.github.io/#entry=beast-wars-uprising-copy-3'}],
-  ['beast-wars-uprising-copy-3', 'Beast Wars: Uprising', null, null, null, null, {pos:[31.99, 297.28], colors:['#20242b'], square:true}],
-  ['beast-wars-uprising-copy-4', 'Beast Wars: Uprising', 'asdasd-copy', null, null, null, {pos:[168.98, 297.28], colors:['#2c2'], square:true}],
-  ['beast-wars-uprising-copy-5', 'Beast Wars: Uprising', ['beast-wars-uprising-copy', 'beast-wars-uprising-copy-2', 'beast-wars-uprising-copy-3', 'beast-wars-uprising-copy-4', 'beast-wars-uprising-copy-6'], null, null, 'amalgam', {pos:[31.99, 390.93], colors:['#20242b'], square:true, border:'dotted', bar:{k:'y', after:true, lead:34}}],
-  ['beast-wars-uprising-copy-6', 'Beast Wars: Uprising', null, null, null, null, {pos:[305.98, 297.28], colors:['#cccc'], square:true}],
-  ['beast-wars-uprising-copy-7', 'Beast Wars: Uprising', 'beast-wars-uprising-copy', null, null, null, {pos:[-424.54, 297.21], colors:['#20242b'], square:true}],
-  ['callout', 'year 1914dhdhd', null, null, null, 'callout', {pos:[406.39, 140.44], leader:{from:'asdasd-copy', to:'uprising-copy', at:0.9999}}],
-  ['callout-2', 'sdafsdf', null, null, null, 'callout', {pos:[-129.94, 365.45], leader:{from:'beast-wars-uprising-copy', to:'beast-wars-uprising-copy-5', at:0.6565, line:'dashed', shelf:true}}],
-  ['asdasd-1-copy', 'Dghdhx', null, null, null, null, {colors:['#20242b'], pos:[-6.09, 83.58], border:'double'}],
-  ['asdasd-1-copy-2', 'a', null, null, null, null, {colors:['#20242b'], pos:[53.4, 197.07], tags:['local multiverse'], square:true}],
-  ['node', 'asdsa', null, null, null, 'ellipse', {pos:[-211.02, -11.79], colors:['#20242b'], image:'data:,', tags:['unreleased']}],
-  ['node-2', 'фыв', null, null, null, 'textbox', {pos:[34.31, 183.69], rot:340}],
-  ['node-3', 'Прчоао', null, null, null, null, {pos:[-287.93, 106.73]}],
-  ['node-4', 'Човьлы', 'node-3', null, null, null, {pos:[-348.4, 106.73]}],
-  ['node-5', '{{#cc22cc|П}}рол{{#20242b|л}}', null, null, null, null, {pos:[-299.73, 216.34]}],
-  ['node-6', 'Гаягкягкч', 'node-5', null, null, null, {pos:[-220.09, 198.94], size:[54.13, 12.05]}],
-  ['node-7', 'фывфыв', null, null, null, null, {pos:[-811.57, 147.01], colors:['#22cc']}],
-  ['node-copy', 'фывфыв', null, null, null, null, {pos:[-811.57, 192.97], colors:['#ccc']}],
-  ['node-copy-2', 'фывфыв', null, null, null, null, {pos:[-811.57, 238.92], colors:['#cc2c']}],
-  ['node-copy-3', 'фывфыв', null, null, null, null, {pos:[-811.57, 284.88], colors:['#c2c']}],
-  ['node-8', 'xzzcxzxc', ['node-7', 'node-copy', 'node-copy-2', 'node-copy-3'], null, null, 'amalgam', {pos:[-610.17, 216.34], bar:{k:'x', after:true, lead:107.55}}],
-  ['node-copy-4', 'фывфыв', null, null, null, null, {colors:['#22cc'], pos:[-922.34, 184.18]}],
-  ['node-copy-5', 'фывфыв', null, null, null, null, {colors:['#ccc'], pos:[-982.76, 184.18]}],
-  ['node-copy-6', 'фывфыв', null, null, null, null, {colors:['#cc2c'], pos:[-1053.25, 184.18]}],
-  ['node-copy-7', 'фывфыв', null, null, null, null, {colors:['#c2c'], pos:[-1113.67, 184.18]}],
-  ['xzzcxzxc-copy', 'xzzcxzxc', null, null, null, 'amalgam', {pos:[-1017.46, 267.76]}],
-  ['node-9', 'TNSDM', null, null, null, null, {pos:[-317.06, 499.46]}],
-  ['node-10', 'SDWaY!', undefined, null, null, null, {pos:[-379.64, 499.46]}],
-  ['node-11', '', null, null, null, 'image', {pos:[-257.72, -7.99], size:[30.21, 30.21]}],
-  ['node-copy-8', 'Човьлы', null, null, null, null, {pos:[-569.89, -17.22], colors:['#20242b'], card:true}],
-  ['node-12', 'SD', undefined, undefined, undefined, undefined, {pos:[-336.69, 558.12]}],
+  {id:'uprising', label:'{{#cc22cc|{{u:solid|Beast Wars: }}}}{{u:solid|[[Upris|{{z:20|readin}}g]]ing}}{{s:images}}{{u:solid|фыву}}', parent:['uprising-copy', 'asdasd-1-copy'], pos:[-60.02, -21.79], colors:['#20242b'], square:true},
+  {id:'uprising-copy', label:'Beast Wars: Uprising', parent:'uprising', pos:[292.98, 62.71], colors:['#20242b'], border:'dashdot'},
+  {id:'asdasd', label:'asda{{u:double|sdи}}', note:'{{m:nagahurt}}', pos:[-196.67, 88.54], colors:['#20242b', '#c2c'], tags:['local multiverse', 'fan-fiction', 'multiversal hub'], border:'wavy', size:[50.35, 20.14]},
+  {id:'asdasd-copy', label:'asdasd', parent:'asdasd', pos:[-122.41, 82.22], colors:['#20242b'], border:'dashdot'},
+  {id:'beast-wars-uprising-copy', label:'Beast Wars: Uprising', pos:[-242, 297.28], tags:['fan-fiction'], colors:['#20242b'], square:true},
+  {id:'beast-wars-uprising-copy-2', label:'Beast Wars: Uprising', pos:[-111.02, 297.21], colors:['#22cc'], square:true, link:'https://cccarrrottt.github.io/#entry=beast-wars-uprising-copy-3'},
+  {id:'beast-wars-uprising-copy-3', label:'Beast Wars: Uprising', pos:[31.99, 297.28], colors:['#20242b'], square:true},
+  {id:'beast-wars-uprising-copy-4', label:'Beast Wars: Uprising', parent:'asdasd-copy', pos:[168.98, 297.28], colors:['#2c2'], square:true},
+  {id:'beast-wars-uprising-copy-5', label:'Beast Wars: Uprising', parent:['beast-wars-uprising-copy', 'beast-wars-uprising-copy-2', 'beast-wars-uprising-copy-3', 'beast-wars-uprising-copy-4', 'beast-wars-uprising-copy-6'], shape:'amalgam', pos:[31.99, 390.93], colors:['#20242b'], square:true, border:'dotted', bar:{k:'y', after:true, lead:34}},
+  {id:'beast-wars-uprising-copy-6', label:'Beast Wars: Uprising', pos:[305.98, 297.28], colors:['#cccc'], square:true},
+  {id:'beast-wars-uprising-copy-7', label:'Beast Wars: Uprising', parent:'beast-wars-uprising-copy', pos:[-424.54, 297.21], colors:['#20242b'], square:true},
+  {id:'callout', label:'year 1914dhdhd', shape:'callout', pos:[406.39, 140.44], leader:{from:'asdasd-copy', to:'uprising-copy', at:0.9999}},
+  {id:'callout-2', label:'sdafsdf', shape:'callout', pos:[-129.94, 365.45], leader:{from:'beast-wars-uprising-copy', to:'beast-wars-uprising-copy-5', at:0.6565, line:'dashed', shelf:true}},
+  {id:'asdasd-1-copy', label:'Dghdhx', colors:['#20242b'], pos:[-6.09, 83.58], border:'double'},
+  {id:'asdasd-1-copy-2', label:'a', colors:['#20242b'], pos:[53.4, 197.07], tags:['local multiverse'], square:true},
+  {id:'node', label:'asdsa', shape:'ellipse', pos:[-211.02, -11.79], colors:['#20242b'], image:'media/92b3bf9c2b95e89aed4ae87a3465e997bbc02d80181a0f349142722d5573fdaa.jpg', tags:['unreleased']},
+  {id:'node-2', label:'фыв', shape:'textbox', pos:[34.31, 183.69], rot:340},
+  {id:'node-3', label:'Прчоао', pos:[-287.93, 106.73]},
+  {id:'node-4', label:'Човьлы', parent:'node-3', pos:[-348.4, 106.73]},
+  {id:'node-5', label:'{{#cc22cc|П}}рол{{#20242b|л}}', pos:[-299.73, 216.34]},
+  {id:'node-6', label:'Гаягкягкч', parent:'node-5', pos:[-220.09, 198.94], size:[54.13, 12.05]},
+  {id:'node-7', label:'фывфыв', pos:[-811.57, 147.01], colors:['#22cc']},
+  {id:'node-copy', label:'фывфыв', pos:[-811.57, 192.97], colors:['#ccc']},
+  {id:'node-copy-2', label:'фывфыв', pos:[-811.57, 238.92], colors:['#cc2c']},
+  {id:'node-copy-3', label:'фывфыв', pos:[-811.57, 284.88], colors:['#c2c']},
+  {id:'node-8', label:'xzzcxzxc', parent:['node-7', 'node-copy', 'node-copy-2', 'node-copy-3'], shape:'amalgam', pos:[-610.17, 216.34], bar:{k:'x', after:true, lead:107.55}},
+  {id:'node-copy-4', label:'фывфыв', colors:['#22cc'], pos:[-922.34, 184.18]},
+  {id:'node-copy-5', label:'фывфыв', colors:['#ccc'], pos:[-982.76, 184.18]},
+  {id:'node-copy-6', label:'фывфыв', colors:['#cc2c'], pos:[-1053.25, 184.18]},
+  {id:'node-copy-7', label:'фывфыв', colors:['#c2c'], pos:[-1113.67, 184.18]},
+  {id:'xzzcxzxc-copy', label:'xzzcxzxc', shape:'amalgam', pos:[-1017.46, 267.76]},
+  {id:'node-9', label:'TNSDM', pos:[-317.06, 499.46]},
+  {id:'node-10', label:'SDWaY!', pos:[-379.64, 499.46]},
+  {id:'node-11', label:'', shape:'image', pos:[-257.72, -7.99], size:[30.21, 30.21]},
+  {id:'node-copy-8', label:'Човьлы', pos:[-569.89, -17.22], colors:['#20242b'], card:true},
+  {id:'node-12', label:'SD', pos:[-336.69, 527.91]},
+  {id:'array', label:'', shape:'array', members:['node-9', 'node-10', 'node-12'], bg:['#c2c'], hatch:'diag-r', border:'dotted'},
 ];
 /* @@EDIT:NODES:END@@ */
 
@@ -104,7 +105,7 @@ const COMMENTS = [
    the token {{s:key}}. */
 /* @@EDIT:STICKERS:START@@ */
 const STICKERS = [
-  {key:'images', name:'images', src:'data:,'},
+  {key:'images', name:'images', src:'media/88dca481176dfc036576689788c3f7d740b50a61cf9f0726bd72ab1a24690603.png'},
 ];
 /* @@EDIT:STICKERS:END@@ */
 
@@ -115,7 +116,7 @@ const STICKERS = [
    comment carries one as the token {{m:key}}. */
 /* @@EDIT:MEDIA:START@@ */
 const MEDIA = [
-  {key:'nagahurt', name:'NagaHurt', kind:'video', src:'data:,'},
+  {key:'nagahurt', name:'NagaHurt', kind:'video', src:'media/daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm'},
 ];
 /* @@EDIT:MEDIA:END@@ */
 
@@ -138,7 +139,7 @@ const TAG_CATS = [
 /* Chart-wide settings. One place for the handful of choices that belong to
    the whole chart rather than to any one entry. */
 /* @@EDIT:SETTINGS:START@@ */
-const SETTINGS = {refColor: '#c23b22'};
+const SETTINGS = {format: 2, refColor: '#c23b22'};
 /* @@EDIT:SETTINGS:END@@ */
 
 /* @@EDIT:REFS:START@@ */
