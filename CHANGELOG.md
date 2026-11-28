@@ -16,6 +16,7 @@ Releases before 0.9.0 were not numbered.
 - The history of edits lists only the chart's own saves, one line each as a wiki's recent changes are: under the day, the version, the time, how much was added or taken away, who, the change and what has come since, and what the save did.
 - On a phone and any other screen with no pointer, nothing on the page is styled for a pointer resting on it, so a key or a row no longer stays lit after it is tapped.
 - A picked connector's end is its own grip: its arrowhead, or a dashed one where it has none, grown under the pointer, rather than a square beside it. While it is carried over its entry, the connector is drawn where it would go on the port under the pointer.
+- An array's hatching keeps clear of the gap between a member and the frame, and of a member's corners, where it used to run on in slivers that made the member's border, and the connectors beside it, look see-through. An entry carried over a hatched array clears the hatching under it as it goes.
 
 ## 0.28.1 — "The last stretch" (2026-11-26)
 

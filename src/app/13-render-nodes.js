@@ -739,6 +739,9 @@ const drawOne = (n)=>{
   /* The corner every radius on the entry is measured from: see
      inkCornerR. A card and a picture keep the old one. */
   const cornerR = closesOnInk ? inkCornerR(n) : 5;
+  // Kept for an array's hatching, whose hole under this entry has to be
+  // the same box with the same corners (arrayHatchHoles).
+  n.cornerAt = rad(cornerR);
   const maxChars = noWrap ? Infinity : Math.max(8, Math.round((w - inkPad*2) / (fontSize*0.55)));
   // Hard pixel ceiling for a line of this node's text, so no script's
   // glyph widths can push a label past the border (see wrapLabel's `fit`).
