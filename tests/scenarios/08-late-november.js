@@ -2386,6 +2386,46 @@
     check('a picked connector\'s end is its own grip, shaped as its head or dashed without one', r.endIsGrip);
     check('carried, an end shows its connector on the port it would go to, and nothing after', r.preview && r.previewGone, JSON.stringify(r));
 
+    /* 3: an array's hatching leaves no slivers between a member and the
+       frame, keeps out of the member's corners, and moves its hole with an
+       entry carried over it (the owner's screenshots of 28.11). */
+    const hatch = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      applyEdit(()=>{
+        workingNodes.push(['h28_a', 'Edge', null, null, null, null, {pos:[0, 0]}]);
+        workingNodes.push(['h28_b', 'Beast', null, null, null, null, {pos:[0, 90]}]);
+        workingNodes.push(['h28_x', 'Mover', null, null, null, null, {pos:[400, 0]}]);
+      });
+      setSelection(['h28_a', 'h28_b'], 'h28_a');
+      const id = makeArrayOfSelection();
+      applyEdit(()=>{ const e = workingNodes.find(x=> x[0] === id); e[6] = Object.assign({}, e[6], {hatch:'diag-r', border:'dotted'}); });
+      await wait(100);
+      const holeOf = mid=>{
+        const h = document.querySelector(`.node[data-id="${id}"] .array-hatch`);
+        const mask = h && h.getAttribute('mask') && document.querySelector(h.getAttribute('mask').replace(/^url\((.*)\)$/, '$1'));
+        return mask && mask.querySelector(`rect.hatch-hole[data-hole="${mid}"]`);
+      };
+      const a = nodes.get(id), m = nodes.get('h28_a'), x = nodes.get('h28_x');
+      const hole = holeOf('h28_a');
+      const inner = a.y + borderReachIn(a);
+      const reaches = !!hole && +hole.getAttribute('y') <= inner && +hole.getAttribute('x') <= a.x + borderReachIn(a);
+      const out = m.x - +hole.getAttribute('x');
+      const corners = Math.abs(+hole.getAttribute('rx') - (hasSquareCorners(m) ? 0 : m.cornerAt + out)) < 0.01 &&
+        (hasSquareCorners(m) || m.cornerAt < 5);
+      // Carried over the array, the outsider's hole goes with it; carried off, it goes.
+      const was = {x: x.x, y: x.y};
+      x.x = nodes.get('h28_b').x + 10; x.y = nodes.get('h28_b').y;
+      const moved = refitArraysForDrag(['h28_x']);
+      const follows = !!holeOf('h28_x') && !moved.size;
+      x.x = was.x; x.y = was.y;
+      refitArraysForDrag(['h28_x']);
+      const leaves = !holeOf('h28_x');
+      refitArraysForDrag(['h28_x']);
+      return {reaches, corners, follows, leaves};
+    });
+    check('an array\'s hatching stops at the frame beside a member, clear of its corners, and follows an entry carried over it (28.11)',
+          hatch.reaches && hatch.corners && hatch.follows && hatch.leaves, JSON.stringify(hatch));
+
     /* 6: on a phone, nothing is styled for a pointer resting on it. */
     const phone = await browser.newContext({viewport: {width: 390, height: 844},
       deviceScaleFactor: 2, isMobile: true, hasTouch: true});
