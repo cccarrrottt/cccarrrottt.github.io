@@ -525,7 +525,7 @@ function pathFromPortsFresh(p1,p2,style,excludeIds,lane){
   const pts = sinkEnds(
     bent ? bent
       : style.routing === 'straight' ? [p1,p2]
-      : squareUp(levelSlivers(orthPointsAvoiding(q1,q2,excludeIds,lane)), q1, q2),
+      : squareUp(levelSlivers(orthPointsAvoiding(q1,q2,excludeIds,lane,style.routing === 'curve')), q1, q2),
     r1, r2);
   if(style.routing !== 'straight' || hand.length) registerRoutedSegments(pts);
   const d = style.sinusoid ? wavyPath(pts, 0, 0, false, edgeCornerR(style)) : roundedPath(pts, edgeCornerR(style));

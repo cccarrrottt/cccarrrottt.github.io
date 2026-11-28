@@ -183,7 +183,20 @@ const SIGN_OUT_DOOR_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-
   '<path d="M13 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21H13"/><path d="M13 3l5 1.6v14.8L13 21z" fill="currentColor" fill-opacity="0.18"/>' +
   '<circle cx="15.2" cy="12.4" r="0.9" fill="currentColor" stroke="none"/></svg>';
 const ownerAvatar = document.getElementById('ownerAvatar');
-if(ownerAvatar) ownerAvatar.addEventListener('error', ()=>{ ownerAvatar.hidden = true; });
+const ownerFace = document.getElementById('ownerFace');
+if(ownerAvatar) ownerAvatar.addEventListener('error', ()=>{ ownerAvatar.hidden = true; placeOwnerBtn(); });
+/* Signed in with a face to show, the way out is a small square over the
+   face's lower right corner (the owner's list of 28.11) rather than a
+   button of its own under the language; with no face, or signed out, it
+   is back under the language as the way in. */
+function placeOwnerBtn(){
+  if(!ownerFace || !ownerAvatar || !ownerBtn) return;
+  const onFace = !ownerAvatar.hidden;
+  ownerFace.hidden = !onFace;
+  const home = document.querySelector('.tb-account');
+  if(onFace && ownerBtn.parentNode !== ownerFace) ownerFace.appendChild(ownerBtn);
+  else if(!onFace && home && ownerBtn.parentNode !== home) home.appendChild(ownerBtn);
+}
 function updateOwnerBtn(){
   if(!ownerBtn) return;
   ownerBtn.hidden = !(ON_SITE && SITE_API);
@@ -196,6 +209,7 @@ function updateOwnerBtn(){
     if(src && ownerAvatar.getAttribute('src') !== src) ownerAvatar.src = src;
     ownerAvatar.hidden = ownerBtn.hidden || !src;
     ownerAvatar.title = who ? `Signed in as ${who}` : '';
+    placeOwnerBtn();
   }
   ownerBtn.title = siteOwner && siteEditor
     ? `Signed in as ${siteOwner}, who edits the chart with its owner. Sign out to see the chart as readers do.`

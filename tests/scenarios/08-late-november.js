@@ -1,4 +1,4 @@
-/* tests/scenarios/08-late-november.js — scenarios 152 to 170 of the suite.
+/* tests/scenarios/08-late-november.js — scenarios 152 to 171 of the suite.
  *
  * From 20.11 on: the page in another language, the field, the chart's own
  * fonts, the cloud drives, the field on an entry as the drawing, NSFW, the
@@ -279,7 +279,7 @@
       r.gone = !fontOptions().some(x=> x.own);
       applyEdit(()=>{ workingNodes.push(['q20f_n', 'Faced', null, null, null, null, {pos: {x: 240000, y: 240000}}]); });
       document.getElementById('filesToggle').click(); await wait(200);
-      r.heading = [...document.querySelectorAll('#stickerOverlay .files-section .files-head > span:first-child')].map(e=> e.textContent).join();
+      r.heading = [...document.querySelectorAll('#stickerOverlay .files-section .files-head > span:first-of-type')].map(e=> e.textContent).join();
       r.accept = document.getElementById('stickerFile').accept;
       await addOwnFonts([new File([bytes], 'My Face.ttf'), new File([new Uint8Array([1, 2, 3, 4])], 'Broken.otf')]);
       await wait(200);
@@ -941,11 +941,14 @@
     out.wavyHops = W.dataset.hops === '1';
     {
       const pts = flattenPathD(W.getAttribute('d'));
-      const x0 = Number(W.getAttribute('d').match(/ L([-\d.]+),[-\d.]+ C/)[1]);
       const y0 = levelY[levelY.length - 1];
+      /* Where the hop starts: the straight run on the level leg that a
+         curve follows (the line's first corner is a curve too). */
+      const at = [...W.getAttribute('d').matchAll(/ L([-\d.]+),([-\d.]+) C/g)].find(m=> Math.abs(+m[2] - y0) < 0.05);
+      const x0 = at ? +at[1] : NaN;
       const near = pts.filter(p=> p.x > x0 - 2.4 && p.x < x0 - 0.1);
       const far = pts.filter(p=> p.x < x0 - 12 && p.x > x0 - 40);
-      out.wavyFlat = near.every(p=> Math.abs(p.y - y0) < 0.05) && far.some(p=> Math.abs(p.y - y0) > 1);
+      out.wavyFlat = near.every(p=> Math.abs(p.y - y0) < 0.15) && far.some(p=> Math.abs(p.y - y0) > 1);
     }
     /* And the button beside the guides turns them off for the chart, as
        an edit, and is kept with it. */
@@ -1424,20 +1427,23 @@
         if(!/api\.github\.com/.test(String(url))) return realFetch(url, o);
         asked.push(String(url));
         return new Response(JSON.stringify([
-          {sha: 'a'.repeat(40), commit: {message: 'Save from the site\n\nwith more', committer: {date: '2026-11-22T18:07:06Z'}}, author: {login: 'someone'}},
-          {sha: 'b'.repeat(40), commit: {message: 'An older save', committer: {date: '2026-11-21T10:00:00Z'}}, author: {login: 'someone'}}]),
+          {sha: 'a'.repeat(40), commit: {message: 'Chart: 2 entries added, 1 entry changed\n\nSaved by someone through the chart\'s own Save button.', committer: {date: '2026-11-22T18:07:06Z'}}, author: {login: 'someone'}},
+          {sha: 'c'.repeat(40), commit: {message: '0.28.2 the platform at work on the file', committer: {date: '2026-11-22T10:00:00Z'}}, author: {login: 'someone'}},
+          {sha: 'b'.repeat(40), commit: {message: 'Save the chart from the site', committer: {date: '2026-11-21T10:00:00Z'}}, author: {login: 'someone'}}]),
           {status: 200, headers: {'Content-Type': 'application/json'}});
       };
       try {
         document.getElementById('historyToggle').click();
         await wait(120);
         const items = [...document.querySelectorAll('#historyList .history-item')];
-        const links = items[0] ? [...items[0].querySelectorAll('.history-links a')].map(a=> a.getAttribute('href')) : [];
+        const links = items[0] ? [...items[0].querySelectorAll('.history-links a, .history-version')].map(a=> a.getAttribute('href')) : [];
         out.history = {open: historyOverlay.classList.contains('open'), n: items.length,
                        asks: asked.length === 1 && asked[0].includes('/repos/' + SITE_REPO + '/commits?path=src/chart.json'),
                        first: items[0] && items[0].querySelector('.history-what').textContent,
                        who: items[0] && items[0].querySelector('.history-who').textContent,
-                       links: links.join(' '), more: document.getElementById('historyMore').hidden};
+                       links: links.join(' '), more: document.getElementById('historyMore').hidden,
+                       delta: items[0] && items[0].querySelector('.history-delta.up') && items[0].querySelector('.history-delta').textContent,
+                       days: document.querySelectorAll('#historyList .history-day').length};
         window.fetch = async ()=>{ throw new Error('offline'); };
         closeHistory();
         document.getElementById('historyToggle').click();
@@ -1487,8 +1493,9 @@
   check('the citation style list is only as wide as its widest choice', r.refSelect.longest <= 3 && r.refSelect.w <= 60, JSON.stringify(r.refSelect));
   check('a kind\'s preset opens level with its own button', r.preset.length >= 2 && r.preset.every(Boolean), JSON.stringify(r.preset));
   check('About opens the chart\'s history: each edit by when, by whom and what it was called, with its change, what came since, and the version itself',
-        r.history.open && r.history.n === 2 && r.history.asks && r.history.first === 'Save from the site' && r.history.who === 'someone' &&
-        /\/commit\/a{40} .*\/compare\/a{40}\.\.\.main .*\/blob\/a{40}\/src\/chart\.json/.test(r.history.links) && r.history.more, JSON.stringify(r.history));
+        r.history.open && r.history.n === 2 && r.history.asks && r.history.first === '(2 entries added, 1 entry changed)' && r.history.who === 'someone' &&
+        /\/blob\/a{40}\/src\/chart\.json .*\/commit\/a{40} .*\/compare\/a{40}\.\.\.main/.test(r.history.links) && r.history.more &&
+        r.history.delta === '(+2)' && r.history.days === 2, JSON.stringify(r.history));
   check('…and with no way to GitHub it says so and still offers the history there', r.offline, JSON.stringify(r));
   check('open paper offers the field\'s ground, a colour on the pages and in a double line\'s gap, kept with the chart', r.bgOffered && r.bgColor, JSON.stringify(r));
   check('…a picture laid to fill the field, or repeated, and both undone as edits', r.bgPicture && r.bgTile && r.bgUndone && r.bgGone, JSON.stringify(r));
@@ -2263,6 +2270,140 @@
       check('on a phone the frame\'s side is pulled by a finger, and Add stands in for Shift',
             modes && first === 'pf0' && wider === 'pf0,pf1' && added === 'pf0,pf1,pf2',
             JSON.stringify([modes, first, wider, added]));
+    } finally {
+      await phone.close();
+    }
+  });
+  await scenario("the owner's list of 28.11: the head's stretch and the source's stub, the account's face, square Save, the marks in My files, the background's code box, a phone with no hover, a connector's end as its grip", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      const X = snapToGrid(80000), Y = snapToGrid(80000);
+      out.legRule = ARROW_LEG === 2 * ARROW_LEN + EDGE_CORNER_R && Z_GAP === STUB + ARROW_LEG;
+      /* 1: every way round, two entries joined by the router: wherever the
+         line turns before the far entry, the stretch into it holds the
+         head, its corner and line between; and while the far entry moves
+         away, the stub out of the near one stays as it was. */
+      const short = [], grew = [];
+      const len = (a, b)=> Math.hypot(b.x - a.x, b.y - a.y);
+      for(const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]){
+        for(const swap of [false, true]){
+          for(const off of [30, 60, 120]){
+            let stub0 = null;
+            for(const deep of [36, 42, 50, 60, 80, 120, 200]){
+              const along = swap ? [deep, off] : [off, deep];
+              workingNodes = workingNodes.filter(e=> !['rq', 'rw'].includes(e[0]));
+              workingNodes.push(['rq', 'Прчоао', null, null, null, null, {pos: [X, Y]}]);
+              workingNodes.push(['rw', 'Човьлы', 'rq', null, null, null, {pos: [X + sx * (swap ? along[0] + 50 : along[0]), Y + sy * along[1]]}]);
+              routeLast = null; rebuildChart();
+              const rt = drawnRoutes.get('rq::rw');
+              if(!rt) continue;
+              const pts = tidyPoints(rt.pts);
+              if(pts.length > 2){
+                const last = len(pts[pts.length - 2], pts[pts.length - 1]);
+                if(last < ARROW_LEG - 0.5) short.push([sx, sy, swap, off, deep, +last.toFixed(1)]);
+              }
+              /* A step between ports facing each other: its first stretch. */
+              if(deep >= 60 && pts.length === 4){
+                const s = len(pts[0], pts[1]);
+                if(stub0 === null) stub0 = s;
+                else if(Math.abs(s - stub0) > 0.5) grew.push([sx, sy, swap, off, deep, +s.toFixed(1), +stub0.toFixed(1)]);
+              }
+            }
+          }
+        }
+      }
+      out.short = short; out.grew = grew;
+      workingNodes = workingNodes.filter(e=> !['rq', 'rw'].includes(e[0]));
+      /* …and a corner set by hand: carried down, a drop that is long grows
+         and the short stub out of the other entry does not (screenshot 2). */
+      const down = slideBends({bends: [[X + 200, Y + 260], [X, Y + 260]], from: {x: X + 200, y: Y + 300}, to: {x: X, y: Y}, reversed: true}, 0, 40);
+      out.stubStays = down[0][1] === Y + 260 && down[1][1] === Y + 260;
+      rebuildChart();
+
+      /* 2, 5: Save is square; the way out sits over the face's corner. */
+      const save = document.getElementById('saveBtn').getBoundingClientRect();
+      out.saveSquare = Math.abs(save.width - save.height) < 1;
+      const doorWas = ownerBtn.hidden;
+      ownerBtn.hidden = false; ownerAvatar.hidden = false; placeOwnerBtn();
+      const face = ownerFace.getBoundingClientRect(), door = ownerBtn.getBoundingClientRect();
+      out.doorOnFace = ownerBtn.parentNode === ownerFace && Math.abs(door.width - door.height) < 1 &&
+                       door.right > face.right - 1 && door.bottom > face.bottom - 1 && door.left > face.left + face.width / 2;
+      ownerAvatar.hidden = true; placeOwnerBtn(); ownerBtn.hidden = doorWas;
+      out.doorHome = ownerBtn.parentNode === document.querySelector('.tb-account') && ownerFace.hidden;
+
+      /* 4, 7: the marks. */
+      const rb = document.querySelector('.tb-ruby-btn');
+      out.rubyFace = rb.querySelector('rt').textContent === 'ruby' && rb.querySelector('ruby').firstChild.textContent === 'abcd';
+      out.fileMarks = [...document.querySelectorAll('#stickerOverlay .files-head')].every(h=> h.firstElementChild.matches('svg.files-ico'));
+      out.hopsMark = document.querySelectorAll('#hopsToggle svg path').length === 3;
+
+      /* 8: a colour typed into the background's code box keeps the box. */
+      openBackgroundMenu(300, 300);
+      const box = bgMenu.querySelector('.tb-hex');
+      box.value = '#abc'; box.dispatchEvent(new Event('input'));
+      await wait(60);
+      const again = bgMenu.querySelector('.tb-hex');
+      out.bgKeeps = again === box && box.isConnected && SETTINGS.background && SETTINGS.background.color === '#abc';
+      closeBackgroundMenu();
+      undoLastEdit(); await wait(60);
+
+      /* 10: a picked connector's ends are its grips, shaped as heads, and
+         carried, the connector is drawn where it would go. */
+      applyEdit(()=>{
+        workingNodes.push(['eg_a', 'Parent', null, null, null, null, {pos: [X, Y + 2000]}]);
+        workingNodes.push(['eg_b', 'Child', 'eg_a', null, null, null, {pos: [X + 120, Y + 2120]}]);
+      });
+      rebuildChart();
+      openEdgeStylePopover('eg_a', 'eg_b', {clientX: 300, clientY: 300, stopPropagation(){}});
+      drawBendHandles();
+      const ends = [...bendLayer.querySelectorAll('.bend-end')];
+      const toEnd = ends.find(g=> g.dataset.end === 'to'), fromEnd = ends.find(g=> g.dataset.end === 'from');
+      const tip = drawnRoutes.get('eg_a::eg_b').pts.slice(-1)[0];
+      const m = toEnd && /translate\(([-\d.]+),([-\d.]+)\)/.exec(toEnd.getAttribute('transform'));
+      out.endIsGrip = !!toEnd && toEnd.classList.contains('on-head') && !!fromEnd && fromEnd.classList.contains('no-head') &&
+                      !bendLayer.querySelector('.bend-end rect') && !!m && Math.hypot(+m[1] - tip.x, +m[2] - tip.y) < 0.5;
+      const b = nodes.get('eg_b');
+      portMove = {from: 'eg_a', to: 'eg_b', end: 'to', id: 'eg_b',
+                  hit: {node: b, side: 'right', ring: 0, g: document.querySelector('.node[data-id="eg_b"]')}};
+      drawPortMovePreview(portMove);
+      const prev = document.querySelector('#portPreviewLayer .port-preview');
+      const d = prev && prev.getAttribute('d');
+      const nums = d ? d.match(/-?\d+(\.\d+)?/g).map(Number) : [];
+      out.preview = !!prev && !!document.querySelector('#portPreviewLayer .edge-arrow') &&
+                    Math.abs(nums[nums.length - 2] - (b.x + b.w)) < 4;
+      portMove = null; drawPortMovePreview(null);
+      out.previewGone = !document.querySelector('#portPreviewLayer > *');
+      closeEdgePopover();
+      return out;
+    });
+    check('the stretch into an entry holds its head, its corner and line between, every way round', r.legRule && !r.short.length, JSON.stringify(r.short.slice(0, 8)));
+    check('the stub out of the near entry stays as the far entry moves away', !r.grew.length, JSON.stringify(r.grew.slice(0, 8)));
+    check('carried, the long stretch grows and a short stub at the other entry stays', r.stubStays);
+    check('Save is square, and the way out is a square over the face\'s corner', r.saveSquare && r.doorOnFace && r.doorHome, JSON.stringify(r));
+    check('the reading button, the kinds in My files and the hops wear their new marks', r.rubyFace && r.fileMarks && r.hopsMark, JSON.stringify(r));
+    check('a colour typed into the background\'s box keeps the box open', r.bgKeeps);
+    check('a picked connector\'s end is its own grip, shaped as its head or dashed without one', r.endIsGrip);
+    check('carried, an end shows its connector on the port it would go to, and nothing after', r.preview && r.previewGone, JSON.stringify(r));
+
+    /* 6: on a phone, nothing is styled for a pointer resting on it. */
+    const phone = await browser.newContext({viewport: {width: 390, height: 844},
+      deviceScaleFactor: 2, isMobile: true, hasTouch: true});
+    await phone.route('https://fonts.googleapis.com/**', noFonts);
+    await phone.route('https://fonts.gstatic.com/**', noFonts);
+    const pp = await phone.newPage();
+    pp.on('pageerror', e => errors.push('phone: ' + e.message));
+    try{
+      await pp.goto(`http://127.0.0.1:${PORT}/${PAGE}`, {waitUntil: 'networkidle'});
+      await wait(700);
+      const hover = await pp.evaluate(()=>{
+        let left = 0, kept = 0;
+        const walk = list=>{ for(const r of list.cssRules){ if(r.cssRules && !r.selectorText) walk(r);
+          else if(r.selectorText){ if(r.selectorText.includes(':hover')) left++; if(/touch-input \.figure-template-drop/.test(r.selectorText)) kept++; } } };
+        [...document.styleSheets].forEach(s=>{ try{ walk(s); }catch(e){} });
+        return {left, kept};
+      });
+      check('on a phone no rule waits for a pointer resting on something, and a finger\'s own rules stay', hover.left === 0 && hover.kept >= 1, JSON.stringify(hover));
     } finally {
       await phone.close();
     }

@@ -3522,10 +3522,14 @@
       rebuildChart();
       openEdgeStylePopover('to_x', 'to_y', {clientX:500, clientY:400, stopPropagation(){}});
       await wait(120);
-      const marks = [...bendLayer.querySelectorAll('.bend-mark')].map(c=> [+c.getAttribute('cx'), +c.getAttribute('cy')]);
-      const grips = [...bendLayer.querySelectorAll('.bend-end .bend-hit')].map(c=> [+c.getAttribute('cx'), +c.getAttribute('cy')]);
-      r.gripGap = Math.min(...grips.flatMap(g=> marks.map(m=> Math.hypot(g[0] - m[0], g[1] - m[1]))));
-      r.gripCount = grips.length;
+      /* The end is its own grip now (28.11), so a corner beside the port is
+         kept reachable by standing OVER the end's grip: what is under the
+         pointer on the corner's dot is the corner. */
+      const kids = [...bendLayer.children];
+      const lastEnd = Math.max(...kids.map((k, i)=> k.classList.contains('bend-end') ? i : -1));
+      const firstMark = kids.findIndex(k=> k.querySelector('.bend-mark'));
+      r.markOverGrip = firstMark > lastEnd;
+      r.gripCount = bendLayer.querySelectorAll('.bend-end .bend-hit').length;
       closeEdgePopover();
       openEdgeStylePopover('to_a', 'to_m', {clientX:500, clientY:400, stopPropagation(){}});
       await wait(120);
@@ -3722,8 +3726,8 @@
       deselect(); rebuildChart();
     });
   }
-  check('a connector\'s end grip stands clear of a corner set beside its port',
-        out.gripCount === 2 && out.gripGap >= 2 * 4.2 + 4 - 0.01, JSON.stringify({gap: out.gripGap, n: out.gripCount}));
+  check('a corner set beside a port stays over the end\'s grip, so it is the one taken hold of',
+        out.gripCount === 2 && out.markOverGrip, JSON.stringify({over: out.markOverGrip, n: out.gripCount}));
   check('a merge\'s lineage and its arrow have a grip at their entry\'s end, and the arrow\'s end is carried to another port',
         out.memberEnds === 'from' && out.arrowEnds === 'to' && out.arrowMoved[1] === out.arrowMoved[2],
         JSON.stringify({m: out.memberEnds, a: out.arrowEnds, moved: out.arrowMoved}));
