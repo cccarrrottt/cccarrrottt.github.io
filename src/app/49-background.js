@@ -26,14 +26,19 @@ const BG_IMAGE_MAX = 2400;
 function backgroundNow(){
   return cleanBackground(SETTINGS.background) || {};
 }
-function setBackground(change){
+/* `typed` is a colour coming from a code box as it is typed. The menu is
+   not built again for it: building it again took the box out from under
+   the hand, so the field closed after the first character that made a
+   colour (the owner's list of 28.11). It is built again for everything
+   that changes what the menu holds. */
+function setBackground(change, typed){
   if(readOnlyView) return;
   const next = Object.assign({}, backgroundNow(), change);
   Object.keys(next).forEach(k=>{ if(next[k] === undefined) delete next[k]; });
   const clean = cleanBackground(next);
   if(JSON.stringify(clean) === JSON.stringify(cleanBackground(SETTINGS.background))) return;
   applyEdit(()=>{ if(clean) SETTINGS.background = clean; else delete SETTINGS.background; });
-  buildBackgroundMenu();
+  if(!typed) buildBackgroundMenu();
 }
 function backgroundFromFile(file){
   return new Promise((resolve, reject)=>{
@@ -135,15 +140,19 @@ function buildBackgroundMenu(){
       wrap.appendChild(x);
     }
   };
-  square(bg.color, 'the colour of the field', v=> setBackground({color: v}));
+  square(bg.color, 'the colour of the field', v=>{
+    setBackground({color: v}, true);
+    const back = bgMenu.querySelector('.bg-menu-row .hex-reset');
+    if(back) back.disabled = false;
+  });
   more.forEach((c, i)=> square(c, 'a colour of the gradient',
-    v=>{ const g = more.slice(); g[i] = v; setBackground({gradient: g}); },
-    more.length > 1 ? ()=>{ const g = more.slice(); g.splice(i, 1); setBackground({gradient: g}); } : null));
+    v=>{ const g = (backgroundNow().gradient || more).slice(); g[i] = v; setBackground({gradient: g}, true); },
+    more.length > 1 ? ()=>{ const g = (backgroundNow().gradient || more).slice(); g.splice(i, 1); setBackground({gradient: g}); } : null));
   if(more.length && more.length < BG_GRADIENT_MAX - 1){
     const add = document.createElement('button');
     add.type = 'button'; add.className = 'editor-btn bg-colour-add'; add.textContent = '+';
     add.title = 'Another colour at the foot of the gradient';
-    add.addEventListener('click', ev=>{ ev.stopPropagation(); setBackground({gradient: more.concat([more[more.length - 1]])}); });
+    add.addEventListener('click', ev=>{ ev.stopPropagation(); const g = backgroundNow().gradient || more; setBackground({gradient: g.concat([g[g.length - 1]])}); });
     colours.appendChild(add);
   }
   // The picture: chosen from a file, laid to fill or repeated, taken off.

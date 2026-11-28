@@ -2118,7 +2118,7 @@
       .map(rs=> Math.min(...rs.map(b=> b.left)));
     const save = document.getElementById('saveBtn').getBoundingClientRect();
     // The second toolbar is the bar's last row, under Save (22.11).
-    const others = kids.filter(e=> !e.matches('#saveBtn, .owner-avatar, .owner-btn, .save-state, .topbar-tools')).map(e=> e.getBoundingClientRect());
+    const others = kids.filter(e=> !e.matches('#saveBtn, .owner-face, .owner-avatar, .owner-btn, .save-state, .topbar-tools')).map(e=> e.getBoundingClientRect());
     return {lefts: lefts.map(v=> Math.round(v)), rows: rows.size,
             saveRight: save.right >= Math.max(...others.filter(b=> Math.abs(b.top - save.top) < 12).map(b=> b.right), 0),
             saveLow: others.every(b=> b.top < save.bottom - 1),
@@ -2548,7 +2548,7 @@
     MEDIA.push({key:'q19vid', name:'Clip', kind:'video', src:'data:video/mp4;base64,AAAA'});
     document.getElementById('filesToggle').click(); await wait(100);
     document.getElementById('filesToggle').click(); await wait(150);
-    r.heads = [...document.querySelectorAll('#stickerOverlay .files-head > span:first-child')].map(e=> e.textContent).join('|');
+    r.heads = [...document.querySelectorAll('#stickerOverlay .files-head > span:first-of-type')].map(e=> e.textContent).join('|');
     r.videoOwn = !!document.querySelector('#videoGrid .file-cell video') && !document.querySelector('#filesGrid .file-cell video');
     const imgSec = document.querySelector('#stickerOverlay .files-section[data-kind="image"]');
     imgSec.querySelector('.files-head').click(); await wait(50);

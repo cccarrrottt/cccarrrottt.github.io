@@ -237,7 +237,10 @@
     margin-left:10px;flex:0 0 auto;
     background:var(--accent);border:1px solid var(--accent);color:var(--accent-ink);
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';font-size:11px;letter-spacing:0.5px;
-    text-transform:uppercase;padding:7px 16px;border-radius:5px;cursor:pointer;
+    text-transform:uppercase;padding:0;border-radius:5px;cursor:pointer;
+    /* Square, as the keys beside it are (the owner's list of 28.11). */
+    width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;
+    font-size:10px;letter-spacing:0.3px;
   }
   .save-btn:hover:not(:disabled){filter:brightness(1.08);}
   .save-btn:disabled{
@@ -285,10 +288,15 @@
   .owner-btn{display:inline-flex;align-items:center;justify-content:center;padding:6px;line-height:0;}
   .owner-btn.signed-in{color:var(--accent);}
   .owner-btn.signed-in:hover{color:var(--accent);border-color:var(--accent);}
-  .owner-avatar{width:26px;height:26px;border-radius:50%;margin-left:10px;flex:0 0 auto;
+  .owner-avatar{width:26px;height:26px;border-radius:50%;flex:0 0 auto;display:block;
     border:1px solid var(--line);background:var(--panel-2);object-fit:cover;}
   .owner-avatar[hidden]{display:none;}
-  .owner-avatar:not([hidden]) + .owner-btn{margin-left:6px;}
+  /* The face, with the way out as a square over its lower right corner. */
+  .owner-face{position:relative;margin-left:10px;flex:0 0 auto;display:inline-block;line-height:0;}
+  .owner-face[hidden]{display:none;}
+  .owner-face > .owner-btn{position:absolute;right:-4px;bottom:-4px;margin:0;padding:0;
+    width:16px;height:16px;border-radius:3px;background:var(--panel);}
+  .owner-face > .owner-btn svg{width:11px;height:11px;}
   /* Everything that writes to the chart is hidden outright in a read-only
      view rather than left visible and failing on click. Reading, search,
      tag filters, language tabs and the bio cards all stay. */
@@ -406,7 +414,11 @@
     .search-wrap input{padding:10px 12px 10px 34px;border-radius:8px;font-size:13px;}
     .search-wrap svg{left:12px;top:12px;}
     .topbar-stats{display:flex;flex-direction:column;align-items:flex-start;line-height:1.35;}
-    .owner-avatar{width:40px;height:40px;margin-left:2px;}
+    .owner-avatar{width:40px;height:40px;}
+    .owner-face{margin-left:2px;}
+    .save-btn{width:40px;height:40px;border-radius:8px;}
+    .owner-face > .owner-btn{width:18px;height:18px;}
+    .owner-face > .owner-btn svg{width:12px;height:12px;}
     /* A message in the pill stands at the end of the tool row, out of
        the first row's way: in it, a long one pushed Save and the account
        onto a line of their own and the whole chart down by a row while it
@@ -929,9 +941,18 @@
   .bend-ghost:hover .bend-mark-new{opacity:1;}
   .bend-handle:hover .bend-mark{stroke:var(--accent);stroke-width:2;}
   .bend-parked .bend-mark{fill:var(--paper);stroke:var(--accent);stroke-width:1.2;stroke-dasharray:1.6 1.2;opacity:0.7;}
-  .bend-end-mark{fill:var(--paper);stroke:var(--accent);stroke-width:1.4;pointer-events:none;}
+  /* A connector's end, as its own grip (32-guides-bends.js): its head in
+     the accent, or a dashed head where it has none, grown under the
+     pointer as a corner's dot is. */
+  .bend-end-mark{fill:var(--accent);stroke:var(--paper);stroke-width:1;stroke-linejoin:round;pointer-events:none;}
+  .bend-end.no-head .bend-end-mark{fill:var(--paper);fill-opacity:0.85;stroke:var(--accent);stroke-width:1.3;stroke-dasharray:2 1.6;}
   .bend-end{cursor:move;}
-  .bend-end:hover .bend-end-mark{fill:var(--accent);}
+  .bend-end-grow{transform-origin:0 0;transition:transform 110ms ease;}
+  .bend-end:hover .bend-end-grow, .bend-end.carried .bend-end-grow{transform:scale(1.6);}
+  .bend-end.no-head:hover .bend-end-mark{stroke-dasharray:none;}
+  /* Where a carried end would put its connector. */
+  .port-preview{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:5 3.5;opacity:0.85;}
+  .port-preview-head path{opacity:0.85;}
   svg.port-moving #bendLayer{pointer-events:none;}
   body.read-only #bendLayer{display:none;}
   /* A line of prose inside a popover row, for a control whose whole
@@ -2597,12 +2618,18 @@
   .history-card{width:min(560px, 92vw);}
   .about-actions{display:flex;flex-wrap:wrap;gap:8px;}
   .history-list{list-style:none;margin:0;padding:0;}
-  .history-item{padding:8px 0;border-top:1px solid var(--line);}
-  .history-item:first-child{border-top:none;}
-  .history-head{display:flex;gap:8px;align-items:baseline;font-size:11.5px;color:var(--ink-faint);}
-  .history-who{color:var(--ink-dim);font-weight:600;}
-  .history-what{color:var(--ink);font-size:12.5px;margin:2px 0 3px;overflow-wrap:anywhere;}
-  .history-links{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;}
+  /* One line to a save, as a wiki's recent changes are (28.11). */
+  .history-day{font-weight:600;color:var(--ink);font-size:12.5px;margin:12px 0 4px;}
+  .history-day:first-child{margin-top:0;}
+  .history-item{padding:1px 0 1px 1.2em;text-indent:-1.2em;font-size:12.5px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere;}
+  .history-minor{font-weight:700;text-decoration:underline dotted;cursor:help;margin-right:1px;}
+  .history-version, .history-who{color:var(--accent);text-decoration:none;}
+  a.history-version:hover, a.history-who:hover{text-decoration:underline;}
+  .history-delta{color:var(--ink-dim);}
+  .history-delta.up{color:#1a7f37;}
+  .history-delta.down{color:#b42318;}
+  .history-what{font-style:italic;}
+  .history-links{font-size:inherit;}
   .history-links a, .history-foot a{color:var(--accent);text-decoration:none;}
   .history-links a:hover, .history-foot a:hover{text-decoration:underline;}
   .history-note{color:var(--ink-dim);}
@@ -3041,6 +3068,8 @@
   /* A kind of file folds away under its heading, with the ▸ every other
      fold on the page wears. The + is the window's, beside its ✕. */
   .files-head{cursor:pointer;user-select:none;}
+  /* Each kind's mark before its name (the owner's list of 28.11). */
+  .files-ico{width:13px;height:13px;flex:0 0 auto;margin-right:-1px;}
   .files-head:hover .legend-group-fold{color:var(--accent);}
   .files-section:first-child .files-head{margin-top:2px;}
   .files-section.collapsed .legend-group-fold{transform:none;}
@@ -4245,7 +4274,7 @@
     /* The right-hand column: the language and the way in or out, and
        under them Save — or, for a reader, the badge. */
     .tb-account{grid-row:2;grid-column:-2 / -1;flex-direction:row;justify-self:end;}
-    .owner-avatar{grid-row:2;grid-column:6 / 7;justify-self:end;margin-left:0;}
+    .owner-face{grid-row:2;grid-column:6 / 7;justify-self:end;margin-left:0;}
     .save-btn, .view-badge{grid-row:3;grid-column:-2 / -1;justify-self:end;margin-left:0;}
     /* On the site a reader has both the badge and the owner's way in, and
        beside the buttons there is room for one. The badge goes: no Save

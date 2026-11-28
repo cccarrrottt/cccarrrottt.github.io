@@ -334,10 +334,29 @@ function straightenOrth(pts, ok){
   }
   return cur;
 }
-function orthPointsAvoiding(p1, p2, excludeIds, lane){
+function orthPointsAvoiding(p1, p2, excludeIds, lane, curve){
   const endObstacles = obstacleRects(excludeIds);   // everything but the two endpoints
   const midObstacles = obstacleRects(null);         // every node, endpoints included
   let s1 = stubPoint(p1, p2), s2 = stubPoint(p2, p1);
+  /* The far end is the one a connector's head is drawn at, and wherever
+     the line turns into it the stretch it comes in on must hold the head,
+     its corner and some line between them (ARROW_LEG; the owner's list of
+     28.11). Asked of the far end whether or not its head is on, as every
+     run-out here is, so turning a head off moves no line. Only where the
+     room in front of it allows: two ports facing across a narrow gap are
+     settled below. */
+  const arrowRunOut = (p, other)=>{
+    if(typeof p.stub === 'number') return p.stub;
+    return Math.max(stubLength(p, other), ARROW_LEG);
+  };
+  {
+    const n = SIDE_NORMAL[p2.side];
+    const room = n ? (p1.x - p2.x) * n.x + (p1.y - p2.y) * n.y : 0;
+    if(n && typeof p2.stub !== 'number' && (room <= 0 || room >= ARROW_LEG + STUB_MIN)){
+      const len = arrowRunOut(p2, p1);
+      s2 = {x: p2.x + n.x * len, y: p2.y + n.y * len, keep: true};
+    }
+  }
   /* Two ports facing the SAME way share one run-out level.
    *
    * Both ends of a connector between two entries side by side leave
@@ -383,7 +402,7 @@ function orthPointsAvoiding(p1, p2, excludeIds, lane){
        grows is the moving entry's own leg, which is what a reader dragging
        an entry away expects to see. A port that names its own run-out (the
        amalgam bar does) still gets the one it asked for. */
-    const runOut = (p)=> (typeof p.stub === 'number') ? p.stub : stubLength(p, null);
+    const runOut = (p)=> (typeof p.stub === 'number') ? p.stub : p === p2 ? arrowRunOut(p, null) : stubLength(p, null);
     const lvl = Math.max(proj(p1) + runOut(p1), proj(p2) + runOut(p2));
     const put = (p)=>{
       const d = lvl - proj(p);
@@ -422,6 +441,44 @@ function orthPointsAvoiding(p1, p2, excludeIds, lane){
       if(c1 && c2){ s1 = c1; s2 = c2; }
     }
   }
+  /* Two ports FACING each other, not on one line: the route is a step,
+   * down, across and down again, and where the step's bar runs is what a
+   * reader sees change when either entry moves.
+   *
+   * It used to run through the middle of the gap, or a lead's length out
+   * of the source when the gap was deep. Both let the stub out of the
+   * source grow as the far entry was carried away from it, and both could
+   * leave the stretch into the far entry — the one with the arrowhead —
+   * shorter than the head and the corner behind it, so the head covered
+   * all of it (the owner's list of 28.11, with two screenshots). The
+   * owner's rule: the stub out of an entry never grows when the OTHER
+   * entry moves; only the stretch with the head takes up the difference.
+   *
+   * So the bar runs a full run-out from the source, and stays there.
+   * Where the gap cannot hold that and a head's worth of line after it,
+   * the head's stretch is served first and the source's run-out gives
+   * way, down to its least; autoSides has usually turned such a pair
+   * into an L already, and only sides set by hand still arrive here. Under
+   * even that, nothing is held and the old shapes are tried. */
+  /* A curve is drawn as one sweep through the route's corners, and a
+     corner a stub's length out of its entry would bend the sweep there:
+     it keeps the old step, bar in the middle, where it can swing. */
+  let hold = null;
+  if(!curve && n1 && n2 && n1.x === -n2.x && n1.y === -n2.y
+     && typeof p1.stub !== 'number' && typeof p2.stub !== 'number'){
+    const room = (p2.x - p1.x) * n1.x + (p2.y - p1.y) * n1.y;
+    const across = Math.abs((p2.x - p1.x) * n1.y) + Math.abs((p2.y - p1.y) * n1.x);
+    if(across > 0.5 && room > 0){
+      const full = stubLength(p1, null);
+      const len2 = stubLength(p2, p1);
+      let lead = full;
+      if(room - full < ARROW_LEG) lead = room - Math.max(len2, Math.min(ARROW_LEG, room - STUB_MIN));
+      if(lead >= STUB_MIN - 1e-6){
+        s1 = {x: p1.x + n1.x * lead, y: p1.y + n1.y * lead, keep: true};
+        hold = sideIsVertical(p1.side) ? 'v' : 'h';
+      }
+    }
+  }
   const lanes = [];
   if(lane) lanes.push(lane, -lane);
   // Not crossing a node is a hard requirement, not one term in a total —
@@ -447,7 +504,7 @@ function orthPointsAvoiding(p1, p2, excludeIds, lane){
     }
   };
   const barKey = routeBarKey(p1, p2);
-  consider(joinCandidates(s1, s2, lanes, barKey ? routeBars.get(barKey) : null));
+  consider(joinCandidates(s1, s2, lanes, barKey ? routeBars.get(barKey) : null, hold));
   // Only fall back to the search when no stock shape got through — it's
   // much more work than the four candidates above, and for most
   // connectors one of them is already perfect. The search runs against the

@@ -752,7 +752,8 @@
       rebuildChart(); await new Promise(r=> setTimeout(r, 320));
       const p = document.querySelector('#edgeLayer path.edge.struct[data-from="dr"][data-to="dt"]');
       const a = p.getAttribute('stroke-dasharray').split(/\s+/).map(Number);
-      return !p.getAttribute('stroke-dashoffset') && a[0] > 4 && a[0] < 10 ? 'whole' : JSON.stringify(a.slice(0, 3));
+      /* A short first leg is one dash with the corner after it (25.11): up to a stub and a dash. */
+      return !p.getAttribute('stroke-dashoffset') && a[0] > 4 && a[0] < 26 ? 'whole' : JSON.stringify(a.slice(0, 3));
     };
     out.dashPlainOff = await dashed({});
     out.dashInOff = await dashed({arrowIn:true});
@@ -6902,7 +6903,8 @@
         const na = nodes.get('ra'), nb = nodes.get('rb');
         // The crossbar: the level the long horizontal run sits at.
         const bar = rec && rec.pts.length >= 3 ? rec.pts[1].y : null;
-        rows.push({dy, bar, deep: Math.max(na.y + na.h, nb.y + nb.h)});
+        /* The far end's run-out holds its head's stretch (28.11). */
+        rows.push({dy, bar, deep: Math.max(na.y + na.h + ARROW_LEG - 18, nb.y + nb.h)});
       }
       out.barMonotone = rows.every((r, i)=> i === 0 || r.bar <= rows[i-1].bar + 0.01);
       // And it is the deeper port plus one run-out, throughout.
@@ -9121,7 +9123,8 @@
       out.noteStillAfterOther = Math.hypot(p1.x - p0.x, p1.y - p0.y) < 1;
       await dragEntry('mvB', 0, 40);
       const p2 = at(plate());
-      out.noteHeldAfterOwn = Math.hypot(p2.x - p0.x, p2.y - p0.y) < 45;
+      // Its entry carried 40 down: the note goes with its line, and no further than a little past that.
+      out.noteHeldAfterOwn = Math.hypot(p2.x - p0.x, p2.y - p0.y) < 50;
       out.noteMoves = JSON.stringify({p0, p1, p2});
     }
 

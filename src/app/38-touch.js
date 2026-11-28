@@ -905,3 +905,48 @@ if(entrySheet && entrySheetHead){
     entrySheet.style.maxHeight = '';
   });
 }
+
+/* A finger has no pointer to rest anywhere, but a phone still matches
+   :hover — on the last thing tapped, until something else is. Every rule
+   written for a mouse resting on a button then held after the tap: a key
+   left lit, a row left shaded, a count left hidden, as though the finger
+   were still there (the owner's list of 28.11). Where the page's own
+   device says it cannot hover, those rules are taken out of the
+   stylesheets as the page opens — every one, so a rule added later needs
+   nothing of its own — and a selector list loses only its :hover members.
+   Everything a finger must reach has its own rule under body.touch-input
+   (.hover, .selected), which this leaves as it is. */
+function splitSelectors(text){
+  const out = [];
+  let depth = 0, from = 0;
+  for(let i = 0; i < text.length; i++){
+    const ch = text[i];
+    if(ch === '(' || ch === '[') depth++;
+    else if(ch === ')' || ch === ']') depth--;
+    else if(ch === ',' && !depth){ out.push(text.slice(from, i).trim()); from = i + 1; }
+  }
+  out.push(text.slice(from).trim());
+  return out.filter(Boolean);
+}
+function dropHoverRules(list){
+  let dropped = 0;
+  for(let i = list.cssRules.length - 1; i >= 0; i--){
+    const r = list.cssRules[i];
+    if(r.cssRules && !r.selectorText){ dropped += dropHoverRules(r); continue; }
+    if(!r.selectorText || !r.selectorText.includes(':hover')) continue;
+    const keep = splitSelectors(r.selectorText).filter(s=> !s.includes(':hover'));
+    if(keep.length) r.selectorText = keep.join(', ');
+    else list.deleteRule(i);
+    dropped++;
+  }
+  return dropped;
+}
+function dropHoverOnTouch(){
+  if(!window.matchMedia || !matchMedia('(hover: none)').matches) return;
+  [...document.styleSheets].forEach(sheet=>{
+    let rules = null;
+    try{ rules = sheet.cssRules; }catch(e){ return; }   // another host's, the fonts'
+    if(rules) dropHoverRules(sheet);
+  });
+}
+dropHoverOnTouch();

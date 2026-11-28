@@ -84,7 +84,8 @@
     <button class="save-btn" id="saveBtn" disabled title="Publish your changes to this page (Ctrl+S)">Save</button>
     <div class="view-badge" title="You are viewing this chart; only its owner can change it">View only</div>
     
-    <img class="owner-avatar" id="ownerAvatar" hidden alt="">
+    <!-- The account's face, and over its corner the way out (28.11). -->
+    <span class="owner-face" id="ownerFace" hidden><img class="owner-avatar" id="ownerAvatar" hidden alt=""></span>
     <!-- The language over the way in or out of the account. -->
     <div class="tb-account">
       <button class="icon-btn lang-toggle" id="langToggle" title="Language" aria-haspopup="menu" data-lang="en">
@@ -106,7 +107,7 @@
         </button>
         <button type="button" class="guide-toggle" id="hopsToggle" aria-pressed="true"
                 title="Hops: where two connectors cross, the level one arches over" aria-label="Hops">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15h6.5a3.5 3.5 0 0 1 7 0H22"/><line x1="12" y1="3" x2="12" y2="21" opacity="0.55"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 16H9.1c0-2.4 1.2-3.7 2.9-3.7s2.9 1.3 2.9 3.7H22.5"/><path d="M12 22V7.6"/><path d="M9.5 8.2 12 2.6l2.5 5.6z" fill="currentColor" stroke-width="1"/></svg>
         </button>
       </div>
       <span class="toolrow-sep" aria-hidden="true"></span>
@@ -377,7 +378,7 @@
             <button type="button" data-wrap-target="detailNoteInput" data-wrap="italic" title="Italic" translate="no">I</button>
             <button type="button" class="tb-list-btn" data-wrap-target="detailNoteInput" data-wrap="ul" title="A bulleted list"><svg viewBox="0 0 16 12" width="14" height="11" aria-hidden="true"><g fill="currentColor"><circle cx="1.6" cy="2" r="1.4"/><circle cx="1.6" cy="6" r="1.4"/><circle cx="1.6" cy="10" r="1.4"/></g><g stroke="currentColor" stroke-width="1.4"><path d="M5 2H16M5 6H16M5 10H16"/></g></svg></button>
             <button type="button" class="tb-list-btn" data-wrap-target="detailNoteInput" data-wrap="ol" title="A numbered list"><svg viewBox="0 0 16 12" width="14" height="11" aria-hidden="true"><g fill="currentColor" font-family="IBM Plex Mono,monospace" font-size="4.6" font-weight="700"><text x="0" y="3.6">1</text><text x="0" y="7.6">2</text><text x="0" y="11.6">3</text></g><g stroke="currentColor" stroke-width="1.4"><path d="M5 2H16M5 6H16M5 10H16"/></g></svg></button>
-            <button type="button" class="tb-ruby-btn" data-wrap-target="detailNoteInput" data-wrap="ruby" title="A reading over the selected words" translate="no"><ruby>ruby<rt>abc</rt></ruby></button>
+            <button type="button" class="tb-ruby-btn" data-wrap-target="detailNoteInput" data-wrap="ruby" title="A reading over the selected words" translate="no"><ruby>abcd<rt>ruby</rt></ruby></button>
             <input type="text" class="tb-hex" data-hex-for="detailNoteInput" value="#20242b" maxlength="9" spellcheck="false" title="Hex color applied by the A button"><button type="button" class="hex-reset" data-hex-reset="detailNoteInput" title="Clear the colour from the selected text — back to the entry’s own">⟲</button>
           </div>
           <textarea id="detailNoteInput" rows="3" spellcheck="false" placeholder="No note yet."></textarea>
@@ -632,7 +633,7 @@
              of tags does (the owner's note of 19.11). -->
         <div class="files-section" data-kind="stickers">
           <div class="files-head" title="Fold this kind away">
-            <span>Stickers</span><span class="legend-group-fold">▸</span><span class="files-count" id="stickerCount"></span>
+            <svg class="files-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8.5 14a4 4 0 0 0 7 0"/></svg><span>Stickers</span><span class="legend-group-fold">▸</span><span class="files-count" id="stickerCount"></span>
           </div>
           <div class="files-fold">
             <div class="sticker-status editor-status" id="stickerStatus"></div>
@@ -640,17 +641,17 @@
           </div>
         </div>
         <div class="files-section" data-kind="image">
-          <div class="files-head" title="Fold this kind away"><span>Images</span><span class="legend-group-fold">▸</span><span class="files-count" id="filesCount"></span></div>
+          <div class="files-head" title="Fold this kind away"><svg class="files-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6.6 15.1 10.6 11.2l2.8 2.5 2.6-2 2.5 3.4z" fill="currentColor" fill-opacity="0.35"/><circle cx="8.4" cy="9.5" r="1.2" fill="currentColor" stroke="none"/></svg><span>Images</span><span class="legend-group-fold">▸</span><span class="files-count" id="filesCount"></span></div>
           <div class="files-fold"><div class="files-grid" id="filesGrid"></div></div>
         </div>
         <div class="files-section" data-kind="video">
-          <div class="files-head" title="Fold this kind away"><span>Video</span><span class="legend-group-fold">▸</span><span class="files-count" id="videoCount"></span></div>
+          <div class="files-head" title="Fold this kind away"><svg class="files-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 8.6 15.4 12 10 15.4z" fill="currentColor"/></svg><span>Video</span><span class="legend-group-fold">▸</span><span class="files-count" id="videoCount"></span></div>
           <div class="files-fold"><div class="files-grid" id="videoGrid"></div></div>
         </div>
         <!-- The chart's own faces, brought in by the same + (the owner's
              word of 20.11). -->
         <div class="files-section" data-kind="fonts">
-          <div class="files-head" title="Fold this kind away"><span>Fonts</span><span class="legend-group-fold">▸</span><span class="files-count" id="fontCount"></span></div>
+          <div class="files-head" title="Fold this kind away"><svg class="files-ico" aria-hidden="true" viewBox="0 0 24 24"><text x="12" y="17.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="15" font-weight="600" fill="currentColor">Aa</text></svg><span>Fonts</span><span class="legend-group-fold">▸</span><span class="files-count" id="fontCount"></span></div>
           <div class="files-fold">
             <div class="sticker-status editor-status" id="fontStatus"></div>
             <div class="files-grid" id="fontGrid"></div>
@@ -824,7 +825,7 @@
       <div class="mini-toolbar" id="nodeEditorBar">
         <button type="button" data-wrap-target="nodeEditorText" data-wrap="bold" title="Bold" translate="no">B</button>
         <button type="button" data-wrap-target="nodeEditorText" data-wrap="italic" title="Italic" translate="no">I</button>
-        <button type="button" class="tb-ruby-btn" data-wrap-target="nodeEditorText" data-wrap="ruby" title="A reading over the selected words" translate="no"><ruby>ruby<rt>abc</rt></ruby></button>
+        <button type="button" class="tb-ruby-btn" data-wrap-target="nodeEditorText" data-wrap="ruby" title="A reading over the selected words" translate="no"><ruby>abcd<rt>ruby</rt></ruby></button>
         <input type="text" class="tb-hex" data-hex-for="nodeEditorText" value="#20242b" maxlength="9" spellcheck="false" title="Hex colour applied by the A button"><button type="button" class="hex-reset" data-hex-reset="nodeEditorText" title="Clear the colour from the selected text — back to the entry’s own">⟲</button>
         <span class="tb-sep"></span>
         <button type="button" class="tb-done" id="nodeEditorDone" title="Done — keep what is written" aria-label="Done"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.4 8.4l3 3 6.2-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>

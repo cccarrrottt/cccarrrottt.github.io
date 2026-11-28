@@ -675,10 +675,11 @@ function addStickerButton(bar){
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'tb-sticker-btn';
-  /* The face the Stickers button on the bar wore (the owner's list of
-     31.10): a ☺ here and a drawn face there read as two different things.
-     That button is My files now, and the face is kept here. */
-  btn.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.5 12.5A8.5 8.5 0 1 1 12 3.5a8.5 8.5 0 0 1 8.5 9z"/><path d="M20.4 12.4c-4.3 0-7.9 3.5-7.9 7.9"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9.4" r="1" fill="currentColor" stroke="none"/></svg>';
+  /* A plain smiling face (the owner's list of 28.11), the one that heads
+     the stickers in My files, so the two read as one thing. It was the
+     peeling sticker the bar's Stickers button wore until that became My
+     files. */
+  btn.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8.5 14a4 4 0 0 0 7 0"/></svg>';
   btn.title = 'Insert a sticker';
   btn.addEventListener('click', ev=>{
     ev.stopPropagation();
