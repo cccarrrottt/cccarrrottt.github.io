@@ -6,6 +6,18 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.29.0 — "Room for the head" (2026-11-28)
+
+- Wherever a connector turns before the entry it goes into, the stretch it comes in on holds its arrowhead, the corner behind it and a little line between, in every arrangement: the head no longer covers the whole of a short last stretch. Two entries out of line with too shallow a gap for that are joined by an L instead.
+- Between two entries facing each other out of line, the step turns a stub's length out of the first entry and stays there: carrying the other entry away, nearer or sideways changes only the stretch into it. With corners set by hand, the stretch that grows is the longest one running the way of the carry, so the short stub at either entry keeps its length.
+- Signed in, the way out is a small square over the lower right corner of the account's picture. Save is square.
+- The reading button shows «ruby» over «abcd». The sticker button is a plain smiling face, and in My files each kind has its mark before its name: the face for Stickers, an empty picture for Images, the same with a play mark for Video, and «Aa» for Fonts. The hops button shows a line arching over an arrow.
+- Typing a colour into the background's code box no longer closes it after the first character that makes a colour.
+- The history of edits lists only the chart's own saves, one line each as a wiki's recent changes are: under the day, the version, the time, how much was added or taken away, who, the change and what has come since, and what the save did.
+- On a phone and any other screen with no pointer, nothing on the page is styled for a pointer resting on it, so a key or a row no longer stays lit after it is tapped.
+- A picked connector's end is its own grip: its arrowhead, or a dashed one where it has none, grown under the pointer, rather than a square beside it. While it is carried over its entry, the connector is drawn where it would go on the port under the pointer.
+- An array's hatching keeps clear of the gap between a member and the frame, and of a member's corners, where it used to run on in slivers that made the member's border, and the connectors beside it, look see-through. An entry carried over a hatched array clears the hatching under it as it goes.
+
 ## 0.28.1 — "The last stretch" (2026-11-26)
 
 - When an entry with corners set by hand is carried, the stretch that grows or shrinks is the last one running the way it is carried, the one nearest the other entry; the corners before it go along. The short stretch out of the carried entry keeps its length, where in 0.28.0 it was the one that grew.

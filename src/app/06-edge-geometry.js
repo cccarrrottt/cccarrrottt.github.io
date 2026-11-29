@@ -33,13 +33,47 @@ function autoSides(a,b){
   const gapX = Math.max(bx0-ax1, ax0-bx1);   // >0 only when separated horizontally
   const gapY = Math.max(by0-ay1, ay0-by1);   // >0 only when separated vertically
 
+  const acx = a.x + a.w/2, acy = a.y + a.h/2, bcx = b.x + b.w/2, bcy = b.y + b.h/2;
   // Facing sides, when the two boxes are far enough apart on that axis for
-  // a connector to live in between.
-  if(gapX > gapY && gapX >= MIN_SIDE_GAP){
+  // a connector to live in between. In line, that is a straight run and
+  // MIN_SIDE_GAP holds it. Out of line it is a step, which needs a run-out
+  // from the source AND a head's stretch into the target (Z_GAP); a gap
+  // that holds the one but not the other drew the head over all of the
+  // last stretch (the owner's list of 28.11), so such a pair is joined by
+  // an L instead where it can be.
+  if(gapX > gapY && gapX >= MIN_SIDE_GAP && (Math.abs(acy - bcy) <= 2 || gapX >= Z_GAP)){
     return bx0 >= ax1 ? {from:'right', to:'left'} : {from:'left', to:'right'};
   }
-  if(gapY >= MIN_SIDE_GAP){
-    return (b.y+b.h/2) >= (a.y+a.h/2) ? {from:'bottom', to:'top'} : {from:'top', to:'bottom'};
+  if(gapY >= MIN_SIDE_GAP && (Math.abs(acx - bcx) <= 2 || gapY >= Z_GAP)){
+    return bcy >= acy ? {from:'bottom', to:'top'} : {from:'top', to:'bottom'};
+  }
+  /* An L: out of one side of the source and into the side of the target
+     that faces it across the other axis, with a run-out's worth before
+     the turn and a head's stretch after it. The one that arrives along
+     the axis the boxes are mostly apart on is tried first, so a child
+     below its parent is still entered from the top. */
+  const lead = STUB + EDGE_CORNER_R;
+  const outSideways = ()=>{
+    const from = bcx >= ax1 + lead ? 'right' : bcx <= ax0 - lead ? 'left' : null;
+    const to = by0 - acy >= ARROW_LEG ? 'top' : acy - by1 >= ARROW_LEG ? 'bottom' : null;
+    return from && to ? {from, to} : null;
+  };
+  const outUpright = ()=>{
+    const from = bcy >= ay1 + lead ? 'bottom' : bcy <= ay0 - lead ? 'top' : null;
+    const to = bx0 - acx >= ARROW_LEG ? 'left' : acx - bx1 >= ARROW_LEG ? 'right' : null;
+    return from && to ? {from, to} : null;
+  };
+  if(Math.max(gapX, gapY) >= MIN_SIDE_GAP){
+    const ell = gapY >= gapX ? (outSideways() || outUpright()) : (outUpright() || outSideways());
+    if(ell) return ell;
+    /* No room for an L either: the step stays where it can hold the
+       head's stretch and the least of a run-out, the router serving the
+       head first (orthPointsAvoiding). Shallower than that, the head
+       could not be given its stretch, and the line goes round instead. */
+  }
+  if(Math.max(gapX, gapY) >= STUB_MIN + ARROW_LEG){
+    if(gapX > gapY) return bx0 >= ax1 ? {from:'right', to:'left'} : {from:'left', to:'right'};
+    return bcy >= acy ? {from:'bottom', to:'top'} : {from:'top', to:'bottom'};
   }
 
   // Neither gap can hold a connector — the boxes are side by side almost
