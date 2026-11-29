@@ -79,6 +79,7 @@ function connectNodes(sourceId, targetId, geom){
   if(parents.includes(sourceId)){ flashStatus('Those entries are already connected.'); return; }
   const refused = connectRefusal(sourceId, targetId);
   if(refused){ flashStatus(refused === 'itself' ? 'An entry is not connected to itself.' : refused); return; }
+  if(mathJoin(sourceId, targetId)) return;
   /* An amalgam is brought to its lineages every time one is drawn in.
    *
    * The bar spans the ground the lineages cover and the merged arrow
@@ -141,6 +142,48 @@ function connectNodes(sourceId, targetId, geom){
     }
   });
 }
+/* Two numbers joined (the owner's list of 29.11, evening) make a sum: not
+   a connector from one into the other, but a result of its own that both
+   are drawn into, as two lineages are merged into an amalgam, with an out
+   arrow to it, and a + on each of their connectors until another operator
+   is written there. A number drawn into a result is one more term of it.
+   Answers whether it was a sum's to make. */
+function mathJoin(sourceId, targetId){
+  const a = nodes.get(sourceId), b = nodes.get(targetId);
+  if(!a || !b || !a.math || !b.math) return false;
+  const plus = (from, to)=>{
+    const row = EDGE_STYLES.find(s=> s.from === from && s.to === to);
+    if(row){ if(!mathOpOf(row.note)) row.note = '+'; }
+    else EDGE_STYLES.push({from, to, note: '+'});
+  };
+  if(b.math === 'result'){
+    const found = workingEntry(targetId);
+    if(!found) return false;
+    applyEdit(()=>{
+      const parents = resolveExplicitParents(found.entry);
+      parents.push(sourceId);
+      found.entry[2] = parents.length === 1 ? parents[0] : parents;
+      const opts = entryOpts(found.entry);
+      opts.merge = true;
+      putEntry(found.index, found.entry, opts);
+      bringAmalgamToItsLineages(found, parents);
+      plus(sourceId, targetId);
+    });
+    return true;
+  }
+  if(b.math !== 'number') return false;
+  /* The result stands to the right of the two, level with their middle. */
+  const id = uniqueId(slugify('sum'), new Set(workingNodes.map(it=> it[0])));
+  const x = snapToGrid(Math.max(a.x + a.w, b.x + b.w) + AMALGAM_HOME_GAP);
+  const y = snapToGrid((a.y + a.h / 2 + b.y + b.h / 2) / 2 - MATH_SIZE[1] / 2);
+  applyEdit(()=>{
+    workingNodes.push([id, '', [sourceId, targetId], undefined, undefined, undefined, {pos: [x, y], merge: true, math: 'result', size: [MATH_SIZE[0], MATH_SIZE[1]]}]);
+    plus(sourceId, id);
+    plus(targetId, id);
+  });
+  selectNode(id);
+  return true;
+}
 /* A new line out of a split looks like the line the split was set on (the
  * owner's list of 24.10, evening).
  *
@@ -188,6 +231,8 @@ function splitOffered(from, to){
   if(!a || !b || isArrayNode(a) || isArrayNode(b)) return false;
   // A merge is drawn as one figure from its lineages; it is not cut into.
   if(isAmalgamMember(from, to) || isMergedArrow(from, to) || isMergeNode(b)) return false;
+  // Nor a sum's, which counts what is drawn straight into it.
+  if(a.math || b.math) return false;
   return !!drawnLineOf(from, to);
 }
 /* The fraction along the drawn line a split at this point of the screen

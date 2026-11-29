@@ -7133,7 +7133,9 @@
       out.archetypesTrimmed = !/mirror|pocket/.test(out.shapeOptions);
     }
     {
-      const picks = [...document.querySelectorAll('#addFabStyles .node-style-btn')];
+      /* Link, Switch and Math wait in the ... card until picked there
+         (29.11, evening), so four stand in the column. */
+      const picks = [...document.querySelectorAll('#addFabStyles .node-style-btn')].filter(b=> !b.closest('[hidden]'));
       out.pickCount = picks.length;
       out.picksDrawn = picks.every(b=> !!b.querySelector('svg.node-style-icon'));
       picks.find(b=> b.dataset.value === 'ellipse').click();
@@ -7227,7 +7229,7 @@
   check('and the archetype list has lost the two that became properties',
         r39.archetypesTrimmed, r39.shapeOptions);
   check('the + picks an archetype by its picture',
-        r39.pickCount === 5 && r39.picksDrawn && r39.pickWrites,
+        r39.pickCount === 4 && r39.picksDrawn && r39.pickWrites,
         JSON.stringify({count:r39.pickCount, drawn:r39.picksDrawn, writes:r39.pickWrites}));
   check('furniture is turned freely by a handle on itself, and only furniture',
         r39.captionHandle && r39.entryNoHandle && r39.turnedLive && r39.snapStep === 45,

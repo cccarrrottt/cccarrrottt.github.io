@@ -589,19 +589,59 @@ async function readBlob(env, token, sha){
 const SAVE_WORDS = {nodes: ['entry', 'entries'], edgeStyles: ['connector', 'connectors'], stickers: ['sticker', 'stickers'],
                     media: ['picture', 'pictures'], comments: ['comment', 'comments'], tagCats: ['tag group', 'tag groups'],
                     refs: ['reference', 'references']};
+/* What a save did, named (the owner's list of 29.11, evening): «entry
+   "Optimus" added; entry "Megatron" moved; connector "Optimus → Megatron"
+   moved». A save of a few things says each of them by name and by what
+   happened to it; one of many counts them, as every save used to. */
+const SAVE_NAMED = 6;
+/* An entry's words without their markup, short enough for a title. */
+function plainWords(s){
+  return String(s || '')
+    .replace(/\[\[((?:\\.|[^|\]])*)\|(?:\\.|[^\]])*\]\]/g, '$1')
+    .replace(/\{\{[srm]:[^}]*\}\}|\{\{(?:ul|ol)\}\}|\{\{hr:[^}]*\}\}/g, '')
+    .replace(/\{\{[^|{}]*\|/g, '').replace(/\}\}/g, '')
+    .replace(/\*+/g, '').replace(/\\(.)/g, '$1').replace(/\s+/g, ' ').trim();
+}
+function clip(s, n){ return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+/* What happened to an item that is in both: a move is a change of place
+   alone, and a connector moved is one whose ends or corners alone changed. */
+const PLACE_KEYS = {nodes: ['pos'], edgeStyles: ['fromSide', 'toSide', 'fromRing', 'toRing', 'bends', 'bendSides']};
+function changeVerb(k, x, y){
+  const keys = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(f => !same(x[f], y[f]));
+  if(k === 'nodes' && keys.length === 1 && keys[0] === 'size') return 'resized';
+  if(k === 'nodes' && keys.length === 1 && keys[0] === 'label') return 'renamed';
+  if(k === 'nodes' && keys.length === 1 && keys[0] === 'parent') return 'reconnected';
+  const place = PLACE_KEYS[k];
+  if(place && keys.length && keys.every(f => place.includes(f))) return 'moved';
+  return 'changed';
+}
 export function saveTitle(before, after, pictures){
   let a, b;
   try{ a = readChart(before); b = readChart(after); }catch(e){ return 'Save the chart from the site'; }
-  const bits = [];
+  const labels = new Map([...(a.nodes || []), ...(b.nodes || [])].map(n => [n.id, clip(plainWords(n.label) || n.id, 32)]));
+  const nameOf = (k, x) => {
+    if(k === 'nodes') return labels.get(x.id) || x.id;
+    if(k === 'edgeStyles') return `${labels.get(x.from) || x.from} → ${labels.get(x.to) || x.to}`;
+    if(k === 'tagCats') return String(x.name);
+    return String(itemName(k, x));
+  };
+  const events = [];
+  const counts = [];
   for(const k of Object.keys(CHART_LISTS)){
     const A = new Map((a[k] || []).map(x => [itemName(k, x), x])), B = new Map((b[k] || []).map(x => [itemName(k, x), x]));
     let added = 0, changed = 0, gone = 0;
-    for(const [key, x] of B){ if(!A.has(key)) added++; else if(!same(A.get(key), x)) changed++; }
-    for(const key of A.keys()) if(!B.has(key)) gone++;
+    for(const [key, x] of B){
+      if(!A.has(key)){ added++; events.push([k, nameOf(k, x), 'added']); }
+      else if(!same(A.get(key), x)){ changed++; events.push([k, nameOf(k, x), changeVerb(k, A.get(key), x)]); }
+    }
+    for(const [key, x] of A) if(!B.has(key)){ gone++; events.push([k, nameOf(k, x), 'removed']); }
     const parts = [[added, 'added'], [changed, 'changed'], [gone, 'removed']].filter(([c]) => c)
       .map(([c, w]) => `${c} ${SAVE_WORDS[k][c === 1 ? 0 : 1]} ${w}`);
-    if(parts.length) bits.push(parts.join(', '));
+    if(parts.length) counts.push(parts.join(', '));
   }
+  const bits = events.length && events.length <= SAVE_NAMED
+    ? events.map(([k, name, verb]) => `${SAVE_WORDS[k][0]} "${name}" ${verb}`)
+    : counts;
   const sa = a.settings || {}, sb = b.settings || {};
   if(!same(sa.ink, sb.ink)) bits.push('notes in the margin');
   const others = [...new Set([...Object.keys(sa), ...Object.keys(sb)])].filter(k => k !== 'ink' && !same(sa[k], sb[k]));
@@ -609,7 +649,7 @@ export function saveTitle(before, after, pictures){
   if(!bits.length && pictures) bits.push(pictures === 1 ? 'a picture' : pictures + ' pictures');
   if(!bits.length) return 'Save the chart from the site';
   const line = 'Chart: ' + bits.join('; ');
-  return line.length > 100 ? line.slice(0, 99) + '…' : line;
+  return line.length > 200 ? line.slice(0, 199) + '…' : line;
 }
 
 /* ---- an editor's commit, made by the app ---------------------------- */

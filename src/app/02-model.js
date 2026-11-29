@@ -468,11 +468,113 @@ const TEXTBOX_MAXW = 420;
 let readOnlyView = false;
 /* The switches a reader has pressed, against what the chart starts them at. */
 var switchFlips = new Set();
-/* Set aside by the owner (26.11) until they are thought through: a new
-   switch and the owner's own templates are not offered anywhere. What a
-   chart already holds of either is still drawn and still works, so
-   nothing saved is lost; making them false brings the offers back. */
-const SHELVED = {switch: true, template: true};
+/* …and where a reader has put a lever (the owner's list of 29.11,
+   evening): its id to the position it now stands at. Theirs alone. */
+var switchSteps = new Map();
+/* Set aside by the owner (26.11) until they were thought through, and
+   brought back reworked on 29.11: a switch is an object of its own now
+   (a lever, leverOf), and the owner's templates are the Custom part of
+   the "..." menu. Making one true takes its offers away again. */
+const SHELVED = {switch: false, template: false};
+/* A lever (the owner's list of 29.11, evening): an object of its own,
+   with no words, a number of positions and a look, which a press moves
+   on by one. opts.switch with a `look` is one; the pill switch of 25.11,
+   without, is still drawn as it was. */
+const LEVER_LOOKS = ['lever', 'slider', 'dial'];
+const LEVER_MAX = 8, LEVER_SIZE = 64;
+/* A number's box, and a result's, as they are first put down: room for a
+   few digits at a size that reads, growing past it as any box does. */
+const MATH_SIZE = [64, 40];
+function leverOf(id, opts, shape){
+  const sw = opts && opts.switch;
+  if(!sw || typeof sw !== 'object' || !LEVER_LOOKS.includes(sw.look) || isFreeShape(shape) ||
+     ['split', 'link', 'array', 'callout', 'ellipse'].includes(shape || '')) return null;
+  const count = Math.max(2, Math.min(LEVER_MAX, Math.round(+sw.count) || 2));
+  const clampAt = v=> Math.max(0, Math.min(count - 1, Math.round(+v) || 0));
+  const start = clampAt(sw.at);
+  const at = (typeof switchSteps !== 'undefined' && switchSteps && switchSteps.has(id)) ? clampAt(switchSteps.get(id)) : start;
+  const inks = Array.isArray(sw.inks) ? sw.inks.slice(0, count).map(c=> (typeof c === 'string' && HEX_RE.test(c)) ? c.toLowerCase() : null) : [];
+  return {look: sw.look, count, at, start, inks};
+}
+/* A number to count with (the owner's list of 29.11, evening): an entry
+   whose words are one number, or the result of the numbers drawn into
+   it. What it holds is worked out every pass from the chart, never
+   written into it, as a merge's colours are. */
+const MATH_OPS = new Map([['+', '+'], ['-', '−'], ['−', '−'], ['×', '×'], ['*', '×'], ['x', '×'], ['÷', '÷'], ['/', '÷'], [':', '÷'], ['^', '^'], ['%', '%']]);
+function mathKindOf(opts, shape){
+  const m = opts && opts.math;
+  return (m === 'number' || m === 'result') && !shape ? m : null;
+}
+/* The number an entry's words are, or null: one decimal number, with a
+   comma allowed for the point and a minus in front. */
+/* The words without their bold, colour and size marks. Not stripMarkup,
+   which is not ready yet when the first chart is built. */
+function mathPlain(text){
+  return String(text || '').replace(/\{\{[^|{}]*\|/g, '').replace(/\}\}/g, '').replace(/\*+/g, '');
+}
+function mathNumberOf(text){
+  const t = mathPlain(text).replace(/\s+/g, '').replace(/−/g, '-').replace(',', '.');
+  if(!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)) return null;
+  const v = Number(t);
+  return Number.isFinite(v) ? v : null;
+}
+/* The operator a connector's note names, or null. */
+function mathOpOf(note){
+  const raw = String(note || '').trim();
+  if(MATH_OPS.has(raw)) return MATH_OPS.get(raw);
+  const t = mathPlain(raw).trim();
+  return MATH_OPS.get(t) || null;
+}
+/* Every result's number, worked out from what is drawn into it, and
+   written as its words for this pass only. The numbers are taken in
+   reading order — left to right, and top to bottom where two stand level
+   — and each is put to what came before by the operator on its own
+   connector, one after another with no precedence, as a hand calculator
+   does. The first is taken as it is, a − on it making it negative. A
+   result drawn into another result counts as the number it shows. */
+function settleMath(){
+  const memo = new Map();
+  const mathValueOf = (id, seen)=>{
+    if(memo.has(id)) return memo.get(id);
+    const n = nodes.get(id);
+    if(!n || !n.math) return NaN;
+    if(n.math === 'number'){ const v = mathNumberOf(n.label); memo.set(id, v === null ? NaN : v); return memo.get(id); }
+    if(seen.has(id)) return NaN;
+    seen.add(id);
+    const ins = n.parents.map(p=> nodes.get(p)).filter(p=> p && p.math);
+    const at = p=> p.pos || {x: 0, y: 0};
+    ins.sort((a, b)=> (at(a).x - at(b).x) || (at(a).y - at(b).y));
+    let v = NaN;
+    ins.forEach((p, k)=>{
+      const st = EDGE_STYLES.find(s=> s.from === p.id && s.to === id);
+      const op = mathOpOf(st && st.note) || '+';
+      const x = mathValueOf(p.id, seen);
+      if(k === 0){ v = op === '−' ? -x : x; return; }
+      v = op === '+' ? v + x : op === '−' ? v - x : op === '×' ? v * x
+        : op === '÷' ? (x === 0 ? NaN : v / x) : op === '^' ? Math.pow(v, x) : (x === 0 ? NaN : v % x);
+    });
+    seen.delete(id);
+    memo.set(id, v);
+    return v;
+  };
+  nodes.forEach(n=>{
+    if(n.math !== 'result') return;
+    n.mathValue = mathValueOf(n.id, new Set());
+    n.label = mathFormat(n.mathValue);
+  });
+}
+/* A connector of a sum: from a number (or a result) into a result. It
+   carries an operator for its note and nothing else — no callout, no
+   split (the owner's list of 29.11, evening). */
+function isMathEdge(from, to){
+  const a = nodes.get(from), b = nodes.get(to);
+  return !!(a && b && a.math && b.math === 'result');
+}
+function mathFormat(v){
+  if(!Number.isFinite(v)) return '?';
+  const s = String(+v.toPrecision(12));
+  return s.replace('-', '−');
+}
 const NODE_MINW = 84, NODE_MAXW = 178, NODE_MINH = 40;
 /* How wide a one-line entry may grow before its text is clipped instead.
    Wider than NODE_MAXW, which is the ceiling for a label the measurer is
@@ -1066,6 +1168,8 @@ workingNodes.forEach(item=>{
   const swOn = !!sw && (!!sw.on !== !!(typeof switchFlips !== 'undefined' && switchFlips && switchFlips.has(id)));
   const swInk = sw && swOn && hexColors([sw.onColor]);
   if(swInk) colors = swInk;
+  const lever = leverOf(id, opts, shape);
+  if(lever && lever.inks[lever.at]) colors = [lever.inks[lever.at]];
   nodes.set(id,{
     id, label, note:note||null,
     // A character bio is a small circle rather than a box: it carries a
@@ -1084,7 +1188,9 @@ workingNodes.forEach(item=>{
        splitter): how many on each side, evenly spaced, and connectors meet
        the entry only there. Absent is the usual fan along every side. */
     ports: fixedPortsOf(opts, shape),
-    switch: sw ? {on: swOn, words: [typeof sw.offLabel === 'string' ? sw.offLabel : '', typeof sw.onLabel === 'string' ? sw.onLabel : '']} : null,
+    lever,
+    math: mathKindOf(opts, shape),
+    switch: (sw && !lever) ? {on: swOn, words: [typeof sw.offLabel === 'string' ? sw.offLabel : '', typeof sw.onLabel === 'string' ? sw.onLabel : '']} : null,
     colors, ownColors,
     color: (colors && colors[0]) || DEFAULT_NODE_COLOR,
     /* What the entry is filled with. One colour is a flat ground; more
@@ -1216,6 +1322,7 @@ if(twice.length && buildModel.twice !== twice.join('\n')){
   console.warn('Rhizome: more than one entry is called ' + twice.map(t=> JSON.stringify(t)).join(', ') + '; only the first of each is drawn.');
 }
 settleArrayMembers();
+settleMath();
 
 // Build structEdges only now that every node exists. label/color come from
 // the CHILD end's own data, so every parent->this-node edge shares them —

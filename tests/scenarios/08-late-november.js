@@ -1,4 +1,4 @@
-/* tests/scenarios/08-late-november.js — scenarios 152 to 172 of the suite.
+/* tests/scenarios/08-late-november.js — scenarios 152 to 173 of the suite.
  *
  * From 20.11 on: the page in another language, the field, the chart's own
  * fonts, the cloud drives, the field on an entry as the drawing, NSFW, the
@@ -2070,13 +2070,14 @@
     out.fixedLeft = !!into && Math.round(into.pts[into.pts.length - 1].x) === Math.round(spn.x);
     out.portMarks = document.querySelectorAll('.node[data-id="sp"] .fixed-port').length === 5;
     saveAsTemplate('sp');
-    const tpl = (SETTINGS.nodeTemplates || []).find(t=> t.name === 'Splitter');
+    // Named Custom N since 29.11, evening, until it is renamed.
+    const tpl = (SETTINGS.nodeTemplates || []).slice(-1)[0];
     out.template = !!tpl && tpl.opts.ports.left === 1 && tpl.opts.ports.right === 4 && !tpl.opts.pos;
     openAddFab(); await wait(40);
-    /* Templates are set aside (26.11): kept and still made from, but + no
-       longer offers them, nor + a new switch. */
-    out.templateOffered = !document.querySelector('#addFabStyles .node-style-btn.tpl') &&
-                          !document.querySelector('#addFabStyles .node-style-btn[data-value="switch"]');
+    /* Set aside on 26.11, and since 29.11, evening, in the ... card: the
+       column has neither a template nor a switch until one is picked there. */
+    const inColumn = q=> { const b = document.querySelector('#addFabStyles ' + q); return !!b && !b.closest('[hidden]'); };
+    out.templateOffered = !inColumn('.node-style-btn.tpl') && !inColumn('.node-style-btn[data-value="switch"]');
     closeAddFab();
     const made = addFromTemplate(tpl, {x: X + 900, y: Y + 400});
     closeNodeEditor();
@@ -2099,7 +2100,7 @@
         JSON.stringify([r.switchDrawn, r.switchSaved, r.switchReader, r.switchTriggers]));
   check('ports fixed by hand are where connectors meet, and a side with none gives way',
         r.fixedRight && r.fixedLeft && r.portMarks, JSON.stringify([r.fixedRight, r.fixedLeft, r.portMarks]));
-  check('an entry saved as a template comes out with its ports, and + offers neither templates nor switches while they are set aside',
+  check('an entry saved as a template comes out with its ports, and the + column offers neither templates nor switches until they are picked in its ... card',
         r.template && r.templateOffered && r.templateMade, JSON.stringify([r.template, r.templateOffered, r.templateMade]));
 
   /* 4: the selection's frame, by the hand. */
@@ -2614,6 +2615,164 @@
       check('on a phone the wordmark and the search hold still while the bar folds (29.11)', ph.tops.length === 1, JSON.stringify(ph.tops));
       check('on a phone the account\'s face is at the right, Save at its left, the chart\'s state under them (29.11)',
             ph.faceRight && ph.saveLeft && ph.stateUnder, JSON.stringify(ph.detail));
+    } finally {
+      await phone.close();
+    }
+  });
+
+  await scenario("the owner's list of 29.11, evening: scenarios named and folded, Aa, small capitals, the ... menu, a lever, numbers that add up, a history that says what, two fingers past the area tool", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      /* 2: the fonts' mark reads Aa, not the heading's capitals. */
+      const ico = [...document.querySelectorAll('.files-ico text')].find(t=> t.textContent === 'Aa');
+      out.aa = !!ico && getComputedStyle(ico).textTransform === 'none';
+
+      /* 3: small capitals, a button after strike, kept as {{c|…}}. */
+      applyEdit(()=>{ workingNodes.push(['c29', 'hello world', null, null, null, null, {pos: [0, 0]}]); });
+      selectedId = 'c29'; openNodeEditor('c29'); await wait(250);
+      const surf = document.querySelector('.node-editor .rich-surface');
+      const tn = surf.firstChild.nodeType === 3 ? surf.firstChild : surf.firstChild.firstChild;
+      const rg = document.createRange(); rg.setStart(tn, 6); rg.setEnd(tn, 11);
+      getSelection().removeAllRanges(); getSelection().addRange(rg);
+      const capsBtn = document.querySelector('#nodeEditorBar .tb-caps-btn');
+      const strike = capsBtn && capsBtn.previousElementSibling;
+      out.capsAfterStrike = !!strike && /strike|Strike/.test(strike.className + ' ' + (strike.title || ''));
+      capsBtn.click(); await wait(80);
+      out.capsOn = capsBtn.classList.contains('on');
+      closeNodeEditor(true); await wait(150);
+      out.capsMarkup = workingEntry('c29').entry[1];
+      out.capsDrawn = [...document.querySelectorAll('.node[data-id="c29"] tspan')].some(t=> /small-caps/.test(t.getAttribute('style') || ''));
+
+      /* 1: a scenario is named, Scenario N until it is, and folds. */
+      applyEdit(()=>{ SETTINGS.scenarios = [{id: 's1', when: {type: 'start'}, then: [{do: 'show', node: 'c29'}]},
+                                            {id: 's2', name: 'Opening', when: {type: 'start'}, then: [{do: 'show', node: 'c29'}]}]; });
+      setStudio(true); await wait(250);
+      const names = [...document.querySelectorAll('#studioPanel .scn-name')];
+      out.names = names.map(n=> n.value || n.placeholder);
+      names[0].value = 'First'; names[0].dispatchEvent(new Event('change')); await wait(100);
+      out.named = (SETTINGS.scenarios[0] || {}).name;
+      document.querySelector('#studioPanel .scn-fold').click(); await wait(100);
+      const card0 = document.querySelector('#studioPanel .scn-card');
+      out.folded = card0.classList.contains('folded') && [...card0.children].filter(c=> !c.classList.contains('scn-top') && c.offsetParent).length === 0;
+      setStudio(false);
+
+      /* 4: the ... at the foot of the column, its card of special kinds;
+         Link is not in the column until it is picked there. */
+      openAddFab();
+      const col = [...document.querySelectorAll('#addFabStyles > *')];
+      out.moreLast = col[col.length - 1].id === 'addFabMore';
+      const shown = v=>{ const b = document.querySelector(`#addFabStyles .node-style-btn[data-value="${v}"]`); return !!b && !(b.closest('.add-fab-row') || b).hidden; };
+      out.linkHidden = !shown('link') && !shown('switch') && !shown('math');
+      document.getElementById('addFabMore').click(); await wait(100);
+      out.specials = [...document.querySelectorAll('#addFabSpecials .special-pick')].map(b=> b.dataset.value).join(',');
+      document.querySelector('#addFabSpecials .special-pick[data-value="link"]').click(); await wait(80);
+      out.linkShown = shown('link');
+      document.querySelector('#addFabSpecials .special-pick[data-value="link"]').click(); await wait(80);
+      out.linkGone = !shown('link');
+      /* Custom: a template is Custom N, kept in the column once picked,
+         and renamed in the card. */
+      applyEdit(()=>{ workingNodes.push(['t29', 'Box', null, null, null, null, {pos: [400, 0], colors: ['#aa3300']}]); });
+      saveAsTemplate('t29');
+      const tpl = nodeTemplates()[nodeTemplates().length - 1];
+      out.tplName = tpl.name;
+      buildSpecialsMenu();
+      document.querySelector(`#addFabSpecials .tpl[data-template="${tpl.id}"]`).click(); await wait(50);
+      out.tplInColumn = !!document.querySelector(`#addFabStyles .node-style-btn.tpl[data-template="${tpl.id}"]`);
+      renameTemplate(tpl.id, 'Splitter');
+      out.tplRenamed = nodeTemplates().find(t=> t.id === tpl.id).name;
+      setAddKindShown('tpl:' + tpl.id, false); dropTemplate(tpl.id);
+      closeAddFab();
+
+      /* 4: a lever: no words, its positions, its look, a colour each. */
+      const lv = addEntryOfStyle('switch', {x: 0, y: 300});
+      out.leverNoEditor = !nodeEditorTarget && !nodeTakesInlineEditor(nodes.get(lv));
+      applyEdit(()=>{ const w = workingEntry(lv); const o = entryOpts(w.entry); o.switch = {look: 'dial', count: 3, inks: ['#cc2222', '#2266cc']}; putEntry(w.index, w.entry, o); });
+      out.leverDrawn = !!document.querySelector(`.node[data-id="${lv}"] .lever-face.look-dial`) &&
+                       document.querySelectorAll(`.node[data-id="${lv}"] .lever-stop`).length === 3;
+      out.leverInk0 = nodes.get(lv).color;
+      flipLever(lv);
+      out.leverMoved = workingEntry(lv).entry[6].switch.at === 1 && nodes.get(lv).color === '#2266cc';
+      flipLever(lv); flipLever(lv);
+      out.leverRound = !('at' in workingEntry(lv).entry[6].switch);
+      out.pillStill = (()=>{ applyEdit(()=>{ workingNodes.push(['p29', 'Pill', null, null, null, null, {pos: [200, 300], switch: {on: true}}]); });
+                             return !!document.querySelector('.node[data-id="p29"] .switch-pill.on'); })();
+
+      /* 5: numbers. Two joined make a result to the right, a + on each;
+         a third joined with × counts after them, in reading order. */
+      const mk = (id, v, y)=> applyEdit(()=>{ workingNodes.push([id, v, null, null, null, null, {pos: [0, y], math: 'number'}]); });
+      mk('m29a', '7', 600); mk('m29b', '5', 700); mk('m29c', '2', 800);
+      connectNodes('m29a', 'm29b');
+      const sum = selectedId;
+      out.sumMade = sum !== 'm29b' && nodes.get(sum).math === 'result' && isMergeNode(nodes.get(sum)) &&
+                    !(nodes.get('m29b').parents || []).includes('m29a');
+      out.sum = nodes.get(sum).label;
+      out.plus = EDGE_STYLES.filter(s=> s.to === sum).map(s=> s.note).join('');
+      connectNodes('m29c', sum);
+      applyEdit(()=>{ EDGE_STYLES.find(s=> s.from === 'm29c' && s.to === sum).note = '×'; });
+      out.product = nodes.get(sum).label;
+      out.resultNoEditor = !nodeTakesInlineEditor(nodes.get(sum));
+      out.noSplit = !splitOffered('m29a', sum);
+      out.noCallout = addCalloutAt('m29a', sum, 0.5, 0, 650) === null;
+      /* A number takes only a number. */
+      selectedId = 'm29a'; openNodeEditor('m29a'); await wait(200);
+      const ms = document.querySelector('.node-editor .rich-surface');
+      ms.textContent = '7a'; ms.dispatchEvent(new Event('input', {bubbles: true})); await wait(50);
+      closeNodeEditor(true); await wait(100);
+      out.numberKept = workingEntry('m29a').entry[1] === '7' && nodes.get('m29a').label === '7';
+      out.mathFns = [mathNumberOf('-3,5'), mathNumberOf('3 apples'), mathOpOf('*'), mathOpOf('and')];
+
+      /* 7: what a save did, by name, in the history. */
+      const hs = historySummary('Chart: entry "Optimus" moved; entry "Ultra Magnus" added');
+      out.history = hs.what.includes('"Optimus" moved') && hs.delta === 1;
+
+      applyEdit(()=>{ workingNodes = workingNodes.filter(e=> !/^(c29|t29|p29|m29|sum)/.test(e[0]) && e[0] !== lv);
+                      for(let i = EDGE_STYLES.length - 1; i >= 0; i--) if(/^m29/.test(EDGE_STYLES[i].from)) EDGE_STYLES.splice(i, 1);
+                      delete SETTINGS.scenarios; });
+      return out;
+    });
+    check('the fonts in My files are marked Aa, not AA (29.11, evening)', r.aa);
+    check('small capitals: a button after strike, written {{c|…}} and drawn small-caps (29.11, evening)',
+          r.capsAfterStrike && r.capsOn && r.capsMarkup === 'hello {{c|world}}' && r.capsDrawn, JSON.stringify([r.capsAfterStrike, r.capsOn, r.capsMarkup, r.capsDrawn]));
+    check('a scenario is named Scenario N until it is given a name, keeps the name, and folds to its top row (29.11, evening)',
+          r.names.join('|') === 'Scenario 1|Opening' && r.named === 'First' && r.folded, JSON.stringify([r.names, r.named, r.folded]));
+    check('the + menu ends in a flat ..., and Link, Switch and Math stand only in its card until picked there (29.11, evening)',
+          r.moreLast && r.linkHidden && r.specials === 'link,switch,math' && r.linkShown && r.linkGone,
+          JSON.stringify([r.moreLast, r.linkHidden, r.specials, r.linkShown, r.linkGone]));
+    check('a template is Custom N, stands in the column once picked in the card, and is renamed there (29.11, evening)',
+          /^Custom \d+$/.test(r.tplName) && r.tplInColumn && r.tplRenamed === 'Splitter', JSON.stringify([r.tplName, r.tplInColumn, r.tplRenamed]));
+    check('a switch is a lever with no words, of so many positions, in its look and each position\'s colour, round after the last (29.11, evening)',
+          r.leverNoEditor && r.leverDrawn && r.leverMoved && r.leverRound && r.pillStill,
+          JSON.stringify([r.leverNoEditor, r.leverDrawn, r.leverInk0, r.leverMoved, r.leverRound, r.pillStill]));
+    check('two numbers joined make a result of their own with a + on each, counted in reading order with the operators on the connectors (29.11, evening)',
+          r.sumMade && r.sum === '12' && r.plus === '++' && r.product === '24', JSON.stringify([r.sumMade, r.sum, r.plus, r.product]));
+    check('a result takes no words, its connectors no split and no callout, and a number only a number (29.11, evening)',
+          r.resultNoEditor && r.noSplit && r.noCallout && r.numberKept &&
+          JSON.stringify(r.mathFns) === JSON.stringify([-3.5, null, '×', null]),
+          JSON.stringify([r.resultNoEditor, r.noSplit, r.noCallout, r.numberKept, r.mathFns]));
+    check('the history reads what a save did to which entry (29.11, evening)', r.history);
+
+    /* 8: two fingers on a phone move the map while the area tool is in the hand. */
+    const phone = await browser.newContext({viewport: {width: 412, height: 915}, deviceScaleFactor: 2, isMobile: true, hasTouch: true});
+    await phone.route('https://fonts.googleapis.com/**', noFonts);
+    await phone.route('https://fonts.gstatic.com/**', noFonts);
+    const pp = await phone.newPage();
+    pp.on('pageerror', e => errors.push('phone: ' + e.message));
+    try{
+      await pp.goto(`http://127.0.0.1:${PORT}/${PAGE}`, {waitUntil: 'networkidle'});
+      await wait(600);
+      const cdp = await phone.newCDPSession(pp);
+      await pp.evaluate(()=>{ setAreaTool(true); vx = 0; vy = 0; vs = 1; applyTransform(); });
+      const T = (type, pts)=> cdp.send('Input.dispatchTouchEvent', {type, touchPoints: pts.map((q, i)=> ({x: q[0], y: q[1], id: i}))});
+      await T('touchStart', [[200, 600]]);
+      await T('touchMove', [[230, 640]]);
+      await T('touchStart', [[230, 640], [300, 660]]);
+      for(let k = 1; k <= 5; k++) await T('touchMove', [[230 + 20 * k, 640 + 10 * k], [300 + 20 * k, 660 + 10 * k]]);
+      await T('touchEnd', []);
+      await wait(100);
+      const after = await pp.evaluate(()=> ({v: [vx, vy], area: !!selArea}));
+      check('with the area tool in the hand two fingers still move the map, and the frame begun is let go (29.11, evening)',
+            Math.abs(after.v[0]) > 40 && Math.abs(after.v[1]) > 20 && !after.area, JSON.stringify(after));
     } finally {
       await phone.close();
     }

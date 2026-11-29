@@ -724,6 +724,9 @@ function holdPageZoom(on){
    all; everything else that carries text does. */
 function nodeTakesInlineEditor(n){
   if(!n || readOnlyView) return false;
+  /* A lever has no words, and a result's are worked out (the owner's
+     list of 29.11, evening). */
+  if(n.lever || n.math === 'result') return false;
   return (n.shape || '') !== 'image';
 }
 function openNodeEditor(id, opts){
@@ -1033,6 +1036,11 @@ function commitNodeEditorText(){
        state: the chart may still differ from what was saved. */
     const kept = edgeStyleFor(t.from, t.to);
     if((kept.note || '') === text){ refreshSaveUI(); return; }
+    /* A sum's connector says only how its number is put to the rest. */
+    if(isMathEdge(t.from, t.to) && text.trim() && !mathOpOf(text)){
+      flashStatus('Here only an operator: + − × ÷ ^ %');
+      return;
+    }
     if(!nodeEditorUndoPushed){ pushUndo(); nodeEditorUndoPushed = true; }
     /* commitEntry, not applyEdit: the snapshot was taken once, before the
        first keystroke reached the chart, and a second one here would be of
@@ -1056,6 +1064,12 @@ function commitNodeEditorText(){
   const current = k !== null ? (n.langTabs[k].text || '') : (n.label || '');
   const was = labelPreview && labelPreview.id === id ? labelPreview.original : current;
   if(was === text) return;
+  /* A number holds a number and nothing else; anything more is not
+     written into the chart, and goes when the field is closed. */
+  if(n.math === 'number' && k === null && mathNumberOf(text) === null){
+    flashStatus('A math entry holds only a number');
+    return false;
+  }
   if(!nodeEditorUndoPushed){ pushUndo(); nodeEditorUndoPushed = true; }
   commitEntry(()=>{
     const found = workingEntry(id);
@@ -1098,8 +1112,10 @@ function closeNodeEditor(keep){
   if(nodeEditorSeat) nodeEditorSeat.textContent = '';
   if(nodeEditorStretch) nodeEditorStretch.textContent = '';
   const wasNote = nodeEditorTarget.kind === 'note';
-  if(keep !== false) commitNodeEditorText();
-  endLabelPreview(keep !== false);
+  /* A number's field holding more than a number is not written, so what
+     the preview drew goes back to the words the chart has. */
+  const took = keep !== false && commitNodeEditorText() !== false;
+  endLabelPreview(took);
   nodeEditor.hidden = true;
   veilDrawnWords(null);
   holdPageZoom(false);
@@ -1200,6 +1216,8 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
       if(!nodeEditorTarget || nodeEditorTarget.kind !== 'note') return;
       const t = nodeEditorTarget;
       const kept = edgeStyleFor(t.from, t.to);
+      // A sum's connector shows only an operator, even half typed.
+      if(isMathEdge(t.from, t.to) && nodeEditorText.value.trim() && !mathOpOf(nodeEditorText.value)) return;
       /* The preview writes into EDGE_STYLES, which is a saved region, so
          the chart as it was has to be on the undo stack before the first
          letter lands in it — otherwise the snapshot the commit takes is of

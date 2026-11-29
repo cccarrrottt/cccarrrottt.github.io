@@ -436,7 +436,7 @@ const PICTURE_SKIP = '#lodLayer, #bendLayer, #guideLayer, #leaderPickLayer, #lea
 const PICTURE_PROPS = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity',
   'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
   'opacity', 'visibility', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor',
-  'dominant-baseline', 'letter-spacing', 'text-decoration', 'paint-order', 'marker-start', 'marker-mid',
+  'dominant-baseline', 'letter-spacing', 'font-variant', 'text-decoration', 'paint-order', 'marker-start', 'marker-mid',
   'marker-end', 'filter', 'mask', 'clip-path', 'mix-blend-mode', 'vector-effect', 'color',
   'transform', 'transform-origin', 'transform-box'];
 function pictureBounds(){

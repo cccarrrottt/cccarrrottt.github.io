@@ -136,6 +136,9 @@ function underOfEl(el){
   const k = el.getAttribute && el.getAttribute('data-under');
   return (k && LINE_STYLES[k]) ? k : null;
 }
+function capsOfEl(el){
+  return !!(el.getAttribute && el.getAttribute('data-caps'));
+}
 function strikeOfEl(el){
   const k = el.getAttribute && el.getAttribute('data-strike');
   return (k && LINE_STYLES[k]) ? k : null;
@@ -353,6 +356,7 @@ function richHtmlToMarkup(root, opts){
       const size = !state.size && sizeOfEl(child);
       const under = !state.under && underOfEl(child);
       const strike = !state.strike && strikeOfEl(child);
+      const caps = !state.caps && capsOfEl(child);
       if(bold) pushFmt('**', '**');
       if(italic) pushFmt('*', '*');
       if(color) pushFmt(`{{${color}|`, '}}');
@@ -360,10 +364,12 @@ function richHtmlToMarkup(root, opts){
       if(size) pushFmt(`{{z:${size}|`, '}}');
       if(under) pushFmt(`{{u:${under}|`, '}}');
       if(strike) pushFmt(`{{t:${strike}|`, '}}');
-      walk(child, {bold: state.bold || bold, italic: state.italic || italic,
+      if(caps) pushFmt('{{c|', '}}');
+      walk(child, {caps: state.caps || caps, bold: state.bold || bold, italic: state.italic || italic,
                    color: state.color || !!color, font: state.font || !!font,
                    size: state.size || !!size,
                    under: state.under || !!under, strike: state.strike || !!strike});
+      if(caps) popFmt();
       if(strike) popFmt();
       if(under) popFmt();
       if(size) popFmt();
@@ -374,7 +380,7 @@ function richHtmlToMarkup(root, opts){
     });
   }
   walk(root, {bold:false, italic:false, color:false, font:false, size:false,
-              under:false, strike:false});
+              under:false, strike:false, caps:false});
   settle();
   // Anything still open never received text.
   for(let i = active.length - 1; i >= 0; i--) out += active[i].close;

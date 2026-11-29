@@ -190,8 +190,13 @@ function openTouchMenu(x, y, kind, byMouse){
   /* One entry with a box, held on its own, may have its ports fixed, be
      made a switch or saved as a template (51-switch.js, 52-templates.js) —
      the last two while they are not SHELVED. */
-  if((kind === true || kind === 'selection') && multiSelection.size <= 1 && switchable(nodes.get(selectedId)))
-    offers.push(...['switch', 'ports', 'template'].filter(a=> !SHELVED[a]));
+  /* A switch is made from the + menu now, as an object of its own, so
+     Switch here only sets up one that is already a switch (the owner's
+     list of 29.11, evening). */
+  if((kind === true || kind === 'selection') && multiSelection.size <= 1 && switchable(nodes.get(selectedId))){
+    const sn = nodes.get(selectedId);
+    offers.push(...['switch', 'ports', 'template'].filter(a=> !SHELVED[a] && (a !== 'switch' || sn.switch || sn.lever)));
+  }
   touchMenu.at = {x, y};
   touchMenu.querySelectorAll('button').forEach(b=>{
     b.hidden = !offers.includes(b.dataset.act);

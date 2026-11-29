@@ -225,6 +225,81 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
    * number that has been struck out. `restyle` re-applies the kind of
    * line without toggling, which is what the style picker beside the
    * buttons does. */
+  /* Small capitals, on and off as a rule is (the owner's list of 29.11,
+     evening): pressed over words already in them it takes them off,
+     splitting the run round the selection, and otherwise one wrapper goes
+     round the selection with whatever caps were inside it taken out. */
+  if(kind === 'caps'){
+    const sel = window.getSelection && window.getSelection();
+    if(!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if(range.collapsed || !surface.contains(range.commonAncestorContainer)) return;
+    const had = hadAll !== undefined ? hadAll : capsStateOf(surface);
+    const unCap = (elx)=>{
+      elx.removeAttribute('data-caps');
+      elx.style.removeProperty('font-variant');
+      elx.style.removeProperty('font-variant-caps');
+      const bare = elx.tagName === 'SPAN' && (!elx.getAttribute('style') || !elx.getAttribute('style').trim()) &&
+        ![...elx.attributes].some(a=> a.name.startsWith('data-'));
+      if(bare){
+        const up = elx.parentNode;
+        while(elx.firstChild) up.insertBefore(elx.firstChild, elx);
+        up.removeChild(elx);
+      }
+    };
+    const frag = range.extractContents();
+    const strip = (node)=> Array.from(node.childNodes).forEach(child=>{
+      if(child.nodeType !== 1) return;
+      strip(child);
+      if(capsOfEl(child)) unCap(child);
+    });
+    strip(frag);
+    const mark = document.createElement('span');
+    let first, last;
+    if(had){
+      mark.appendChild(frag);
+      range.insertNode(mark);
+      for(let a = mark.parentNode; a && a !== surface && surface.contains(a); ){
+        const up = a.parentNode;
+        if(a.nodeType === 1 && capsOfEl(a)){
+          const side = (start)=>{
+            const r = document.createRange();
+            if(start){ r.setStart(a, 0); r.setEndBefore(mark); }
+            else { r.setStartAfter(mark); r.setEnd(a, a.childNodes.length); }
+            const part = r.extractContents();
+            if(!part.textContent) return null;
+            const twin = a.cloneNode(false);
+            twin.appendChild(part);
+            return twin;
+          };
+          const before = side(true), after = side(false);
+          if(before) up.insertBefore(before, a);
+          if(after) up.insertBefore(after, a.nextSibling);
+          unCap(a);
+        }
+        a = up;
+      }
+      first = mark.firstChild; last = mark.lastChild;
+      while(mark.firstChild) mark.parentNode.insertBefore(mark.firstChild, mark);
+      mark.parentNode.removeChild(mark);
+    } else {
+      /* Inside each line, never round lines: a span holding a line's
+         block is not a run the markup can say. */
+      mark.style.fontVariant = 'small-caps';
+      mark.setAttribute('data-caps', '1');
+      const made = wrapInlineRuns(frag, mark);
+      first = made === mark ? mark : made.firstChild;
+      last = made === mark ? mark : made.lastChild;
+      range.insertNode(made);
+    }
+    if(first && last && first.parentNode && last.parentNode){
+      const back = document.createRange();
+      back.setStartBefore(first); back.setEndAfter(last);
+      sel.removeAllRanges(); sel.addRange(back);
+    }
+    surface.dispatchEvent(new Event('input', {bubbles:true}));
+    return;
+  }
   if(kind === 'under' || kind === 'strike'){
     const attr = kind === 'under' ? 'data-under' : 'data-strike';
     const line = kind === 'under' ? 'underline' : 'line-through';

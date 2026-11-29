@@ -1263,6 +1263,23 @@ function addLineButtons(bar){
   group.className = 'tb-line-group';
   group.appendChild(mk('under', '<span class="tb-rule-glyph">U</span>', 'Rule under the selected text'));
   group.appendChild(mk('strike', '<span class="tb-rule-glyph">ab</span>', 'Rule through the selected text'));
+  /* Small capitals, after the strike (the owner's list of 29.11,
+     evening): drawn as a capital beside a smaller one. */
+  const caps = document.createElement('button');
+  caps.type = 'button';
+  caps.className = 'tb-caps-btn';
+  caps.title = 'Small capitals';
+  caps.setAttribute('translate', 'no');
+  caps.innerHTML = '<span class="tb-caps-glyph"><span>A</span><span>A</span></span>';
+  keepsCaret(bar, caps);
+  caps.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
+    if(!surface) return;
+    applyRichCommand(surface, 'caps');
+    syncToolbarLines(bar);
+  });
+  group.appendChild(caps);
   group.appendChild(pick);
   bar.appendChild(group);
   syncToolbarLines(bar);
@@ -1301,6 +1318,24 @@ function lineStateOf(surface){
   if(!words) walk(surface, null, null, true);
   return out;
 }
+/* Whether every word the selection holds is already in small capitals. */
+function capsStateOf(surface){
+  const sel = window.getSelection && window.getSelection();
+  if(!sel || !sel.rangeCount) return false;
+  const range = sel.getRangeAt(0);
+  if(range.collapsed || !surface.contains(range.commonAncestorContainer)) return false;
+  let any = false, all = true;
+  const walk = (node, on)=> Array.from(node.childNodes).forEach(child=>{
+    if(child.nodeType === 3){
+      if(!/\S/.test(child.textContent || '') || !range.intersectsNode(child)) return;
+      any = true; if(!on) all = false;
+      return;
+    }
+    if(child.nodeType === 1) walk(child, on || capsOfEl(child));
+  });
+  walk(surface, false);
+  return any && all;
+}
 function syncToolbarLines(bar){
   const surface = surfaceForToolbar(bar);
   const u = bar.querySelector('.tb-line-under'), k = bar.querySelector('.tb-line-strike');
@@ -1308,6 +1343,8 @@ function syncToolbarLines(bar){
   if(!u || !k) return;
   const st = surface ? lineStateOf(surface) : {under:null, strike:null};
   u.classList.toggle('on', !!st.under);
+  const capsBtn = bar.querySelector('.tb-caps-btn');
+  if(capsBtn) capsBtn.classList.toggle('on', !!surface && capsStateOf(surface));
   k.classList.toggle('on', !!st.strike);
   /* Each rule's kind is its own: the one under the selection, or the one
      last chosen for it. They used to share one, so picking a kind of

@@ -11,9 +11,19 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.29.1';
+const APP_VERSION = '0.30.0';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.30.0', date:'2026-11-29', title:'Kinds of their own', notes:[
+'In the scenario studio each scenario has a name, «Scenario» and its number until it is given one, and folds to its top line with the ▸ beside it. On a phone the studio is a little smaller and stands clear of the tabs on the left.',
+'In My files the mark of Fonts reads «Aa» again, not «AA».',
+'Small capitals are a format of their own, with a button after strike that shows a large and a small capital.',
+'At the foot of the + menu a flat «...» opens a card of special entries: Link, Switch and Math, and under Custom the templates saved from entries. Pressing one there puts it in the + menu, or takes it out again; Link is there only once it is picked. A template is called «Custom» and its number until it is renamed with a double press in the card.',
+'A switch is an object of its own: a box with no words, which connectors can be drawn to and from, and a press moves it on to its next position, round to the first after the last. It looks like a lever on a block, a slider or a dial, has from two to eight positions, and may wear a colour of its own at each; Switch in its menu sets them. A pill switch a chart already holds is drawn as before.',
+'Math (a trial): an entry holds one number and nothing else. Two numbers joined make a result of their own to the right of them, drawn into it as a merge is, with an arrow out to it; a number joined to a result is one more term of it. Each connector says how its number is counted, by an operator and nothing else (+ to start with, or − × ÷ ^ %), and the numbers are counted one after another, left to right and then top to bottom. These connectors take no callout and cannot be split, and a result is worked out, not written.',
+'The history of edits says what a save did and to what: «entry "Optimus" moved», «connector "A → B" changed», and counts instead when a save did more than six things.',
+'On a phone, two fingers move and zoom the map while the selection area tool is in the hand; the frame a first finger had begun is let go.'
+  ]},
   {v:'0.29.1', date:'2026-11-29', title:'One colour where they meet', notes:[
 'Pressing the reading button makes the entry taller at once, to make room for the reading, and the reading waiting to be typed has no dashed box round it.',
 'A colour that is partly see-through is laid down solid on an entry\'s border and on a connector, as it already was on an arrowhead: where a head, a line and a border overlap they are one colour, not darker where they cross. An array\'s frame stays see-through.',

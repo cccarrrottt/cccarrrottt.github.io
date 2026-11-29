@@ -220,7 +220,7 @@ function parseMarkupInto(src, st, out){
         i += rule[0].length;
         continue;
       }
-      const head = /^\{\{(#[0-9a-fA-F]{3,8}|f:[A-Za-z0-9_-]+|z:\d{1,2}(?:\.\d)?|[ut]:[a-z]+)\|/.exec(src.slice(i));
+      const head = /^\{\{(#[0-9a-fA-F]{3,8}|f:[A-Za-z0-9_-]+|z:\d{1,2}(?:\.\d)?|[ut]:[a-z]+|c)\|/.exec(src.slice(i));
       if(head){
         const bodyAt = i + head[0].length;
         const endAt = matchWrapEnd(src, bodyAt);
@@ -231,6 +231,8 @@ function parseMarkupInto(src, st, out){
           if(tag[0] === '#') next.color = tag;
           else if(tag[0] === 'f') next.font = tag.slice(2);
           else if(tag[0] === 'z') next.size = +tag.slice(2);
+          // Small capitals (the owner's list of 29.11, evening).
+          else if(tag === 'c') next.caps = true;
           // A line UNDER the words or THROUGH them, in one of the same
           // kinds of line a connector can be drawn in. See LINE_STYLES.
           else if(tag[0] === 'u') next.under = LINE_STYLES[tag.slice(2)] ? tag.slice(2) : 'solid';

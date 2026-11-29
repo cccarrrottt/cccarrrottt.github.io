@@ -49,6 +49,7 @@ function applyRunStyle(t, w, skipSize){
   const bits = [];
   if(w.font) bits.push('font-family:' + fontFamilyFor(w.font));
   if(w.color) bits.push('fill:' + w.color);
+  if(w.caps) bits.push('font-variant:small-caps');
   /* A rule under the words or through them. Both lines at once is a
      legitimate thing to ask for, so they are written as one declaration —
      `text-decoration-line` takes them together — and the style follows the
