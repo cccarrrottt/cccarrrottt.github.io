@@ -142,15 +142,13 @@ document.addEventListener('mousedown', ev=>{
   if(!addFab.contains(ev.target) && !addFab.classList.contains('pinned')) closeAddFab();
 });
 
-function slugify(label){
-  let base = stripMarkup(label).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
-  if(!base) base = 'node';
-  return base;
-}
-function uniqueId(base, existingIds){
-  let id = base, n = 2;
-  while(existingIds.has(id)){ id = base + '-' + n; n++; }
-  return id;
+/* A new entry's id (the owner's word of 29.11, evening): n and the next
+   number no entry has, whatever its words are, since what it is called
+   changes and what points at it must not. */
+function newEntryId(existingIds){
+  let top = 0;
+  existingIds.forEach(id=>{ const m = /^n([1-9][0-9]*)$/.exec(String(id)); if(m) top = Math.max(top, +m[1]); });
+  return 'n' + (top + 1);
 }
 
 // ---- copy / cut / paste ------------------------------------------------
@@ -283,7 +281,7 @@ function pasteClipboardNode(){
       const opts = Object.assign({}, it.opts || {});
       opts.pos = [ snapToGrid(home.x + ((it.x || 0) - originX)),
                    snapToGrid(home.y + ((it.y || 0) - originY)) ];
-      const newId = uniqueId((it.shape === 'array' ? 'array' : slugify(it.label)) + '-copy', existingIds);
+      const newId = newEntryId(existingIds);
       existingIds.add(newId);
       idMap.set(it.id || it.label, newId);
       made.push(newId);

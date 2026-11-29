@@ -123,7 +123,7 @@ function dropTemplate(tid){
 }
 function addFromTemplate(t, at){
   if(readOnlyView) return null;
-  const id = uniqueId(slugify(''), new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
   const spot = at || emptySpotNearCentre(undefined);
   applyEdit(()=> workingNodes.push([id, '', undefined, undefined, undefined, undefined,
                                     Object.assign(JSON.parse(JSON.stringify(t.opts || {})), {pos: [spot.x, spot.y]})]));

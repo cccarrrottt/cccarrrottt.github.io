@@ -173,7 +173,7 @@ function mathJoin(sourceId, targetId){
   }
   if(b.math !== 'number') return false;
   /* The result stands to the right of the two, level with their middle. */
-  const id = uniqueId(slugify('sum'), new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
   const x = snapToGrid(Math.max(a.x + a.w, b.x + b.w) + AMALGAM_HOME_GAP);
   const y = snapToGrid((a.y + a.h / 2 + b.y + b.h / 2) / 2 - MATH_SIZE[1] / 2);
   applyEdit(()=>{
@@ -256,7 +256,7 @@ function splitEdgeAt(from, to, f){
   const at = pointAtFraction(pts, f);
   const found = workingEntry(to);
   if(!found || !at) return null;
-  const id = uniqueId('split', new Set(workingNodes.map(e=> e[0])));
+  const id = newEntryId(new Set(workingNodes.map(e=> e[0])));
   /* The dot wears the line's colour, as drawn: a split is a point OF that
      line. A gradient or a colour the line only inherits is read off the
      drawing as the plain colour nearest it, its first. */

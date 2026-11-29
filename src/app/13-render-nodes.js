@@ -450,9 +450,8 @@ function flipSwitch(id){
    its travel to the other, a slider along a track, or a dial's pointer.
    A mark stands at each position and the one it is at is filled. A press
    moves it on by one, round to the first after the last: for a reader at
-   once, and theirs alone; in the editor once it is picked, since the
-   first press on an entry picks it, and that is the position the chart
-   starts at. */
+   once, and theirs alone; in the editor a double press does, and that is
+   the position the chart starts at. */
 function drawLever(g, n, liveN){
   const L = n.lever, s = Math.min(n.w, n.h);
   const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
@@ -497,17 +496,21 @@ function drawLever(g, n, liveN){
     el('circle', {class: 'lever-knob', cx: tip[0].toFixed(2), cy: tip[1].toFixed(2), r: (s * 0.075).toFixed(2)}, fg);
     el('rect', {class: 'lever-base', x: (cx - bw / 2).toFixed(2), y: by.toFixed(2), width: bw.toFixed(2), height: bh.toFixed(2), rx: (s * 0.02).toFixed(2)}, fg);
   }
+  /* A reader moves it with one press; whoever edits, with a double one,
+     as a link is followed (the owner's word of 29.11, evening), so one
+     press still picks it and carries it. */
   let down = null;
-  fg.addEventListener('pointerdown', ev=>{
-    down = {x: ev.clientX, y: ev.clientY, picked: readOnlyView || selectedId === liveN().id};
-  });
-  fg.addEventListener('dblclick', ev=> ev.stopPropagation());
+  fg.addEventListener('pointerdown', ev=>{ down = {x: ev.clientX, y: ev.clientY}; });
   fg.addEventListener('click', ev=>{
     const d = down;
     down = null;
-    if(!d || !d.picked || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 4) return;
+    if(!readOnlyView || !d || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 4) return;
     ev.stopPropagation();
     flipLever(liveN().id);
+  });
+  fg.addEventListener('dblclick', ev=>{
+    ev.stopPropagation();
+    if(!readOnlyView) flipLever(liveN().id);
   });
   fg.addEventListener('keydown', ev=>{
     if(ev.key !== 'Enter' && ev.key !== ' ') return;
