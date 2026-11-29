@@ -2689,15 +2689,21 @@
       const shown = ()=> getComputedStyle(styles).visibility === 'visible';
       const turned = ()=> getComputedStyle(btn.querySelector('svg')).transform;
       out.fabShutAtRest = !shown() && turned() === 'none';
+      /* Asked until it holds, up to two seconds, rather than once after a
+         fixed wait: on a loaded runner the styles' slide had once not
+         ended at 600 ms (29.11, on main), and the check said only that
+         something of three was false. Now it says which. */
+      const until = async (ok)=>{ for(let t = 0; t < 40 && !ok(); t++) await wait(50); return ok(); };
+      out.fabRest = {shown: shown(), turned: turned(), open: document.getElementById('addFab').className};
       document.getElementById('addFab').dispatchEvent(new PointerEvent('pointerenter', {pointerType:'mouse'}));
-      await wait(600);
-      out.fabOpens = shown() && styles.querySelectorAll('.node-style-btn').length === 5 &&
-        styles.getBoundingClientRect().bottom <= r.top + 0.5;
+      out.fabOpens = await until(()=> shown() && styles.querySelectorAll('.node-style-btn').length === 5 &&
+        styles.getBoundingClientRect().bottom <= r.top + 0.5);
       out.fabTurns = /transform/.test(getComputedStyle(btn.querySelector('svg')).transitionProperty) &&
-        turned() !== 'none';
+        await until(()=> turned() !== 'none');
+      out.fabOpen = {shown: shown(), n: styles.querySelectorAll('.node-style-btn').length,
+                     bottom: +styles.getBoundingClientRect().bottom.toFixed(1), top: +r.top.toFixed(1), turned: turned()};
       document.getElementById('addFab').dispatchEvent(new PointerEvent('pointerleave', {pointerType:'mouse'}));
-      await wait(600);
-      out.fabUnturns = !shown() && turned() === 'none';
+      out.fabUnturns = await until(()=> !shown() && turned() === 'none');
     }
 
     /* A style picked puts that entry on the nearest clear ground to the
@@ -2747,7 +2753,8 @@
         rF.squareByDefault && rF.roundWritten);
   check('no zoom buttons; a round + in their corner', rF.noZoomButtons && rF.fabRound && rF.fabCorner);
   check('pointing at the + stands the styles up above it, and turns the plus once',
-        rF.fabShutAtRest && rF.fabOpens && rF.fabTurns);
+        rF.fabShutAtRest && rF.fabOpens && rF.fabTurns,
+        JSON.stringify({rest: rF.fabShutAtRest, opens: rF.fabOpens, turns: rF.fabTurns, at: rF.fabRest, open: rF.fabOpen}));
   check('and leaving it puts them away and turns the plus back', rF.fabUnturns);
   check('a picked style lands on the clear ground nearest the middle of the view',
         rF.firstAtMiddle && rF.noOverlap && rF.allNear && rF.madeShapes === 'rect,rect,textbox,rect',
