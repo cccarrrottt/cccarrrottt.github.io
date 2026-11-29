@@ -366,6 +366,8 @@ function importChartFromText(text){
       const v = settingsIn && typeof settingsIn[k] === 'string' ? settingsIn[k] : '';
       if(v.trim()) SETTINGS[k] = v; else delete SETTINGS[k];
     });
+    const formerIn = cleanFormerIds(settingsIn && settingsIn.formerIds);
+    if(Object.keys(formerIn).length) SETTINGS.formerIds = formerIn; else delete SETTINGS.formerIds;
     // Last, so a step that adds an entry adds it to the chart coming in.
     migrateChart(chartFormatOf(settingsIn));
     rebuildStickerMap();

@@ -146,7 +146,7 @@ function addCalloutAt(from, to, at, cx, cy, snap){
   if(readOnlyView) return null;
   if(from && to && isMathEdge(from, to)){ flashStatus('A sum’s connector takes no callout'); return null; }
   const ids = new Set(workingNodes.map(it=> it[0]));
-  const id = uniqueId('callout', ids);
+  const id = newEntryId(ids);
   const opts = {pos: [Math.round(cx - CALLOUT_DEFAULT_W/2),
                       Math.round(cy - CALLOUT_DEFAULT_H/2)]};
   if(from && to) opts.leader = validSnap(snap) ? {from, to, at, snap} : {from, to, at};

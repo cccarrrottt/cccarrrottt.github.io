@@ -1653,7 +1653,7 @@
         JSON.stringify(errsOwners && errsOwners.slice(0, 3).map(e => [e.dataPath, e.message, JSON.stringify(e.dataPath.split(/[.[\]]+/).filter(Boolean).reduce((o, k) => o && o[k], owners))])));
   check('and so is one with every kind of thing a chart holds', okFull, JSON.stringify(errsFull && errsFull.slice(0, 3)));
   check('it names its schema and its form, at the top', full.$schema === 'https://cccarrrottt.github.io/chart.schema.json' &&
-        full.format === 4 && !('format' in full.settings), JSON.stringify({s: full.$schema, f: full.format}));
+        full.format === 5 && !('format' in full.settings), JSON.stringify({s: full.$schema, f: full.format}));
   check('one entry to a line, so two exports compare line by line', r.oneToALine);
   check('Import reads it back to the same chart', r.back, JSON.stringify(r.diff));
   check('a JSON chart from a newer page is refused', /newer version/.test(r.newer), r.newer);
@@ -1687,7 +1687,7 @@
   await p.goto(`http://127.0.0.1:${PORT}/${PAGE}`, {waitUntil: 'load'});
   const opened = await p.waitForFunction(() => typeof rebuildChart === 'function' && document.querySelectorAll('#nodeLayer .node').length === 2,
                                          null, {timeout: 8000}).then(() => true, () => false);
-  const got = opened ? await p.evaluate(() => ({colour: nodes.get('oa').color, image: nodes.get('ob').image})) : null;
+  const got = opened ? await p.evaluate(() => { const id = o => (SETTINGS.formerIds || {})[o] || o; return {colour: nodes.get(id('oa')).color, image: nodes.get(id('ob')).image}; }) : null;
   check('a chart with a coloured tag and a picture from a web address opens, and draws both',
         opened && errs.length === 0 && got.colour === '#cc2222' && got.image === 'https://pictures.example/p.png',
         JSON.stringify({opened, errs, got}));

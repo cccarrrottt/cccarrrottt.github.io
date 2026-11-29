@@ -2721,6 +2721,54 @@
       closeNodeEditor(true); await wait(100);
       out.numberKept = workingEntry('m29a').entry[1] === '7' && nodes.get('m29a').label === '7';
       out.mathFns = [mathNumberOf('-3,5'), mathNumberOf('3 apples'), mathOpOf('*'), mathOpOf('and')];
+      out.reckon = [mathReckon([7, 5, 2], ['+', '×']), mathReckon([20, 2, 3], ['−', '×']), mathReckon([2, 3, 2], ['^', '^']),
+                    mathReckon([10, 4, 3], ['−', '÷']) > 8 ? 1 : 0, mathReckon([1, 2, 3], ['÷', '+']) === 3.5 ? 7 : 0];
+
+      /* The lever, in the editor: one press picks it, a double one moves it. */
+      {
+        const lv2 = addEntryOfStyle('switch', {x: 0, y: 1000});
+        await wait(100);
+        const face = document.querySelector(`.node[data-id="${lv2}"] .lever-hit`);
+        face.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+        face.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+        out.leverOne = nodes.get(lv2).lever.at;
+        document.querySelector(`.node[data-id="${lv2}"] .lever-hit`).dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+        out.leverTwo = nodes.get(lv2).lever.at;
+        out.newIds = [lv2, sum];
+        applyEdit(()=>{ workingNodes = workingNodes.filter(e=> e[0] !== lv2); });
+      }
+      out.shortIds = out.newIds.every(id=> /^n[1-9][0-9]*$/.test(id)) && newEntryId(new Set(['n3', 'x', 'n10'])) === 'n11';
+
+      /* An old chart's ids, made short, in every place they are held. */
+      {
+        const kept = JSON.parse(JSON.stringify(chartData()));
+        const old = {format: 4, nodes: [
+          {id: 'optimus-prime', label: 'Optimus'},
+          {id: 'n2', label: 'Already short'},
+          {id: 'ultra-magnus', label: 'Magnus', parent: 'optimus-prime', link: '#entry=optimus-prime'},
+          {id: 'merged', label: 'M', parent: ['optimus-prime', 'ultra-magnus'], merge: ['optimus-prime', 'ultra-magnus']},
+          {id: 'remark', label: 'see #entry=ultra-magnus', shape: 'callout', leader: {from: 'optimus-prime', to: 'ultra-magnus', at: 0.5}},
+          {id: 'frame', label: '', shape: 'array', members: ['optimus-prime', 'n2']}],
+          edgeStyles: [{from: 'optimus-prime', to: 'ultra-magnus', note: 'x'}],
+          settings: {scenarios: [{id: 's', when: {type: 'press', node: 'optimus-prime'}, then: [{do: 'show', node: 'ultra-magnus'}]}]}};
+        importChartFromText(JSON.stringify(old));
+        const by = l=> workingNodes.find(e=> e[1] === l);
+        const op = by('Optimus')[0], um = by('Magnus')[0];
+        const ids = workingNodes.map(e=> e[0]);
+        const m = by('M'), rm = by('see #entry=' + um) || by('see #entry=ultra-magnus'), fr = workingNodes.find(e=> e[5] === 'array');
+        out.migDetail = {ids, um: by('Magnus'), m, rm, fr, st: EDGE_STYLES.slice(), sc: SETTINGS.scenarios, was: SETTINGS.formerIds,
+                         hash: entryFromHash('#entry=optimus-prime')};
+        out.migrated = ids.every(id=> /^n\d+$/.test(id)) && ids.includes('n2') && by('Already short')[0] === 'n2' &&
+          by('Magnus')[2] === op && by('Magnus')[6].link === '#entry=' + op &&
+          JSON.stringify(m[2]) === JSON.stringify([op, um]) && JSON.stringify(m[6].merge) === JSON.stringify([op, um]) &&
+          rm && rm[1] === 'see #entry=' + um && rm[6].leader.from === op && rm[6].leader.to === um &&
+          JSON.stringify(fr[6].members) === JSON.stringify([op, 'n2']) &&
+          EDGE_STYLES[0].from === op && EDGE_STYLES[0].to === um &&
+          SETTINGS.scenarios[0].when.node === op && SETTINGS.scenarios[0].then[0].node === um &&
+          SETTINGS.formerIds['optimus-prime'] === op && entryFromHash('#entry=optimus-prime').id === op &&
+          SETTINGS.format === DATA_FORMAT && chartDataOnly().includes('formerIds');
+        applyEdit(()=> putChartData(kept));
+      }
 
       /* 7: what a save did, by name, in the history. */
       const hs = historySummary('Chart: entry "Optimus" moved; entry "Ultra Magnus" added');
@@ -2745,7 +2793,14 @@
           r.leverNoEditor && r.leverDrawn && r.leverMoved && r.leverRound && r.pillStill,
           JSON.stringify([r.leverNoEditor, r.leverDrawn, r.leverInk0, r.leverMoved, r.leverRound, r.pillStill]));
     check('two numbers joined make a result of their own with a + on each, counted in reading order with the operators on the connectors (29.11, evening)',
-          r.sumMade && r.sum === '12' && r.plus === '++' && r.product === '24', JSON.stringify([r.sumMade, r.sum, r.plus, r.product]));
+          r.sumMade && r.sum === '12' && r.plus === '++' && r.product === '17', JSON.stringify([r.sumMade, r.sum, r.plus, r.product]));
+    check('a sum is counted as a calculator counts it: powers, then × ÷ %, then + − (29.11, late evening)',
+          JSON.stringify(r.reckon) === JSON.stringify([17, 14, 512, 1, 7]), JSON.stringify(r.reckon));
+    check('a lever moves by a double press in the editor, and a single one only picks it (29.11, late evening)',
+          r.leverOne === 0 && r.leverTwo === 1, JSON.stringify([r.leverOne, r.leverTwo]));
+    check('a new entry\'s id is n and the next number, whatever its words (29.11, late evening)', r.shortIds, JSON.stringify(r.newIds));
+    check('a chart from before has its ids made short everywhere they are held, and an address to an old id still finds it (29.11, late evening)',
+          r.migrated, JSON.stringify(r.migDetail));
     check('a result takes no words, its connectors no split and no callout, and a number only a number (29.11, evening)',
           r.resultNoEditor && r.noSplit && r.noCallout && r.numberKept &&
           JSON.stringify(r.mathFns) === JSON.stringify([-3.5, null, '×', null]),

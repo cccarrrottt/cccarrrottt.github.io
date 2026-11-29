@@ -67,7 +67,7 @@ function addEntryOfStyle(style, at){
   const isSwitch = style === 'switch', isMath = style === 'math';
   if(isSwitch || isMath) style = 'rect';
   const shapeVal = style === 'rect' ? undefined : style;
-  const id = uniqueId(slugify(''), new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
   const spot = at || emptySpotNearCentre(shapeVal);
   /* What the gear beside the kind says it starts as (presets). */
   const preset = (!isSwitch && (style === 'rect' || style === 'ellipse' || style === 'link')) ? presetOptsFor(style) : {};
@@ -696,7 +696,7 @@ function seatPresetCard(){
 /* An entry drawn as a figure, put down as Default puts one. */
 function addEntryOfFigure(fig, at){
   if(readOnlyView) return null;
-  const id = uniqueId(slugify(''), new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
   const spot = at || emptySpotNearCentre(undefined);
   // A figure is a Default entry of another shape, and starts as Default's preset says.
   applyEdit(()=> workingNodes.push([id, '', undefined, undefined, undefined, undefined,

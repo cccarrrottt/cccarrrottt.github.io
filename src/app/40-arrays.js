@@ -252,7 +252,7 @@ function makeArrayOfSelection(){
     setTimeout(refreshSaveUI, 1600);
     return null;
   }
-  const id = uniqueId('array', new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
   applyEdit(()=> workingNodes.push([id, '', null, null, null, 'array', {members: ids}]));
   selectNode(id);
   paintMultiSelection();

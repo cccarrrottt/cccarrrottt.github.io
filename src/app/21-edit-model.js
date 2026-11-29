@@ -647,10 +647,13 @@ function serializeSettings(o){
   // Entries of the owner's own making, offered by the + menu (52-templates.js).
   const nodeTemplates = cleanNodeTemplates(o.nodeTemplates);
   if(nodeTemplates.length) extra.nodeTemplates = nodeTemplates;
+  // What entries were called before their ids were made short (migrateShortIds).
+  const formerIds = cleanFormerIds(o.formerIds);
+  if(Object.keys(formerIds).length) extra.formerIds = formerIds;
   /* The names are keyed by a mark's key, which has a colon in it, so the
      keys are written quoted, as the meanings' are. */
   const quoted = obj=> `{${Object.keys(obj).map(k=> `${jsStr(k)}: ${jsStr(obj[k])}`).join(', ')}}`;
-  const extraPart = Object.keys(extra).map(k=> `, ${k}: ${k === 'legendNames' || k === 'tagColors' || k === 'legendIcons' ? quoted(extra[k]) : jsVal(extra[k])}`).join('');
+  const extraPart = Object.keys(extra).map(k=> `, ${k}: ${k === 'legendNames' || k === 'tagColors' || k === 'legendIcons' || k === 'formerIds' ? quoted(extra[k]) : jsVal(extra[k])}`).join('');
   // Which form the file's entries are written in: see DATA_FORMAT.
   return `const SETTINGS = {format: ${DATA_FORMAT}, refColor: ${jsStr(o.refColor || DEFAULT_REF_COLOR)}${legendPart}${extraPart}};`;
 }
