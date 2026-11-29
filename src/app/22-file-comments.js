@@ -432,7 +432,7 @@ document.getElementById('fileExportJson').onclick = (ev)=>{ ev.stopPropagation()
    so a face left outside would come out as the system's. If the fonts
    cannot be fetched, the picture is still made, in the system's faces. */
 const PICTURE_SKIP = '#lodLayer, #bendLayer, #guideLayer, #leaderPickLayer, #leaderHitLayer, ' +
-  '#alignGrid, #suggestionLayer, .node-handles, .marquee, .connector-rubber, title';
+  '#alignGrid, #suggestionLayer, .node-handles, .marquee, .connector-rubber, .textbox-frame, title';
 const PICTURE_PROPS = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity',
   'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
   'opacity', 'visibility', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor',

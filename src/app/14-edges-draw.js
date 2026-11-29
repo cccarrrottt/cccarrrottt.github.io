@@ -15,8 +15,13 @@ const DASH_PATTERNS = { solid: null, dashed: '7 5', dotted: '1.5 4', dashdot: '9
    colour in the stylesheet, which is what lets a double line follow the
    page's theme instead of being frozen to whatever white it was born on. */
 function isDoubleDash(style){ return !!style && style.dash === 'double'; }
+/* A line is solid too, in the shade its colour shows on the paper (see
+   solidInk, and borderRing in renderNodes): see-through, it was a darker
+   patch wherever it crossed another line, a border or an array's frame
+   (the owner's list of 29.11). */
 function edgePath(attrs, style, layer){
   const target = layer || edgeLayer;
+  if(attrs.stroke) attrs = Object.assign({}, attrs, {stroke: solidInk(attrs.stroke)});
   if(!isDoubleDash(style)) return el('path', attrs, target);
   const cls = attrs.class || 'edge';
   const outer = el('path', Object.assign({}, attrs, {class: cls + ' dbl-outer'}), target);
