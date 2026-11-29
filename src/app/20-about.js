@@ -11,9 +11,20 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.29.0';
+const APP_VERSION = '0.29.1';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.29.1', date:'2026-11-29', title:'One colour where they meet', notes:[
+'Pressing the reading button makes the entry taller at once, to make room for the reading, and the reading waiting to be typed has no dashed box round it.',
+'A colour that is partly see-through is laid down solid on an entry\'s border and on a connector, as it already was on an arrowhead: where a head, a line and a border overlap they are one colour, not darker where they cross. An array\'s frame stays see-through.',
+'A picked connector\'s end grip is drawn in the shape of its end, a head, a T or an open head, or a dashed head where there is none, and is taken hold of by the same round under each. No corner\'s mark is drawn over an end grip.',
+'A merge\'s arrow leaves the bar by a short stretch of the same length wherever its entry stands, so the first stretch no longer slides sideways as the entry is carried.',
+'Opening or folding a kind in My files no longer makes the headings below it jump, and on a phone the wordmark and the search no longer slide while the keys are put away or brought back.',
+'To whoever can edit, a caption\'s edge is shown as a dashed line. Readers and pictures of the chart do not show it.',
+'In the text toolbar, the underline, reading, sticker and reference buttons are square, like B, I and strike.',
+'On a phone, signed in, the account\'s picture is at the right of the bar, Save is on its left, and how the chart stands is under them.',
+'The eyedropper is drawn as a dropper, with a bulb and a drop, and no longer looks like the pencil.'
+  ]},
   {v:'0.29.0', date:'2026-11-28', title:'Room for the head', notes:[
 'Wherever a connector turns before the entry it goes into, the stretch it comes in on holds its arrowhead, the corner behind it and a little line between, in every arrangement: the head no longer covers the whole of a short last stretch. Two entries out of line with too shallow a gap for that are joined by an L instead.',
 'Between two entries facing each other out of line, the step turns a stub\'s length out of the first entry and stays there: carrying the other entry away, nearer or sideways changes only the stretch into it. With corners set by hand, the stretch that grows is the longest one running the way of the carry, so the short stub at either entry keeps its length.',

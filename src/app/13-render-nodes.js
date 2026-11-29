@@ -1227,7 +1227,16 @@ const drawOne = (n)=>{
      `make(inset)` gives the geometry for an outline that far inside the
      ring's own line. A DOUBLE border is two rails either side of that
      line, the same two a double connector draws (see DOUBLE_BAND_W). */
+  /* A border is solid, whatever its colour says (the owner's list of
+     29.11): a colour that carries its own see-through, '#22cc', is drawn
+     as the shade it shows on the paper, as a connector's head already
+     was (solidInk). See-through, it showed whatever lay under it —
+     another entry's border, an arrowhead, a connector — as a darker
+     patch where the two met, and the paper as a lighter rim where a
+     hole in an array's hatching ran under it. An array's frame is the
+     one outline meant to be seen through, and keeps its own. */
   const borderRing = (tag, make, colour, fillStyle)=>{
+    if(!isArray) colour = solidInk(colour);
     const split = borderKey === 'double';
     const a = Object.assign({}, make(split ? -DOUBLE_LINE_OFF : 0), {stroke: colour});
     const weight = split ? `stroke-width:${DOUBLE_LINE_W.toFixed(3)};` : '';

@@ -945,6 +945,7 @@
      the accent, or a dashed head where it has none, grown under the
      pointer as a corner's dot is. */
   .bend-end-mark{fill:var(--accent);stroke:var(--paper);stroke-width:1;stroke-linejoin:round;pointer-events:none;}
+  .bend-end.end-open .bend-end-mark{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;}
   .bend-end.no-head .bend-end-mark{fill:var(--paper);fill-opacity:0.85;stroke:var(--accent);stroke-width:1.3;stroke-dasharray:2 1.6;}
   .bend-end{cursor:move;}
   .bend-end-grow{transform-origin:0 0;transition:transform 110ms ease;}
@@ -2194,9 +2195,19 @@
   .mini-toolbar button[data-wrap="bold"]{font-weight:700;}
   .mini-toolbar button[data-wrap="italic"]{font-style:italic;font-family:Georgia,'Times New Roman',serif;font-size:11px;}
   .mini-toolbar button, .mini-toolbar .tb-size-field{height:22px;box-sizing:border-box;}
-  .mini-toolbar button.tb-ruby-btn{padding:0 6px;line-height:1;}
-  .tb-ruby-btn ruby{ruby-position:over;font-size:9.5px;}
-  .tb-ruby-btn rt{font-size:6px;line-height:1;opacity:0.8;}
+  /* The buttons that set how words look are one square each (the owner's
+     list of 29.11): B, I, the two rules, a reading, a sticker and a
+     reference, as wide as they are tall — so the row reads as a set and none of them
+     is wider for having more inside it. A rule's ▾ is beside its square,
+     not part of it. */
+  .mini-toolbar button[data-wrap="bold"], .mini-toolbar button[data-wrap="italic"],
+  .mini-toolbar .tb-split > button.tb-line-btn, .mini-toolbar button.tb-ruby-btn,
+  .mini-toolbar button.tb-sticker-btn, .mini-toolbar button.tb-ref-btn{
+    width:22px;min-width:22px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+  }
+  .mini-toolbar button.tb-ruby-btn{line-height:1;overflow:hidden;}
+  .tb-ruby-btn ruby{ruby-position:over;font-size:7.5px;letter-spacing:-0.3px;}
+  .tb-ruby-btn rt{font-size:5px;line-height:1;opacity:0.8;}
   .tb-rule-glyph{text-decoration-line:underline;text-decoration-style:var(--rule, solid);
     text-decoration-thickness:1px;text-underline-offset:2px;}
   .tb-line-strike .tb-rule-glyph{text-decoration-line:line-through;}
@@ -2204,7 +2215,7 @@
   /* Two halves of one key: the letter and its ▾ share an edge. */
   .tb-split{display:inline-flex;flex:0 0 auto;}
   .mini-toolbar .tb-split > button{border-radius:0;}
-  .mini-toolbar .tb-split > button:first-child{border-radius:3px 0 0 3px;padding:0 6px;}
+  .mini-toolbar .tb-split > button:first-child{border-radius:3px 0 0 3px;}
   .mini-toolbar .tb-split > button.tb-split-caret{border-radius:0 3px 3px 0;border-left:none;padding:0 3px;line-height:0;}
   .mini-toolbar .tb-split > button.tb-split-caret:hover{border-left:none;box-shadow:-1px 0 0 var(--accent);}
   .mini-toolbar button.dropped, .mini-toolbar .tb-size-field.dropped{border-color:var(--accent);color:var(--ink);}
@@ -3060,8 +3071,13 @@
   /* My files: two sections, scrolled together inside the menu. */
   .files-body{max-height:min(62vh, 520px);overflow-y:auto;overscroll-behavior:contain;
     margin:0 -6px;padding:0 6px;}
+  /* The room above and below a heading is its padding, not a margin: a
+     fold animates the section with overflow hidden, which stops a margin
+     collapsing through it, so every heading but the first (whose margin
+     was 2px) jumped by its margin as a section opened or shut (the
+     owner's list of 29.11). */
   .files-head{
-    display:flex;align-items:center;gap:6px;margin:10px 0 2px;
+    display:flex;align-items:center;gap:6px;margin:0;padding:10px 0 2px;
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';font-size:10px;
     text-transform:uppercase;letter-spacing:0.6px;color:var(--ink-faint);
   }
@@ -3071,7 +3087,7 @@
   /* Each kind's mark before its name (the owner's list of 28.11). */
   .files-ico{width:13px;height:13px;flex:0 0 auto;margin-right:-1px;}
   .files-head:hover .legend-group-fold{color:var(--accent);}
-  .files-section:first-child .files-head{margin-top:2px;}
+  .files-section:first-child .files-head{padding-top:2px;}
   .files-section.collapsed .legend-group-fold{transform:none;}
   .files-section.collapsed .files-fold{display:none;}
   /* The fold and the count stand at the right, the same place under
@@ -3427,8 +3443,12 @@
      picture, and a text block is just the words. Both show a faint outline
      on hover so they can still be found and grabbed. */
   .node-free > .textbox-frame{fill:transparent;stroke:transparent;stroke-width:1;stroke-dasharray:3 3;}
+  /* To whoever can edit, a caption's edge is always there, dashed (the
+     owner's list of 29.11), so words with no box can still be found and
+     taken hold of; a reader, and a picture of the chart, see none. */
+  body:not(.read-only) .node-free > .textbox-frame{stroke:var(--ink-faint);}
   .node-free:hover > .textbox-frame{stroke:var(--ink-faint);}
-  .node-free.selected > .textbox-frame{stroke:var(--accent);stroke-dasharray:none;}
+  .node-free.selected > .textbox-frame{stroke:var(--accent);}
   .node-free > .image-empty{fill:var(--panel-2);stroke:var(--ink-faint);stroke-width:1;stroke-dasharray:4 3;}
   .node-free > .image-empty-mark{fill:var(--ink-faint);stroke:none;opacity:0.55;}
   .node-image > image{cursor:pointer;}
@@ -4075,13 +4095,13 @@
     position:absolute;left:50%;top:0;transform:translateX(-50%);
     white-space:pre;
   }
-  /* A reading just made, still empty, is a place to type into, and shows
-     as one: on the entry the field's own ink is not painted, so an empty
-     reading with the caret in it was nothing at all to look at (the
-     owner's list of 26.11). */
+  /* A reading just made, still empty, is a place to type into: wide
+     enough for the caret. It used to be outlined in dashes as well (the
+     owner's list of 26.11); now the entry makes room over the word for
+     it as soon as it is made, which shows where it goes, and the owner
+     asked for the dashes to go (29.11). */
   .rich-surface rt[data-fresh]{
     min-width:1.6em;min-height:1em;display:inline-block;
-    outline:1px dashed var(--accent);outline-offset:1px;border-radius:2px;
   }
   .node-editor .rich-surface ruby rt[data-fresh]{display:block;}
   /* …and where a browser keeps no caret in a reading, a box of its own. */
@@ -4249,7 +4269,11 @@
     .topbar.gone > :not(.brand):not(.search-wrap):not(.toolrow){display:none !important;}
     .topbar.slid2 > .toolrow{opacity:0;pointer-events:none;}
     .topbar.gone2 > .toolrow{display:none !important;}
-    .topbar.folding{overflow:hidden;}
+    /* And its rows keep to the top: a grid whose height is held for the
+       fold shares what it has spare among its rows, so the wordmark and
+       the search slid down six pixels and back each time the keys went
+       or came (the owner's list of 29.11). */
+    .topbar.folding{overflow:hidden;align-content:start;}
     /* While the bar folds, its toolbar keeps to the bar's lower edge.
        Laid out in the grid it is the bar's last row, and a bar closing
        from below cut it off first: for the length of the fold it was not
@@ -4291,6 +4315,14 @@
     .save-state.show:not(.err){grid-row:3;grid-column:-2 / -1;justify-self:end;max-width:92px;
       padding:3px 8px;gap:5px;line-height:1.15;border-radius:10px;}
     .save-state.show:not(.err) ~ .save-btn{grid-column:6 / 7;}
+    /* Signed in with a face: the face, with its way out, at the right
+       edge, Save at its left, and how the chart stands under the two, to
+       the right (the owner's list of 29.11). The language, when there is
+       a choice of one, steps left of Save. */
+    .topbar:has(> .owner-face:not([hidden])) > .owner-face{grid-row:2;grid-column:-2 / -1;justify-self:end;align-self:center;}
+    .topbar:has(> .owner-face:not([hidden])) > .save-btn{grid-row:2;grid-column:6 / 7;justify-self:end;}
+    .topbar:has(> .owner-face:not([hidden])) > .tb-account{grid-row:2;grid-column:6 / 7;justify-self:end;margin-right:40px;}
+    .topbar:has(> .owner-face:not([hidden])) > .save-state.show:not(.err){grid-row:3;grid-column:6 / -1;max-width:none;}
     .topbar-stats{display:none;}
     /* The tools are a toolbar of their own, as on a wide screen: the
        bar's last row, its whole width, under a hairline (the owner's word

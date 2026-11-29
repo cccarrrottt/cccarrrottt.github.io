@@ -317,7 +317,14 @@ function richHtmlToMarkup(root, opts){
         });
         const base = richHtmlToMarkup(holder, {rubyHalf:true}).trim();
         const anno = rt ? richHtmlToMarkup(rt, {rubyHalf:true}).replace(/[\u200b\ufeff]/g, '').trim() : '';
-        if(base) writeText(anno ? `[[${base}|${anno}]]` : base);
+        /* A reading just made and still empty is written as one, with
+           nothing in it but a zero-width space, while it is being typed:
+           the entry drawn from the field then makes room over its line
+           at once (the owner's list of 29.11 — the entry did not grow
+           when Ruby was pressed, so there was nowhere to see the reading
+           appear). Left empty, it goes before the field is (dropEmptyReadings). */
+        const waiting = !anno && rt && rt.dataset && rt.dataset.fresh;
+        if(base) writeText(anno ? `[[${base}|${anno}]]` : waiting ? `[[${base}|\u200b]]` : base);
         return;
       }
       if(tag === 'RT') return;               // handled by its <ruby>
