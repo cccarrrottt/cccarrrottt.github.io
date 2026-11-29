@@ -105,9 +105,16 @@ function saveAsTemplate(id){
   const taken = new Set(list.map(t=> t.id));
   let k = list.length + 1;
   while(taken.has('tpl' + k)) k++;
-  const name = (stripMarkup(w.entry[1] || "").trim() || 'Template ' + k).slice(0, 80);
+  /* Named Custom and the number it was made as (the owner's list of
+     29.11, evening), until it is given a name in the "..." card. */
+  const name = 'Custom ' + k;
   applyEdit(()=>{ SETTINGS.nodeTemplates = list.concat([{id: 'tpl' + k, name, opts: look}]); });
-  flashStatus(`Saved as a template: “${name}” — it is in the + menu`);
+  flashStatus(`Saved as a template: “${name}” — it is under ... in the + menu`);
+}
+function renameTemplate(tid, name){
+  const list = nodeTemplates().map(t=> t.id === tid ? Object.assign({}, t, {name: name.slice(0, 80)}) : t);
+  applyEdit(()=>{ SETTINGS.nodeTemplates = list; });
+  syncTemplatePicks();
 }
 function dropTemplate(tid){
   const list = nodeTemplates().filter(t=> t.id !== tid);
@@ -130,7 +137,9 @@ function syncTemplatePicks(){
   if(!host) return;
   host.querySelectorAll('.node-style-btn.tpl').forEach(b=> b.remove());
   if(SHELVED.template) return;
-  nodeTemplates().forEach(t=>{
+  const shown = addKindsShown();
+  const foot = document.getElementById('addFabMore');
+  nodeTemplates().filter(t=> shown.has('tpl:' + t.id)).forEach(t=>{
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'node-style-btn tpl';
@@ -155,6 +164,6 @@ function syncTemplatePicks(){
       closeAddFab();
       addFromTemplate(t);
     });
-    host.appendChild(b);
+    if(foot && foot.parentElement === host) host.insertBefore(b, foot); else host.appendChild(b);
   });
 }

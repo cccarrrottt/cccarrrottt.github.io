@@ -16,10 +16,14 @@
 const NODE_STYLE_PICKS = [
   {value:'rect',    label:'Default',       hint:'An ordinary entry: a box with its name in it.'},
   {value:'ellipse', label:'Character',     hint:'A portrait circle, with its words on a card beside it.'},
-  {value:'link',    label:'Link',          hint:'A small circle that goes to another entry on a double press — to join two entries far apart.'},
   {value:'textbox', label:'Text',          hint:'A loose line of text on the chart — no connections.'},
   {value:'image',   label:'Image',         hint:'A picture placed on the chart — no connections.'},
-  {value:'switch',  label:'Switch',        hint:'An entry that is 0 or 1: a press on its pill flips it, for a reader too, and can set scenarios off.'}
+  /* The special kinds stand in the card the "..." at the foot of the
+     column opens, and only those picked there stand in the column too
+     (the owner's list of 29.11, evening). */
+  {value:'link',    label:'Link',          special:true, hint:'A small circle that goes to another entry on a double press — to join two entries far apart.'},
+  {value:'switch',  label:'Switch',        special:true, hint:'A lever with no words: a press moves it on to its next position, for a reader too, and can set scenarios off.'},
+  {value:'math',    label:'Math',          special:true, hint:'A number. Two numbers joined make a sum, worked out in an entry of its own.'}
   /* Array stood here too, greyed until two entries were picked. It is not
      a new entry but a frame round picked ones, so it lives where the
      picked ones are acted on: the menu a right click or a long press opens
@@ -51,9 +55,12 @@ function nodeStyleIcon(kind){
     add('circle', {cx:10, cy:15, r:1.8, class:'nsi-fill-soft'});
     [11, 14, 17, 20].forEach(y=> add('circle', {cx:30, cy:y, r:1.5, class:'nsi-fill-soft'}));
   } else if(kind === 'switch'){
-    add('rect', {x:6, y:10, width:16, height:10, rx:5, class:'nsi-box'});
-    add('circle', {cx:17, cy:15, r:3, class:'nsi-fill-soft'});
-    add('rect', {x:25, y:10, width:10, height:10, rx:1, class:'nsi-box'});
+    add('rect', {x:13, y:19, width:14, height:5, rx:1, class:'nsi-box'});
+    add('path', {d:'M20,19 L25,9', class:'nsi-line'});
+    add('circle', {cx:25.4, cy:8.4, r:2.4, class:'nsi-fill'});
+  } else if(kind === 'math'){
+    box(8, 14);
+    add('path', {d:'M11,15 H17 M14,12 V18 M23,15 H29', class:'nsi-mark'});
   } else if(kind === 'textbox'){
     box(8, 14);
     add('path', {d:'M15,12 H25 M20,12 V19', class:'nsi-mark'});
@@ -94,7 +101,9 @@ NODE_STYLE_PICKS.forEach(p=>{
 /* Whether it was open, so Escape knows it had something to put away. */
 function closeAddFab(){
   const was = addFab.classList.contains('open');
-  addFab.classList.remove('open', 'figures', 'presets', 'pinned');
+  addFab.classList.remove('open', 'figures', 'presets', 'pinned', 'specials');
+  const more = document.getElementById('addFabMore');
+  if(more) more.setAttribute('aria-expanded', 'false');
   if(typeof presetKind !== 'undefined') presetKind = null;
   addFabBtn.setAttribute('aria-expanded', 'false');
   return was;
@@ -113,7 +122,7 @@ let addFabTouched = false;
    the menu — more shapes, or a kind's gear — holds it up the same way
    while it is open, since it was asked for by a press too. */
 function addFabHeld(){
-  return addFab.classList.contains('pinned') || addFab.classList.contains('figures') || addFab.classList.contains('presets');
+  return ['pinned', 'figures', 'presets', 'specials'].some(c=> addFab.classList.contains(c));
 }
 addFab.addEventListener('pointerenter', ev=>{ if(ev.pointerType === 'mouse') openAddFab(); });
 addFab.addEventListener('pointerleave', ev=>{ if(ev.pointerType === 'mouse' && !addFabHeld()) closeAddFab(); });
@@ -1105,7 +1114,7 @@ figureFileInput.addEventListener('change', ()=>{
      of 22.11): what it opens is more of what Default puts down. The gear
      it was is now the preset's, on every kind that has one. */
   more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5h11L12 16z" fill="currentColor"/></svg>';
-  more.addEventListener('click', ev=>{ ev.stopPropagation(); openPresetMenu(null); openFigureMenu(); });
+  more.addEventListener('click', ev=>{ ev.stopPropagation(); openPresetMenu(null); openSpecialsMenu(false); openFigureMenu(); });
   row.appendChild(more);
   row.appendChild(def);
 })();
@@ -1129,7 +1138,7 @@ figureFileInput.addEventListener('change', ()=>{
   gear.setAttribute('aria-haspopup', 'dialog');
   gear.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">' +
                    '<path d="' + gearPathD(12, 12, 9.2, 6.6, 8) + '"/><circle cx="12" cy="12" r="2.6"/></svg>';
-  gear.addEventListener('click', ev=>{ ev.stopPropagation(); openFigureMenu(false); openPresetMenu(presetKind === kind ? null : kind); });
+  gear.addEventListener('click', ev=>{ ev.stopPropagation(); openFigureMenu(false); openSpecialsMenu(false); openPresetMenu(presetKind === kind ? null : kind); });
   row.appendChild(gear);
 });
 /* The card of a kind's preset, where the figures' card stands. Every
@@ -1139,6 +1148,7 @@ addFabPresets.className = 'add-fab-presets';
 addFabPresets.id = 'addFabPresets';
 addFab.appendChild(addFabPresets);
 var presetKind = null;
+
 /* A gear's outline: `teeth` flat-topped teeth between radii r0 and r1. */
 function gearPathD(cx, cy, r1, r0, teeth){
   const pts = [];

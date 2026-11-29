@@ -144,6 +144,7 @@ svg.addEventListener('mousedown', ev=>{
 const CALLOUT_DEFAULT_W = GRID, CALLOUT_DEFAULT_H = NODE_GROW_REF;
 function addCalloutAt(from, to, at, cx, cy, snap){
   if(readOnlyView) return null;
+  if(from && to && isMathEdge(from, to)){ flashStatus('A sum’s connector takes no callout'); return null; }
   const ids = new Set(workingNodes.map(it=> it[0]));
   const id = uniqueId('callout', ids);
   const opts = {pos: [Math.round(cx - CALLOUT_DEFAULT_W/2),

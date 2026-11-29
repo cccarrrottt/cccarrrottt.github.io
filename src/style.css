@@ -2108,6 +2108,10 @@
     background:var(--accent);color:#fff;border-color:var(--accent);
   }
   .mini-toolbar button.tb-line-btn.on:hover{color:#fff;}
+  .mini-toolbar button.tb-caps-btn.on{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .tb-caps-glyph{display:inline-flex;align-items:baseline;font-family:Georgia,'Times New Roman',serif;line-height:1;}
+  .tb-caps-glyph span:first-child{font-size:12px;}
+  .tb-caps-glyph span:last-child{font-size:8.5px;}
   .tb-line-group{display:flex;align-items:center;gap:4px;flex:0 0 auto;}
   .tb-line-style{min-width:0;}
   /* Font family + size live in the toolbar rather than as their own labelled
@@ -2202,7 +2206,7 @@
      not part of it. */
   .mini-toolbar button[data-wrap="bold"], .mini-toolbar button[data-wrap="italic"],
   .mini-toolbar .tb-split > button.tb-line-btn, .mini-toolbar button.tb-ruby-btn,
-  .mini-toolbar button.tb-sticker-btn, .mini-toolbar button.tb-ref-btn{
+  .mini-toolbar button.tb-sticker-btn, .mini-toolbar button.tb-ref-btn, .mini-toolbar button.tb-caps-btn{
     width:22px;min-width:22px;padding:0;display:inline-flex;align-items:center;justify-content:center;
   }
   .mini-toolbar button.tb-ruby-btn{line-height:1;overflow:hidden;}
@@ -2323,6 +2327,24 @@
     transition:opacity 0.16s, transform 0.16s;
   }
   .add-fab-styles .node-style-btn{box-shadow:var(--shadow);background:var(--panel);}
+  .add-fab-styles [hidden]{display:none;}
+  /* The "...", flat, at the foot of the column (the owner's list of 29.11,
+     evening): the card of special kinds and templates. */
+  .add-fab-more{
+    width:62px;height:16px;padding:0 0 6px;display:flex;align-items:center;justify-content:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:5px;box-shadow:var(--shadow);
+    color:var(--ink-dim);cursor:pointer;font:600 12px/1 'IBM Plex Mono',monospace;letter-spacing:1px;
+  }
+  .add-fab-more:hover, .add-fab.specials .add-fab-more{border-color:var(--accent);color:var(--accent);}
+  .specials-card{max-width:260px;}
+  .specials-grid{grid-template-columns:repeat(3, 62px);}
+  .add-fab-specials .node-style-btn{background:var(--panel-2);position:relative;width:62px;}
+  .add-fab-specials .node-style-btn.on{border-color:var(--accent);color:var(--accent);
+    box-shadow:0 0 0 1px var(--accent) inset;}
+  .add-fab-specials .node-style-cap{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .tpl-name-field{width:56px;font:inherit;font-size:9px;padding:0 2px;border:1px solid var(--accent);
+    border-radius:3px;background:var(--panel);color:var(--ink);}
+  .specials-none{font-size:11px;color:var(--ink-faint);max-width:200px;line-height:1.35;padding:2px;}
   /* Default and, beside it, the button that opens the figures. */
   /* The gear sits on Default's corner, part of the column it belongs to
      rather than a step out from it (the owner's list of 2.11). */
@@ -2347,12 +2369,12 @@
   /* Both cards rise into place rather than appear, and sink as they go
      (the owner's list of 22.11, evening); hidden, they take no pointer,
      so the widget's edge is where it was. */
-  .add-fab-figures, .add-fab-presets{
+  .add-fab-figures, .add-fab-presets, .add-fab-specials{
     position:absolute;right:62px;bottom:52px;padding-right:16px;
     opacity:0;visibility:hidden;transform:translateY(10px) scale(0.97);transform-origin:right bottom;
     transition:opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
   }
-  .add-fab.open.figures .add-fab-figures, .add-fab.open.presets .add-fab-presets{
+  .add-fab.open.figures .add-fab-figures, .add-fab.open.presets .add-fab-presets, .add-fab.open.specials .add-fab-specials{
     opacity:1;visibility:visible;transform:none;
     transition:opacity 0.18s ease, transform 0.2s cubic-bezier(.2,.8,.2,1);
   }
@@ -3086,6 +3108,10 @@
   .files-head{cursor:pointer;user-select:none;}
   /* Each kind's mark before its name (the owner's list of 28.11). */
   .files-ico{width:13px;height:13px;flex:0 0 auto;margin-right:-1px;}
+  /* The heading is set in capitals, and an SVG's text takes its
+     text-transform: Fonts' mark came out «AA» (the owner's list of 29.11,
+     evening). The mark is a drawing, not a word of the heading. */
+  .files-ico text{text-transform:none;}
   .files-head:hover .legend-group-fold{color:var(--accent);}
   .files-section:first-child .files-head{padding-top:2px;}
   .files-section.collapsed .legend-group-fold{transform:none;}
@@ -4477,6 +4503,17 @@ body.reader-preview .studio-foot .scn-add{display:none;}
 .scn-empty{color:var(--ink-faint);line-height:1.4;}
 .scn-card{border:1px solid var(--line);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:5px;}
 .scn-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.scn-top{flex-wrap:nowrap;}
+.scn-fold{font:inherit;background:none;border:0;color:var(--ink-faint);cursor:pointer;padding:0 2px;
+  transform:rotate(90deg);transition:transform .15s ease;flex:0 0 auto;}
+.scn-card.folded .scn-fold{transform:none;}
+.scn-fold:hover{color:var(--accent);}
+.scn-name{font:inherit;font-weight:600;flex:1 1 auto;min-width:0;background:none;color:var(--ink);
+  border:1px solid transparent;border-radius:5px;padding:1px 4px;}
+.scn-name::placeholder{color:var(--ink);opacity:1;}
+.scn-name:hover{border-color:var(--line);}
+.scn-name:focus{border-color:var(--accent);outline:none;}
+.scn-name:focus::placeholder{color:var(--ink-faint);}
 .scn-action{padding-left:14px;}
 .scn-word{color:var(--ink-faint);}
 .scn-select{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 4px;}
@@ -4526,3 +4563,31 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .node-style-btn.tpl:hover .tpl-drop, .node-style-btn.tpl:focus-visible .tpl-drop{opacity:1;}
 .ports-menu .ports-count{width:56px;}
 .ports-menu .ports-any{margin-top:8px;}
+/* On a phone the studio keeps clear of the tabs down the left side, which
+   it covered, and is set a size smaller to fit what is left (the owner's
+   list of 29.11, evening). */
+@media (max-width: 720px){
+  .studio-panel{left:34px;right:8px;top:8px;width:auto;max-width:none;font-size:12px;max-height:calc(100% - 80px);}
+  .main:has(.detail.open) .studio-panel{right:8px;}
+  .studio-head{padding:6px 8px 4px;}
+  .studio-list{padding:6px 8px;gap:6px;}
+  .scn-card{padding:5px 6px;gap:4px;}
+  .scn-row{gap:4px;}
+  .scn-action{padding-left:8px;}
+  .scn-card .scn-add{margin-left:8px;}
+  .scn-chip{max-width:110px;}
+  .scn-select, .scn-secs, .scn-name{font-size:12px;}
+  .studio-foot{padding:6px 8px;}
+}
+/* A lever (the owner's list of 29.11, evening): drawn in its box's ink,
+   the position it stands at filled. */
+.lever-face{cursor:pointer;}
+.lever-face:focus{outline:none;}
+.lever-hit{fill:transparent;stroke:none;}
+.lever-track{fill:none;stroke:var(--lever-ink);stroke-linecap:round;opacity:0.35;}
+.lever-handle{stroke:var(--lever-ink);stroke-linecap:round;}
+.lever-knob{fill:var(--lever-ink);stroke:none;}
+.lever-base{fill:var(--panel-2);stroke:var(--lever-ink);stroke-width:1.2;}
+.lever-stop{fill:none;stroke:var(--lever-ink);stroke-width:1;opacity:0.55;}
+.lever-stop.at{fill:var(--lever-ink);opacity:1;}
+.lever-face:focus-visible .lever-knob{stroke:var(--accent);stroke-width:2;}
