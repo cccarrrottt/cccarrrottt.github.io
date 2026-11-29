@@ -340,10 +340,13 @@ def main():
     # heavier than the whole program of 0.23.2. Raise a number only on
     # purpose, with the reason in the commit; tools/bench-reader-code.js
     # says what a reader runs, and so what could go to LAZY_PARTS instead.
+    # 206 → 208 in 0.29.0: the owner's list of 28.11 gave the reader the
+    # history as a wiki's list, a phone without hover rules and the
+    # router's room for a head, all of which a reader runs.
     import gzip
     gz = lambda name: len(gzip.compress((tmp / 'dist' / 'site' / name).read_bytes(), 9))
     app_name = next((n for n in files if n.startswith('app.')), None)
-    CEILINGS = {'the reader\'s program': (app_name, 206_000), 'the page': ('index.html', 30_000)}
+    CEILINGS = {'the reader\'s program': (app_name, 208_000), 'the page': ('index.html', 30_000)}
     for what, (name, most) in CEILINGS.items():
         size = gz(name) if name else None
         check(f'{what} is at most {most // 1000} KB gzipped', size is not None and size <= most, f'{name}: {size}')

@@ -23,21 +23,24 @@ function carryBends(st, offX, offY){
   });
 }
 /* A connector with ONE end carried keeps its bends — but not all of them
-   where they were (the owner's lists of 25.11 and 26.11). Pinned to the
-   paper, the corners made the stretch out of the carried entry step
+   where they were (the owner's lists of 25.11, 26.11 and 28.11). Pinned
+   to the paper, the corners made the stretch out of the carried entry step
    sideways as soon as the entry left its line. The stretch that grows or
-   shrinks is the LAST one running the way the entry is going — the one
-   nearest the other end — and every corner between the carried entry and
-   it goes along: carried down, an entry whose line drops, turns and drops
-   again into the other keeps its first drop as it was, the level stretch
-   rides down with it, and the drop into the other entry is the one that
-   gets shorter. It was the FIRST such stretch in 0.28.0, and that one is
-   usually the short stub at the entry, which the owner wants left alone
-   unless the stretch across it is the one taken hold of. Each axis on its
-   own, so a carry on the slant does both. A stretch at a slant, which the
-   router turns, ends the search: it takes up what is left. Worked out
-   from the bends as the carry found them, every frame, so carrying back
-   puts every corner back. */
+   shrinks is the LONGEST one running the way the entry is going, and every
+   corner between the carried entry and it goes along. The short stub out
+   of either entry is never it unless nothing else runs that way: the
+   owner's rule is that a stub grows only when the stretch across it is
+   the one taken hold of. It was the FIRST such stretch in 0.28.0 — the
+   stub at the carried entry — and the LAST in 0.28.1 — the stub at the
+   other entry whenever the line drops, turns and drops into the entry
+   being carried (the owner's screenshot of 28.11). Longest is what both
+   lists meant: carried down, an entry whose line drops a little, turns and
+   drops a long way keeps the little drop, at whichever end it is. A tie
+   goes to the one nearer the other end. Each axis on its own, so a carry
+   on the slant does both. A stretch at a slant, which the router turns,
+   ends the search: it takes up what is left. Worked out from the bends as
+   the carry found them, every frame, so carrying back puts every corner
+   back. */
 function slideBends(c, offX, offY){
   const list = c.bends.map(b=> [b[0], b[1]]);
   const chain = c.reversed ? list.slice().reverse() : list;
@@ -47,14 +50,15 @@ function slideBends(c, offX, offY){
   const slide = (axis, off)=>{
     if(!off) return;
     const other = 1 - axis;
-    /* Which stretch grows: the last along the carry, up to the first at a
-       slant. With none, nothing is said about this axis and the corners
+    /* Which stretch grows: the longest along the carry, up to the first at
+       a slant. With none, nothing is said about this axis and the corners
        stay; with the far end unknown, they all go, as they used to. */
-    let grows = -1;
+    let grows = -1, longest = -1;
     for(let i = 0; i + 1 < pts.length; i++){
-      const along = Math.abs(pts[i + 1][axis] - pts[i][axis]) > BEND_ABSORB;
+      const run = Math.abs(pts[i + 1][axis] - pts[i][axis]);
+      const along = run > BEND_ABSORB;
       const across = Math.abs(pts[i + 1][other] - pts[i][other]) > BEND_ABSORB;
-      if(along) grows = i;
+      if(along && run >= longest - BEND_ABSORB){ grows = i; longest = Math.max(longest, run); }
       if(along && across) break;
     }
     if(grows < 0 && !c.to) grows = orig.length;

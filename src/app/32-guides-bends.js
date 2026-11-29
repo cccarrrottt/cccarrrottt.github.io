@@ -140,10 +140,11 @@ function drawBendHandles(){
   }catch(e){ return; }
   while(host.firstChild) host.removeChild(host.firstChild);
   if(!target) return;
-  drawBendMarks(host, target);
-  /* The ends last, over the marks, and stepped clear of any that stand
-     where they do (see drawEndGrips). */
+  /* The ends first, under the marks: an end is its own grip now and
+     cannot step aside, so a corner set right by a port is drawn over it
+     and is what a press on its dot takes (see drawEndGrips). */
   if(picked === target) drawEndGrips(host, target);
+  drawBendMarks(host, target);
 }
 function drawBendMarks(host, target){
   /* A straight connector is the one line between its two ends: a point
@@ -265,36 +266,31 @@ function drawEndGrips(host, target){
   const rec = drawnRoutes.get(calloutEdgeKey(target.from, target.to));
   const line = drawnLineOf(target.from, target.to) || (rec && rec.pts);
   if(!line || line.length < 2) return;
-  /* A corner set by hand can stand right by a port, and a grip drawn
-     over its mark hid it (the owner's list of 30.10). So a grip that
-     would cover a mark steps sideways along the entry's border, the way
-     across its line, until it clears every one. */
-  const marks = Array.from(host.querySelectorAll('.bend-mark')).map(c=> ({x: +c.getAttribute('cx'), y: +c.getAttribute('cy')}));
-  const clear = 2 * BEND_R + 4;
-  const placed = (q, next)=>{
-    // A port's run-out is level or upright, so across it is the other axis.
-    const v = Math.abs(next.x - q.x) > Math.abs(next.y - q.y) ? {x: 0, y: 1} : {x: 1, y: 0};
-    for(const k of [0, 1, -1, 2, -2, 3, -3]){
-      const c = {x: q.x + v.x * clear * k, y: q.y + v.y * clear * k};
-      if(marks.every(m=> Math.hypot(m.x - c.x, m.y - c.y) >= clear)) return c;
-    }
-    return q;
-  };
+  /* The end itself is the grip (the owner's list of 28.11): drawn over
+     the line's own end in the shape of its head, grown under the pointer
+     as a corner's dot is, and carried from there. An end with no head is
+     drawn as a dashed one, so there is something to take hold of. It was
+     a square beside the end, stepped along the border clear of any
+     corner's mark (30.10); an arrow is no mark a corner's dot can hide. */
+  const style = edgeStyleFor(target.from, target.to);
+  const ends = rec && rec.pts && rec.pts.length >= 2 ? rec.pts : line;
   // The way the line leaves an end, read a few units out where a rounded corner cannot tilt it.
-  const outFrom = (i, di)=>{
+  const outFrom = (pts, i, di)=>{
     let j = i;
-    while(j + di >= 0 && j + di < line.length && Math.hypot(line[j].x - line[i].x, line[j].y - line[i].y) < 4) j += di;
-    return line[j];
+    while(j + di >= 0 && j + di < pts.length && Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y) < 4) j += di;
+    return pts[j];
   };
-  [['from', line[0], outFrom(0, 1)], ['to', line[line.length - 1], outFrom(line.length - 1, -1)]].forEach(([end, q0, next])=>{
+  [['from', ends[0], outFrom(line, 0, 1), !!style.arrowIn],
+   ['to', ends[ends.length - 1], outFrom(line, line.length - 1, -1), style.arrow !== false]].forEach(([end, tip, next, head])=>{
     const id = end === 'from' ? target.from : target.to;
     if(!id || !nodes.has(id) || (member && end === 'to')) return;
-    const q = placed(q0, next);
-    const g = el('g', {class:'bend-end', 'data-end': end}, host);
-    el('circle', {cx:q.x.toFixed(2), cy:q.y.toFixed(2), r:BEND_R + 2, class:'bend-hit'}, g);
-    el('rect', {x:(q.x - BEND_R + 0.6).toFixed(2), y:(q.y - BEND_R + 0.6).toFixed(2),
-                width:(2 * BEND_R - 1.2).toFixed(2), height:(2 * BEND_R - 1.2).toFixed(2),
-                class:'bend-end-mark'}, g);
+    const deg = Math.atan2(tip.y - next.y, tip.x - next.x) * 180 / Math.PI;
+    const g = el('g', {class:'bend-end' + (head ? ' on-head' : ' no-head'), 'data-end': end,
+                       transform:`translate(${tip.x.toFixed(2)},${tip.y.toFixed(2)}) rotate(${deg.toFixed(2)})`}, host);
+    const grow = el('g', {class:'bend-end-grow'}, g);
+    const L = ARROW_LEN + 1.5, H = ARROW_HALF + 1.2;
+    el('circle', {cx: (-L / 2).toFixed(2), cy: 0, r: BEND_R + 3, class:'bend-hit'}, grow);
+    el('path', {d:`M0,0 L${-L},${-H} L${-L},${H} z`, class:'bend-end-mark'}, grow);
     el('title', {}, g).textContent = 'Drag onto another port of this entry to move this end there';
     g.addEventListener('mousedown', ev=> beginPortMove(ev, target, end));
     g.addEventListener('click', ev=> ev.stopPropagation());
@@ -312,6 +308,7 @@ function beginPortMove(ev, target, end){
   const id = end === 'from' ? target.from : target.to;
   nodeControlsOn(id);
   portMove = {from: target.from, to: target.to, end, id, hit: null};
+  if(ev.currentTarget && ev.currentTarget.classList) ev.currentTarget.classList.add('carried');
   svg.classList.add('port-moving');
 }
 window.addEventListener('mousemove', ev=>{
@@ -324,11 +321,60 @@ window.addEventListener('mousemove', ev=>{
     portMove.hit.g.classList.add('connect-target');
     if(portMove.hit.handle) portMove.hit.handle.classList.add('drop-target');
   }
+  drawPortMovePreview(portMove);
 });
+/* The connector as it would be with this end on the port under the
+   pointer, drawn until the end is let go (the owner's list of 28.11):
+   routed as the chart would route it, with the other end where it is,
+   dashed over the chart and with its head. Routed apart from the chart's
+   own pass, so what it asks of the router leaves no trace on the next
+   drawing of the chart. */
+var portPreviewLayer = null;
+function drawPortMovePreview(st){
+  if(!portPreviewLayer){
+    portPreviewLayer = el('g', {id:'portPreviewLayer', style:'pointer-events:none;'}, viewport);
+  }
+  while(portPreviewLayer.firstChild) portPreviewLayer.removeChild(portPreviewLayer.firstChild);
+  if(!st || !st.hit) return;
+  const key = st.hit.side + '|' + (st.hit.ring || 0);
+  const e = structEdges.find(x=> x.from === st.from && x.to === st.to);
+  const a = nodes.get(st.from), b = nodes.get(st.to);
+  if(!e || !a || !b) return;
+  let route = st.previewKey === key ? st.preview : null;
+  if(!route){
+    const now = resolvePorts(structEdges).get(e);
+    if(!now || !now.p1 || !now.p2) return;
+    const n = st.end === 'from' ? a : b;
+    const port = Object.assign(portOnSide(n, st.hit.side, 0, 1, st.hit.ring || 0),
+                               {owner: n.id, side: st.hit.side, ring: st.hit.ring || 0});
+    const style = Object.assign({}, edgeStyleFor(st.from, st.to),
+      st.end === 'from' ? {fromSide: st.hit.side, fromRing: st.hit.ring || undefined}
+                        : {toSide: st.hit.side, toRing: st.hit.ring || undefined});
+    const keptSegs = routedSegments, keptLines = routedByLine, keptPass = routePass;
+    routedSegments = []; routedByLine = {v: new Map(), h: new Map(), wide: []}; routePass = null;
+    try{
+      route = pathFromPortsFresh(st.end === 'from' ? port : now.p1, st.end === 'from' ? now.p2 : port,
+                                 style, new Set([a.id, b.id]), 0);
+    }catch(err){ route = null; }
+    finally{ routedSegments = keptSegs; routedByLine = keptLines; routePass = keptPass; }
+    st.preview = route; st.previewKey = key;
+    st.previewHeads = {from: !!style.arrowIn, to: style.arrow !== false};
+  }
+  if(!route || !route.pts || route.pts.length < 2) return;
+  el('path', {d: route.d, class:'port-preview'}, portPreviewLayer);
+  const pts = route.pts;
+  const headAt = (tip, back)=>{
+    const deg = Math.atan2(tip.y - back.y, tip.x - back.x) * 180 / Math.PI;
+    drawArrowHead(portPreviewLayer, tip.x, tip.y, deg, 'var(--accent)', '', '').classList.add('port-preview-head');
+  };
+  if(st.previewHeads.to) headAt(pts[pts.length - 1], pts[pts.length - 2]);
+  if(st.previewHeads.from) headAt(pts[0], pts[1]);
+}
 window.addEventListener('mouseup', ()=>{
   const st = portMove;
   if(!st) return;
   portMove = null;
+  drawPortMovePreview(null);
   svg.classList.remove('port-moving');
   qNodes('.node.connect-target').forEach(g=> g.classList.remove('connect-target'));
   qNodes('.node-handle.drop-target').forEach(h=> h.classList.remove('drop-target'));
