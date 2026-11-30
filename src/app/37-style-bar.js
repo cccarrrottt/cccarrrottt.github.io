@@ -682,6 +682,7 @@ function pictureWantsPlayer(n){
 }
 function openPicturePlayer(id){
   clearTimeout(picturePlayerTimer);
+  if(writingElsewhere(id)) return;
   const n = nodes.get(id);
   const img = pictureElementOf(id);
   if(!pictureWantsPlayer(n) || !img){ closePicturePlayer(); return; }

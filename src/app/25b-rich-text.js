@@ -144,6 +144,16 @@ function wrapInlineRuns(frag, wrap){
   });
   return frag;
 }
+/* The words just given a face or a size are still the words chosen, so a
+   second press (another face, then a size) works on them too. The range
+   was spent by extractContents, and left alone the browser put the caret
+   after the new run — the selection the owner saw break (30.11, evening). */
+function reselect(sel, first, last){
+  if(!sel || !first || !last || !first.parentNode || !last.parentNode) return;
+  const back = document.createRange();
+  back.setStartBefore(first); back.setEndAfter(last);
+  sel.removeAllRanges(); sel.addRange(back);
+}
 function applyRichCommand(surface, kind, arg, restyle, hadAll){
   surface.focus({preventScroll:true});
   // Ask for tags rather than inline styles, so what comes back out is
@@ -211,8 +221,11 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
       wrap.dataset.size = String(px);
       wrap.appendChild(frag);
       range.insertNode(wrap);
+      reselect(sel, wrap, wrap);
     } else {
+      const first = frag.firstChild, last = frag.lastChild;
       range.insertNode(frag);
+      reselect(sel, first, last);
     }
     surface.dispatchEvent(new Event('input', {bubbles:true}));
     return;
@@ -463,8 +476,11 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
       wrap.dataset.font = arg;
       wrap.appendChild(frag);
       range.insertNode(wrap);
+      reselect(sel, wrap, wrap);
     } else {
+      const first = frag.firstChild, last = frag.lastChild;
       range.insertNode(frag);
+      reselect(sel, first, last);
     }
     surface.dispatchEvent(new Event('input', {bubbles:true}));
     return;

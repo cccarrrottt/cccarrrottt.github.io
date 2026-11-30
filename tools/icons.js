@@ -19,11 +19,20 @@ const SVG = fs.readFileSync(path.join(ROOT, 'src', 'favicon.svg'), 'utf8');
 /* The drawing is 87 units across with the letters 61 tall; on the home
    screen they were 41% of the icon, so the frame is widened to match. */
 const PAD = (87 * 61 / 87 / 0.41 - 87) / 2;
+/* The tab's mark is round (the owner's list of 30.11, evening): a white
+   disc with the letters drawn smaller inside it. The home screen's stay
+   square, the letters at their full size in more white, since a launcher
+   cuts its own shape; they are the same drawing with the disc made a
+   square and the letters let out again. */
+const DISC = '<circle cx="43.5" cy="43.5" r="43.5" fill="#ffffff"/>';
+const SHRINK = '<g transform="translate(43.5 43.5) scale(0.78) translate(-43.5 -43.5)">';
+if(!SVG.includes(DISC) || !SVG.includes(SHRINK)) throw new Error('src/favicon.svg is not the round drawing this expects');
 const padded = SVG.replace('viewBox="0 0 87 87"', `viewBox="${-PAD} ${-PAD} ${87 + 2 * PAD} ${87 + 2 * PAD}"`)
-  .replace('<rect width="87" height="87"', `<rect x="${-PAD}" y="${-PAD}" width="${87 + 2 * PAD}" height="${87 + 2 * PAD}"`);
+  .replace(DISC, `<rect x="${-PAD}" y="${-PAD}" width="${87 + 2 * PAD}" height="${87 + 2 * PAD}" fill="#ffffff"/>`)
+  .replace(SHRINK, '<g>');
 
 const OUT = [
-  {file: path.join(ROOT, 'src', 'favicon.png'), size: 96, svg: SVG},
+  {file: path.join(ROOT, 'src', 'favicon.png'), size: 96, svg: SVG, round: true},
   {file: path.join(ROOT, 'src', 'site', 'icon-192.png'), size: 192, svg: padded},
   {file: path.join(ROOT, 'src', 'site', 'icon-512.png'), size: 512, svg: padded},
   {file: path.join(ROOT, 'src', 'site', 'apple-touch-icon.png'), size: 180, svg: padded},
@@ -31,10 +40,10 @@ const OUT = [
 
 (async ()=>{
   const browser = await chromium.launch();
-  for(const {file, size, svg} of OUT){
+  for(const {file, size, svg, round} of OUT){
     const page = await browser.newPage({viewport: {width: size, height: size}, deviceScaleFactor: 1});
     await page.setContent(`<body style="margin:0">${svg.replace('<svg ', `<svg width="${size}" height="${size}" `)}</body>`);
-    fs.writeFileSync(file, await page.screenshot({clip: {x: 0, y: 0, width: size, height: size}}));
+    fs.writeFileSync(file, await page.screenshot({clip: {x: 0, y: 0, width: size, height: size}, omitBackground: !!round}));
     await page.close();
     console.log(path.relative(ROOT, file), size + '×' + size);
   }

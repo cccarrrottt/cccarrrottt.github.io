@@ -1210,32 +1210,12 @@ function isMergeNode(n){ return !!n && mergeShapeOk(n.shape) && mergeMembersOf(n
    the owner asked for in the move). */
 function mergePainted(n){ return isMergeNode(n) && !(n.ownColors && n.ownColors.length); }
 
-function buildModel(){
-  // A rebuilt chart is a new chart as far as the routes are concerned.
-  routeBars.clear();
-  /* Anchors go with them. Everything the memory holds has already been
-     written into the entries it came from, so dropping it costs nothing
-     and stops an undo or an import being second-guessed by a position
-     remembered from the chart that was there before it. */
-  leaderAnchors.clear();
-  leaderRoutes.clear();
-  drawnRoutes.clear();
-  nodes.clear();
-  structEdges.length = 0;
-  componentMeta.length = 0;
-
-const twice = [];
-workingNodes.forEach(item=>{
+/* The model of one entry, from the entry as the chart keeps it: what
+   buildModel files under its id, and what a custom entry being made is
+   drawn from (drawEntryPreview, 52-templates.js) without being on the
+   chart. Placed, sized and joined to the others by buildModel. */
+function entryModelOf(item){
   let [id,label,parent,edgeLabel,note,shape,opts] = item;
-  /* An id is the entry's name to everything that points at it, so a second
-     entry under the same one cannot be told apart from the first. It used
-     to replace it here, half-way — the first one's place in the chart, the
-     second one's words — while the editor, which finds an entry by the
-     first match (workingEntry), went on editing the one no longer drawn.
-     The first is the entry; the second is left out, and said so. The
-     editor and import both refuse to make one (validateNodes); this is
-     for a file edited by hand. */
-  if(nodes.has(id)){ twice.push(id); return; }
   let parents;
   if(parent===undefined || parent===null){
     parents = [];
@@ -1275,7 +1255,7 @@ workingNodes.forEach(item=>{
   if(swInk) colors = swInk;
   const lever = leverOf(id, opts, shape);
   if(lever && lever.inks[lever.at]) colors = [lever.inks[lever.at]];
-  nodes.set(id,{
+  return {
     id, label, note:note||null,
     // A character bio is a small circle rather than a box: it carries a
     // portrait, not a paragraph, so it is sized by BIO_SIZE and its text
@@ -1421,7 +1401,35 @@ workingNodes.forEach(item=>{
     size: (opts && !mathKindOf(opts, shape) && Array.isArray(opts.size) && opts.size.length===2 &&
            opts.size.every(v=>typeof v==='number' && Number.isFinite(v)))
           ? {w:opts.size[0], h:opts.size[1]} : null
-  });
+  };
+}
+function buildModel(){
+  // A rebuilt chart is a new chart as far as the routes are concerned.
+  routeBars.clear();
+  /* Anchors go with them. Everything the memory holds has already been
+     written into the entries it came from, so dropping it costs nothing
+     and stops an undo or an import being second-guessed by a position
+     remembered from the chart that was there before it. */
+  leaderAnchors.clear();
+  leaderRoutes.clear();
+  drawnRoutes.clear();
+  nodes.clear();
+  structEdges.length = 0;
+  componentMeta.length = 0;
+
+const twice = [];
+workingNodes.forEach(item=>{
+  const id = item[0];
+  /* An id is the entry's name to everything that points at it, so a second
+     entry under the same one cannot be told apart from the first. It used
+     to replace it here, half-way — the first one's place in the chart, the
+     second one's words — while the editor, which finds an entry by the
+     first match (workingEntry), went on editing the one no longer drawn.
+     The first is the entry; the second is left out, and said so. The
+     editor and import both refuse to make one (validateNodes); this is
+     for a file edited by hand. */
+  if(nodes.has(id)){ twice.push(id); return; }
+  nodes.set(id, entryModelOf(item));
 });
 // Once per set of names, not on every redraw.
 if(twice.length && buildModel.twice !== twice.join('\n')){

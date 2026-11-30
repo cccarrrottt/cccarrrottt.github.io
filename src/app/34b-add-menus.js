@@ -559,23 +559,29 @@ function buildSpecialsMenu(){
   if(SHELVED.template) return;
   head('Custom');
   const list = nodeTemplates();
-  if(!list.length){
-    const none = document.createElement('div');
-    none.className = 'specials-none';
-    none.textContent = 'Save an entry as a template from its menu (a right click or a long press), and it is here.';
-    card.appendChild(none);
-    return;
-  }
   const tgrid = document.createElement('div');
   tgrid.className = 'add-fab-figures-grid specials-grid';
   card.appendChild(tgrid);
+  /* Custom..., always first among them (the owner's list of 30.11,
+     evening): the maker of an entry of one's own (52-templates.js). */
+  const make = document.createElement('button');
+  make.type = 'button';
+  make.className = 'node-style-btn special-pick maker-open';
+  make.title = 'Make an entry of your own: its figure, colours, size and ports';
+  make.appendChild(nodeStyleIcon('custom'));
+  const makeCap = document.createElement('span');
+  makeCap.className = 'node-style-cap';
+  makeCap.textContent = 'Custom...';
+  make.appendChild(makeCap);
+  make.addEventListener('click', ev=>{ ev.stopPropagation(); openMaker(); });
+  tgrid.appendChild(make);
   list.forEach(t=>{
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'node-style-btn special-pick tpl';
     b.dataset.template = t.id;
-    b.title = t.name + ' — press to keep it in the menu, a double press to rename it';
-    b.appendChild(nodeStyleIcon(t.opts && t.opts.ports ? 'ports' : 'rect'));
+    b.title = t.name + ' — press to keep it in the menu, a double press to rename it, ✎ to change it';
+    b.appendChild(templateIcon(t));
     const cap = document.createElement('span');
     cap.className = 'node-style-cap';
     cap.textContent = t.name;
@@ -587,6 +593,12 @@ function buildSpecialsMenu(){
     x.title = 'Forget this template';
     x.addEventListener('click', ev=>{ ev.stopPropagation(); setAddKindShown('tpl:' + t.id, false); dropTemplate(t.id); buildSpecialsMenu(); });
     b.appendChild(x);
+    const pen = document.createElement('span');
+    pen.className = 'tpl-edit';
+    pen.textContent = '✎';
+    pen.title = 'Change it in the maker';
+    pen.addEventListener('click', ev=>{ ev.stopPropagation(); openMaker(t.id); });
+    b.appendChild(pen);
     b.addEventListener('dblclick', ev=>{
       ev.stopPropagation();
       const box = document.createElement('input');

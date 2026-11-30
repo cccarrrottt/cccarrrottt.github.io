@@ -6,6 +6,18 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.30.2 — "Made by hand" (2026-11-30)
+
+- The background's colour is set as an entry's colours are: a square for each, pressed to change it and emptied to take it out, and a dashed square after them that adds one. One colour is the field's; a second makes the field a gradient, and each after that joins it. There is no Solid or Gradient to choose.
+- Every dot grows and shrinks back over the same moment: a callout's dot now shrinks as smoothly as it grows, a split's dot grows under the pointer, and the dots of a connector's bends grow as they are pointed at.
+- The icon in the browser's tab is round.
+- In a kind's preset the face and the size are the text toolbar's own controls, and the way back beside the size gives back the size only; there is no way back for all of it. A sum's operator stands over the joint of its two lines, beside the arrow.
+- Giving words another face, or another size, leaves them picked, so the next format goes on the same words. While an entry's words are being written, nothing else on the chart puts up its bar, its grips or its card.
+- Picking an entry joined to an array lights the array and every entry in it, not the frame alone.
+- An entry's box closes on small capitals as they are drawn, so words in them no longer run past the border.
+- The few pixels between a bar and what it stands on belong to the bar, so the pointer crossing them no longer loses it.
+- Custom... is always among the special entries and opens a maker: the entry as it will be drawn on top, and under it its name, figure, border and fill, outline, corners, size and ports. Saved, it is among the special entries and in the + menu, and its button shows it drawn as the chart draws it; the ✎ on it opens it in the maker again. Ports are set there, and in an entry's menu only on an entry made with them.
+
 ## 0.30.1 — "As it was drawn" (2026-11-30)
 
 - A lever is drawn as the owner's sketch has it: a block with the position it stands at written in it, counted from one, and a stick with a ball and a collar under the ball, upright at the first position and leaning to the right at the others. There is no box round it; picked, it shows a dashed frame where its box is. Its menu counts the positions from one too.
@@ -15,7 +27,7 @@ Releases before 0.9.0 were not numbered.
 - A scenario can begin when a lever is switched to a position, or when a number or a sum comes to hold a number, each with its value in the studio. The two triggers of a pill switch say on and off.
 - The special entries and the templates open in a window of their own over the chart, as About does, and Escape or a press beside it shuts it.
 - What the selection frame holds stays drawn as it is when the chart is seen from far away; everything else is gathered into its patches as before.
-- A kind's preset is the border's colours and the ground as the drawer's squares, each with its way back, and under them one bar: the border, the corners and the words' side as the style bar shows them, the face, the size, and one way back for all of it.
+- A kind's preset is the border's colours and the ground as the drawer's squares, each with its way back, and under them one bar: the border, the corners and the words' side as the style bar shows them, the face and the size.
 
 ## 0.30.0 — "Kinds of their own" (2026-11-29)
 

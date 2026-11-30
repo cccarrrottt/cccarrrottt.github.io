@@ -939,6 +939,10 @@
   .bend-mark{fill:var(--accent);stroke:var(--paper);stroke-width:1.2;pointer-events:none;}
   .bend-mark-new{fill:var(--paper);stroke:var(--accent);stroke-width:1.4;opacity:0.55;}
   .bend-ghost:hover .bend-mark-new{opacity:1;}
+  /* A corner's dot grows under the pointer as an end's grip does, and
+     shrinks back the same way (the owner's list of 30.11, evening). */
+  .bend-mark, .bend-mark-new{transform-box:fill-box;transform-origin:center;transition:transform 110ms ease;}
+  .bend-handle:hover .bend-mark, .bend-ghost:hover .bend-mark-new{transform:scale(1.6);}
   .bend-handle:hover .bend-mark{stroke:var(--accent);stroke-width:2;}
   .bend-parked .bend-mark{fill:var(--paper);stroke:var(--accent);stroke-width:1.2;stroke-dasharray:1.6 1.2;opacity:0.7;}
   /* A connector's end, as its own grip (32-guides-bends.js): its head in
@@ -1362,10 +1366,17 @@
      callout's point does in the hand, and only then: picking the line
      they stand on leaves them as they are (the owner's lists of 15.11 and
      19.11). Scaled about their own middle, so nothing they stand on moves. */
-  .amalgam-bead.bead-carried, .node-split.dragging > circle:not(.split-hit):not(.node-hover-pad){
-    transform-box:fill-box;transform-origin:center;transform:scale(1.6);
-    transition:transform 90ms ease-out;
+  /* The transition stands on the dot itself, not on the state that grows
+     it, so it shrinks back as smoothly as it grew (the owner's list of
+     30.11, evening). A split also grows under the pointer, as a callout's
+     point and a corner's dot do; a merge's junction still only in the
+     hand. */
+  .amalgam-bead, .node-split > circle:not(.split-hit):not(.node-hover-pad){
+    transform-box:fill-box;transform-origin:center;transition:transform 90ms ease-out;
   }
+  .amalgam-bead.bead-carried, .node-split.dragging > circle:not(.split-hit):not(.node-hover-pad),
+  .node-split:hover > circle:not(.split-hit):not(.node-hover-pad){transform:scale(1.6);}
+  body.read-only .node-split:hover > circle:not(.split-hit):not(.node-hover-pad){transform:none;}
 
 
   /* ---------- The side tabs: tags, references and the legend ----------
@@ -2544,13 +2555,7 @@
   .bg-menu .bg-pick{margin:0;padding:3px 8px;font-size:11.5px;}
   .bg-menu .bg-fit{flex:1 1 auto;}
   .bg-menu .hex-reset:disabled{opacity:0.3;cursor:default;}
-  .bg-menu .bg-kind{flex:1 1 auto;}
-  .bg-menu-colours{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding-left:58px;}
-  .bg-menu-colours > .hex-field{flex:0 0 auto;display:inline-flex;align-items:center;gap:2px;}
-  .bg-menu-colours .tb-hex{width:62px;}
-  .bg-colour-drop{border:none;background:none;color:var(--ink-faint);cursor:pointer;padding:0 2px;font-size:13px;line-height:1;}
-  .bg-colour-drop:hover{color:var(--accent);}
-  .bg-menu .bg-colour-add{margin:0;padding:1px 7px;font-size:13px;line-height:1.2;}
+  .bg-menu .field-with-reset{flex:1 1 auto;}
 
   .coord{
     /* Clear of the tabs at the left edge; the drawers end above it. */
@@ -3648,6 +3653,7 @@
      across; what catches the pointer is a circle big enough to hit. */
   .leader-dot-hit{fill:transparent;stroke:none;pointer-events:all;cursor:ew-resize;}
   .leader-line-hit{stroke:transparent;fill:none;pointer-events:stroke;cursor:pointer;}
+  .leader-dot{transition:r 90ms ease-out;}
   .callout-leader:hover .leader-dot{r:4;}
   /* Under the pointer, and while it is being carried. The handle that
      catches the pointer is four times the dot across, so the dot has to
@@ -4211,6 +4217,13 @@
     box-shadow:var(--shadow);
   }
   .style-bar[hidden], .style-bar-group[hidden]{display:none;}
+  /* The gap between the bar and what it stands on is the bar's too (the
+     owner's list of 30.11, evening): six pixels of bare chart, and a hand
+     that crossed them over a connector's wide hit line, or a little too
+     slowly, lost the bar on the way to it. An unseen strip fills the gap
+     and runs a little past either end, on whichever side the thing is. */
+  .style-bar::before{content:'';position:absolute;left:-8px;right:-8px;top:100%;height:7px;}
+  .style-bar.bar-under::before{top:auto;bottom:100%;}
   .style-bar.dropping{z-index:98;}
   .style-bar-group{display:flex;gap:2px;align-items:center;}
   .style-bar-group:not([hidden]) ~ .style-bar-group:not([hidden]){padding-left:6px;border-left:1px solid var(--line);}
@@ -4584,6 +4597,30 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .node-style-btn.tpl{position:relative;}
 .node-style-btn.tpl .tpl-drop{position:absolute;top:1px;right:3px;font-size:11px;line-height:1;opacity:0;color:var(--muted, #888);cursor:pointer;}
 .node-style-btn.tpl:hover .tpl-drop, .node-style-btn.tpl:focus-visible .tpl-drop{opacity:1;}
+.node-style-btn.tpl .tpl-edit{position:absolute;top:1px;left:3px;font-size:10px;line-height:1;opacity:0;color:var(--muted, #888);cursor:pointer;}
+.node-style-btn.tpl:hover .tpl-edit, .node-style-btn.tpl:focus-visible .tpl-edit{opacity:1;}
+.node-style-btn.tpl .tpl-edit:hover, .node-style-btn.tpl .tpl-drop:hover{color:var(--accent);}
+/* A drawn entry in a button or the maker answers nothing: it is a picture. */
+svg.entry-preview{pointer-events:none;overflow:visible;}
+/* The maker of a custom entry (52-templates.js): what is being made on
+   top, as the chart will draw it, and what it is made of under it. */
+.maker-sheet{width:min(420px, 92vw);display:flex;flex-direction:column;}
+.maker-stage{height:160px;margin:10px 14px 0;display:flex;align-items:center;justify-content:center;
+  background:var(--field, var(--panel-2));border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+.maker-stage svg.entry-preview{max-width:90%;max-height:136px;width:auto;height:auto;overflow:visible;}
+.maker-fields{display:flex;flex-direction:column;gap:8px;padding:12px 14px 4px;overflow:auto;min-height:0;}
+.maker-row{flex-wrap:wrap;}
+.maker-name{flex:1 1 auto;min-width:0;font:inherit;font-size:12px;padding:3px 6px;border:1px solid var(--line);
+  border-radius:4px;background:var(--panel);color:var(--ink);}
+.maker-num{width:56px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;
+  background:var(--panel);color:var(--ink);}
+.maker-by{font-size:11px;color:var(--ink-faint);}
+.maker-ports-head{margin-top:2px;text-transform:none;letter-spacing:0;font-size:10px;}
+.maker-ports{gap:10px;}
+.maker-port{display:flex;flex-direction:column;gap:2px;font-size:10px;color:var(--ink-dim);}
+.maker-port .maker-num{width:46px;}
+.maker-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px 14px;}
+
 .ports-menu .ports-count{width:56px;}
 .ports-menu .ports-any{margin-top:8px;}
 /* On a phone the studio keeps clear of the tabs down the left side, which
