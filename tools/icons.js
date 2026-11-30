@@ -31,8 +31,13 @@ const padded = SVG.replace('viewBox="0 0 87 87"', `viewBox="${-PAD} ${-PAD} ${87
   .replace(DISC, `<rect x="${-PAD}" y="${-PAD}" width="${87 + 2 * PAD}" height="${87 + 2 * PAD}" fill="#ffffff"/>`)
   .replace(SHRINK, '<g>');
 
+/* The tab's PNG is only for a browser that cannot draw the SVG, and the
+   page carries it inline: round, its corners are see-through and the
+   edge of the disc is shaded, which at 96 pixels made it nearly twice the
+   bytes of the square one and put the site's page over its ceiling
+   (tests/build_guard.py). 48 is a tab's size at twice its density. */
 const OUT = [
-  {file: path.join(ROOT, 'src', 'favicon.png'), size: 96, svg: SVG, round: true},
+  {file: path.join(ROOT, 'src', 'favicon.png'), size: 48, svg: SVG, round: true},
   {file: path.join(ROOT, 'src', 'site', 'icon-192.png'), size: 192, svg: padded},
   {file: path.join(ROOT, 'src', 'site', 'icon-512.png'), size: 512, svg: padded},
   {file: path.join(ROOT, 'src', 'site', 'apple-touch-icon.png'), size: 180, svg: padded},
