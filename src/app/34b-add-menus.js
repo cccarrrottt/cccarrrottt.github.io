@@ -44,7 +44,40 @@ addFabMore.addEventListener('click', ev=>{ ev.stopPropagation(); openFigureMenu(
 const addFabSpecials = document.createElement('div');
 addFabSpecials.className = 'add-fab-specials';
 addFabSpecials.id = 'addFabSpecials';
-addFab.appendChild(addFabSpecials);
+/* …in a window of its own over the whole chart, as About is (the owner's
+   list of 30.11): it was a card beside the column, which the pointer
+   leaving the column took away with it. */
+const specialsOverlay = document.createElement('div');
+specialsOverlay.className = 'about-overlay specials-overlay';
+specialsOverlay.id = 'specialsOverlay';
+{
+  const card = document.createElement('div');
+  card.className = 'about-card specials-sheet';
+  const head = document.createElement('div');
+  head.className = 'detail-head';
+  head.style.borderBottom = '1px solid var(--line)';
+  const h = document.createElement('h2');
+  h.className = 'head-type';
+  h.textContent = 'Special entries';
+  const x = document.createElement('button');
+  x.className = 'detail-close';
+  x.setAttribute('aria-label', 'Close');
+  x.textContent = '✕';
+  x.addEventListener('click', ()=> openSpecialsMenu(false));
+  head.append(h, x);
+  const body = document.createElement('div');
+  body.className = 'about-body';
+  body.appendChild(addFabSpecials);
+  card.append(head, body);
+  specialsOverlay.appendChild(card);
+  specialsOverlay.addEventListener('click', ev=>{ if(ev.target === specialsOverlay) openSpecialsMenu(false); });
+  specialsOverlay.addEventListener('mousedown', ev=> ev.stopPropagation());
+  const home = document.getElementById('aboutOverlay');
+  (home ? home.parentNode : document.body).appendChild(specialsOverlay);
+}
+document.addEventListener('keydown', ev=>{
+  if(ev.key === 'Escape' && specialsOverlay.classList.contains('open')){ ev.stopPropagation(); openSpecialsMenu(false); }
+}, true);
 addFabStyles.appendChild(addFabMore);
 syncSpecialPicks();
 
@@ -74,7 +107,7 @@ function addEntryOfStyle(style, at){
   applyEdit(()=> workingNodes.push([id, isMath ? '0' : '', undefined, undefined, undefined, shapeVal,
                                     Object.assign(preset, {pos: [spot.x, spot.y]},
                                                   isSwitch ? {switch: {look: 'lever'}, size: [LEVER_SIZE, LEVER_SIZE]} : {},
-                                                  isMath ? {math: 'number', size: [MATH_SIZE[0], MATH_SIZE[1]]} : {})]));
+                                                  isMath ? {math: 'number'} : {})]));
   selectNode(id);
   if(isSwitch) return id;
   /* Words go in where they will stand. A portrait and a picture have a
@@ -476,9 +509,9 @@ function openFigureMenu(on){
    it in the column, or takes it out again; a template's name is changed
    by a double press on it, and its × lets it go. */
 function openSpecialsMenu(on){
-  const open = on === undefined ? !addFab.classList.contains('specials') : on;
-  if(open) buildSpecialsMenu();
-  addFab.classList.toggle('specials', open);
+  const open = on === undefined ? !specialsOverlay.classList.contains('open') : on;
+  if(open){ buildSpecialsMenu(); closeAddFab(); closeToolbarMenus(); }
+  specialsOverlay.classList.toggle('open', open);
   addFabMore.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 function buildSpecialsMenu(){
@@ -589,11 +622,18 @@ function openPresetMenu(kind){
   addFabStyles.querySelectorAll('.add-fab-preset').forEach(g=> g.classList.toggle('on', g.dataset.kind === kind));
   if(kind) buildPresetMenu();
 }
+/* A kind's preset, laid out as the owner's sketch of 30.11 has it and
+   made of what the drawer and the style bar already are: the border's
+   colours and the ground as the drawer's rows of squares, each with its
+   way back, and under them one bar — the border, the corners and the
+   words' side as the style bar shows them, the face, the size, and one
+   way back for all of it. A row a kind has no say in is not drawn. */
 function buildPresetMenu(){
   const kind = presetKind;
   addFabPresets.textContent = '';
   if(!kind) return;
   const p = presetOptsFor(kind);
+  const keys = PRESET_KINDS[kind];
   const card = document.createElement('div');
   card.className = 'add-fab-figures-card preset-card';
   addFabPresets.appendChild(card);
@@ -601,78 +641,175 @@ function buildPresetMenu(){
   head.className = 'add-fab-figures-head';
   head.textContent = (NODE_STYLE_PICKS.find(x=> x.value === kind) || {label: kind}).label + ' — new entries start as';
   card.appendChild(head);
-  const row = (label, key, control)=>{
-    const r = document.createElement('div');
-    r.className = 'preset-row';
-    r.dataset.key = key;
+  const set = (key, value)=>{ setPresetField(kind, key, value); buildPresetMenu(); };
+  const back = (key, title)=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hex-reset preset-reset';
+    b.textContent = '⟲';
+    b.title = title;
+    b.disabled = p[key] === undefined;
+    b.addEventListener('click', ev=>{ ev.stopPropagation(); set(key, undefined); });
+    return b;
+  };
+  /* The colours: a square for each, pressed to change it (emptied, it
+     goes), and the dashed square after them that adds one. */
+  const colours = document.createElement('div');
+  colours.className = 'preset-colours';
+  const strip = (key, label, fallback)=>{
+    const col = document.createElement('div');
+    col.className = 'preset-row preset-col';
+    col.dataset.key = key;
     const l = document.createElement('span');
     l.className = 'preset-label';
     l.textContent = label;
-    r.appendChild(l);
-    r.appendChild(control);
-    const back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'hex-reset preset-reset';
-    back.textContent = '\u27f2';
-    back.title = 'Back to the default';
-    back.disabled = p[key] === undefined;
-    back.addEventListener('click', ev=>{ ev.stopPropagation(); setPresetField(kind, key, undefined); buildPresetMenu(); });
-    r.appendChild(back);
-    card.appendChild(r);
-  };
-  const keys = PRESET_KINDS[kind];
-  const colour = (key, title)=>{
-    const wrap = document.createElement('div');
-    wrap.className = 'hex-field';
-    const box = document.createElement('input');
-    box.type = 'text'; box.className = 'tb-hex'; box.maxLength = 9; box.spellcheck = false;
-    box.value = p[key] ? p[key][0] : '';
-    wrap.appendChild(box);
-    squareForHexInput(box, {title, fallback: ()=> key === 'bg' ? null : DEFAULT_NODE_COLOR});
-    box.addEventListener('input', ()=>{
-      const v = hexFieldValue(box.value);
-      if(!HEX_RE.test(v)) return;
-      setPresetField(kind, key, [v.toLowerCase()]);
-      const back = wrap.parentElement && wrap.parentElement.querySelector('.preset-reset');
-      if(back) back.disabled = false;
+    col.appendChild(l);
+    const line = document.createElement('div');
+    line.className = 'field-with-reset';
+    const sw = document.createElement('div');
+    sw.className = 'swatch-strip';
+    const parts = (p[key] || []).slice();
+    parts.forEach((c, i)=>{
+      const chip = document.createElement('span');
+      chip.className = 'swatch-chip swatch-pick';
+      chip.style.background = c;
+      chip.title = c + '; press to change, empty to remove';
+      chip.addEventListener('click', ev=>{
+        ev.stopPropagation();
+        openHexBox(chip, {value: c, placeholder: c, swatch: c, onCommit: v=>{
+          const next = parts.slice();
+          if(v) next[i] = v.toLowerCase(); else next.splice(i, 1);
+          set(key, next.length ? next : undefined);
+        }});
+      });
+      sw.appendChild(chip);
     });
-    return wrap;
-  };
-  const select = (key, options, cur)=>{
-    const sel = document.createElement('select');
-    sel.className = 'style-select';
-    options.forEach(([v, t])=>{ const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
-    sel.value = cur;
-    sel.addEventListener('change', ()=>{
-      const o = options.find(x=> x[0] === sel.value);
-      setPresetField(kind, key, o ? o[2] : undefined);
-      buildPresetMenu();
+    const add = document.createElement('span');
+    const fb = !parts.length ? fallback : null;
+    add.className = 'swatch-chip swatch-pick ' + (fb ? 'inherited' : 'swatch-blank');
+    if(fb) add.style.background = fb;
+    add.title = parts.length ? 'Add another colour' : fb ? `${fb} — the default; press to set one` : 'No colour set; press to set one';
+    add.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      openHexBox(add, {value: '', placeholder: fb || '#20242b', swatch: fb, onCommit: v=>{
+        if(v) set(key, parts.concat([v.toLowerCase()]).slice(0, 4));
+      }});
     });
-    return sel;
+    sw.appendChild(add);
+    line.appendChild(sw);
+    line.appendChild(back(key, 'Back to the default'));
+    col.appendChild(line);
+    colours.appendChild(col);
   };
-  if(keys.includes('colors')) row('Border colour', 'colors', colour('colors', 'the border a new entry is drawn with'));
-  if(keys.includes('bg')) row('Ground', 'bg', colour('bg', 'what a new entry is filled with'));
-  if(keys.includes('border')) row('Border', 'border', select('border',
-    PRESET_BORDERS.map(b=> [b, b[0].toUpperCase() + b.slice(1), b === 'solid' ? undefined : b]), p.border || 'solid'));
-  if(keys.includes('square')) row('Corners', 'square', select('square',
-    [['square', 'Square', undefined], ['round', 'Rounded', false]], p.square === false ? 'round' : 'square'));
-  if(keys.includes('font')) row('Font', 'font', select('font',
-    fontOptions().map(f=> [f.key, f.label, f.key === FONT_OPTIONS[0].key ? undefined : f.key]), p.font || FONT_OPTIONS[0].key));
-  if(keys.includes('fontSize')){
-    const size = document.createElement('input');
-    size.type = 'number'; size.min = '6'; size.max = '96'; size.step = '1';
-    size.className = 'preset-size';
-    size.placeholder = String(NODE_FS);
-    size.value = p.fontSize || '';
-    size.addEventListener('change', ()=>{
-      const v = Number(size.value);
-      setPresetField(kind, 'fontSize', Number.isFinite(v) && v >= 6 && v <= 96 && size.value !== '' ? v : undefined);
-      buildPresetMenu();
+  if(keys.includes('colors')) strip('colors', 'Border colors', DEFAULT_NODE_COLOR);
+  if(keys.includes('bg')) strip('bg', 'Background', null);
+  if(colours.childNodes.length) card.appendChild(colours);
+  /* The bar. Its menus open as the style bar's do, one at a time. */
+  const bar = document.createElement('div');
+  bar.className = 'style-bar preset-bar';
+  const drop = (key, list, cur, valueOf, name)=>{
+    const row = document.createElement('div');
+    row.className = 'style-bar-group style-bar-drop preset-row';
+    row.dataset.key = key;
+    const face = document.createElement('button');
+    face.type = 'button';
+    face.className = 'style-bar-drop-face';
+    const lit = list.find(x=> x[0] === cur) || list[0];
+    face.innerHTML = lit[1].startsWith('<svg') ? lit[1] : '';
+    if(!lit[1].startsWith('<svg')) face.textContent = lit[1];
+    face.title = name + ': ' + lit[2];
+    const opts = document.createElement('div');
+    opts.className = 'style-bar-drop-list';
+    list.forEach(([v, glyph, title])=>{
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.value = v;
+      if(glyph.startsWith('<svg')) b.innerHTML = glyph; else b.textContent = glyph;
+      b.title = title;
+      b.classList.toggle('on', v === cur);
+      b.addEventListener('click', ev=>{ ev.stopPropagation(); set(key, valueOf(v)); });
+      opts.appendChild(b);
     });
-    row('Size', 'fontSize', size);
+    face.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      const open = !row.classList.contains('open');
+      bar.querySelectorAll('.style-bar-drop.open').forEach(r=> r.classList.remove('open'));
+      row.classList.toggle('open', open);
+    });
+    row.append(face, opts);
+    bar.appendChild(row);
+  };
+  if(keys.includes('border')) drop('border', STYLE_BAR_BORDERS, p.border || 'solid', v=> v === 'solid' ? undefined : v, 'Border');
+  if(keys.includes('square')){
+    const row = document.createElement('div');
+    row.className = 'style-bar-group preset-row';
+    row.dataset.key = 'square';
+    const [v, glyph, title] = STYLE_BAR_CORNERS[0];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.value = v;
+    b.textContent = glyph;
+    b.title = title;
+    b.classList.toggle('on', p.square === false);
+    b.addEventListener('click', ev=>{ ev.stopPropagation(); set('square', p.square === false ? undefined : false); });
+    row.appendChild(b);
+    bar.appendChild(row);
   }
-  if(keys.includes('align')) row('Words', 'align', select('align',
-    [['left', 'Left', 'left'], ['center', 'Centred', undefined], ['right', 'Right', 'right']], p.align || 'center'));
+  if(keys.includes('align')) drop('align', STYLE_BAR_ALIGN, p.align || 'center', v=> v === 'center' ? undefined : v, 'Text alignment');
+  if(keys.includes('font') || keys.includes('fontSize')){
+    const row = document.createElement('div');
+    row.className = 'style-bar-group preset-row preset-face';
+    row.dataset.key = 'font';
+    if(keys.includes('font')){
+      const sel = document.createElement('select');
+      sel.className = 'style-select';
+      fontOptions().forEach(f=>{ const o = document.createElement('option'); o.value = f.key; o.textContent = f.label; sel.appendChild(o); });
+      sel.value = p.font || FONT_OPTIONS[0].key;
+      sel.title = 'The face';
+      sel.addEventListener('change', ()=> set('font', sel.value === FONT_OPTIONS[0].key ? undefined : sel.value));
+      row.appendChild(sel);
+    }
+    if(keys.includes('fontSize')){
+      const size = document.createElement('input');
+      size.type = 'number'; size.min = '6'; size.max = '96'; size.step = '0.5';
+      size.className = 'preset-size';
+      size.placeholder = String(NODE_FS);
+      size.value = p.fontSize || '';
+      size.title = 'The size';
+      size.addEventListener('change', ()=>{
+        const v = Number(size.value);
+        set('fontSize', Number.isFinite(v) && v >= 6 && v <= 96 && size.value !== '' ? v : undefined);
+      });
+      size.addEventListener('keydown', ev=> ev.stopPropagation());
+      row.appendChild(size);
+    }
+    bar.appendChild(row);
+  }
+  /* One way back for the whole preset, colours and all. */
+  if(bar.childNodes.length || colours.childNodes.length){
+    const row = document.createElement('div');
+    row.className = 'style-bar-group preset-row';
+    row.dataset.key = 'all';
+    const all = document.createElement('button');
+    all.type = 'button';
+    all.className = 'preset-reset preset-reset-all';
+    all.textContent = '⟲';
+    all.title = 'Everything back to the default';
+    all.disabled = !keys.some(k=> p[k] !== undefined);
+    all.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      applyEdit(()=>{
+        const every = cleanPresets(SETTINGS.presets);
+        delete every[kind];
+        if(Object.keys(every).length) SETTINGS.presets = every; else delete SETTINGS.presets;
+      });
+      buildPresetMenu();
+    });
+    row.appendChild(all);
+    bar.appendChild(row);
+  }
+  card.appendChild(bar);
+  card.addEventListener('click', ()=> bar.querySelectorAll('.style-bar-drop.open').forEach(r=> r.classList.remove('open')));
   card.addEventListener('mousedown', ev=> ev.stopPropagation());
   seatPresetCard();
 }

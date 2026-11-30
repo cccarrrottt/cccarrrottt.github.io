@@ -89,7 +89,24 @@ function syncLod(){
     document.body.classList.toggle('lod', level > 0);
     drawLod(level);
   } else if(level) sizeLodLabels();
-  if(!level) lodStale = true;
+  if(!level){ lodStale = true; if(document.body.classList.contains('lod-keeping')) markLodKept(new Set()); }
+}
+/* What the selection frame holds stays drawn as it is when the chart is
+   seen from far away (the owner's list of 30.11): what is being worked
+   on does not turn into a patch under the hand. Only the frame's: the
+   tool is the editor's (50-select-area.js), so a reader keeps none. */
+function lodKept(){
+  if(typeof areaToolOn === 'undefined' || !areaToolOn || typeof selArea === 'undefined' || !selArea) return new Set();
+  return new Set([...multiSelection].filter(id=> nodes.has(id)));
+}
+function markLodKept(kept){
+  document.body.classList.toggle('lod-keeping', kept.size > 0);
+  svg.querySelectorAll('.lod-keep').forEach(e=> e.classList.remove('lod-keep'));
+  if(!kept.size) return;
+  qNodes('.node').forEach(g=>{ if(kept.has(g.dataset.id)) g.classList.add('lod-keep'); });
+  svg.querySelectorAll('[data-from][data-to]').forEach(e=>{
+    if(kept.has(e.dataset.from) && kept.has(e.dataset.to)) e.classList.add('lod-keep');
+  });
 }
 // Which tag an entry is gathered under: the first that is not a scenery tag.
 function lodTagOf(n){
@@ -117,10 +134,11 @@ function lodNameOf(key){
 /* Entries that share a key and stand within `reach` of one another, as
    clusters — joined through any chain of such neighbours. A grid of
    reach-sized cells keeps it to the neighbours that could be near. */
-function lodClusters(keyOf, reach){
+function lodClusters(keyOf, reach, kept){
   const groups = new Map();
   nodes.forEach(n=>{
     if(isFreeShape(n.shape || '') || isCalloutNode(n) || isArrayNode(n) || nodeHidden(n)) return;
+    if(kept && kept.has(n.id)) return;
     const k = keyOf(n);
     if(!groups.has(k)) groups.set(k, []);
     groups.get(k).push(n);
@@ -250,9 +268,11 @@ function drawLod(level){
   const layer = lodLayer();
   while(layer.firstChild) layer.removeChild(layer.firstChild);
   lodStale = false;
+  const kept = level ? lodKept() : new Set();
+  markLodKept(kept);
   if(!level) return;
-  const clusters = level === 2 ? lodClusters(n=> lodCategoryOf(lodTagOf(n)), LOD_CAT_REACH)
-                                : lodClusters(lodTagOf, LOD_REACH);
+  const clusters = level === 2 ? lodClusters(n=> lodCategoryOf(lodTagOf(n)), LOD_CAT_REACH, kept)
+                                : lodClusters(lodTagOf, LOD_REACH, kept);
   clusters.sort((a, b)=> b.members.length - a.members.length);
   clusters.forEach(c=>{
     const corners = [];

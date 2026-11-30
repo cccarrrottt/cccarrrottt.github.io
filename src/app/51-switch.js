@@ -87,10 +87,11 @@ function buildLeverMenu(id){
     setLever(id, {count: c, at: Math.min(L.start, c - 1), inks: inks.slice(0, c)});
   }));
   const starts = [];
-  for(let k = 0; k < L.count; k++) starts.push([String(k), String(k)]);
+  for(let k = 0; k < L.count; k++) starts.push([String(k), String(k + 1)]);
   row('Starts at').appendChild(select('lever-start', starts, String(L.start), v=> setLever(id, {at: +v})));
   for(let k = 0; k < L.count; k++){
-    const r = row('Colour at ' + k);
+    /* Counted from one, as the lever's block shows them (30.11). */
+    const r = row('Colour at ' + (k + 1));
     const wrap = document.createElement('div');
     wrap.className = 'hex-field';
     const box = document.createElement('input');
@@ -99,7 +100,7 @@ function buildLeverMenu(id){
     box.value = inks[k] || '';
     wrap.appendChild(box);
     r.appendChild(wrap);
-    squareForHexInput(box, {title: 'The colour it wears at ' + k, fallback: ()=> (nodes.get(id) || {}).color || '#1a1a1a'});
+    squareForHexInput(box, {title: 'The colour it wears at ' + (k + 1), fallback: ()=> (nodes.get(id) || {}).color || '#1a1a1a'});
     box.addEventListener('input', ()=>{
       const v = hexFieldValue(box.value);
       if(!HEX_RE.test(v)) return;
@@ -111,7 +112,7 @@ function buildLeverMenu(id){
     });
     const reset = document.createElement('button');
     reset.type = 'button'; reset.className = 'hex-reset'; reset.textContent = '⟲';
-    reset.title = 'Its own colour at ' + k + ' too'; reset.disabled = !inks[k];
+    reset.title = 'Its own colour at ' + (k + 1) + ' too'; reset.disabled = !inks[k];
     reset.addEventListener('click', ev=>{
       ev.stopPropagation();
       const next = inks.slice(); next[k] = null;

@@ -481,20 +481,26 @@ function drawLever(g, n, liveN){
                 y2: (cy + (py - cy) * r * 0.82).toFixed(2), 'stroke-width': (s * 0.07).toFixed(2)}, fg);
     el('circle', {class: 'lever-knob', cx: cx.toFixed(2), cy: cy.toFixed(2), r: (s * 0.07).toFixed(2)}, fg);
   } else {
-    /* A handle on a block, as a lever in a game of blocks is: the block
-       stays, the handle leans from one side to the other. */
-    const bw = s * 0.5, bh = s * 0.16, by = n.y + n.h / 2 + s * 0.2;
-    const len = s * 0.4, a0 = -50, a1 = 50, a = a0 + (a1 - a0) * frac;
-    const px = cx, py = by;
-    const tip = [px + Math.sin(a * Math.PI / 180) * len, py - Math.cos(a * Math.PI / 180) * len];
-    for(let k = 0; k < L.count; k++){
-      const ak = (a0 + (a1 - a0) * k / (L.count - 1)) * Math.PI / 180;
-      mark(px + Math.sin(ak) * len * 1.22, py - Math.cos(ak) * len * 1.22, k);
-    }
+    /* A handle on a block, drawn as the owner's sketch of 30.11 has it:
+       no box round it, a block at the foot with the position it stands
+       at written in it, counted from one, and a stick with a ball and a
+       collar under the ball. The first position stands upright and the
+       others lean to the right, a step at a time, to 45° for two and
+       60° for more. */
+    const h = n.h, bw = Math.min(n.w * 0.8, s * 0.95), bh = Math.max(10, h * 0.26);
+    const by = n.y + h * 0.94 - bh, px = cx, py = by;
+    const lean = L.count > 2 ? 60 : 45, a = lean * frac * Math.PI / 180;
+    const len = Math.max(8, by - n.y - s * 0.14);
+    const along = d=> [px + Math.sin(a) * d, py - Math.cos(a) * d];
+    const tip = along(len), collar = along(len - s * 0.12);
     el('line', {class: 'lever-handle', x1: px.toFixed(2), y1: py.toFixed(2), x2: tip[0].toFixed(2), y2: tip[1].toFixed(2),
-                'stroke-width': (s * 0.07).toFixed(2)}, fg);
+                'stroke-width': (s * 0.1).toFixed(2)}, fg);
+    el('circle', {class: 'lever-knob', cx: collar[0].toFixed(2), cy: collar[1].toFixed(2), r: (s * 0.1).toFixed(2)}, fg);
     el('circle', {class: 'lever-knob', cx: tip[0].toFixed(2), cy: tip[1].toFixed(2), r: (s * 0.075).toFixed(2)}, fg);
-    el('rect', {class: 'lever-base', x: (cx - bw / 2).toFixed(2), y: by.toFixed(2), width: bw.toFixed(2), height: bh.toFixed(2), rx: (s * 0.02).toFixed(2)}, fg);
+    el('rect', {class: 'lever-base', x: (cx - bw / 2).toFixed(2), y: by.toFixed(2), width: bw.toFixed(2), height: bh.toFixed(2),
+                rx: (bh * 0.22).toFixed(2)}, fg);
+    el('text', {class: 'lever-num', x: cx.toFixed(2), y: (by + bh / 2).toFixed(2), 'font-size': (bh * 0.72).toFixed(2)}, fg)
+      .textContent = String(L.at + 1);
   }
   /* A reader moves it with one press; whoever edits, with a double one,
      as a link is followed (the owner's word of 29.11, evening), so one
@@ -526,6 +532,7 @@ function flipLever(id){
     switchSteps.set(id, next);
     rebuildChart();
     scenariosFire(next ? 'switchOn' : 'switchOff', id);
+    scenariosFire('switchAt', id, 0, next + 1);
     return;
   }
   applyEdit(()=>{
@@ -678,6 +685,10 @@ const drawOne = (n)=>{
   const z = n.z || 0;
   const g = el('g',{class:'node', 'data-id':n.id},
                  isArray ? arrayLayer : z < 0 ? backLayer : z > 0 ? frontLayer : nodeLayer);
+  /* A lever is the block and the stick and nothing round them (the
+     owner's sketch of 30.11); its box is still there to be picked,
+     carried and connected by, and shows as a box does on hover. */
+  if(n.lever && n.lever.look === 'lever') g.classList.add('node-lever');
   /* Behind every array drawn before it: those are the ones inside it. */
   if(isArray){ g.classList.add('node-array'); arrayLayer.insertBefore(g, arrayLayer.firstChild); }
   if(isBio) g.classList.add('node-bio');

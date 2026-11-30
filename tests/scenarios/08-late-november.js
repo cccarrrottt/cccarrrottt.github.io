@@ -1097,12 +1097,15 @@
       out.figureUsed = !!fig && JSON.stringify(entryOpts(workingEntry(fig).entry).colors) === '["#aa3300"]';
       openAddFab();
       openPresetMenu('rect');
-      const resetAlign = document.querySelector('.preset-row[data-key="align"] .preset-reset');
-      const resetBorder = document.querySelector('.preset-row[data-key="border"] .preset-reset');
-      out.resetLive = !!resetAlign && !resetAlign.disabled && !!resetBorder && resetBorder.disabled;
-      resetAlign.click();
-      document.querySelector('.preset-row[data-key="colors"] .preset-reset').click();
-      out.presetGone = SETTINGS.presets === undefined;
+      /* The card of 30.11: a way back for each colour, and one for all. */
+      const resetColours = document.querySelector('.preset-row[data-key="colors"] .preset-reset');
+      const resetGround = document.querySelector('.preset-row[data-key="bg"] .preset-reset');
+      out.resetLive = !!resetColours && !resetColours.disabled && !!resetGround && resetGround.disabled &&
+                      document.querySelector('.preset-row[data-key="align"] .style-bar-drop-list button[data-value="left"].on') !== null;
+      resetColours.click();
+      const keptAlign = JSON.stringify(SETTINGS.presets) === '{"rect":{"align":"left"}}';
+      document.querySelector('.preset-reset-all').click();
+      out.presetGone = keptAlign && SETTINGS.presets === undefined;
       openPresetMenu(null);
       closeAddFab();
       { const more = document.querySelector('.add-fab-customize svg path'); out.figuresTriangle = !!more && /z$/i.test(more.getAttribute('d')) && more.getAttribute('d').split(/[hHzZ]/).length <= 4; }
@@ -1574,9 +1577,9 @@
       document.getElementById('studioToggle').click(); await wait(80);
       const trig = document.querySelector('#studioList .scn-card .scn-select');
       const cards = [...document.querySelectorAll('#studioList .scn-card')];
-      out.studio = !!trig && trig.options.length === 8 && document.querySelectorAll('#studioList .scn-secs').length === 6 &&
+      out.studio = !!trig && trig.options.length === 10 && document.querySelectorAll('#studioList .scn-secs:not(.scn-value)').length === 6 &&
                    cards.length === 6 && !cards[5].firstElementChild.querySelector('.scn-chip');
-      const secs = document.querySelectorAll('#studioList .scn-secs')[3];
+      const secs = document.querySelectorAll('#studioList .scn-secs:not(.scn-value)')[3];
       out.secsShown = secs && secs.value === '0.3';
       secs.value = '2.5'; secs.dispatchEvent(new Event('change'));
       out.secsSet = SETTINGS.scenarios[3].then[0].wait === 2.5;
@@ -1676,7 +1679,7 @@
   check('a chain: an animation\'s end sets off the next, which waits its seconds, and an entry going shows another',
         r.chainBefore && r.shook && r.waited && r.chained, JSON.stringify([r.chainBefore, r.shook, r.waited, r.chained]));
   check('…and Reset stops what was still waiting', r.resetStops);
-  check('the studio offers its eight triggers and a step\'s seconds, and keeps them with the chart',
+  check('the studio offers its ten triggers (a lever\'s position and a number among them, 30.11) and a step\'s seconds, and keeps them with the chart',
         r.studio && r.secsShown && r.secsSet && r.saved, JSON.stringify([r.studio, r.secsShown, r.secsSet, r.saved]));
   check('citations are set in bold and italic from References, measured so, and kept', r.refFace && r.refKept && r.refOff,
         JSON.stringify([r.refFace, r.refKept, r.refOff]));
@@ -2832,3 +2835,106 @@
       await phone.close();
     }
   });
+  await scenario("the owner's list of 30.11: a lever as sketched, numbers their own size and counted as typed, one operator, a result placed by room, small capitals spaced, two more triggers, the specials in a window, the frame kept from afar, the preset as one bar", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      /* 1: the lever — no box round it, its position written on its block. */
+      const lv = addEntryOfStyle('switch', {x: 0, y: 0});
+      await wait(80);
+      const g = ()=> document.querySelector(`.node[data-id="${lv}"]`);
+      out.leverPicked = getComputedStyle(g().querySelector(':scope > rect:not(.node-hover-pad)')).strokeDasharray !== 'none';
+      deselect();
+      const box = g().querySelector(':scope > rect:not(.node-hover-pad)');
+      out.leverBare = g().classList.contains('node-lever') && getComputedStyle(box).stroke === 'rgba(0, 0, 0, 0)' &&
+                      !g().querySelector('.lever-stop');
+      out.leverNum = g().querySelector('.lever-num').textContent;
+      g().querySelector('.lever-hit').dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+      out.leverNum2 = g().querySelector('.lever-num').textContent;
+
+      /* 2: numbers. Their own size, no drawer, a result over their middle
+         with one operator, counted with every digit, gone with its line. */
+      const mk = (id, v, x, y)=> applyEdit(()=>{ workingNodes.push([id, v, null, null, null, null, {pos: [x, y], math: 'number', size: [64, 40]}]); });
+      mk('m30a', '7', 400, 400); mk('m30b', '5', 560, 400);
+      out.ownSize = nodes.get('m30a').w < 30 && nodes.get('m30a').h < 30;
+      selectNode('m30a');
+      out.noDrawer = !document.getElementById('detail').classList.contains('open');
+      connectNodes('m30a', 'm30b');
+      const sum = selectedId, sn = nodes.get(sum);
+      const a = nodes.get('m30a'), b = nodes.get('m30b');
+      const mid = (a.x + a.w / 2 + b.x + b.w / 2) / 2;
+      out.above = Math.abs(sn.x + sn.w / 2 - mid) < 3 && sn.y + sn.h < a.y && !sn.bar;
+      out.oneOp = document.querySelectorAll(`.edge-note[data-to="${sum}"]`).length === 1 && sn.mathFirst === 'm30a';
+      selectedId = 'm30a'; openNodeEditor('m30a'); await wait(150);
+      const surf = document.querySelector('.node-editor .rich-surface');
+      surf.textContent = '70'; surf.dispatchEvent(new Event('input', {bubbles: true}));
+      out.live = nodes.get(sum).label === '75';
+      closeNodeEditor(true); await wait(80);
+      deleteEdges([{from: 'm30b', to: sum}]);
+      out.resultGone = !nodes.has(sum) && !EDGE_STYLES.some(s=> s.to === sum);
+      undoLastEdit(); await wait(80);
+      out.oneUndo = nodes.has(sum) && (nodes.get(sum).parents || []).length === 2;
+      /* Room taken over them: the result goes under the bar, between. */
+      applyEdit(()=>{ workingNodes.push(['m30k', 'busy', null, null, null, null, {pos: [400, 350], size: [200, 20]}]); });
+      mk('m30c', '2', 400, 400 + 200); mk('m30d', '3', 560, 400 + 200);
+      applyEdit(()=>{ workingNodes.push(['m30l', 'busy', null, null, null, null, {pos: [400, 520], size: [200, 25]}]); });
+      connectNodes('m30c', 'm30d');
+      const s2 = nodes.get(selectedId);
+      out.s2 = [s2.x, s2.y, s2.bar, nodes.get('m30c').y, nodes.get('m30l').y];
+      out.between = !!s2.bar && s2.bar.faces === true && s2.y > nodes.get('m30c').y && s2.x > nodes.get('m30c').x;
+
+      /* 3: small capitals are measured as small capitals. */
+      out.caps = measureText('Hello world', {caps: true}) > measureText('Hello world', {}) + 1;
+
+      /* 4: two more triggers, each with its number. */
+      const sc = cleanScenarios([{when: {type: 'switchAt', node: lv, value: 2.4}, then: []}, {when: {type: 'mathIs', node: sum, value: '75'}, then: []}]);
+      out.triggers = sc[0].when.value === 2 && sc[1].when.value === 75;
+      applyEdit(()=>{ SETTINGS.scenarios = [{id: 's30', when: {type: 'mathIs', node: sum, value: 75}, then: [{do: 'show', node: 'm30a'}]}]; });
+      setStudio(true); await wait(150);
+      out.valueField = !!document.querySelector('#studioPanel .scn-value');
+      setStudio(false);
+      applyEdit(()=>{ delete SETTINGS.scenarios; });
+
+      /* 5: the specials open over the whole chart, as About does. */
+      openAddFab();
+      document.getElementById('addFabMore').click(); await wait(80);
+      const ov = document.getElementById('specialsOverlay');
+      out.window = ov.classList.contains('open') && !addFab.classList.contains('open') && ov.querySelectorAll('.special-pick').length >= 3;
+      document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+      out.window = out.window && !ov.classList.contains('open');
+
+      /* 6: what the frame holds is drawn as it is when seen from afar. */
+      setAreaTool(true);
+      selArea = {x: a.x - 5, y: a.y - 5, w: 200, h: 30, base: new Set(), mode: 'set'};
+      areaSelect();
+      const keepVs = vs; vs = 0.03; applyTransform(); await wait(100);
+      const shown = id=>{ const e = qNode(`.node[data-id="${id}"]`); return !!e && getComputedStyle(e).display !== 'none'; };
+      out.kept = document.body.classList.contains('lod') && shown('m30a') && !shown('m30k');
+      setAreaTool(false); vs = keepVs; applyTransform();
+
+      /* 7: the preset is the colours, then one bar. */
+      openAddFab(); openPresetMenu('rect'); await wait(50);
+      const bar = document.querySelector('.preset-card .preset-bar');
+      out.preset = !!document.querySelector('.preset-card .preset-colours .swatch-strip') && !!bar &&
+                   ['border', 'square', 'align', 'font', 'all'].every(k=> bar.querySelector(`.preset-row[data-key="${k}"]`));
+      openPresetMenu('ellipse'); await wait(50);
+      out.presetCharacter = !document.querySelector('.preset-card .preset-row[data-key="square"]') &&
+                            !!document.querySelector('.preset-card .preset-row[data-key="border"]');
+      openPresetMenu(null); closeAddFab();
+      return out;
+    });
+    check('a lever is a block with its position on it and a stick, with no box round it (30.11)',
+          r.leverBare && r.leverPicked && r.leverNum === '1' && r.leverNum2 === '2', JSON.stringify([r.leverBare, r.leverPicked, r.leverNum, r.leverNum2]));
+    check('a number is its own size and opens no drawer; a sum stands over its middle with one operator, counts as it is typed, and goes with its line in one undo (30.11)',
+          r.ownSize && r.noDrawer && r.above && r.oneOp && r.live && r.resultGone && r.oneUndo,
+          JSON.stringify([r.ownSize, r.noDrawer, r.above, r.oneOp, r.live, r.resultGone, r.oneUndo]));
+    check('with no room over two numbers their sum goes under the bar, between them (30.11)', r.between, JSON.stringify(r.s2));
+    check('small capitals are measured as small capitals, so the gaps stay (30.11)', r.caps);
+    check('a scenario can wait for a lever\'s position or a number, each with its value in the studio (30.11)', r.triggers && r.valueField,
+          JSON.stringify([r.triggers, r.valueField]));
+    check('the special entries open in a window over the chart, and Escape shuts it (30.11)', r.window);
+    check('what the selection frame holds stays drawn when the chart is seen from afar (30.11)', r.kept);
+    check('a preset is the colours and one bar of the style bar\'s menus, only what the kind has (30.11)', r.preset && r.presetCharacter,
+          JSON.stringify([r.preset, r.presetCharacter]));
+  });
+

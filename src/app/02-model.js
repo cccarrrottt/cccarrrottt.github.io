@@ -32,6 +32,10 @@ function switchable(n){
   return !!n && !isFreeShape(n.shape) && !['split', 'link', 'array', 'callout', 'ellipse'].includes(n.shape || '');
 }
 function isLinkNode(n){ return !!n && (n.shape || '') === 'link'; }
+/* A lever and a number are special entries, as a link is (the owner's
+   list of 30.11): what they are is on the chart, and they have no drawer
+   of settings, notes or lineage to open. */
+function isBareSpecial(n){ return !!n && (!!n.lever || !!n.math); }
 /* A split: a coloured dot set on a connector, out of which two or more
    connectors go on (the owner's list of 24.10, evening). It is an entry,
    so each of the lines into and out of it is a connector of its own, with
@@ -482,9 +486,6 @@ const SHELVED = {switch: false, template: false};
    without, is still drawn as it was. */
 const LEVER_LOOKS = ['lever', 'slider', 'dial'];
 const LEVER_MAX = 8, LEVER_SIZE = 64;
-/* A number's box, and a result's, as they are first put down: room for a
-   few digits at a size that reads, growing past it as any box does. */
-const MATH_SIZE = [64, 40];
 function leverOf(id, opts, shape){
   const sw = opts && opts.switch;
   if(!sw || typeof sw !== 'object' || !LEVER_LOOKS.includes(sw.look) || isFreeShape(shape) ||
@@ -531,8 +532,10 @@ function mathOpOf(note){
    — and each is put to what came before by the operator on its own
    connector, as a calculator reads a sum written out: powers first, then
    × ÷ %, then + − (the owner's word of 29.11, evening; it first went one
-   after another). The first is taken as it is, a − on it making it negative. A
-   result drawn into another result counts as the number it shows. */
+   after another). The first is taken as it is: the operator between two
+   numbers is one, on the second's connector, and the first's draws none
+   (the owner's list of 30.11; mathFirst says which that is). A result
+   drawn into another result counts as the number it shows. */
 function settleMath(){
   const memo = new Map();
   const mathValueOf = (id, seen)=>{
@@ -546,11 +549,12 @@ function settleMath(){
     const at = p=> p.pos || {x: 0, y: 0};
     ins.sort((a, b)=> (at(a).x - at(b).x) || (at(a).y - at(b).y));
     const vals = [], ops = [];
+    n.mathFirst = ins.length ? ins[0].id : null;
     ins.forEach((p, k)=>{
       const st = EDGE_STYLES.find(s=> s.from === p.id && s.to === id);
       const op = mathOpOf(st && st.note) || '+';
       const x = mathValueOf(p.id, seen);
-      if(k === 0) vals.push(op === '−' ? -x : x);
+      if(k === 0) vals.push(x);
       else { ops.push(op); vals.push(x); }
     });
     const v = vals.length ? mathReckon(vals, ops) : NaN;
@@ -1161,7 +1165,13 @@ function amalgamBarOf(opts){
   const v = opts && opts.bar;
   if(!v || typeof v !== 'object' || (v.k !== 'x' && v.k !== 'y')) return null;
   if(typeof v.lead !== 'number' || !Number.isFinite(v.lead)) return null;
-  return {k: v.k, after: !!v.after, lead: Math.max(AMALGAM_LEAD_MIN, v.lead)};
+  /* `faces`: which face of the entry the merged arrow comes into, when
+     it is not the one the bar's side would give — a sum's result put
+     between its two numbers, under a bar that runs over them (the
+     owner's sketch of 30.11). */
+  const bar = {k: v.k, after: !!v.after, lead: Math.max(AMALGAM_LEAD_MIN, v.lead)};
+  if(typeof v.faces === 'boolean') bar.faces = v.faces;
+  return bar;
 }
 /* A merge is no longer a kind of entry (the owner's rework, 23.10).
  *
@@ -1406,7 +1416,9 @@ workingNodes.forEach(item=>{
          ? ((opts.rot % 360) + 360) % 360 : 0,
     // A hand-set box size, from dragging a node's corner. Absent means the
     // box sizes itself to its text.
-    size: (opts && Array.isArray(opts.size) && opts.size.length===2 &&
+    /* A number and a result are the size of what they hold, always, as
+       an entry left to size itself is (the owner's list of 30.11). */
+    size: (opts && !mathKindOf(opts, shape) && Array.isArray(opts.size) && opts.size.length===2 &&
            opts.size.every(v=>typeof v==='number' && Number.isFinite(v)))
           ? {w:opts.size[0], h:opts.size[1]} : null
   });

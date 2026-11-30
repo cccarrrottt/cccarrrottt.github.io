@@ -35,8 +35,15 @@ var scnFolded = new Set();
    an entry pressed, coming into sight, finishing an animation, being
    shown or hidden by another scenario — so one leads to the next — or the
    chart being opened. */
-var SCN_TRIGGERS = ['press', 'inView', 'animEnd', 'shown', 'hidden', 'start', 'switchOn', 'switchOff'];
-var SCN_TRIGGER_WORDS = ['is pressed', 'comes into view', 'finishes an animation', 'appears', 'disappears', 'the chart opens', 'is switched to 1', 'is switched to 0'];
+var SCN_TRIGGERS = ['press', 'inView', 'animEnd', 'shown', 'hidden', 'start', 'switchOn', 'switchOff', 'switchAt', 'mathIs'];
+var SCN_TRIGGER_WORDS = ['is pressed', 'comes into view', 'finishes an animation', 'appears', 'disappears', 'the chart opens', 'is switched on', 'is switched off', 'is switched to position', 'holds the number'];
+/* The two that ask a number as well (the owner's list of 30.11): a lever
+   coming to a position, counted from one as its block shows it, and a
+   number or a sum coming to hold a value. */
+var SCN_VALUED = ['switchAt', 'mathIs'];
+/* What each mathIs scenario's entry was holding when last asked, so it
+   fires on coming to the number, not on every pass while it holds it. */
+var scnMathWas = new Map();
 var SCN_ACTIONS = ['show', 'hide', 'fly', 'anim'];
 var SCN_ANIMS = ['pulse', 'glow', 'shake'];
 /* How long each animation runs (style.css, .node.scn-*), so what follows
@@ -57,6 +64,11 @@ function cleanScenarios(v){
     const type = SCN_TRIGGERS.includes(s.when.type) ? s.when.type : 'press';
     const when = {type};
     if(type !== 'start' && typeof s.when.node === 'string' && s.when.node) when.node = s.when.node;
+    if(SCN_VALUED.includes(type)){
+      const v = Number(s.when.value);
+      when.value = !Number.isFinite(v) ? (type === 'switchAt' ? 1 : 0)
+                 : type === 'switchAt' ? Math.max(1, Math.min(LEVER_MAX, Math.round(v))) : v;
+    }
     const then = (Array.isArray(s.then) ? s.then : []).map(a=>{
       if(!a || typeof a !== 'object' || !SCN_ACTIONS.includes(a.do)) return null;
       const b = {do: a.do};
@@ -99,19 +111,37 @@ function scenarioHoldSync(){
   qEdges('.edge, .edge-hit, .edge-arrow, .edge-note').forEach(p=>
     p.classList.toggle('scn-held', held(p.dataset.from) || held(p.dataset.to)));
   if(studioOpen()) buildStudioIfChanged();
+  scenariosMathCheck();
 }
 function scenariosReset(){
   scnTimers.forEach(t=> clearTimeout(t));
   scnTimers = [];
   scnShown = new Set(); scnHidden = new Set(); scnSeen = new Set(); scnInside = new Map();
+  scnMathWas = new Map();
+}
+/* Every "holds the number" scenario whose entry has just come to its
+   number — at the opening, and after any pass that changed what a sum
+   counts to. Asked at the end of applyVisibility, as the hold is. */
+function scenariosMathCheck(){
+  if(!readOnlyView || !scnShown) return;
+  scenarioList().forEach(s=>{
+    if(s.when.type !== 'mathIs') return;
+    const n = s.when.node && nodes.get(s.when.node);
+    const v = !n || !n.math ? NaN : n.math === 'result' ? n.mathValue : mathNumberOf(n.label);
+    const now = Number.isFinite(v) && Math.abs(v - s.when.value) < 1e-9;
+    const was = scnMathWas.get(s.id);
+    scnMathWas.set(s.id, now);
+    if(now && !was && !(s.once && scnSeen.has(s.id))){ scnSeen.add(s.id); setTimeout(() => runScenario(s, 1), 0); }
+  });
 }
 
 /* ---- Playing them ---- */
 /* Everything a trigger of this kind on this entry sets off. */
-function scenariosFire(type, node, depth){
+function scenariosFire(type, node, depth, value){
   if(!readOnlyView || !scnShown || (depth || 0) > SCN_DEPTH) return;
   scenarioList().forEach(s=>{
     if(s.when.type !== type || (type !== 'start' && s.when.node !== node)) return;
+    if(SCN_VALUED.includes(type) && s.when.value !== value) return;
     if(s.once && scnSeen.has(s.id)) return;
     scnSeen.add(s.id);
     runScenario(s, (depth || 0) + 1);
@@ -373,7 +403,22 @@ function buildStudio(){
     head.appendChild(scnEl('span', 'scn-word', 'When'));
     if(s.when.type !== 'start') head.appendChild(scnChip(s.when.node, id=> editScenarios(l=>{ l[si].when.node = id; })));
     head.appendChild(scnSelect(SCN_TRIGGERS, SCN_TRIGGER_WORDS, s.when.type,
-      v=> editScenarios(l=>{ l[si].when.type = v; })));
+      v=> editScenarios(l=>{ l[si].when.type = v; if(!SCN_VALUED.includes(v)) delete l[si].when.value; })));
+    if(SCN_VALUED.includes(s.when.type)){
+      const num = scnEl('input', 'scn-secs scn-value');
+      const lever = s.when.type === 'switchAt';
+      num.type = 'number'; num.step = lever ? '1' : 'any';
+      if(lever){ num.min = '1'; num.max = String(LEVER_MAX); }
+      num.inputMode = 'decimal';
+      num.value = String(s.when.value);
+      num.title = lever ? 'The position, counted from one as the lever shows it' : 'The number it holds';
+      num.addEventListener('change', ()=> editScenarios(l=>{
+        const v = parseFloat(String(num.value).replace(',', '.'));
+        if(Number.isFinite(v)) l[si].when.value = v;
+      }));
+      num.addEventListener('keydown', ev=> ev.stopPropagation());
+      head.appendChild(num);
+    }
     if(s.when.type !== 'start'){
       const rep = scnSelect(['every', 'once'], ['every time', 'once'], s.once ? 'once' : 'every',
         v=> editScenarios(l=>{ if(v === 'once') l[si].once = true; else delete l[si].once; }));

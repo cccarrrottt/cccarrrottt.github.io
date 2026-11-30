@@ -27,7 +27,13 @@ function check(name, ok, detail){
 }
 
 const ROOT = path.join(__dirname, '..');
-const DATA = fs.readFileSync(path.join(ROOT, 'src', 'chart.json'), 'utf8');
+// The fixture, not the owner's chart: a Save on the site may rename or drop
+// any entry (0.30.0 renamed every id to n1, n2…), and a test of the service
+// must not go red when it does. Entries are named by the ids they had, through
+// the fixture's own formerIds, so the checks read as they were written.
+const DATA = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'chart.json'), 'utf8');
+const FORMER = (JSON.parse(DATA).settings || {}).formerIds || {};
+const ID = old => FORMER[old] || old;
 const gitSha = text => { const b = Buffer.from(text, 'utf8');
   return nodeCrypto.createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${b.length}\0`), b])).digest('hex'); };
 
@@ -432,15 +438,15 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   body = await r.json();
   check('the same change made on both is no conflict', r.status === 200 && body.unchanged && body.merged, r.status + ' ' + JSON.stringify(body).slice(0, 160));
   // Taken out on one, changed on the other.
-  const gone = chartWith(c => { c.nodes = c.nodes.filter(n => n.id !== 'uprising-copy'); });
-  const changed = edit(theirs, c => { c.nodes.find(n => n.id === 'uprising-copy').label = 'Renamed'; });
+  const gone = chartWith(c => { c.nodes = c.nodes.filter(n => n.id !== ID('uprising-copy')); });
+  const changed = edit(theirs, c => { c.nodes.find(n => n.id === ID('uprising-copy')).label = 'Renamed'; });
   r = await post(s, {base: theirsSave.sha, chart: changed});
   check('(the other device renames an entry)', r.status === 200);
   const headThen = gh.head;
   r = await post(s, {base: clean, chart: gone});
   body = await r.json();
   check('an entry taken out on one and changed on the other is refused', r.status === 409 && gh.head === headThen &&
-        body.conflicts && body.conflicts[0].region === 'nodes' && body.conflicts[0].item === 'uprising-copy', r.status + ' ' + JSON.stringify(body));
+        body.conflicts && body.conflicts[0].region === 'nodes' && body.conflicts[0].item === ID('uprising-copy'), r.status + ' ' + JSON.stringify(body));
   // And one taken out where the other did not touch it is taken out.
   r = await post(s, {base: clean, chart: chartWith(c => { c.refs = c.refs.filter(x => x.key !== 'ref-2'); })});
   body = await r.json();
@@ -451,14 +457,14 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
      twice, and collide even when the fields differ — as two edits to one
      entry always have. */
   {
-    const style = (chart, k, v) => edit(chart, c => { c.edgeStyles.find(x => x.from === 'node-3' && x.to === 'node-4')[k] = v; });
+    const style = (chart, k, v) => edit(chart, c => { c.edgeStyles.find(x => x.from === ID('node-3') && x.to === ID('node-4'))[k] = v; });
     const now = gh.dataAt(gh.head);
     r = await post(s, {base: gitSha(now), chart: style(now, 'dash', 'dotted')});
     const headE = gh.head;
     r = await post(s, {base: clean, chart: style(DATA, 'routing', 'curve')});
     body = await r.json();
     check('a connector style changed on both is refused, and named by its two ends',
-          r.status === 409 && gh.head === headE && body.conflicts[0].region === 'edgeStyles' && body.conflicts[0].item === 'node-3 \u2192 node-4',
+          r.status === 409 && gh.head === headE && body.conflicts[0].region === 'edgeStyles' && body.conflicts[0].item === ID('node-3') + ' \u2192 ' + ID('node-4'),
           r.status + ' ' + JSON.stringify(body));
   }
   /* The settings are one record of unrelated choices, so each is merged
@@ -503,11 +509,11 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           r.status === 409 && gh.head === headGone && body.conflicts && body.conflicts[0].region === 'nodes' &&
           body.conflicts[0].item === 'lone' && body.conflicts[0].from.item === 'kid',
           r.status + ' ' + JSON.stringify(body));
-    r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.edgeStyles.push({from: 'lone', to: 'uprising', routing: 'curve', dash: 'solid', arrow: true}))});
+    r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.edgeStyles.push({from: 'lone', to: ID('uprising'), routing: 'curve', dash: 'solid', arrow: true}))});
     body = await r.json();
     check('and so is one that would leave a connector style pointing at it', r.status === 409 && gh.head === headGone,
           r.status + ' ' + JSON.stringify(body));
-    r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.nodes.push({id: 'kid', label: 'Kid', parent: 'uprising'}))});
+    r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.nodes.push({id: 'kid', label: 'Kid', parent: ID('uprising')}))});
     check('while one that hangs it somewhere still there is merged', r.status === 200 && gh.head !== headGone);
   }
 
