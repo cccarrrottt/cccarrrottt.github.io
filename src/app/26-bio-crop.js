@@ -667,6 +667,17 @@ wireImagePicker('editImagePick', 'editImageClear', 'editImageInput');
    stay in this place: they are stacked in the order they are made.
    ------------------------------------------------------------------ */
 var nodeEditorTarget = null;   // what the field on the drawing is writing: an entry, or a connector's note
+/* While words are being written on one thing, nothing else on the chart
+   puts up its hover furniture — bars, grips, corners, cards, players (the
+   owner's list of 30.11, evening). `id` is an entry's; `note` a
+   connector's {from, to}, for a note being written on. */
+function writingElsewhere(id, note){
+  const t = nodeEditorTarget;
+  if(!t) return false;
+  if(id && t.kind === 'entry' && t.id === id) return false;
+  if(note && t.kind === 'note' && t.from === note.from && t.to === note.to) return false;
+  return true;
+}
 let currentEdgeStyleTarget = null;   // {from,to} of the edge the popover is open for
 const edgePopover = document.getElementById('edgePopover');
 const detailEditForm = document.getElementById('detailEditForm');

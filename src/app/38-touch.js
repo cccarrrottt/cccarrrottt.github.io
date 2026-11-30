@@ -195,7 +195,9 @@ function openTouchMenu(x, y, kind, byMouse){
      list of 29.11, evening). */
   if((kind === true || kind === 'selection') && multiSelection.size <= 1 && switchable(nodes.get(selectedId))){
     const sn = nodes.get(selectedId);
-    offers.push(...['switch', 'ports', 'template'].filter(a=> !SHELVED[a] && (a !== 'switch' || sn.switch || sn.lever)));
+    /* …and Ports only on an entry that was made with them (the owner's
+       list of 30.11, evening; see openPortsMenu). */
+    offers.push(...['switch', 'ports', 'template'].filter(a=> !SHELVED[a] && (a !== 'switch' || sn.switch || sn.lever) && (a !== 'ports' || sn.ports)));
   }
   touchMenu.at = {x, y};
   touchMenu.querySelectorAll('button').forEach(b=>{

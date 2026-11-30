@@ -893,7 +893,7 @@ function seatFieldReadings(surface){
       const up = Math.max(0, ...baseTexts.map(t=>{
         const pcs = getComputedStyle(t.parentElement);
         return inkReach(t.textContent, {bold: parseInt(pcs.fontWeight, 10) >= 600,
-          italic: pcs.fontStyle === 'italic', fontSize: sizeOf(t.parentElement),
+          italic: pcs.fontStyle === 'italic', caps: /small-caps/.test(pcs.fontVariantCaps || ''), fontSize: sizeOf(t.parentElement),
           family: pcs.fontFamily}).up;
       }));
       const anno = Math.max(own * RUBY_SCALE, ...texts(rt).map(t=> sizeOf(t.parentElement)));

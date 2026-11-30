@@ -605,7 +605,14 @@ function renderNodes(opts){
    to be worked out afresh (see refitArraysForDrag). Their own patterns
    and gradients go with them, and nobody else's. */
 const arraysOnly = !!(opts && opts.arraysOnly);
-if(arraysOnly){
+/* `preview` draws one entry that is not on the chart — a custom entry
+   being made, or a button showing one (52-templates.js) — by the very
+   code that draws the chart's, and hands its drawing back out of the
+   layers; nothing the chart has drawn is touched. */
+const preview = opts && opts.preview;
+if(preview){
+  /* Nothing: the passes' bookkeeping below is the chart's. */
+} else if(arraysOnly){
   nodeDefs.querySelectorAll('[data-array-def]').forEach(d=> d.remove());
 } else {
   dropPrerendered();
@@ -614,7 +621,7 @@ if(arraysOnly){
   wantedBeforePass = new Map(nodeControlsWanted);
   nodeControlsWanted.clear();
 }
-while(arrayLayer.firstChild) arrayLayer.removeChild(arrayLayer.firstChild);
+if(!preview) while(arrayLayer.firstChild) arrayLayer.removeChild(arrayLayer.firstChild);
 /* Drawn in stacking order rather than in the order the entries happen to be
    listed, so "send to back" and "bring to front" mean something. Anything
    sent behind the connectors is drawn into a layer of its own that sits
@@ -2749,7 +2756,7 @@ const drawOne = (n)=>{
     // needed when you want it to stay while you work elsewhere.
     g.addEventListener('mouseenter', ()=>{
       if(bioCardPinned) return;
-      if(chartUnderHand()) return;
+      if(chartUnderHand() || writingElsewhere(n.id)) return;
       if(!bioHoverWanted(n.id)) return;
       openBioCard(n.id);
     });
@@ -2761,9 +2768,23 @@ const drawOne = (n)=>{
     });
     g.addEventListener('mouseenter', ()=> clearTimeout(bioHoverTimer));
   }
-  g.addEventListener('mouseenter',()=>{ g.classList.add('hover'); nodeControlsOn(n.id); });
+  g.addEventListener('mouseenter',()=>{ if(writingElsewhere(n.id)) return; g.classList.add('hover'); nodeControlsOn(n.id); });
   g.addEventListener('mouseleave',()=>g.classList.remove('hover'));
 };
+if(preview){
+  const layers = ENTRY_LAYERS();
+  const marks = layers.map(L=> L.lastChild);
+  drawOne(preview);
+  /* Its gradients and patterns apart from the rest, for the caller to
+     give a <defs> of its own: they are found by id. */
+  const pieces = [], defs = [];
+  layers.forEach((L, i)=>{
+    for(let e = marks[i] ? marks[i].nextSibling : L.firstChild; e; e = e.nextSibling) (L === nodeDefs ? defs : pieces).push(e);
+  });
+  pieces.concat(defs).forEach(e=> e.remove());
+  nodeControlsWanted.delete(preview.id);
+  return {pieces, defs};
+}
 if(!arraysOnly){
   const kept = drawnEntries;
   drawnEntries = new Map();

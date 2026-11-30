@@ -101,6 +101,13 @@ function paintSelectionHighlight(id, opts){
     n.children.forEach(c=>related.add(c));
     // An array is what it holds: picking it steps none of that back.
     if(isArrayNode(n)) arrayMembersDeep(n).forEach(m=> related.add(m));
+    /* …and so an entry joined to an array is joined to everything in it:
+       the frame and what it holds are lit with it, not only the frame
+       (the owner's list of 30.11, evening). */
+    [...n.parents, ...n.children].forEach(r=>{
+      const a = nodes.get(r);
+      if(a && isArrayNode(a)) arrayMembersDeep(a).forEach(m=> related.add(m));
+    });
   }
   /* A callout is part of the connector it points at.
    *

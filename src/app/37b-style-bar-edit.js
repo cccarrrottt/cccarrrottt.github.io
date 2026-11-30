@@ -28,6 +28,8 @@ function styleBarFree(n){
 }
 function openStyleBar(target){
   if(readOnlyView) return;
+  if(writingElsewhere(target.kind === 'node' ? target.id : null,
+                      target.kind === 'note' ? target : null)) return;
   if(typeof nodeDragState !== 'undefined' && nodeDragState && nodeDragState.moved) return;
   clearTimeout(styleBarTimer);
   /* On a line the bar stays where it first came up while the pointer runs
@@ -311,6 +313,7 @@ function positionStyleBar(){
   const room = host.width - styleBar.offsetWidth - 4;
   styleBar.style.left = Math.max(4, Math.min(left, room)) + 'px';
   styleBar.style.top = (above >= 4 ? above : bottom + 6) + 'px';
+  styleBar.classList.toggle('bar-under', !(above >= 4));
   keepClearOfEntryPanel(styleBar);
 }
 function applyStyleBar(group, value){
