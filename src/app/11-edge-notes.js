@@ -827,8 +827,18 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
   // the "on" setting: the note interrupts its own connector, so there is
   // no doubt which line it belongs to.
   const off = pos === 'on' ? 0 : (pos === 'below' ? -EDGE_NOTE_OFFSET : EDGE_NOTE_OFFSET);
-  const x = m.x + px * off;
-  const y = m.y + py * off;
+  let x = m.x + px * off;
+  let y = m.y + py * off;
+  /* A sum's operator stands over the joint where its two numbers' lines
+     meet, whichever way the arrow leaves it (the owner's word on the
+     placements of 30.11). Over it exactly when the arrow goes down; to
+     its side, still over the bar, when the arrow takes the place above;
+     and on a bar that stands upright, above the joint on the side the
+     arrow does not go. Not carried along the line, so it never drifts
+     onto one number's own stretch. Where the plate finally stands is
+     worked out below, once its size is known. */
+  const joint = sum && barJointNow && barJointNow.to === to ? barJointNow : null;
+  if(joint){ x = joint.at.x; y = joint.at.y - EDGE_NOTE_OFFSET; }
   /* The side it was asked for, and nothing else.
    *
    * A note that would have landed on an entry used to be tried further out
@@ -950,7 +960,18 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
      owner's list of 11.11, on a short leg). The plate's reach towards the
      line is its half extent along the perpendicular. */
   let cxT = x, cyT = y;
-  if(pos !== 'on'){
+  if(joint){
+    /* Over the joint by the plate's own size, the way any note clears its
+       line: its bottom edge EDGE_NOTE_CLEAR above the bar, and, where it
+       stands to one side of the arrow or the bar, its near edge as far
+       from that line. */
+    const J = joint.at, R = nodes.get(to), C = EDGE_NOTE_CLEAR;
+    const rc = R ? {x: R.x + R.w / 2, y: R.y + R.h / 2} : J;
+    const sideX = (Math.abs(joint.ux) >= Math.abs(joint.uy))
+      ? (rc.y < J.y ? 1 : 0) : (rc.x > J.x ? -1 : 1);
+    cxT = J.x + sideX * (C + pw / 2);
+    cyT = J.y - C - ph / 2;
+  } else if(pos !== 'on'){
     const plen = Math.hypot(px, py) || 1, ux = px / plen, uy = py / plen;
     const reach = Math.abs(ux) * pw / 2 + Math.abs(uy) * ph / 2;
     const want = Math.max(EDGE_NOTE_OFFSET, EDGE_NOTE_CLEAR + reach);

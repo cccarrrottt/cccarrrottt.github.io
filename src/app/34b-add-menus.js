@@ -756,58 +756,84 @@ function buildPresetMenu(){
     bar.appendChild(row);
   }
   if(keys.includes('align')) drop('align', STYLE_BAR_ALIGN, p.align || 'center', v=> v === 'center' ? undefined : v, 'Text alignment');
+  /* The face and the size as the text's own toolbar has them (the
+     owner's word on the card, 30.11): the face's name with its caret,
+     the size in a box as wide as a number, the same list dropping from
+     each — and ⟲ beside the size. The colours have one each; the face,
+     border, corners and alignment are put back by picking the default
+     in their own lists. */
   if(keys.includes('font') || keys.includes('fontSize')){
     const row = document.createElement('div');
-    row.className = 'style-bar-group preset-row preset-face';
+    row.className = 'style-bar-group preset-row preset-face mini-toolbar';
     row.dataset.key = 'font';
     if(keys.includes('font')){
-      const sel = document.createElement('select');
-      sel.className = 'style-select';
-      fontOptions().forEach(f=>{ const o = document.createElement('option'); o.value = f.key; o.textContent = f.label; sel.appendChild(o); });
-      sel.value = p.font || FONT_OPTIONS[0].key;
-      sel.title = 'The face';
-      sel.addEventListener('change', ()=> set('font', sel.value === FONT_OPTIONS[0].key ? undefined : sel.value));
-      row.appendChild(sel);
+      const cur = p.font || FONT_OPTIONS[0].key;
+      const face = document.createElement('button');
+      face.type = 'button';
+      face.className = 'tb-face-btn';
+      face.title = 'The face';
+      const f = fontOptions().find(x=> x.key === cur) || FONT_OPTIONS[0];
+      face.innerHTML = '<span class="tb-face-name" translate="no"></span>' + CARET_SVG;
+      face.firstChild.textContent = faceName(f);
+      face.firstChild.style.fontFamily = fontFamilyFor(f.key);
+      face.addEventListener('click', ev=>{
+        ev.stopPropagation();
+        openTbDrop(face, fontOptions().map(o=>({
+          value: o.key, translate: false,
+          html: `<span style="font-family:${escapeHtml(fontFamilyFor(o.key))}">${escapeHtml(faceName(o))}</span>`
+        })), cur, v=> set('font', v === FONT_OPTIONS[0].key ? undefined : v));
+      });
+      row.appendChild(face);
     }
     if(keys.includes('fontSize')){
       const size = document.createElement('input');
-      size.type = 'number'; size.min = '6'; size.max = '96'; size.step = '0.5';
-      size.className = 'preset-size';
-      size.placeholder = String(NODE_FS);
-      size.value = p.fontSize || '';
-      size.title = 'The size';
-      size.addEventListener('change', ()=>{
-        const v = Number(size.value);
-        set('fontSize', Number.isFinite(v) && v >= 6 && v <= 96 && size.value !== '' ? v : undefined);
+      size.type = 'text';
+      size.className = 'tb-size-field';
+      size.readOnly = true;
+      size.inputMode = 'decimal';
+      size.maxLength = 5;
+      size.spellcheck = false;
+      size.setAttribute('translate', 'no');
+      size.value = String(p.fontSize || NODE_FS);
+      size.title = 'Size — pick one, or double-click to type your own';
+      const take = v=>{
+        const n = parseFloat(String(v).replace(',', '.'));
+        if(isFinite(n) && n >= 6 && n <= 96) set('fontSize', n === NODE_FS ? undefined : Math.round(n * 10) / 10);
+        else size.value = String(p.fontSize || NODE_FS);
+      };
+      size.addEventListener('click', ev=>{
+        ev.stopPropagation();
+        if(!size.readOnly) return;
+        openTbDrop(size, TB_SIZES.map(v=>({value: String(v), html: String(v), translate: false})),
+          String(p.fontSize || NODE_FS), take);
       });
-      size.addEventListener('keydown', ev=> ev.stopPropagation());
+      size.addEventListener('dblclick', ev=>{
+        ev.stopPropagation(); closeTbDrop();
+        size.readOnly = false; size.focus(); size.select();
+      });
+      size.addEventListener('keydown', ev=>{
+        ev.stopPropagation();
+        if(size.readOnly) return;
+        if(ev.key === 'Enter'){ ev.preventDefault(); size.readOnly = true; take(size.value); }
+        else if(ev.key === 'Escape'){ ev.preventDefault(); size.readOnly = true; size.value = String(p.fontSize || NODE_FS); }
+      });
+      size.addEventListener('blur', ()=>{ if(!size.readOnly){ size.readOnly = true; take(size.value); } });
       row.appendChild(size);
     }
+    /* ⟲ beside the size gives the size back, as it does in the text's
+       own toolbar (the owner's word, 30.11 evening); the face is put back
+       by picking the default in its list. */
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'hex-reset tb-size-reset preset-reset';
+    back.textContent = '⟲';
+    back.title = 'Back to the default size';
+    back.disabled = p.fontSize === undefined;
+    back.addEventListener('click', ev=>{ ev.stopPropagation(); set('fontSize', undefined); });
+    row.appendChild(back);
     bar.appendChild(row);
   }
-  /* One way back for the whole preset, colours and all. */
-  if(bar.childNodes.length || colours.childNodes.length){
-    const row = document.createElement('div');
-    row.className = 'style-bar-group preset-row';
-    row.dataset.key = 'all';
-    const all = document.createElement('button');
-    all.type = 'button';
-    all.className = 'preset-reset preset-reset-all';
-    all.textContent = '⟲';
-    all.title = 'Everything back to the default';
-    all.disabled = !keys.some(k=> p[k] !== undefined);
-    all.addEventListener('click', ev=>{
-      ev.stopPropagation();
-      applyEdit(()=>{
-        const every = cleanPresets(SETTINGS.presets);
-        delete every[kind];
-        if(Object.keys(every).length) SETTINGS.presets = every; else delete SETTINGS.presets;
-      });
-      buildPresetMenu();
-    });
-    row.appendChild(all);
-    bar.appendChild(row);
-  }
+
   card.appendChild(bar);
   card.addEventListener('click', ()=> bar.querySelectorAll('.style-bar-drop.open').forEach(r=> r.classList.remove('open')));
   card.addEventListener('mousedown', ev=> ev.stopPropagation());

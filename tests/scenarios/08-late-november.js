@@ -1097,15 +1097,27 @@
       out.figureUsed = !!fig && JSON.stringify(entryOpts(workingEntry(fig).entry).colors) === '["#aa3300"]';
       openAddFab();
       openPresetMenu('rect');
-      /* The card of 30.11: a way back for each colour, and one for all. */
+      /* The card of 30.11: a way back for each colour and one for the face
+         and size; the rest is put back by picking the default. */
       const resetColours = document.querySelector('.preset-row[data-key="colors"] .preset-reset');
       const resetGround = document.querySelector('.preset-row[data-key="bg"] .preset-reset');
       out.resetLive = !!resetColours && !resetColours.disabled && !!resetGround && resetGround.disabled &&
                       document.querySelector('.preset-row[data-key="align"] .style-bar-drop-list button[data-value="left"].on') !== null;
       resetColours.click();
       const keptAlign = JSON.stringify(SETTINGS.presets) === '{"rect":{"align":"left"}}';
-      document.querySelector('.preset-reset-all').click();
-      out.presetGone = keptAlign && SETTINGS.presets === undefined;
+      document.querySelector('.preset-row[data-key="align"] .style-bar-drop-list button[data-value="center"]').click();
+      const alignGone = SETTINGS.presets === undefined;
+      setPresetField('rect', 'font', 'times'); setPresetField('rect', 'fontSize', 14);
+      buildPresetMenu();
+      const faceBack = document.querySelector('.preset-row[data-key="font"] .tb-size-reset');
+      const faceShown = !!document.querySelector('.preset-row[data-key="font"] .tb-face-btn') &&
+                        (document.querySelector('.preset-row[data-key="font"] .tb-size-field') || {}).value === '14';
+      const before = undoStack.length;
+      faceBack.click();
+      const sizeOnly = JSON.stringify(SETTINGS.presets) === '{"rect":{"font":"times"}}' && undoStack.length === before + 1;
+      document.querySelector('.preset-row[data-key="font"] .tb-face-btn').click();
+      [...document.querySelectorAll('.tb-drop-item')].find(b=> b.dataset.value === FONT_OPTIONS[0].key).click();
+      out.presetGone = keptAlign && alignGone && faceShown && sizeOnly && SETTINGS.presets === undefined;
       openPresetMenu(null);
       closeAddFab();
       { const more = document.querySelector('.add-fab-customize svg path'); out.figuresTriangle = !!more && /z$/i.test(more.getAttribute('d')) && more.getAttribute('d').split(/[hHzZ]/).length <= 4; }
@@ -2865,6 +2877,12 @@
       const mid = (a.x + a.w / 2 + b.x + b.w / 2) / 2;
       out.above = Math.abs(sn.x + sn.w / 2 - mid) < 3 && sn.y + sn.h < a.y && !sn.bar;
       out.oneOp = document.querySelectorAll(`.edge-note[data-to="${sum}"]`).length === 1 && sn.mathFirst === 'm30a';
+      /* …standing over the joint where the two lines meet, beside the
+         arrow that goes up from it (the owner's comment on the preview). */
+      { const plate = document.querySelector(`.edge-note[data-to="${sum}"] .edge-note-plate`).getBoundingClientRect();
+        const bead = document.querySelector(`.amalgam-junction[data-to="${sum}"]`).getBoundingClientRect();
+        const jx = bead.x + bead.width / 2, jy = bead.y + bead.height / 2;
+        out.overJoint = plate.bottom < jy && plate.bottom > jy - 12 && plate.left > jx && plate.left < jx + 12; }
       selectedId = 'm30a'; openNodeEditor('m30a'); await wait(150);
       const surf = document.querySelector('.node-editor .rich-surface');
       surf.textContent = '70'; surf.dispatchEvent(new Event('input', {bubbles: true}));
@@ -2916,7 +2934,11 @@
       openAddFab(); openPresetMenu('rect'); await wait(50);
       const bar = document.querySelector('.preset-card .preset-bar');
       out.preset = !!document.querySelector('.preset-card .preset-colours .swatch-strip') && !!bar &&
-                   ['border', 'square', 'align', 'font', 'all'].every(k=> bar.querySelector(`.preset-row[data-key="${k}"]`));
+                   ['border', 'square', 'align', 'font'].every(k=> bar.querySelector(`.preset-row[data-key="${k}"]`)) &&
+                   /* The face and size are the text toolbar's own controls, the
+                      way back beside them (the owner's word on the card). */
+                   !!bar.querySelector('.preset-row[data-key="font"].mini-toolbar > .tb-face-btn + .tb-size-field + .tb-size-reset') &&
+                   !bar.querySelector('.preset-row[data-key="all"]');
       openPresetMenu('ellipse'); await wait(50);
       out.presetCharacter = !document.querySelector('.preset-card .preset-row[data-key="square"]') &&
                             !!document.querySelector('.preset-card .preset-row[data-key="border"]');
@@ -2925,6 +2947,7 @@
     });
     check('a lever is a block with its position on it and a stick, with no box round it (30.11)',
           r.leverBare && r.leverPicked && r.leverNum === '1' && r.leverNum2 === '2', JSON.stringify([r.leverBare, r.leverPicked, r.leverNum, r.leverNum2]));
+    check('the operator stands over the joint of its two lines, beside the arrow (30.11, evening)', r.overJoint);
     check('a number is its own size and opens no drawer; a sum stands over its middle with one operator, counts as it is typed, and goes with its line in one undo (30.11)',
           r.ownSize && r.noDrawer && r.above && r.oneOp && r.live && r.resultGone && r.oneUndo,
           JSON.stringify([r.ownSize, r.noDrawer, r.above, r.oneOp, r.live, r.resultGone, r.oneUndo]));
@@ -2934,7 +2957,7 @@
           JSON.stringify([r.triggers, r.valueField]));
     check('the special entries open in a window over the chart, and Escape shuts it (30.11)', r.window);
     check('what the selection frame holds stays drawn when the chart is seen from afar (30.11)', r.kept);
-    check('a preset is the colours and one bar of the style bar\'s menus, only what the kind has (30.11)', r.preset && r.presetCharacter,
+    check('a preset is the colours and one bar of the style bar\'s menus, the face as the text toolbar has it, only what the kind has (30.11)', r.preset && r.presetCharacter,
           JSON.stringify([r.preset, r.presetCharacter]));
   });
 

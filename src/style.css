@@ -2402,20 +2402,23 @@
   .add-fab-figures-card.preset-card{min-width:250px;gap:6px;overflow:visible;max-height:none;}
   .preset-row{display:flex;align-items:center;gap:6px;}
   .preset-label{flex:0 0 84px;font-size:11px;color:var(--ink-dim);}
-  .preset-row > .style-select, .preset-row > .preset-size{flex:1 1 auto;min-width:0;}
   .preset-row > .hex-field{flex:1 1 auto;}
-  .preset-size{width:64px;padding:3px 6px;border:1px solid var(--line);border-radius:4px;
-    background:var(--panel-2);color:var(--ink);font:inherit;font-size:12px;}
   .preset-reset:disabled{opacity:0.3;cursor:default;}
   /* The owner's sketch of 30.11: the colours side by side, the bar under. */
   .preset-colours{display:flex;gap:18px;align-items:flex-start;}
   .preset-col{flex-direction:column;align-items:flex-start;gap:3px;}
   .preset-col .preset-label{flex:none;font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.6px;text-transform:uppercase;color:var(--ink-faint);}
   .style-bar.preset-bar{position:static;box-shadow:none;padding:0;border:0;background:none;align-items:center;}
-  .preset-bar .preset-face{gap:4px;}
-  .preset-bar .style-select{height:22px;font-size:11px;max-width:96px;}
-  .preset-bar .preset-size{width:46px;height:22px;padding:0 4px;box-sizing:border-box;}
-  .preset-bar .preset-reset-all{border:0;background:none;}
+  /* The face and size are the text toolbar's own controls (.mini-toolbar),
+     so the row takes nothing of its look from here but its spacing. */
+  .preset-bar .preset-face.mini-toolbar{gap:4px;margin-bottom:0;flex-wrap:nowrap;}
+  /* …which the style bar's own square buttons would otherwise size. */
+  .style-bar .preset-face button.tb-face-btn{width:auto;display:inline-flex;align-items:center;gap:5px;
+    max-width:110px;padding:0 5px 0 6px;font-size:11px;color:var(--ink);border-radius:3px;}
+  .style-bar .preset-face .tb-caret{width:8px;height:6px;}
+  .style-bar .preset-face button.tb-size-reset{width:auto;height:auto;background:none;border:none;
+    padding:0 1px;font-size:11px;color:var(--ink-faint);}
+  .style-bar .preset-face button.tb-size-reset:hover:not(:disabled){color:var(--accent);}
   .add-fab-figures-card{
     display:flex;flex-direction:column;gap:4px;padding:6px 8px 8px;
     max-height:calc(100vh - 150px);overflow-y:auto;
