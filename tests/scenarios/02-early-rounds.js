@@ -1043,7 +1043,8 @@
     const spot = viewCentreSpot('rect');
     pasteClipboardNode();
     await new Promise(r=> setTimeout(r, 400));
-    const copy = workingNodes.find(t=> /^copy-me-copy/.test(t[0]));
+    // A copy's id is n and a number since 29.11, evening; it is found by its words.
+    const copy = workingNodes.find(t=> t[0] !== 'cp' && t[1] === 'Copy me');
     const landed = copy ? copy[6].pos.slice() : null;
     applyEdit(()=>{ workingNodes = before; });
     rebuildChart(); await new Promise(r=> setTimeout(r, 350));
@@ -4784,7 +4785,7 @@
         {pos:[400,0], bg:['#c23b22'], tags:['multiversal hub','local multiverse']}]);
       workingNodes.push(['tgL','Legacy',null,null,null,'local', {pos:[800,0]}]);
       // Written as a chart was before entries were records, and opened so.
-      migrateChart(1);
+      migrateChart(1, 4);  // as far as the form before ids were shortened
     });
     await wait(500);
     out.hubOnPocket = document.querySelectorAll('#auraLayer .node-aura[data-id="tgH"] .hub-echo').length;
@@ -5011,7 +5012,7 @@
       // …and one written the old way, which is corrected as it opens.
       workingNodes.push(['tgB','Old',null,null,null,null,
         {pos:[900,-100], tags:['local-multiverse']}]);
-      migrateChart(1);
+      migrateChart(1, 4);  // as far as the form before ids were shortened
     });
     rebuildChart(); buildSideTabs();
     setSideTab(document.getElementById('tagsPanel'), true);
@@ -7056,7 +7057,7 @@
                          {pos:[-100,-40], colors:['#c23b22']}]);
       workingNodes.push(['sPk','Legacy pocket', null, null, null, 'pocket', {pos:[100,-40]}]);
       // Written as a chart was before entries were records, and opened so.
-      migrateChart(1);
+      migrateChart(1, 4);  // as far as the form before ids were shortened
       workingNodes.push(['sBio','Portrait', null, null, null, 'ellipse',
                          {pos:[-460,60], bg:['#e8d5ff'], bioCard:true}]);
       workingNodes.push(['sm1','A', null, null, null, null, {pos:[-260,120]}]);
@@ -7133,7 +7134,9 @@
       out.archetypesTrimmed = !/mirror|pocket/.test(out.shapeOptions);
     }
     {
-      const picks = [...document.querySelectorAll('#addFabStyles .node-style-btn')];
+      /* Link, Switch and Math wait in the ... card until picked there
+         (29.11, evening), so four stand in the column. */
+      const picks = [...document.querySelectorAll('#addFabStyles .node-style-btn')].filter(b=> !b.closest('[hidden]'));
       out.pickCount = picks.length;
       out.picksDrawn = picks.every(b=> !!b.querySelector('svg.node-style-icon'));
       picks.find(b=> b.dataset.value === 'ellipse').click();
@@ -7227,7 +7230,7 @@
   check('and the archetype list has lost the two that became properties',
         r39.archetypesTrimmed, r39.shapeOptions);
   check('the + picks an archetype by its picture',
-        r39.pickCount === 5 && r39.picksDrawn && r39.pickWrites,
+        r39.pickCount === 4 && r39.picksDrawn && r39.pickWrites,
         JSON.stringify({count:r39.pickCount, drawn:r39.picksDrawn, writes:r39.pickWrites}));
   check('furniture is turned freely by a handle on itself, and only furniture',
         r39.captionHandle && r39.entryNoHandle && r39.turnedLive && r39.snapStep === 45,

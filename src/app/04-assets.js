@@ -323,7 +323,7 @@ function refTitle(key){
  * back as `[[**base**|**anno**]]`, then `[[****base****|…]]`, growing
  * without limit for as long as the label was edited. */
 function rubyHalfRuns(unit, runs){
-  const OWN = ['bold','italic','color','font','size','under','strike'];
+  const OWN = ['bold','italic','color','font','size','under','strike','caps'];
   return (runs || []).map(rt=>{
     const c = Object.assign({}, rt);
     OWN.forEach(k=>{ if(unit[k] !== undefined && c[k] === unit[k]) delete c[k]; });
@@ -379,6 +379,7 @@ function runToHtml(t){
              `${t.under ? ` data-under="${escapeHtml(t.under)}"` : ''}` +
              `${t.strike ? ` data-strike="${escapeHtml(t.strike)}"` : ''}`, html);
     }
+    if(t.caps) html = `<span style="font-variant:small-caps" data-caps="1">${html}</span>`;
     if(t.italic) html = `<i>${html}</i>`;
     if(t.bold) html = `<b>${html}</b>`;
     if(t.size) html = `<span style="font-size:${t.size}px" data-size="${t.size}">${html}</span>`;

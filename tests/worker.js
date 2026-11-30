@@ -1148,8 +1148,15 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const c = JSON.parse(DATA);
     c.nodes[0] = Object.assign({}, c.nodes[0], {label: 'renamed'});
     c.nodes.push({id: 'new-one', label: 'New'}, {id: 'new-two', label: 'Newer'});
-    check('a commit is named by what it changed',
-          w.saveTitle(DATA, w.chartText(c), 0) === 'Chart: 2 entries added, 1 entry changed', w.saveTitle(DATA, w.chartText(c), 0));
+    check('a commit names each thing a small save did, and what happened to it (29.11)',
+          w.saveTitle(DATA, w.chartText(c), 0) === 'Chart: entry "renamed" renamed; entry "New" added; entry "Newer" added', w.saveTitle(DATA, w.chartText(c), 0));
+    const mv = JSON.parse(DATA);
+    mv.nodes[1] = Object.assign({}, mv.nodes[1], {pos: [1234, 5678]});
+    const mvName = w.saveTitle(DATA, w.chartText(mv), 0);
+    check('an entry carried elsewhere is said to be moved', /^Chart: entry ".+" moved$/.test(mvName), mvName);
+    const many = JSON.parse(DATA);
+    for(let i = 0; i < 8; i++) many.nodes.push({id: 'many-' + i, label: 'M' + i});
+    check('and a save of many things counts them', w.saveTitle(DATA, w.chartText(many), 0) === 'Chart: 8 entries added', w.saveTitle(DATA, w.chartText(many), 0));
     check('and a save of only a picture says so', w.saveTitle(DATA, DATA, 1) === 'Chart: a picture');
     check('a file that does not read is named as it always was', w.saveTitle('nonsense', DATA, 0) === 'Save the chart from the site');
   }

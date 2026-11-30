@@ -52,10 +52,12 @@ function historySummary(title){
   const what = t.slice(7);
   let delta = 0, counted = false;
   what.replace(/(\d+) [^,;]*?(added|removed)/g, (m, n, w)=>{ counted = true; delta += (w === 'added' ? 1 : -1) * +n; return m; });
+  /* …and a save of a few things names each (0.30.0): «entry "X" added». */
+  what.replace(/" (added|removed)(?=;|$)/g, (m, w)=>{ counted = true; delta += w === 'added' ? 1 : -1; return m; });
   /* Minor, as a wiki marks one: nothing but the settings or the notes in
      the margin. */
   const minor = what.split('; ').every(b=> /^(settings \(|notes in the margin)/.test(b));
-  return {what, delta: counted || /changed/.test(what) ? delta : null, minor};
+  return {what, delta: counted || /changed|moved|renamed|resized|reconnected/.test(what) ? delta : null, minor};
 }
 function historyDay(iso){
   const d = new Date(iso);

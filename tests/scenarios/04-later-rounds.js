@@ -2696,11 +2696,11 @@
       const until = async (ok)=>{ for(let t = 0; t < 40 && !ok(); t++) await wait(50); return ok(); };
       out.fabRest = {shown: shown(), turned: turned(), open: document.getElementById('addFab').className};
       document.getElementById('addFab').dispatchEvent(new PointerEvent('pointerenter', {pointerType:'mouse'}));
-      out.fabOpens = await until(()=> shown() && styles.querySelectorAll('.node-style-btn').length === 5 &&
+      out.fabOpens = await until(()=> shown() && [...styles.querySelectorAll('.node-style-btn')].filter(b=> !b.closest('[hidden]')).length === 4 &&
         styles.getBoundingClientRect().bottom <= r.top + 0.5);
       out.fabTurns = /transform/.test(getComputedStyle(btn.querySelector('svg')).transitionProperty) &&
         await until(()=> turned() !== 'none');
-      out.fabOpen = {shown: shown(), n: styles.querySelectorAll('.node-style-btn').length,
+      out.fabOpen = {shown: shown(), n: [...styles.querySelectorAll('.node-style-btn')].filter(b=> !b.closest('[hidden]')).length,
                      bottom: +styles.getBoundingClientRect().bottom.toFixed(1), top: +r.top.toFixed(1), turned: turned()};
       document.getElementById('addFab').dispatchEvent(new PointerEvent('pointerleave', {pointerType:'mouse'}));
       out.fabUnturns = await until(()=> !shown() && turned() === 'none');
@@ -4680,7 +4680,7 @@
     const flow = [s0, sMenu, sCanvas, sPaste, sDel, sUndo, sRedo];
     check('on a phone undo and redo are one button in two halves', s0.tools === 'undo,redo', s0.tools);
     check('a long press on the selection brings up cut, copy, paste and delete; on canvas, paste and the ground',
-          s0.sel === 'tkA' && sMenu.menu && sMenu.items === 'cut,copy,paste,ports,delete' && sMenu.sel === 'tkA' &&
+          s0.sel === 'tkA' && sMenu.menu && sMenu.items === 'cut,copy,paste,ports,template,delete' && sMenu.sel === 'tkA' &&
           sCanvas.menu && sCanvas.items === 'paste,background' &&
           sPaste.n === s0.n + 1 && !sPaste.menu && sDel.n === sPaste.n - 1 && sDel.sel !== 'tkA',
           JSON.stringify(flow));
@@ -4733,7 +4733,7 @@
     const after = await pp.evaluate(()=> ({edge: structEdges.filter(e=> e.from === 'tkA' && e.to === 'tkB').length,
                                            a: nodes.has('tkA'), b: nodes.has('tkB')}));
     check('a long press on an entry not yet picked picks it and brings up the menu',
-          sFresh.menu && sFresh.items === 'cut,copy,paste,ports,delete' && sFresh.sel === 'tkA', JSON.stringify(sFresh));
+          sFresh.menu && sFresh.items === 'cut,copy,paste,ports,template,delete' && sFresh.sel === 'tkA', JSON.stringify(sFresh));
     check('a long press on a connector offers Split and Delete, and Delete takes the connector and nothing else',
           sEdge.menu && sEdge.items === 'split,delete' && edgesBefore === 1 && after.edge === 0 && after.a && after.b && !sEdgeDel.menu,
           JSON.stringify({sEdge, edgesBefore, after}));

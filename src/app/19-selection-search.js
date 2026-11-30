@@ -604,7 +604,12 @@ function entryFromHash(hash){
   });
   if(!out.entry) return null;
   const tab = /^[1-9][0-9]*$/.test(out.tab || '') ? +out.tab - 1 : null;
-  return {id: out.entry, tab};
+  /* An address copied before the ids were shortened (0.30.0) still names
+     its entry, by what it was called then. */
+  const was = typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.formerIds;
+  const id = (was && typeof was === 'object' && !(typeof nodes !== 'undefined' && nodes.has(out.entry)) &&
+              Object.prototype.hasOwnProperty.call(was, out.entry)) ? String(was[out.entry]) : out.entry;
+  return {id, tab};
 }
 /* The entry of THIS chart a link names, if it names one: a bare
    `#entry=…`, this page's own address, or the published site's — the same

@@ -6,6 +6,30 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.30.0 — "Kinds of their own" (2026-11-29)
+
+- In the scenario studio each scenario has a name, «Scenario» and its number until it is given one, and folds to its top line with the ▸ beside it. On a phone the studio is a little smaller and stands clear of the tabs on the left.
+- In My files the mark of Fonts reads «Aa» again, not «AA».
+- Small capitals are a format of their own, with a button after strike that shows a large and a small capital.
+- At the foot of the + menu a flat «...» opens a card of special entries: Link, Switch and Math, and under Custom the templates saved from entries. Pressing one there puts it in the + menu, or takes it out again; Link is there only once it is picked. A template is called «Custom» and its number until it is renamed with a double press in the card.
+- A switch is an object of its own: a box with no words, which connectors can be drawn to and from, and a press moves it on to its next position, round to the first after the last. It looks like a lever on a block, a slider or a dial, has from two to eight positions, and may wear a colour of its own at each; Switch in its menu sets them. A reader moves it with a press; in the editor it takes a double press, as a link does. A pill switch a chart already holds is drawn as before.
+- Math (a trial): an entry holds one number and nothing else. Two numbers joined make a result of their own to the right of them, drawn into it as a merge is, with an arrow out to it; a number joined to a result is one more term of it. Each connector says how its number is counted, by an operator and nothing else (+ to start with, or − × ÷ ^ %), and the numbers are counted as a calculator counts them: powers first, then × ÷ %, then + −, each in turn from left to right and then top to bottom. These connectors take no callout and cannot be split, and a result is worked out, not written.
+- The history of edits says what a save did and to what: «entry "Optimus" moved», «connector "A → B" changed», and counts instead when a save did more than six things.
+- On a phone, two fingers move and zoom the map while the selection area tool is in the hand; the frame a first finger had begun is let go.
+- A new entry's id is short, n1, n2 and on, rather than made from the words it was first given. A chart from before has its ids made short as it opens, with everything that names them; the old ids are kept beside them, so a link to an entry made before still finds it.
+
+## 0.29.1 — "One colour where they meet" (2026-11-29)
+
+- Pressing the reading button makes the entry taller at once, to make room for the reading, and the reading waiting to be typed has no dashed box round it.
+- A colour that is partly see-through is laid down solid on an entry's border and on a connector, as it already was on an arrowhead: where a head, a line and a border overlap they are one colour, not darker where they cross. An array's frame stays see-through.
+- A picked connector's end grip is drawn in the shape of its end, a head, a T or an open head, or a dashed head where there is none, and is taken hold of by the same round under each. No corner's mark is drawn over an end grip.
+- A merge's arrow leaves the bar by a short stretch of the same length wherever its entry stands, so the first stretch no longer slides sideways as the entry is carried.
+- Opening or folding a kind in My files no longer makes the headings below it jump, and on a phone the wordmark and the search no longer slide while the keys are put away or brought back.
+- To whoever can edit, a caption's edge is shown as a dashed line. Readers and pictures of the chart do not show it.
+- In the text toolbar, the underline, reading, sticker and reference buttons are square, like B, I and strike.
+- On a phone, signed in, the account's picture is at the right of the bar, Save is on its left, and how the chart stands is under them.
+- The eyedropper is drawn as a dropper, with a bulb and a drop, and no longer looks like the pencil.
+
 ## 0.29.0 — "Room for the head" (2026-11-28)
 
 - Wherever a connector turns before the entry it goes into, the stretch it comes in on holds its arrowhead, the corner behind it and a little line between, in every arrangement: the head no longer covers the whole of a short last stretch. Two entries out of line with too shallow a gap for that are joined by an L instead.

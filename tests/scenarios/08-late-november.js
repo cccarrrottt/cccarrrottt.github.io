@@ -1,4 +1,4 @@
-/* tests/scenarios/08-late-november.js — scenarios 152 to 171 of the suite.
+/* tests/scenarios/08-late-november.js — scenarios 152 to 173 of the suite.
  *
  * From 20.11 on: the page in another language, the field, the chart's own
  * fonts, the cloud drives, the field on an entry as the drawing, NSFW, the
@@ -2070,13 +2070,14 @@
     out.fixedLeft = !!into && Math.round(into.pts[into.pts.length - 1].x) === Math.round(spn.x);
     out.portMarks = document.querySelectorAll('.node[data-id="sp"] .fixed-port').length === 5;
     saveAsTemplate('sp');
-    const tpl = (SETTINGS.nodeTemplates || []).find(t=> t.name === 'Splitter');
+    // Named Custom N since 29.11, evening, until it is renamed.
+    const tpl = (SETTINGS.nodeTemplates || []).slice(-1)[0];
     out.template = !!tpl && tpl.opts.ports.left === 1 && tpl.opts.ports.right === 4 && !tpl.opts.pos;
     openAddFab(); await wait(40);
-    /* Templates are set aside (26.11): kept and still made from, but + no
-       longer offers them, nor + a new switch. */
-    out.templateOffered = !document.querySelector('#addFabStyles .node-style-btn.tpl') &&
-                          !document.querySelector('#addFabStyles .node-style-btn[data-value="switch"]');
+    /* Set aside on 26.11, and since 29.11, evening, in the ... card: the
+       column has neither a template nor a switch until one is picked there. */
+    const inColumn = q=> { const b = document.querySelector('#addFabStyles ' + q); return !!b && !b.closest('[hidden]'); };
+    out.templateOffered = !inColumn('.node-style-btn.tpl') && !inColumn('.node-style-btn[data-value="switch"]');
     closeAddFab();
     const made = addFromTemplate(tpl, {x: X + 900, y: Y + 400});
     closeNodeEditor();
@@ -2099,7 +2100,7 @@
         JSON.stringify([r.switchDrawn, r.switchSaved, r.switchReader, r.switchTriggers]));
   check('ports fixed by hand are where connectors meet, and a side with none gives way',
         r.fixedRight && r.fixedLeft && r.portMarks, JSON.stringify([r.fixedRight, r.fixedLeft, r.portMarks]));
-  check('an entry saved as a template comes out with its ports, and + offers neither templates nor switches while they are set aside',
+  check('an entry saved as a template comes out with its ports, and the + column offers neither templates nor switches until they are picked in its ... card',
         r.template && r.templateOffered && r.templateMade, JSON.stringify([r.template, r.templateOffered, r.templateMade]));
 
   /* 4: the selection's frame, by the hand. */
@@ -2444,6 +2445,389 @@
         return {left, kept};
       });
       check('on a phone no rule waits for a pointer resting on something, and a finger\'s own rules stay', hover.left === 0 && hover.kept >= 1, JSON.stringify(hover));
+    } finally {
+      await phone.close();
+    }
+  });
+
+  await scenario("the owner's list of 29.11: a reading grows its entry, ink that overlaps as one colour, ends drawn as they are and clear of corners, a merge's first stretch, folds that hold still, a caption's dashed edge, square buttons, the phone's account, the dropper", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      const X = 9000, Y = 9000;
+
+      /* 1: pressing Ruby with nothing chosen makes the entry taller at
+         once, and the waiting reading wears no dashed outline. */
+      applyEdit(()=>{ workingNodes.push(['r29', 'hello world', null, null, null, null, {pos:[X, Y]}]); });
+      await wait(80);
+      selectedId = 'r29'; openNodeEditor('r29'); await wait(250);
+      const surf = document.querySelector('.node-editor .rich-surface');
+      const range = document.createRange();
+      range.setStart(surf.firstChild.firstChild || surf.firstChild, 2); range.collapse(true);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      const h0 = nodes.get('r29').h;
+      applyRichCommand(surf, 'ruby'); await wait(250);
+      const fresh = surf.querySelector('rt[data-fresh]');
+      out.rubyGrows = nodes.get('r29').h > h0 + 2;
+      out.rubyPlain = !!fresh && getComputedStyle(fresh).outlineStyle === 'none' && getComputedStyle(fresh).borderTopStyle === 'none';
+      out.rubyDetail = [h0, nodes.get('r29').h];
+
+      /* 7: the buttons that set how words look are square. */
+      const bar = document.getElementById('nodeEditorBar');
+      const sq = ['[data-wrap="bold"]', '[data-wrap="italic"]', '.tb-line-under', '.tb-line-strike', '.tb-ruby-btn', '.tb-sticker-btn', '.tb-ref-btn']
+        .map(s=>{ const b = bar.querySelector(s); const q = b && b.getBoundingClientRect(); return [s, q ? +(q.width - q.height).toFixed(1) : null]; });
+      out.square = sq.every(([, d])=> d !== null && Math.abs(d) < 0.6);
+      out.squareDetail = sq;
+      closeNodeEditor(true);
+      await wait(80);
+
+      /* 2: a colour with alpha is laid down solid on a border and on a
+         line, so where they overlap a head they are one colour; an
+         array's frame keeps its see-through. */
+      applyEdit(()=>{
+        workingNodes = workingNodes.filter(e=> e[0] !== 'r29');
+        workingNodes.push(['i29a', 'Parent', null, null, null, null, {pos:[X, Y], colors:['#22cc']}]);
+        workingNodes.push(['i29b', 'Child', 'i29a', null, null, null, {pos:[X + 160, Y + 140], colors:['#22cc']}]);
+      });
+      await wait(100);
+      const ring = [...document.querySelectorAll('.node[data-id="i29a"] [stroke]')].find(e=> /^(#|rgb)/.test(e.getAttribute('stroke')));
+      const solid = v=> !!v && !/^#[0-9a-f]{4}$|^#[0-9a-f]{8}$|rgba\([^)]*,\s*0?\.\d+\)/i.test(v);
+      const line = [...document.querySelectorAll('#edgeLayer path')].find(p=> p.dataset && p.dataset.from === 'i29a' && p.dataset.to === 'i29b') ||
+                   [...document.querySelectorAll('#edgeLayer path')].find(p=> /i29a/.test(p.getAttribute('data-key') || ''));
+      out.inkHelper = solidInk('#22cc') !== '#22cc' && solid(solidInk('#22cc')) && solidInk('#2244cc') === '#2244cc';
+      out.lineSolid = !!line && solid(line.getAttribute('stroke'));
+      out.ringSolid = !!ring && solid(ring.getAttribute('stroke'));
+      out.inkDetail = [line && line.getAttribute('stroke'), ring && (ring.getAttribute('stroke') || ring.style.stroke), solidInk('#22cc')];
+
+      /* 3: a picked connector's ends are drawn as the ends they are, one
+         round to take hold of under each, and no corner's mark stands
+         on either. */
+      const kinds = {};
+      for(const [k, st] of [['head', {}], ['tee', {teeOut:true}], ['open', {openOut:true}], ['none', {arrow:false}]]){
+        setEdgeStyleOverride('i29a', 'i29b', Object.assign({}, st, {bends:[[X + 40, Y + 140]]}));
+        rebuildChart(); await wait(40);
+        openEdgeStylePopover('i29a', 'i29b', {clientX:200, clientY:200, stopPropagation(){}}); drawBendHandles();
+        await wait(40);
+        const g = document.querySelector('#bendLayer .bend-end[data-end="to"]');
+        const hit = g && g.querySelector('.bend-hit');
+        const at = g && g.getCTM ? (()=>{ const b = g.querySelector('.bend-hit'); const c = {x: +b.getAttribute('cx'), y: +b.getAttribute('cy')}; const m = g.getCTM(), v = document.getElementById('viewport').getCTM().inverse().multiply(m); return {x: v.a*c.x + v.c*c.y + v.e, y: v.b*c.x + v.d*c.y + v.f}; })() : null;
+        const tip = g && (()=>{ const m = document.getElementById('viewport').getCTM().inverse().multiply(g.getCTM()); return {x: m.e, y: m.f}; })();
+        const marks = [...document.querySelectorAll('#bendLayer .bend-handle .bend-mark, #bendLayer .bend-ghost .bend-mark')]
+          .map(c=> ({x: +c.getAttribute('cx'), y: +c.getAttribute('cy')}));
+        const clear = !!tip && marks.every(q=> Math.hypot(q.x - tip.x, q.y - tip.y) >= ARROW_LEN + BEND_R);
+        kinds[k] = {cls: g ? g.getAttribute('class') : null, r: hit ? +hit.getAttribute('r') : null, clear, hasAt: !!at};
+        if(typeof closeEdgeStylePopover === 'function') closeEdgeStylePopover();
+      }
+      out.ends = kinds.head.cls.includes('end-head') && kinds.tee.cls.includes('end-tee') &&
+                 kinds.open.cls.includes('end-open') && kinds.none.cls.includes('no-head') &&
+                 new Set(Object.values(kinds).map(v=> v.r)).size === 1;
+      out.endsClear = Object.values(kinds).every(v=> v.clear);
+      out.endsDetail = kinds;
+      setEdgeStyleOverride('i29a', 'i29b', {});
+
+      /* 4: a merge's arrow leaves the bar by a stub of the same length
+         wherever its entry stands, so its first stretch does not slide
+         with the entry. */
+      applyEdit(()=>{
+        workingNodes.push(['m29l', 'Left', null, null, null, null, {pos:[X - 150, Y + 600]}]);
+        workingNodes.push(['m29r', 'Right', null, null, null, null, {pos:[X, Y + 600]}]);
+        workingNodes.push(['m29c', 'Child', ['m29l', 'm29r'], null, null, null, {merge:true, pos:[X + 60, Y + 800]}]);
+      });
+      const firsts = [];
+      for(const dx of [20, 60, 120]){
+        routeLast = null;
+        applyEdit(()=>{ const e = workingNodes.find(x=> x[0] === 'm29c'); e[6] = Object.assign({}, e[6], {pos:[X + dx, Y + 800]}); });
+        await wait(30);
+        const p = [...document.querySelectorAll('.edge.amalgam-out')].map(q=> q.getAttribute('d')).find(d=> d) || '';
+        const n = p.match(/-?\d+(\.\d+)?/g) || [];
+        firsts.push(n.length >= 4 ? +Math.hypot(n[2] - n[0], n[3] - n[1]).toFixed(1) : null);
+      }
+      out.knee = firsts.every(f=> f !== null && Math.abs(f - firsts[0]) < 0.6);
+      out.kneeDetail = firsts;
+
+      /* 6: to whoever can edit, a caption's edge is dashed and there; a
+         picture of the chart leaves it out. */
+      applyEdit(()=>{ workingNodes.push(['t29', 'A caption', null, null, null, 'textbox', {pos:[X + 400, Y]}]); });
+      await wait(60);
+      const frame = document.querySelector('.node[data-id="t29"] .textbox-frame');
+      const fcs = frame && getComputedStyle(frame);
+      out.caption = !!fcs && fcs.stroke !== 'transparent' && !/rgba\(0, 0, 0, 0\)/.test(fcs.stroke) && fcs.strokeDasharray !== 'none';
+      out.captionNotPictured = PICTURE_SKIP.includes('.textbox-frame');
+      out.captionDetail = fcs && [fcs.stroke, fcs.strokeDasharray];
+
+      /* 5: My files' headings keep their room as padding, which a fold's
+         hidden overflow cannot un-collapse. */
+      out.filesHeads = [...document.querySelectorAll('#stickerOverlay .files-head')]
+        .every(h=>{ const cs = getComputedStyle(h); return parseFloat(cs.marginTop) === 0 && parseFloat(cs.marginBottom) === 0; });
+
+      /* 9: the dropper is a bulb and a drop, not the pencil's barrel. */
+      out.dropper = !!document.querySelector('#pipetteTool svg circle') &&
+                    document.querySelector('#pipetteTool svg').innerHTML !== document.querySelector('#inkPen svg').innerHTML;
+
+      applyEdit(()=>{ workingNodes = workingNodes.filter(e=> !/^(i29|m29|t29)/.test(e[0])); });
+      return out;
+    });
+    check('Ruby with nothing chosen makes the entry taller at once, its waiting reading undashed (29.11)', r.rubyGrows && r.rubyPlain, JSON.stringify(r.rubyDetail));
+    check('B, I, the two rules, Ruby, the sticker and the reference are square buttons (29.11)', r.square, JSON.stringify(r.squareDetail));
+    check('a colour with alpha is laid down solid on a border and a line, so they overlap a head as one colour (29.11)',
+          r.inkHelper && r.lineSolid && r.ringSolid, JSON.stringify(r.inkDetail));
+    check('a picked connector\'s end grip is drawn as its end — head, T, open, none — on one round to hold (29.11)', r.ends, JSON.stringify(r.endsDetail));
+    check('no corner\'s mark stands on a picked connector\'s end grip (29.11)', r.endsClear, JSON.stringify(r.endsDetail));
+    check('a merge\'s arrow leaves the bar by the same first stretch wherever its entry stands (29.11)', r.knee, JSON.stringify(r.kneeDetail));
+    check('a caption\'s edge is dashed and shown to whoever edits, and left out of a picture (29.11)', r.caption && r.captionNotPictured, JSON.stringify(r.captionDetail));
+    check('My files\' headings keep their room as padding, so a fold moves nothing below it by a jump (29.11)', r.filesHeads);
+    check('the eyedropper is drawn as a dropper, not as the pencil (29.11)', r.dropper);
+
+    /* 5, 8: on a phone the wordmark and the search hold still while the
+       bar folds, and a signed-in face stands at the right with Save at its
+       left and the chart's state under them. */
+    const phone = await browser.newContext({viewport: {width: 412, height: 915},
+      deviceScaleFactor: 2, isMobile: true, hasTouch: true});
+    await phone.route('https://fonts.googleapis.com/**', noFonts);
+    await phone.route('https://fonts.gstatic.com/**', noFonts);
+    await phone.route(/github\.com\/.*\.png/, rt=> rt.fulfill({contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#7a5"/></svg>'}));
+    const pp = await phone.newPage();
+    pp.on('pageerror', e => errors.push('phone: ' + e.message));
+    try{
+      await pp.goto(`http://127.0.0.1:${PORT}/${PAGE}`, {waitUntil: 'networkidle'});
+      await wait(700);
+      const ph = await pp.evaluate(async ()=>{
+        const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+        const brand = document.querySelector('.brand'), search = document.querySelector('.search-wrap');
+        const tops = new Set(); let on = true;
+        const tick = ()=>{ if(!on) return; tops.add(brand.getBoundingClientRect().top.toFixed(1) + '/' + search.getBoundingClientRect().top.toFixed(1)); requestAnimationFrame(tick); };
+        tick();
+        for(const lv of [1, 2, 1, 0]){ setPhoneBarHidden(lv); await wait(500); }
+        on = false;
+        ownerBtn.hidden = false; ownerBtn.classList.add('signed-in');
+        ownerAvatar.src = 'https://github.com/x.png'; ownerAvatar.hidden = false; placeOwnerBtn();
+        const state = document.getElementById('saveState');
+        state.classList.add('show'); document.getElementById('saveStateText').textContent = 'Unsaved changes';
+        await wait(200);
+        const R = e=> e.getBoundingClientRect();
+        const face = R(ownerFace), save = R(document.getElementById('saveBtn')), st = R(state), bar = R(document.querySelector('.topbar'));
+        return {tops: [...tops], faceRight: bar.right - face.right < 16, saveLeft: save.right <= face.left + 1 &&
+                Math.abs((save.top + save.bottom) / 2 - (face.top + face.bottom) / 2) < 6,
+                stateUnder: st.top >= Math.max(save.bottom, face.bottom) - 1 && st.right > face.left,
+                detail: [face, save, st].map(q=> [q.left, q.top, q.right, q.bottom].map(Math.round))};
+      });
+      check('on a phone the wordmark and the search hold still while the bar folds (29.11)', ph.tops.length === 1, JSON.stringify(ph.tops));
+      check('on a phone the account\'s face is at the right, Save at its left, the chart\'s state under them (29.11)',
+            ph.faceRight && ph.saveLeft && ph.stateUnder, JSON.stringify(ph.detail));
+    } finally {
+      await phone.close();
+    }
+  });
+
+  await scenario("the owner's list of 29.11, evening: scenarios named and folded, Aa, small capitals, the ... menu, a lever, numbers that add up, a history that says what, two fingers past the area tool", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      /* 2: the fonts' mark reads Aa, not the heading's capitals. */
+      const ico = [...document.querySelectorAll('.files-ico text')].find(t=> t.textContent === 'Aa');
+      out.aa = !!ico && getComputedStyle(ico).textTransform === 'none';
+
+      /* 3: small capitals, a button after strike, kept as {{c|…}}. */
+      applyEdit(()=>{ workingNodes.push(['c29', 'hello world', null, null, null, null, {pos: [0, 0]}]); });
+      selectedId = 'c29'; openNodeEditor('c29'); await wait(250);
+      const surf = document.querySelector('.node-editor .rich-surface');
+      const tn = surf.firstChild.nodeType === 3 ? surf.firstChild : surf.firstChild.firstChild;
+      const rg = document.createRange(); rg.setStart(tn, 6); rg.setEnd(tn, 11);
+      getSelection().removeAllRanges(); getSelection().addRange(rg);
+      const capsBtn = document.querySelector('#nodeEditorBar .tb-caps-btn');
+      const strike = capsBtn && capsBtn.previousElementSibling;
+      out.capsAfterStrike = !!strike && /strike|Strike/.test(strike.className + ' ' + (strike.title || ''));
+      capsBtn.click(); await wait(80);
+      out.capsOn = capsBtn.classList.contains('on');
+      closeNodeEditor(true); await wait(150);
+      out.capsMarkup = workingEntry('c29').entry[1];
+      out.capsDrawn = [...document.querySelectorAll('.node[data-id="c29"] tspan')].some(t=> /small-caps/.test(t.getAttribute('style') || ''));
+
+      /* 1: a scenario is named, Scenario N until it is, and folds. */
+      applyEdit(()=>{ SETTINGS.scenarios = [{id: 's1', when: {type: 'start'}, then: [{do: 'show', node: 'c29'}]},
+                                            {id: 's2', name: 'Opening', when: {type: 'start'}, then: [{do: 'show', node: 'c29'}]}]; });
+      setStudio(true); await wait(250);
+      const names = [...document.querySelectorAll('#studioPanel .scn-name')];
+      out.names = names.map(n=> n.value || n.placeholder);
+      names[0].value = 'First'; names[0].dispatchEvent(new Event('change')); await wait(100);
+      out.named = (SETTINGS.scenarios[0] || {}).name;
+      document.querySelector('#studioPanel .scn-fold').click(); await wait(100);
+      const card0 = document.querySelector('#studioPanel .scn-card');
+      out.folded = card0.classList.contains('folded') && [...card0.children].filter(c=> !c.classList.contains('scn-top') && c.offsetParent).length === 0;
+      setStudio(false);
+
+      /* 4: the ... at the foot of the column, its card of special kinds;
+         Link is not in the column until it is picked there. */
+      openAddFab();
+      const col = [...document.querySelectorAll('#addFabStyles > *')];
+      out.moreLast = col[col.length - 1].id === 'addFabMore';
+      const shown = v=>{ const b = document.querySelector(`#addFabStyles .node-style-btn[data-value="${v}"]`); return !!b && !(b.closest('.add-fab-row') || b).hidden; };
+      out.linkHidden = !shown('link') && !shown('switch') && !shown('math');
+      document.getElementById('addFabMore').click(); await wait(100);
+      out.specials = [...document.querySelectorAll('#addFabSpecials .special-pick')].map(b=> b.dataset.value).join(',');
+      document.querySelector('#addFabSpecials .special-pick[data-value="link"]').click(); await wait(80);
+      out.linkShown = shown('link');
+      document.querySelector('#addFabSpecials .special-pick[data-value="link"]').click(); await wait(80);
+      out.linkGone = !shown('link');
+      /* Custom: a template is Custom N, kept in the column once picked,
+         and renamed in the card. */
+      applyEdit(()=>{ workingNodes.push(['t29', 'Box', null, null, null, null, {pos: [400, 0], colors: ['#aa3300']}]); });
+      saveAsTemplate('t29');
+      const tpl = nodeTemplates()[nodeTemplates().length - 1];
+      out.tplName = tpl.name;
+      buildSpecialsMenu();
+      document.querySelector(`#addFabSpecials .tpl[data-template="${tpl.id}"]`).click(); await wait(50);
+      out.tplInColumn = !!document.querySelector(`#addFabStyles .node-style-btn.tpl[data-template="${tpl.id}"]`);
+      renameTemplate(tpl.id, 'Splitter');
+      out.tplRenamed = nodeTemplates().find(t=> t.id === tpl.id).name;
+      setAddKindShown('tpl:' + tpl.id, false); dropTemplate(tpl.id);
+      closeAddFab();
+
+      /* 4: a lever: no words, its positions, its look, a colour each. */
+      const lv = addEntryOfStyle('switch', {x: 0, y: 300});
+      out.leverNoEditor = !nodeEditorTarget && !nodeTakesInlineEditor(nodes.get(lv));
+      applyEdit(()=>{ const w = workingEntry(lv); const o = entryOpts(w.entry); o.switch = {look: 'dial', count: 3, inks: ['#cc2222', '#2266cc']}; putEntry(w.index, w.entry, o); });
+      out.leverDrawn = !!document.querySelector(`.node[data-id="${lv}"] .lever-face.look-dial`) &&
+                       document.querySelectorAll(`.node[data-id="${lv}"] .lever-stop`).length === 3;
+      out.leverInk0 = nodes.get(lv).color;
+      flipLever(lv);
+      out.leverMoved = workingEntry(lv).entry[6].switch.at === 1 && nodes.get(lv).color === '#2266cc';
+      flipLever(lv); flipLever(lv);
+      out.leverRound = !('at' in workingEntry(lv).entry[6].switch);
+      out.pillStill = (()=>{ applyEdit(()=>{ workingNodes.push(['p29', 'Pill', null, null, null, null, {pos: [200, 300], switch: {on: true}}]); });
+                             return !!document.querySelector('.node[data-id="p29"] .switch-pill.on'); })();
+
+      /* 5: numbers. Two joined make a result to the right, a + on each;
+         a third joined with × counts after them, in reading order. */
+      const mk = (id, v, y)=> applyEdit(()=>{ workingNodes.push([id, v, null, null, null, null, {pos: [0, y], math: 'number'}]); });
+      mk('m29a', '7', 600); mk('m29b', '5', 700); mk('m29c', '2', 800);
+      connectNodes('m29a', 'm29b');
+      const sum = selectedId;
+      out.sumMade = sum !== 'm29b' && nodes.get(sum).math === 'result' && isMergeNode(nodes.get(sum)) &&
+                    !(nodes.get('m29b').parents || []).includes('m29a');
+      out.sum = nodes.get(sum).label;
+      out.plus = EDGE_STYLES.filter(s=> s.to === sum).map(s=> s.note).join('');
+      connectNodes('m29c', sum);
+      applyEdit(()=>{ EDGE_STYLES.find(s=> s.from === 'm29c' && s.to === sum).note = '×'; });
+      out.product = nodes.get(sum).label;
+      out.resultNoEditor = !nodeTakesInlineEditor(nodes.get(sum));
+      out.noSplit = !splitOffered('m29a', sum);
+      out.noCallout = addCalloutAt('m29a', sum, 0.5, 0, 650) === null;
+      /* A number takes only a number. */
+      selectedId = 'm29a'; openNodeEditor('m29a'); await wait(200);
+      const ms = document.querySelector('.node-editor .rich-surface');
+      ms.textContent = '7a'; ms.dispatchEvent(new Event('input', {bubbles: true})); await wait(50);
+      closeNodeEditor(true); await wait(100);
+      out.numberKept = workingEntry('m29a').entry[1] === '7' && nodes.get('m29a').label === '7';
+      out.mathFns = [mathNumberOf('-3,5'), mathNumberOf('3 apples'), mathOpOf('*'), mathOpOf('and')];
+      out.reckon = [mathReckon([7, 5, 2], ['+', '×']), mathReckon([20, 2, 3], ['−', '×']), mathReckon([2, 3, 2], ['^', '^']),
+                    mathReckon([10, 4, 3], ['−', '÷']) > 8 ? 1 : 0, mathReckon([1, 2, 3], ['÷', '+']) === 3.5 ? 7 : 0];
+
+      /* The lever, in the editor: one press picks it, a double one moves it. */
+      {
+        const lv2 = addEntryOfStyle('switch', {x: 0, y: 1000});
+        await wait(100);
+        const face = document.querySelector(`.node[data-id="${lv2}"] .lever-hit`);
+        face.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+        face.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+        out.leverOne = nodes.get(lv2).lever.at;
+        document.querySelector(`.node[data-id="${lv2}"] .lever-hit`).dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+        out.leverTwo = nodes.get(lv2).lever.at;
+        out.newIds = [lv2, sum];
+        applyEdit(()=>{ workingNodes = workingNodes.filter(e=> e[0] !== lv2); });
+      }
+      out.shortIds = out.newIds.every(id=> /^n[1-9][0-9]*$/.test(id)) && newEntryId(new Set(['n3', 'x', 'n10'])) === 'n11';
+
+      /* An old chart's ids, made short, in every place they are held. */
+      {
+        const kept = JSON.parse(JSON.stringify(chartData()));
+        const old = {format: 4, nodes: [
+          {id: 'optimus-prime', label: 'Optimus'},
+          {id: 'n2', label: 'Already short'},
+          {id: 'ultra-magnus', label: 'Magnus', parent: 'optimus-prime', link: '#entry=optimus-prime'},
+          {id: 'merged', label: 'M', parent: ['optimus-prime', 'ultra-magnus'], merge: ['optimus-prime', 'ultra-magnus']},
+          {id: 'remark', label: 'see #entry=ultra-magnus', shape: 'callout', leader: {from: 'optimus-prime', to: 'ultra-magnus', at: 0.5}},
+          {id: 'frame', label: '', shape: 'array', members: ['optimus-prime', 'n2']}],
+          edgeStyles: [{from: 'optimus-prime', to: 'ultra-magnus', note: 'x'}],
+          settings: {scenarios: [{id: 's', when: {type: 'press', node: 'optimus-prime'}, then: [{do: 'show', node: 'ultra-magnus'}]}]}};
+        importChartFromText(JSON.stringify(old));
+        const by = l=> workingNodes.find(e=> e[1] === l);
+        const op = by('Optimus')[0], um = by('Magnus')[0];
+        const ids = workingNodes.map(e=> e[0]);
+        const m = by('M'), rm = by('see #entry=' + um) || by('see #entry=ultra-magnus'), fr = workingNodes.find(e=> e[5] === 'array');
+        out.migDetail = {ids, um: by('Magnus'), m, rm, fr, st: EDGE_STYLES.slice(), sc: SETTINGS.scenarios, was: SETTINGS.formerIds,
+                         hash: entryFromHash('#entry=optimus-prime')};
+        out.migrated = ids.every(id=> /^n\d+$/.test(id)) && ids.includes('n2') && by('Already short')[0] === 'n2' &&
+          by('Magnus')[2] === op && by('Magnus')[6].link === '#entry=' + op &&
+          JSON.stringify(m[2]) === JSON.stringify([op, um]) && JSON.stringify(m[6].merge) === JSON.stringify([op, um]) &&
+          rm && rm[1] === 'see #entry=' + um && rm[6].leader.from === op && rm[6].leader.to === um &&
+          JSON.stringify(fr[6].members) === JSON.stringify([op, 'n2']) &&
+          EDGE_STYLES[0].from === op && EDGE_STYLES[0].to === um &&
+          SETTINGS.scenarios[0].when.node === op && SETTINGS.scenarios[0].then[0].node === um &&
+          SETTINGS.formerIds['optimus-prime'] === op && entryFromHash('#entry=optimus-prime').id === op &&
+          SETTINGS.format === DATA_FORMAT && chartDataOnly().includes('formerIds');
+        applyEdit(()=> putChartData(kept));
+      }
+
+      /* 7: what a save did, by name, in the history. */
+      const hs = historySummary('Chart: entry "Optimus" moved; entry "Ultra Magnus" added');
+      out.history = hs.what.includes('"Optimus" moved') && hs.delta === 1;
+
+      applyEdit(()=>{ workingNodes = workingNodes.filter(e=> !/^(c29|t29|p29|m29|sum)/.test(e[0]) && e[0] !== lv);
+                      for(let i = EDGE_STYLES.length - 1; i >= 0; i--) if(/^m29/.test(EDGE_STYLES[i].from)) EDGE_STYLES.splice(i, 1);
+                      delete SETTINGS.scenarios; });
+      return out;
+    });
+    check('the fonts in My files are marked Aa, not AA (29.11, evening)', r.aa);
+    check('small capitals: a button after strike, written {{c|…}} and drawn small-caps (29.11, evening)',
+          r.capsAfterStrike && r.capsOn && r.capsMarkup === 'hello {{c|world}}' && r.capsDrawn, JSON.stringify([r.capsAfterStrike, r.capsOn, r.capsMarkup, r.capsDrawn]));
+    check('a scenario is named Scenario N until it is given a name, keeps the name, and folds to its top row (29.11, evening)',
+          r.names.join('|') === 'Scenario 1|Opening' && r.named === 'First' && r.folded, JSON.stringify([r.names, r.named, r.folded]));
+    check('the + menu ends in a flat ..., and Link, Switch and Math stand only in its card until picked there (29.11, evening)',
+          r.moreLast && r.linkHidden && r.specials === 'link,switch,math' && r.linkShown && r.linkGone,
+          JSON.stringify([r.moreLast, r.linkHidden, r.specials, r.linkShown, r.linkGone]));
+    check('a template is Custom N, stands in the column once picked in the card, and is renamed there (29.11, evening)',
+          /^Custom \d+$/.test(r.tplName) && r.tplInColumn && r.tplRenamed === 'Splitter', JSON.stringify([r.tplName, r.tplInColumn, r.tplRenamed]));
+    check('a switch is a lever with no words, of so many positions, in its look and each position\'s colour, round after the last (29.11, evening)',
+          r.leverNoEditor && r.leverDrawn && r.leverMoved && r.leverRound && r.pillStill,
+          JSON.stringify([r.leverNoEditor, r.leverDrawn, r.leverInk0, r.leverMoved, r.leverRound, r.pillStill]));
+    check('two numbers joined make a result of their own with a + on each, counted in reading order with the operators on the connectors (29.11, evening)',
+          r.sumMade && r.sum === '12' && r.plus === '++' && r.product === '17', JSON.stringify([r.sumMade, r.sum, r.plus, r.product]));
+    check('a sum is counted as a calculator counts it: powers, then × ÷ %, then + − (29.11, late evening)',
+          JSON.stringify(r.reckon) === JSON.stringify([17, 14, 512, 1, 7]), JSON.stringify(r.reckon));
+    check('a lever moves by a double press in the editor, and a single one only picks it (29.11, late evening)',
+          r.leverOne === 0 && r.leverTwo === 1, JSON.stringify([r.leverOne, r.leverTwo]));
+    check('a new entry\'s id is n and the next number, whatever its words (29.11, late evening)', r.shortIds, JSON.stringify(r.newIds));
+    check('a chart from before has its ids made short everywhere they are held, and an address to an old id still finds it (29.11, late evening)',
+          r.migrated, JSON.stringify(r.migDetail));
+    check('a result takes no words, its connectors no split and no callout, and a number only a number (29.11, evening)',
+          r.resultNoEditor && r.noSplit && r.noCallout && r.numberKept &&
+          JSON.stringify(r.mathFns) === JSON.stringify([-3.5, null, '×', null]),
+          JSON.stringify([r.resultNoEditor, r.noSplit, r.noCallout, r.numberKept, r.mathFns]));
+    check('the history reads what a save did to which entry (29.11, evening)', r.history);
+
+    /* 8: two fingers on a phone move the map while the area tool is in the hand. */
+    const phone = await browser.newContext({viewport: {width: 412, height: 915}, deviceScaleFactor: 2, isMobile: true, hasTouch: true});
+    await phone.route('https://fonts.googleapis.com/**', noFonts);
+    await phone.route('https://fonts.gstatic.com/**', noFonts);
+    const pp = await phone.newPage();
+    pp.on('pageerror', e => errors.push('phone: ' + e.message));
+    try{
+      await pp.goto(`http://127.0.0.1:${PORT}/${PAGE}`, {waitUntil: 'networkidle'});
+      await wait(600);
+      const cdp = await phone.newCDPSession(pp);
+      await pp.evaluate(()=>{ setAreaTool(true); vx = 0; vy = 0; vs = 1; applyTransform(); });
+      const T = (type, pts)=> cdp.send('Input.dispatchTouchEvent', {type, touchPoints: pts.map((q, i)=> ({x: q[0], y: q[1], id: i}))});
+      await T('touchStart', [[200, 600]]);
+      await T('touchMove', [[230, 640]]);
+      await T('touchStart', [[230, 640], [300, 660]]);
+      for(let k = 1; k <= 5; k++) await T('touchMove', [[230 + 20 * k, 640 + 10 * k], [300 + 20 * k, 660 + 10 * k]]);
+      await T('touchEnd', []);
+      await wait(100);
+      const after = await pp.evaluate(()=> ({v: [vx, vy], area: !!selArea}));
+      check('with the area tool in the hand two fingers still move the map, and the frame begun is let go (29.11, evening)',
+            Math.abs(after.v[0]) > 40 && Math.abs(after.v[1]) > 20 && !after.area, JSON.stringify(after));
     } finally {
       await phone.close();
     }

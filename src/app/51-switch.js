@@ -30,7 +30,99 @@ function setSwitch(id, change){
     putEntry(w.index, w.entry, opts);
   });
 }
+/* A lever's (the owner's list of 29.11, evening): its look, how many
+   positions it has, the one the chart starts at, and a colour for each
+   position, which its border wears while it stands there. */
+function setLever(id, change){
+  applyEdit(()=>{
+    const w = workingEntry(id);
+    if(!w) return;
+    const opts = entryOpts(w.entry);
+    const sw = Object.assign({}, opts.switch || {}, change);
+    if(!sw.at) delete sw.at;
+    if(!sw.count || sw.count === 2) delete sw.count;
+    if(Array.isArray(sw.inks)){
+      while(sw.inks.length && !sw.inks[sw.inks.length - 1]) sw.inks.pop();
+      if(!sw.inks.length) delete sw.inks;
+    }
+    opts.switch = sw;
+    putEntry(w.index, w.entry, opts);
+  });
+}
+function buildLeverMenu(id){
+  const n = nodes.get(id);
+  const L = n && n.lever;
+  if(!L) return;
+  const w = workingEntry(id);
+  const inks = ((w && w.entry[6] && w.entry[6].switch && w.entry[6].switch.inks) || []).slice();
+  switchMenu.textContent = '';
+  const head = document.createElement('div');
+  head.className = 'bg-menu-head';
+  head.textContent = 'Switch';
+  switchMenu.appendChild(head);
+  const row = (label)=>{
+    const r = document.createElement('div');
+    r.className = 'bg-menu-row';
+    const l = document.createElement('span');
+    l.className = 'bg-menu-label';
+    l.textContent = label;
+    r.appendChild(l);
+    switchMenu.appendChild(r);
+    return r;
+  };
+  const select = (cls, options, cur, on)=>{
+    const sel = document.createElement('select');
+    sel.className = 'style-select ' + cls;
+    options.forEach(([v, t])=>{ const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
+    sel.value = cur;
+    sel.addEventListener('change', ()=>{ on(sel.value); buildLeverMenu(id); });
+    return sel;
+  };
+  row('Looks like').appendChild(select('lever-look', [['lever', 'Lever'], ['slider', 'Slider'], ['dial', 'Dial']], L.look,
+    v=> setLever(id, {look: v})));
+  const counts = [];
+  for(let k = 2; k <= LEVER_MAX; k++) counts.push([String(k), String(k)]);
+  row('Positions').appendChild(select('lever-count', counts, String(L.count), v=>{
+    const c = +v;
+    setLever(id, {count: c, at: Math.min(L.start, c - 1), inks: inks.slice(0, c)});
+  }));
+  const starts = [];
+  for(let k = 0; k < L.count; k++) starts.push([String(k), String(k)]);
+  row('Starts at').appendChild(select('lever-start', starts, String(L.start), v=> setLever(id, {at: +v})));
+  for(let k = 0; k < L.count; k++){
+    const r = row('Colour at ' + k);
+    const wrap = document.createElement('div');
+    wrap.className = 'hex-field';
+    const box = document.createElement('input');
+    box.type = 'text'; box.className = 'tb-hex lever-ink'; box.maxLength = 9; box.spellcheck = false;
+    box.dataset.at = String(k);
+    box.value = inks[k] || '';
+    wrap.appendChild(box);
+    r.appendChild(wrap);
+    squareForHexInput(box, {title: 'The colour it wears at ' + k, fallback: ()=> (nodes.get(id) || {}).color || '#1a1a1a'});
+    box.addEventListener('input', ()=>{
+      const v = hexFieldValue(box.value);
+      if(!HEX_RE.test(v)) return;
+      const next = inks.slice();
+      while(next.length < k) next.push(null);
+      next[k] = v.toLowerCase();
+      inks[k] = next[k];
+      setLever(id, {inks: next});
+    });
+    const reset = document.createElement('button');
+    reset.type = 'button'; reset.className = 'hex-reset'; reset.textContent = '⟲';
+    reset.title = 'Its own colour at ' + k + ' too'; reset.disabled = !inks[k];
+    reset.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      const next = inks.slice(); next[k] = null;
+      setLever(id, {inks: next});
+      buildLeverMenu(id);
+    });
+    r.appendChild(reset);
+  }
+}
 function buildSwitchMenu(id){
+  if(nodes.get(id) && nodes.get(id).lever) return buildLeverMenu(id);
   const w = workingEntry(id);
   const sw = (w && w.entry[6] && w.entry[6].switch) || {};
   switchMenu.textContent = '';
@@ -98,7 +190,7 @@ function openSwitchMenu(x, y, id){
   if(readOnlyView) return;
   const n = nodes.get(id);
   if(!switchable(n)) return;
-  if(!n.switch) setSwitch(id, {});
+  if(!n.switch && !n.lever) setSwitch(id, {});
   buildSwitchMenu(id);
   switchMenu.hidden = false;
   switchMenu.dataset.id = id;
