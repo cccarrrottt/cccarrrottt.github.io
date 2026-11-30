@@ -1097,12 +1097,27 @@
       out.figureUsed = !!fig && JSON.stringify(entryOpts(workingEntry(fig).entry).colors) === '["#aa3300"]';
       openAddFab();
       openPresetMenu('rect');
-      const resetAlign = document.querySelector('.preset-row[data-key="align"] .preset-reset');
-      const resetBorder = document.querySelector('.preset-row[data-key="border"] .preset-reset');
-      out.resetLive = !!resetAlign && !resetAlign.disabled && !!resetBorder && resetBorder.disabled;
-      resetAlign.click();
-      document.querySelector('.preset-row[data-key="colors"] .preset-reset').click();
-      out.presetGone = SETTINGS.presets === undefined;
+      /* The card of 30.11: a way back for each colour and one for the face
+         and size; the rest is put back by picking the default. */
+      const resetColours = document.querySelector('.preset-row[data-key="colors"] .preset-reset');
+      const resetGround = document.querySelector('.preset-row[data-key="bg"] .preset-reset');
+      out.resetLive = !!resetColours && !resetColours.disabled && !!resetGround && resetGround.disabled &&
+                      document.querySelector('.preset-row[data-key="align"] .style-bar-drop-list button[data-value="left"].on') !== null;
+      resetColours.click();
+      const keptAlign = JSON.stringify(SETTINGS.presets) === '{"rect":{"align":"left"}}';
+      document.querySelector('.preset-row[data-key="align"] .style-bar-drop-list button[data-value="center"]').click();
+      const alignGone = SETTINGS.presets === undefined;
+      setPresetField('rect', 'font', 'times'); setPresetField('rect', 'fontSize', 14);
+      buildPresetMenu();
+      const faceBack = document.querySelector('.preset-row[data-key="font"] .tb-size-reset');
+      const faceShown = !!document.querySelector('.preset-row[data-key="font"] .tb-face-btn') &&
+                        (document.querySelector('.preset-row[data-key="font"] .tb-size-field') || {}).value === '14';
+      const before = undoStack.length;
+      faceBack.click();
+      const sizeOnly = JSON.stringify(SETTINGS.presets) === '{"rect":{"font":"times"}}' && undoStack.length === before + 1;
+      document.querySelector('.preset-row[data-key="font"] .tb-face-btn').click();
+      [...document.querySelectorAll('.tb-drop-item')].find(b=> b.dataset.value === FONT_OPTIONS[0].key).click();
+      out.presetGone = keptAlign && alignGone && faceShown && sizeOnly && SETTINGS.presets === undefined;
       openPresetMenu(null);
       closeAddFab();
       { const more = document.querySelector('.add-fab-customize svg path'); out.figuresTriangle = !!more && /z$/i.test(more.getAttribute('d')) && more.getAttribute('d').split(/[hHzZ]/).length <= 4; }
@@ -1574,9 +1589,9 @@
       document.getElementById('studioToggle').click(); await wait(80);
       const trig = document.querySelector('#studioList .scn-card .scn-select');
       const cards = [...document.querySelectorAll('#studioList .scn-card')];
-      out.studio = !!trig && trig.options.length === 8 && document.querySelectorAll('#studioList .scn-secs').length === 6 &&
+      out.studio = !!trig && trig.options.length === 10 && document.querySelectorAll('#studioList .scn-secs:not(.scn-value)').length === 6 &&
                    cards.length === 6 && !cards[5].firstElementChild.querySelector('.scn-chip');
-      const secs = document.querySelectorAll('#studioList .scn-secs')[3];
+      const secs = document.querySelectorAll('#studioList .scn-secs:not(.scn-value)')[3];
       out.secsShown = secs && secs.value === '0.3';
       secs.value = '2.5'; secs.dispatchEvent(new Event('change'));
       out.secsSet = SETTINGS.scenarios[3].then[0].wait === 2.5;
@@ -1676,7 +1691,7 @@
   check('a chain: an animation\'s end sets off the next, which waits its seconds, and an entry going shows another',
         r.chainBefore && r.shook && r.waited && r.chained, JSON.stringify([r.chainBefore, r.shook, r.waited, r.chained]));
   check('…and Reset stops what was still waiting', r.resetStops);
-  check('the studio offers its eight triggers and a step\'s seconds, and keeps them with the chart',
+  check('the studio offers its ten triggers (a lever\'s position and a number among them, 30.11) and a step\'s seconds, and keeps them with the chart',
         r.studio && r.secsShown && r.secsSet && r.saved, JSON.stringify([r.studio, r.secsShown, r.secsSet, r.saved]));
   check('citations are set in bold and italic from References, measured so, and kept', r.refFace && r.refKept && r.refOff,
         JSON.stringify([r.refFace, r.refKept, r.refOff]));
@@ -2339,15 +2354,23 @@
       out.fileMarks = [...document.querySelectorAll('#stickerOverlay .files-head')].every(h=> h.firstElementChild.matches('svg.files-ico'));
       out.hopsMark = document.querySelectorAll('#hopsToggle svg path').length === 3;
 
-      /* 8: a colour typed into the background's code box keeps the box. */
+      /* 8: the background's colours are squares, as an entry's are (the
+         owner's list of 30.11, evening, in place of the code box of 28.11):
+         the dashed one sets the colour, the next one makes a gradient. */
       openBackgroundMenu(300, 300);
-      const box = bgMenu.querySelector('.tb-hex');
-      box.value = '#abc'; box.dispatchEvent(new Event('input'));
-      await wait(60);
-      const again = bgMenu.querySelector('.tb-hex');
-      out.bgKeeps = again === box && box.isConnected && SETTINGS.background && SETTINGS.background.color === '#abc';
+      const typeIn = v=>{
+        bgMenu.querySelector('.bg-swatches .swatch-blank').click();
+        const box = bgMenu.querySelector('.bg-swatches .hex-box');
+        box.value = v; box.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
+      };
+      typeIn('#abc');
+      const one = SETTINGS.background && SETTINGS.background.color === '#abc' && !SETTINGS.background.gradient &&
+                  !bgMenu.querySelector('select.bg-kind');
+      typeIn('#123456');
+      out.bgKeeps = one && !bgMenu.hidden && JSON.stringify(SETTINGS.background.gradient) === '["#123456"]' &&
+                    bgMenu.querySelectorAll('.bg-swatches .swatch-chip:not(.swatch-blank)').length === 2;
       closeBackgroundMenu();
-      undoLastEdit(); await wait(60);
+      undoLastEdit(); undoLastEdit(); await wait(60);
 
       /* 10: a picked connector's ends are its grips, shaped as heads, and
          carried, the connector is drawn where it would go. */
@@ -2383,7 +2406,7 @@
     check('carried, the long stretch grows and a short stub at the other entry stays', r.stubStays);
     check('Save is square, and the way out is a square over the face\'s corner', r.saveSquare && r.doorOnFace && r.doorHome, JSON.stringify(r));
     check('the reading button, the kinds in My files and the hops wear their new marks', r.rubyFace && r.fileMarks && r.hopsMark, JSON.stringify(r));
-    check('a colour typed into the background\'s box keeps the box open', r.bgKeeps);
+    check('the background\'s colours are squares: one is the field\'s colour, a second makes a gradient (30.11, evening)', r.bgKeeps);
     check('a picked connector\'s end is its own grip, shaped as its head or dashed without one', r.endIsGrip);
     check('carried, an end shows its connector on the port it would go to, and nothing after', r.preview && r.previewGone, JSON.stringify(r));
 
@@ -2665,7 +2688,7 @@
       const shown = v=>{ const b = document.querySelector(`#addFabStyles .node-style-btn[data-value="${v}"]`); return !!b && !(b.closest('.add-fab-row') || b).hidden; };
       out.linkHidden = !shown('link') && !shown('switch') && !shown('math');
       document.getElementById('addFabMore').click(); await wait(100);
-      out.specials = [...document.querySelectorAll('#addFabSpecials .special-pick')].map(b=> b.dataset.value).join(',');
+      out.specials = [...document.querySelectorAll('#addFabSpecials .special-pick[data-value]')].map(b=> b.dataset.value).join(',');
       document.querySelector('#addFabSpecials .special-pick[data-value="link"]').click(); await wait(80);
       out.linkShown = shown('link');
       document.querySelector('#addFabSpecials .special-pick[data-value="link"]').click(); await wait(80);
@@ -2831,4 +2854,273 @@
     } finally {
       await phone.close();
     }
+  });
+  await scenario("the owner's list of 30.11: a lever as sketched, numbers their own size and counted as typed, one operator, a result placed by room, small capitals spaced, two more triggers, the specials in a window, the frame kept from afar, the preset as one bar", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      /* 1: the lever — no box round it, its position written on its block. */
+      const lv = addEntryOfStyle('switch', {x: 0, y: 0});
+      await wait(80);
+      const g = ()=> document.querySelector(`.node[data-id="${lv}"]`);
+      out.leverPicked = getComputedStyle(g().querySelector(':scope > rect:not(.node-hover-pad)')).strokeDasharray !== 'none';
+      deselect();
+      const box = g().querySelector(':scope > rect:not(.node-hover-pad)');
+      out.leverBare = g().classList.contains('node-lever') && getComputedStyle(box).stroke === 'rgba(0, 0, 0, 0)' &&
+                      !g().querySelector('.lever-stop');
+      out.leverNum = g().querySelector('.lever-num').textContent;
+      g().querySelector('.lever-hit').dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+      out.leverNum2 = g().querySelector('.lever-num').textContent;
+
+      /* 2: numbers. Their own size, no drawer, a result over their middle
+         with one operator, counted with every digit, gone with its line. */
+      const mk = (id, v, x, y)=> applyEdit(()=>{ workingNodes.push([id, v, null, null, null, null, {pos: [x, y], math: 'number', size: [64, 40]}]); });
+      mk('m30a', '7', 400, 400); mk('m30b', '5', 560, 400);
+      out.ownSize = nodes.get('m30a').w < 30 && nodes.get('m30a').h < 30;
+      selectNode('m30a');
+      out.noDrawer = !document.getElementById('detail').classList.contains('open');
+      connectNodes('m30a', 'm30b');
+      const sum = selectedId, sn = nodes.get(sum);
+      const a = nodes.get('m30a'), b = nodes.get('m30b');
+      const mid = (a.x + a.w / 2 + b.x + b.w / 2) / 2;
+      out.above = Math.abs(sn.x + sn.w / 2 - mid) < 3 && sn.y + sn.h < a.y && !sn.bar;
+      out.oneOp = document.querySelectorAll(`.edge-note[data-to="${sum}"]`).length === 1 && sn.mathFirst === 'm30a';
+      /* …standing over the joint where the two lines meet, beside the
+         arrow that goes up from it (the owner's comment on the preview). */
+      { const plate = document.querySelector(`.edge-note[data-to="${sum}"] .edge-note-plate`).getBoundingClientRect();
+        const bead = document.querySelector(`.amalgam-junction[data-to="${sum}"]`).getBoundingClientRect();
+        const jx = bead.x + bead.width / 2, jy = bead.y + bead.height / 2;
+        out.overJoint = plate.bottom < jy && plate.bottom > jy - 12 && plate.left > jx && plate.left < jx + 12; }
+      selectedId = 'm30a'; openNodeEditor('m30a'); await wait(150);
+      const surf = document.querySelector('.node-editor .rich-surface');
+      surf.textContent = '70'; surf.dispatchEvent(new Event('input', {bubbles: true}));
+      out.live = nodes.get(sum).label === '75';
+      closeNodeEditor(true); await wait(80);
+      deleteEdges([{from: 'm30b', to: sum}]);
+      out.resultGone = !nodes.has(sum) && !EDGE_STYLES.some(s=> s.to === sum);
+      undoLastEdit(); await wait(80);
+      out.oneUndo = nodes.has(sum) && (nodes.get(sum).parents || []).length === 2;
+      /* Room taken over them: the result goes under the bar, between. */
+      applyEdit(()=>{ workingNodes.push(['m30k', 'busy', null, null, null, null, {pos: [400, 350], size: [200, 20]}]); });
+      mk('m30c', '2', 400, 400 + 200); mk('m30d', '3', 560, 400 + 200);
+      applyEdit(()=>{ workingNodes.push(['m30l', 'busy', null, null, null, null, {pos: [400, 520], size: [200, 25]}]); });
+      connectNodes('m30c', 'm30d');
+      const s2 = nodes.get(selectedId);
+      out.s2 = [s2.x, s2.y, s2.bar, nodes.get('m30c').y, nodes.get('m30l').y];
+      out.between = !!s2.bar && s2.bar.faces === true && s2.y > nodes.get('m30c').y && s2.x > nodes.get('m30c').x;
+
+      /* 3: small capitals are measured as small capitals. */
+      out.caps = measureText('Hello world', {caps: true}) > measureText('Hello world', {}) + 1;
+
+      /* 4: two more triggers, each with its number. */
+      const sc = cleanScenarios([{when: {type: 'switchAt', node: lv, value: 2.4}, then: []}, {when: {type: 'mathIs', node: sum, value: '75'}, then: []}]);
+      out.triggers = sc[0].when.value === 2 && sc[1].when.value === 75;
+      applyEdit(()=>{ SETTINGS.scenarios = [{id: 's30', when: {type: 'mathIs', node: sum, value: 75}, then: [{do: 'show', node: 'm30a'}]}]; });
+      setStudio(true); await wait(150);
+      out.valueField = !!document.querySelector('#studioPanel .scn-value');
+      setStudio(false);
+      applyEdit(()=>{ delete SETTINGS.scenarios; });
+
+      /* 5: the specials open over the whole chart, as About does. */
+      openAddFab();
+      document.getElementById('addFabMore').click(); await wait(80);
+      const ov = document.getElementById('specialsOverlay');
+      out.window = ov.classList.contains('open') && !addFab.classList.contains('open') && ov.querySelectorAll('.special-pick').length >= 3;
+      document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+      out.window = out.window && !ov.classList.contains('open');
+
+      /* 6: what the frame holds is drawn as it is when seen from afar. */
+      setAreaTool(true);
+      selArea = {x: a.x - 5, y: a.y - 5, w: 200, h: 30, base: new Set(), mode: 'set'};
+      areaSelect();
+      const keepVs = vs; vs = 0.03; applyTransform(); await wait(100);
+      const shown = id=>{ const e = qNode(`.node[data-id="${id}"]`); return !!e && getComputedStyle(e).display !== 'none'; };
+      out.kept = document.body.classList.contains('lod') && shown('m30a') && !shown('m30k');
+      setAreaTool(false); vs = keepVs; applyTransform();
+
+      /* 7: the preset is the colours, then one bar. */
+      openAddFab(); openPresetMenu('rect'); await wait(50);
+      const bar = document.querySelector('.preset-card .preset-bar');
+      out.preset = !!document.querySelector('.preset-card .preset-colours .swatch-strip') && !!bar &&
+                   ['border', 'square', 'align', 'font'].every(k=> bar.querySelector(`.preset-row[data-key="${k}"]`)) &&
+                   /* The face and size are the text toolbar's own controls, the
+                      way back beside them (the owner's word on the card). */
+                   !!bar.querySelector('.preset-row[data-key="font"].mini-toolbar > .tb-face-btn + .tb-size-field + .tb-size-reset') &&
+                   !bar.querySelector('.preset-row[data-key="all"]');
+      openPresetMenu('ellipse'); await wait(50);
+      out.presetCharacter = !document.querySelector('.preset-card .preset-row[data-key="square"]') &&
+                            !!document.querySelector('.preset-card .preset-row[data-key="border"]');
+      openPresetMenu(null); closeAddFab();
+      return out;
+    });
+    check('a lever is a block with its position on it and a stick, with no box round it (30.11)',
+          r.leverBare && r.leverPicked && r.leverNum === '1' && r.leverNum2 === '2', JSON.stringify([r.leverBare, r.leverPicked, r.leverNum, r.leverNum2]));
+    check('the operator stands over the joint of its two lines, beside the arrow (30.11, evening)', r.overJoint);
+    check('a number is its own size and opens no drawer; a sum stands over its middle with one operator, counts as it is typed, and goes with its line in one undo (30.11)',
+          r.ownSize && r.noDrawer && r.above && r.oneOp && r.live && r.resultGone && r.oneUndo,
+          JSON.stringify([r.ownSize, r.noDrawer, r.above, r.oneOp, r.live, r.resultGone, r.oneUndo]));
+    check('with no room over two numbers their sum goes under the bar, between them (30.11)', r.between, JSON.stringify(r.s2));
+    check('small capitals are measured as small capitals, so the gaps stay (30.11)', r.caps);
+    check('a scenario can wait for a lever\'s position or a number, each with its value in the studio (30.11)', r.triggers && r.valueField,
+          JSON.stringify([r.triggers, r.valueField]));
+    check('the special entries open in a window over the chart, and Escape shuts it (30.11)', r.window);
+    check('what the selection frame holds stays drawn when the chart is seen from afar (30.11)', r.kept);
+    check('a preset is the colours and one bar of the style bar\'s menus, the face as the text toolbar has it, only what the kind has (30.11)', r.preset && r.presetCharacter,
+          JSON.stringify([r.preset, r.presetCharacter]));
+  });
+
+
+  await scenario("the owner's list of 30.11, evening: dots that grow and shrink alike, a round icon, the selection kept through a face, nothing else's menus while writing, an array lit with what it holds, small capitals inside their box, a bridge to the bar, a maker of custom entries", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      /* 2: every dot grows and shrinks over the same time — the transition
+         is on the dot itself, not only on its hovered state. */
+      applyEdit(()=>{
+        workingNodes.push(['ev30s', '', null, null, null, 'split', {pos: [0, 0]}]);
+        workingNodes.push(['ev30a', 'Joined', null, null, null, null, {pos: [200, 0]}]);
+        workingNodes.push(['ev30b', 'Inside', null, null, null, null, {pos: [200, 200]}]);
+        workingNodes.push(['ev30c', 'Inside too', null, null, null, null, {pos: [360, 200]}]);
+        workingNodes.push(['ev30arr', '', null, null, null, 'array', {members: ['ev30b', 'ev30c']}]);
+        workingNodes.push(['ev30d', 'Outside', null, null, null, null, {pos: [600, 0]}]);
+      });
+      connectNodes('ev30arr', 'ev30a');
+      await wait(60);
+      const dot = document.querySelector('.node[data-id="ev30s"].node-split > circle:not(.split-hit):not(.node-hover-pad)');
+      out.splitEases = !!dot && /transform/.test(getComputedStyle(dot).transitionProperty);
+      const sg = document.querySelector('.node[data-id="ev30s"]').getBoundingClientRect();
+      out.splitAt = [sg.left + sg.width / 2, sg.top + sg.height / 2];
+      const probe = (cls, parent)=>{
+        const e = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        e.setAttribute('class', cls);
+        (parent || document.getElementById('svg') || document.querySelector('svg')).appendChild(e);
+        const t = getComputedStyle(e).transitionProperty;
+        e.remove();
+        return t;
+      };
+      out.bendEases = /transform/.test(probe('bend-mark')) && /transform/.test(probe('bend-mark-new'));
+      out.leaderEases = /(^|, )r($|,)/.test(probe('leader-dot'));
+
+      /* 3: the tab's icon is a disc. */
+      const icon = document.querySelector('link[rel~="icon"][type="image/svg+xml"]');
+      const raw = icon.href.slice(icon.href.indexOf(',') + 1);
+      const iconText = !/^data:/.test(icon.href) ? await (await fetch(icon.href)).text()
+        : /;base64,/.test(icon.href) ? atob(raw) : decodeURIComponent(raw);
+      // A disc as wide as the icon is what everything is drawn on.
+      out.round = /^<svg[^>]*viewBox="0 0 87 87"[^>]*><circle cx="43\.5" cy="43\.5" r="43\.5"/.test(iconText.trim());
+
+      /* 5: a face given to a word leaves the word picked, so a size can be
+         given to it straight after; and while words are being written,
+         nothing else on the chart puts up its bar. */
+      applyEdit(()=>{ workingNodes.push(['ev30w', 'one brave word', null, null, null, null, {pos: [0, 300]}]); });
+      await wait(40);
+      selectNode('ev30w'); openNodeEditor('ev30w'); await wait(120);
+      const surf = document.querySelector('#nodeEditor .rich-surface');
+      const walker = document.createTreeWalker(surf, NodeFilter.SHOW_TEXT);
+      let tn; while((tn = walker.nextNode()) && tn.textContent.indexOf('brave') < 0);
+      const rg = document.createRange();
+      const at = tn.textContent.indexOf('brave');
+      rg.setStart(tn, at); rg.setEnd(tn, at + 5);
+      getSelection().removeAllRanges(); getSelection().addRange(rg);
+      applyRichCommand(surf, 'font', 'times');
+      out.keptFace = getSelection().toString() === 'brave';
+      applyRichCommand(surf, 'size', 's');
+      out.keptSize = getSelection().toString() === 'brave';
+      closeStyleBar();
+      openStyleBar({kind: 'node', id: 'ev30d'});
+      out.noBarElsewhere = styleBar.hidden;
+      closeNodeEditor(false);
+      await wait(60);
+      openStyleBar({kind: 'node', id: 'ev30d'});
+      out.barAfter = !styleBar.hidden;
+
+      /* 8: the gap between the bar and its entry is the bar's. */
+      const before = getComputedStyle(styleBar, '::before');
+      out.bridge = before.content !== 'none' && parseFloat(before.height) >= 6 && before.position === 'absolute';
+      closeStyleBar();
+
+      /* 6: an entry joined to an array lights what the array holds. */
+      selectNode('ev30a'); await wait(40);
+      const dim = id=> qNode(`.node[data-id="${id}"]`).classList.contains('dim');
+      out.arrayLit = !dim('ev30arr') && !dim('ev30b') && !dim('ev30c') && dim('ev30d');
+      deselect();
+
+      /* 7: a box closes on small capitals as drawn. */
+      applyEdit(()=>{ workingNodes.push(['ev30k', '{{c|Optimus Prime}} and words', null, null, null, null, {pos: [0, 400]}]); });
+      await wait(40);
+      const kg = qNode('.node[data-id="ev30k"]');
+      const capsRun = [...kg.querySelectorAll('text tspan')].find(t=> /small-caps/.test(t.getAttribute('style') || ''));
+      out.capsInk = !!capsRun && /small-caps/.test(faceOf(capsRun).font);
+      const kb = kg.querySelector(':scope > rect:not(.node-hover-pad)').getBoundingClientRect();
+      const ink = inkBoxOf(kg.querySelector('text'));
+      const kn = nodes.get('ev30k');
+      out.capsFit = !!ink && ink.x >= kn.x && ink.x + ink.width <= kn.x + kn.w + 0.5 && kb.width > 0;
+
+      /* 9: Custom... is always among the specials, and makes an entry of
+         one's own, drawn above its settings and on its button as the chart
+         draws it, with its ports. */
+      applyEdit(()=>{ delete SETTINGS.nodeTemplates; });
+      openSpecialsMenu(true); await wait(40);
+      const make = document.querySelector('#specialsOverlay .maker-open');
+      out.makeThere = !!make;
+      make.click(); await wait(40);
+      const mk = document.getElementById('makerOverlay');
+      out.makerOpen = mk.classList.contains('open') && !!mk.querySelector('.maker-stage .node');
+      const name = mk.querySelector('.maker-name');
+      name.value = 'Splitter'; name.dispatchEvent(new Event('input'));
+      const num = (sel, v)=>{ const b = mk.querySelector(sel); b.value = String(v); b.dispatchEvent(new Event('input')); };
+      num('.ports-count[data-side="left"]', 1);
+      num('.ports-count[data-side="right"]', 4);
+      num('.maker-h', 70);
+      out.livePorts = mk.querySelectorAll('.maker-stage .node .port-mark, .maker-stage .node circle').length >= 5;
+      mk.querySelector('.maker-save').click(); await wait(40);
+      const t = (SETTINGS.nodeTemplates || [])[0];
+      out.saved = !mk.classList.contains('open') && !!t && t.name === 'Splitter' &&
+                  t.opts.ports && t.opts.ports.left === 1 && t.opts.ports.right === 4 && t.opts.size[1] === 70;
+      const pick = document.querySelector('#specialsOverlay .special-pick.tpl');
+      out.drawnButton = !!pick && !!pick.querySelector('svg.entry-preview .node') && pick.classList.contains('on');
+      openSpecialsMenu(false);
+      out.inColumn = !!document.querySelector('#addFabStyles .node-style-btn.tpl svg.entry-preview .node');
+      /* Put down, it is the entry the button showed; and Ports is offered
+         only to an entry made with them. */
+      const made = addFromTemplate(t, {x: 0, y: 600});
+      closeNodeEditor(false); await wait(40);
+      out.madePorts = !!nodes.get(made).ports && nodes.get(made).ports.right === 4;
+      const offered = id=>{
+        selectNode(id);
+        openTouchMenu(10, 10, true);
+        const b = document.querySelector('#touchMenu [data-act="ports"]');
+        const on = !!b && !b.hidden;
+        closeTouchMenu();
+        return on;
+      };
+      out.portsOffered = offered(made) && !offered('ev30d');
+      openPortsMenu(10, 10, 'ev30d');
+      out.portsRefused = document.getElementById('portsMenu').hidden;
+      deselect();
+      applyEdit(()=>{ delete SETTINGS.nodeTemplates; });
+      return out;
+    });
+    /* The split grows under a real pointer. */
+    await page.mouse.move(r.splitAt[0], r.splitAt[1]);
+    await page.waitForTimeout(250);
+    const grown = await page.evaluate(()=>{
+      const dot = document.querySelector('.node[data-id="ev30s"].node-split > circle:not(.split-hit):not(.node-hover-pad)');
+      return !!dot && getComputedStyle(dot).transform !== 'none';
+    });
+    await page.mouse.move(5, 5);
+    check('every dot eases in and out alike — a split grows under the pointer, a bend\'s dot and a callout\'s too (30.11, evening)',
+          r.splitEases && grown && r.bendEases && r.leaderEases, JSON.stringify([r.splitEases, grown, r.bendEases, r.leaderEases]));
+    check('the tab\'s icon is round (30.11, evening)', r.round);
+    check('a face or a size given to a word leaves it picked (30.11, evening)', r.keptFace && r.keptSize, JSON.stringify([r.keptFace, r.keptSize]));
+    check('while an entry is written in, nothing else puts up its bar (30.11, evening)', r.noBarElsewhere && r.barAfter,
+          JSON.stringify([r.noBarElsewhere, r.barAfter]));
+    check('the gap between the bar and its entry is the bar\'s (30.11, evening)', r.bridge);
+    check('an entry joined to an array lights the array and what it holds (30.11, evening)', r.arrayLit);
+    check('a box closes on small capitals as they are drawn (30.11, evening)', r.capsInk && r.capsFit, JSON.stringify([r.capsInk, r.capsFit]));
+    check('Custom... is always among the specials and makes an entry with its ports, drawn as the chart draws it on its button (30.11, evening)',
+          r.makeThere && r.makerOpen && r.livePorts && r.saved && r.drawnButton && r.inColumn && r.madePorts,
+          JSON.stringify([r.makeThere, r.makerOpen, r.livePorts, r.saved, r.drawnButton, r.inColumn, r.madePorts]));
+    check('Ports is offered only to an entry made with them (30.11, evening)', r.portsOffered && r.portsRefused,
+          JSON.stringify([r.portsOffered, r.portsRefused]));
   });

@@ -97,64 +97,53 @@ function buildBackgroundMenu(){
     b.addEventListener('click', ev=>{ ev.stopPropagation(); fn(); });
     r.appendChild(b);
   };
-  // The colour: a square, as every colour on the page is (squareForHexInput).
-  /* One colour, or a gradient down the field from it through more (the
-     owner's list of 25.11): Gradient brings a second square, and a + for
-     each one after that; a colour past the second has a × of its own. */
+  /* The colour as an entry's colours are set (the owner's list of 30.11,
+     evening): a square for each, pressed to change it and emptied to take
+     it out, and a dashed square after them that adds one. One colour is
+     the field's; a second makes it a gradient down the field, and each
+     one after that joins the gradient. There is no Solid or Gradient to
+     choose: how many squares there are says which. */
   const cr = row('Colour');
-  const kind = document.createElement('select');
-  kind.className = 'style-select bg-kind';
-  kind.title = 'One colour, or a gradient of several';
-  [['solid', 'Solid'], ['gradient', 'Gradient']].forEach(([v, t])=>{
-    const o = document.createElement('option'); o.value = v; o.textContent = t; kind.appendChild(o);
-  });
-  const more = bg.gradient || [];
-  kind.value = more.length ? 'gradient' : 'solid';
-  kind.addEventListener('change', ()=>{
-    if(kind.value === 'gradient') setBackground({color: bg.color || '#ffffff', gradient: [bg.color && bg.color !== '#dde3ee' ? '#dde3ee' : '#c9d3e3']});
-    else setBackground({gradient: undefined});
-  });
-  cr.appendChild(kind);
-  reset(cr, !!bg.color, ()=> setBackground({color: undefined, gradient: undefined}), 'Back to the paper');
-  const colours = document.createElement('div');
-  colours.className = 'bg-menu-colours';
-  bgMenu.appendChild(colours);
-  const square = (value, title, put, drop)=>{
-    const wrap = document.createElement('div');
-    wrap.className = 'hex-field';
-    const box = document.createElement('input');
-    box.type = 'text'; box.className = 'tb-hex'; box.maxLength = 9; box.spellcheck = false;
-    box.value = value || '';
-    wrap.appendChild(box);
-    colours.appendChild(wrap);
-    squareForHexInput(box, {title, fallback: ()=> '#ffffff'});
-    box.addEventListener('input', ()=>{
-      const v = hexFieldValue(box.value);
-      if(HEX_RE.test(v)) put(v.toLowerCase());
+  const parts = [bg.color, ...(bg.gradient || [])].filter(Boolean);
+  const putParts = list=> setBackground(list.length
+    ? {color: list[0], gradient: list.length > 1 ? list.slice(1) : undefined}
+    : {color: undefined, gradient: undefined});
+  const line = document.createElement('div');
+  line.className = 'field-with-reset';
+  const sw = document.createElement('div');
+  sw.className = 'swatch-strip bg-swatches';
+  parts.forEach((c, i)=>{
+    const chip = document.createElement('span');
+    chip.className = 'swatch-chip swatch-pick';
+    chip.style.background = c;
+    chip.title = c + '; press to change, empty to remove';
+    chip.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      openHexBox(chip, {value: c, placeholder: c, swatch: c, onCommit: v=>{
+        const next = parts.slice();
+        if(v) next[i] = v.toLowerCase(); else next.splice(i, 1);
+        putParts(next);
+      }});
     });
-    if(drop){
-      const x = document.createElement('button');
-      x.type = 'button'; x.className = 'bg-colour-drop'; x.textContent = '×';
-      x.title = 'Take this colour out of the gradient';
-      x.addEventListener('click', ev=>{ ev.stopPropagation(); drop(); });
-      wrap.appendChild(x);
-    }
-  };
-  square(bg.color, 'the colour of the field', v=>{
-    setBackground({color: v}, true);
-    const back = bgMenu.querySelector('.bg-menu-row .hex-reset');
-    if(back) back.disabled = false;
+    sw.appendChild(chip);
   });
-  more.forEach((c, i)=> square(c, 'a colour of the gradient',
-    v=>{ const g = (backgroundNow().gradient || more).slice(); g[i] = v; setBackground({gradient: g}, true); },
-    more.length > 1 ? ()=>{ const g = (backgroundNow().gradient || more).slice(); g.splice(i, 1); setBackground({gradient: g}); } : null));
-  if(more.length && more.length < BG_GRADIENT_MAX - 1){
-    const add = document.createElement('button');
-    add.type = 'button'; add.className = 'editor-btn bg-colour-add'; add.textContent = '+';
-    add.title = 'Another colour at the foot of the gradient';
-    add.addEventListener('click', ev=>{ ev.stopPropagation(); const g = backgroundNow().gradient || more; setBackground({gradient: g.concat([g[g.length - 1]])}); });
-    colours.appendChild(add);
+  if(parts.length < BG_GRADIENT_MAX){
+    const add = document.createElement('span');
+    add.className = 'swatch-chip swatch-pick swatch-blank';
+    add.title = !parts.length ? 'The paper; press to set a colour'
+      : parts.length === 1 ? 'Add a colour, and the field is a gradient' : 'Add another colour to the gradient';
+    add.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      const last = parts[parts.length - 1];
+      openHexBox(add, {value: '', placeholder: last || '#ffffff', swatch: last, onCommit: v=>{
+        if(v) putParts(parts.concat([v.toLowerCase()]));
+      }});
+    });
+    sw.appendChild(add);
   }
+  line.appendChild(sw);
+  cr.appendChild(line);
+  reset(cr, !!parts.length, ()=> setBackground({color: undefined, gradient: undefined}), 'Back to the paper');
   // The picture: chosen from a file, laid to fill or repeated, taken off.
   const pr = row('Picture');
   const pick = document.createElement('button');

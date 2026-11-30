@@ -54,6 +54,10 @@ function nodeStyleIcon(kind){
     box(10, 10);
     add('circle', {cx:10, cy:15, r:1.8, class:'nsi-fill-soft'});
     [11, 14, 17, 20].forEach(y=> add('circle', {cx:30, cy:y, r:1.5, class:'nsi-fill-soft'}));
+  } else if(kind === 'custom'){
+    // A box still to be made: dashed, with a + in it.
+    add('rect', {x:6, y:7, width:28, height:16, class:'nsi-box', 'stroke-dasharray':'3 2'});
+    add('path', {d:'M20,11 V19 M16,15 H24', class:'nsi-line'});
   } else if(kind === 'switch'){
     add('rect', {x:13, y:19, width:14, height:5, rx:1, class:'nsi-box'});
     add('path', {d:'M20,19 L25,9', class:'nsi-line'});

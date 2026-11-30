@@ -70,8 +70,12 @@ function buildPortsMenu(id){
   any.addEventListener('click', ev=>{ ev.stopPropagation(); setPorts(id, null); buildPortsMenu(id); });
   portsMenu.appendChild(any);
 }
+/* Only on an entry that has them (the owner's list of 30.11, evening):
+   ports are part of what a custom entry is made as, in the maker below,
+   and an entry made without them is not given them afterwards. */
 function openPortsMenu(x, y, id){
-  if(readOnlyView || !switchable(nodes.get(id))) return;
+  const pn = nodes.get(id);
+  if(readOnlyView || !switchable(pn) || !pn.ports) return;
   buildPortsMenu(id);
   portsMenu.hidden = false;
   const host = document.querySelector('.app > .main').getBoundingClientRect();
@@ -131,6 +135,269 @@ function addFromTemplate(t, at){
   openNodeEditor(id);
   return id;
 }
+/* A template drawn by the chart's own drawing (the owner's list of 30.11,
+   evening: its button is to look exactly as the entry is drawn), into an
+   <svg> of its own, at the size `fit` asks and the proportion it has. It
+   is an entry nobody can point at, so nothing in it answers a press. */
+let entryPreviewSeq = 0;
+function entryPreviewSvg(opts, fit){
+  const id = 'tpl-preview-' + (++entryPreviewSeq);
+  const look = JSON.parse(JSON.stringify(opts || {}));
+  const n = entryModelOf([id, '', undefined, undefined, undefined, undefined, Object.assign(look, {pos: [0, 0]})]);
+  n.x = 0; n.y = 0;
+  let got = null;
+  try { got = renderNodes({preview: n}); } catch(e){ got = null; }
+  const out = el('svg', {class: 'entry-preview', 'aria-hidden': 'true', preserveAspectRatio: 'xMidYMid meet'});
+  const pad = 6;
+  out.setAttribute('viewBox', `${-pad} ${-pad} ${(n.w || 40) + pad*2} ${(n.h || 30) + pad*2}`);
+  if(fit){ out.setAttribute('width', fit.w); out.setAttribute('height', fit.h); }
+  if(got){
+    const defs = el('defs', {}, out);
+    got.defs.forEach(d=> defs.appendChild(d));
+    got.pieces.forEach(p=> out.appendChild(p));
+  }
+  return out;
+}
+
+/* ---- The maker ----
+   The owner's list of 30.11, evening: Custom..., always in the specials'
+   window, opens a window that makes an entry of one's own, laid out as
+   Windows' private character editor is — what is being made on top, as
+   it will be drawn, and what it is made of under it, ports included. Saved,
+   it is a template among the specials and stands in the + column. */
+const makerOverlay = document.createElement('div');
+makerOverlay.className = 'about-overlay maker-overlay';
+makerOverlay.id = 'makerOverlay';
+const makerSheet = document.createElement('div');
+makerSheet.className = 'about-card maker-sheet';
+makerOverlay.appendChild(makerSheet);
+makerOverlay.addEventListener('click', ev=>{ if(ev.target === makerOverlay) closeMaker(); });
+makerOverlay.addEventListener('mousedown', ev=> ev.stopPropagation());
+{
+  const home = document.getElementById('aboutOverlay');
+  (home ? home.parentNode : document.body).appendChild(makerOverlay);
+}
+document.addEventListener('keydown', ev=>{
+  if(ev.key === 'Escape' && makerOverlay.classList.contains('open')){ ev.stopPropagation(); closeMaker(); }
+}, true);
+const MAKER_SIZE = [120, 48];
+const MAKER_COLOURS_MAX = 4;
+let makerDraft = null;
+function openMaker(tid){
+  if(readOnlyView) return;
+  const t = tid ? nodeTemplates().find(x=> x.id === tid) : null;
+  const look = t ? JSON.parse(JSON.stringify(t.opts || {})) : {};
+  if(!Array.isArray(look.size)) look.size = MAKER_SIZE.slice();
+  makerDraft = {id: t ? t.id : null, name: t ? t.name : '', opts: look};
+  buildMaker();
+  makerOverlay.classList.add('open');
+  const name = makerSheet.querySelector('.maker-name');
+  if(name && !t) name.focus();
+}
+function closeMaker(){
+  makerOverlay.classList.remove('open');
+  makerDraft = null;
+}
+function makerSet(k, v){
+  if(!makerDraft) return;
+  if(v === undefined || v === null) delete makerDraft.opts[k]; else makerDraft.opts[k] = v;
+  syncMakerPreview();
+}
+function syncMakerPreview(){
+  const stage = makerSheet.querySelector('.maker-stage');
+  if(!stage || !makerDraft) return;
+  stage.textContent = '';
+  stage.appendChild(entryPreviewSvg(makerDraft.opts));
+}
+function saveMaker(){
+  const d = makerDraft;
+  if(!d) return;
+  const look = templateLookOf(d.opts);
+  const list = nodeTemplates();
+  let id = d.id, name = d.name.trim();
+  if(id && list.some(t=> t.id === id)){
+    applyEdit(()=>{ SETTINGS.nodeTemplates = list.map(t=> t.id === id ? {id, name: (name || t.name).slice(0, 80), opts: look} : t); });
+  } else {
+    const taken = new Set(list.map(t=> t.id));
+    let k = list.length + 1;
+    while(taken.has('tpl' + k)) k++;
+    id = 'tpl' + k;
+    if(!name) name = 'Custom ' + k;
+    applyEdit(()=>{ SETTINGS.nodeTemplates = list.concat([{id, name: name.slice(0, 80), opts: look}]); });
+    setAddKindShown('tpl:' + id, true);
+  }
+  closeMaker();
+  syncTemplatePicks();
+  if(typeof specialsOverlay !== 'undefined' && specialsOverlay.classList.contains('open')) buildSpecialsMenu();
+  flashStatus(`Saved: “${name || 'Custom'}” — it is among the special entries and in the + menu`);
+}
+function buildMaker(){
+  const d = makerDraft;
+  makerSheet.textContent = '';
+  const head = document.createElement('div');
+  head.className = 'detail-head';
+  head.style.borderBottom = '1px solid var(--line)';
+  const h = document.createElement('h2');
+  h.className = 'head-type';
+  h.textContent = d.id ? 'Edit a custom entry' : 'Make a custom entry';
+  const x = document.createElement('button');
+  x.className = 'detail-close';
+  x.setAttribute('aria-label', 'Close');
+  x.textContent = '✕';
+  x.addEventListener('click', ()=> closeMaker());
+  head.append(h, x);
+  const stage = document.createElement('div');
+  stage.className = 'maker-stage';
+  const body = document.createElement('div');
+  body.className = 'maker-fields';
+  makerSheet.append(head, stage, body);
+  const row = label=>{
+    const r = document.createElement('div');
+    r.className = 'bg-menu-row maker-row';
+    const l = document.createElement('span');
+    l.className = 'bg-menu-label';
+    l.textContent = label;
+    r.appendChild(l);
+    body.appendChild(r);
+    return r;
+  };
+  const number = (r, value, min, max, put, cls)=>{
+    const box = document.createElement('input');
+    box.type = 'number'; box.min = String(min); box.max = String(max); box.step = '1';
+    box.className = 'maker-num' + (cls ? ' ' + cls : '');
+    box.value = String(value);
+    box.addEventListener('input', ()=>{
+      const v = Math.round(+box.value);
+      if(Number.isFinite(v) && v >= min && v <= max) put(v);
+    });
+    box.addEventListener('keydown', ev=>{ if(ev.key === 'Enter') box.blur(); ev.stopPropagation(); });
+    r.appendChild(box);
+    return box;
+  };
+  // Its name, under its button.
+  const nr = row('Name');
+  const name = document.createElement('input');
+  name.type = 'text'; name.className = 'maker-name'; name.maxLength = 80;
+  name.value = d.name; name.placeholder = 'Custom';
+  name.setAttribute('translate', 'no');
+  name.addEventListener('input', ()=>{ d.name = name.value; });
+  name.addEventListener('keydown', ev=>{ ev.stopPropagation(); if(ev.key === 'Enter') saveMaker(); });
+  nr.appendChild(name);
+  // The figure it is drawn as: a box, or one of the flowchart's.
+  const fr = row('Figure');
+  const fig = document.createElement('select');
+  fig.className = 'style-select maker-figure';
+  [{value: '', label: 'Box'}].concat(figurePicks()).forEach(p=>{
+    const o = document.createElement('option'); o.value = p.value; o.textContent = p.label; fig.appendChild(o);
+  });
+  fig.value = typeof d.opts.figure === 'string' && isBuiltinFigure(d.opts.figure) ? d.opts.figure : '';
+  fig.addEventListener('change', ()=> makerSet('figure', fig.value || undefined));
+  fr.appendChild(fig);
+  /* Its colours, as an entry's are set: a square for each, pressed to
+     change it and emptied to take it out, and a dashed square to add one. */
+  const colours = (label, key, blankTitle)=>{
+    const r = row(label);
+    const strip = document.createElement('div');
+    strip.className = 'swatch-strip maker-swatches';
+    strip.dataset.key = key;
+    r.appendChild(strip);
+    const paint = ()=>{
+      strip.textContent = '';
+      const list = Array.isArray(d.opts[key]) ? d.opts[key].slice() : [];
+      list.forEach((c, i)=>{
+        const chip = document.createElement('span');
+        chip.className = 'swatch-chip swatch-pick';
+        chip.style.background = c;
+        chip.title = c + '; press to change, empty to remove';
+        chip.addEventListener('click', ev=>{
+          ev.stopPropagation();
+          openHexBox(chip, {value: c, placeholder: c, swatch: c, onCommit: v=>{
+            const next = list.slice();
+            if(v) next[i] = v.toLowerCase(); else next.splice(i, 1);
+            makerSet(key, next.length ? next : undefined);
+            paint();
+          }});
+        });
+        strip.appendChild(chip);
+      });
+      if(list.length < MAKER_COLOURS_MAX){
+        const add = document.createElement('span');
+        add.className = 'swatch-chip swatch-pick swatch-blank';
+        add.title = blankTitle;
+        add.addEventListener('click', ev=>{
+          ev.stopPropagation();
+          const last = list[list.length - 1];
+          openHexBox(add, {value: '', placeholder: last || '#ffffff', swatch: last, onCommit: v=>{
+            if(v){ makerSet(key, list.concat([v.toLowerCase()])); paint(); }
+          }});
+        });
+        strip.appendChild(add);
+      }
+    };
+    paint();
+  };
+  colours('Border', 'colors', 'Add a colour to the border');
+  colours('Fill', 'bg', 'Add a colour to the fill');
+  // How its outline is drawn, and its corners.
+  const lr = row('Outline');
+  const line = document.createElement('select');
+  line.className = 'style-select maker-border';
+  Object.keys(BORDER_STYLES).forEach(k=>{
+    const o = document.createElement('option'); o.value = k; o.textContent = BORDER_STYLES[k].label; line.appendChild(o);
+  });
+  line.value = BORDER_STYLES[d.opts.border] ? d.opts.border : 'solid';
+  line.addEventListener('change', ()=> makerSet('border', line.value === 'solid' ? undefined : line.value));
+  lr.appendChild(line);
+  const corners = document.createElement('select');
+  corners.className = 'style-select maker-corners';
+  [['square', 'Square corners'], ['round', 'Rounded corners']].forEach(([v, t])=>{
+    const o = document.createElement('option'); o.value = v; o.textContent = t; corners.appendChild(o);
+  });
+  corners.value = d.opts.square === false ? 'round' : 'square';
+  corners.addEventListener('change', ()=> makerSet('square', corners.value === 'round' ? false : undefined));
+  lr.appendChild(corners);
+  // How big it is put down.
+  const sr = row('Size');
+  const size = d.opts.size;
+  number(sr, size[0], 20, 600, v=>{ makerSet('size', [v, d.opts.size[1]]); }, 'maker-w');
+  const by = document.createElement('span'); by.className = 'maker-by'; by.textContent = '×'; sr.appendChild(by);
+  number(sr, size[1], 12, 600, v=>{ makerSet('size', [d.opts.size[0], v]); }, 'maker-h');
+  /* Its ports, side by side: none anywhere is the usual fan along every
+     side; a count on any side fixes every side, the rest at none. */
+  const ph = document.createElement('div');
+  ph.className = 'bg-menu-head maker-ports-head';
+  ph.textContent = 'Ports: with none on any side, connectors meet it anywhere';
+  body.appendChild(ph);
+  const pr = row('Ports');
+  pr.classList.add('maker-ports');
+  const now = cleanPorts(d.opts.ports) || {};
+  [['top', 'Top'], ['right', 'Right'], ['bottom', 'Bottom'], ['left', 'Left']].forEach(([k, label])=>{
+    const cell = document.createElement('label');
+    cell.className = 'maker-port';
+    const cap = document.createElement('span');
+    cap.textContent = label;
+    cell.appendChild(cap);
+    const box = number(cell, now[k] || 0, 0, PORTS_MAX, v=>{
+      const next = Object.assign({}, cleanPorts(d.opts.ports) || {});
+      next[k] = v;
+      makerSet('ports', cleanPorts(next) || undefined);
+    }, 'ports-count');
+    box.dataset.side = k;
+    pr.appendChild(cell);
+  });
+  const foot = document.createElement('div');
+  foot.className = 'maker-foot';
+  const cancel = document.createElement('button');
+  cancel.type = 'button'; cancel.className = 'editor-btn maker-cancel'; cancel.textContent = 'Cancel';
+  cancel.addEventListener('click', ev=>{ ev.stopPropagation(); closeMaker(); });
+  const save = document.createElement('button');
+  save.type = 'button'; save.className = 'editor-btn primary maker-save'; save.textContent = 'Save';
+  save.addEventListener('click', ev=>{ ev.stopPropagation(); saveMaker(); });
+  foot.append(cancel, save);
+  makerSheet.appendChild(foot);
+  syncMakerPreview();
+}
+
 /* The templates' own buttons, after the kinds, each with a × to let it go. */
 function syncTemplatePicks(){
   const host = document.getElementById('addFabStyles');
@@ -146,7 +413,7 @@ function syncTemplatePicks(){
     b.dataset.template = t.id;
     b.setAttribute('role', 'menuitem');
     b.title = t.name;
-    b.appendChild(nodeStyleIcon(t.opts && t.opts.ports ? 'ports' : 'rect'));
+    b.appendChild(templateIcon(t));
     const cap = document.createElement('span');
     cap.className = 'node-style-cap';
     cap.textContent = t.name;
@@ -166,4 +433,10 @@ function syncTemplatePicks(){
     });
     if(foot && foot.parentElement === host) host.insertBefore(b, foot); else host.appendChild(b);
   });
+}
+/* A template's picture on its buttons: the entry it puts down, drawn. */
+function templateIcon(t){
+  const svgEl = entryPreviewSvg(t.opts);
+  svgEl.classList.add('node-style-icon');
+  return svgEl;
 }

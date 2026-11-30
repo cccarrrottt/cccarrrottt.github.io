@@ -893,7 +893,7 @@ function seatFieldReadings(surface){
       const up = Math.max(0, ...baseTexts.map(t=>{
         const pcs = getComputedStyle(t.parentElement);
         return inkReach(t.textContent, {bold: parseInt(pcs.fontWeight, 10) >= 600,
-          italic: pcs.fontStyle === 'italic', fontSize: sizeOf(t.parentElement),
+          italic: pcs.fontStyle === 'italic', caps: /small-caps/.test(pcs.fontVariantCaps || ''), fontSize: sizeOf(t.parentElement),
           family: pcs.fontFamily}).up;
       }));
       const anno = Math.max(own * RUBY_SCALE, ...texts(rt).map(t=> sizeOf(t.parentElement)));
@@ -1201,6 +1201,16 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
   const rec = richFields.get('nodeEditorText');
   if(!rec) return;
   rec.surface.addEventListener('input', ()=>{
+    /* A number is counted as it is typed (the owner's list of 30.11):
+       its sums change with each digit, not once the typing pauses. What
+       is not yet a number — a lone minus — waits as any typing does. */
+    const t = nodeEditorTarget, n = t && t.kind !== 'note' && nodes.get(t.id);
+    if(n && n.math === 'number' && t.tab == null && mathNumberOf(nodeEditorText.value) !== null){
+      if(nodeEditorCommitTimer){ clearTimeout(nodeEditorCommitTimer); nodeEditorCommitTimer = 0; }
+      commitNodeEditorText();
+      requestAnimationFrame(positionNodeEditor);
+      return;
+    }
     queueNodeEditorCommit();
     // The entry is growing under the field, so the field follows it.
     requestAnimationFrame(positionNodeEditor);

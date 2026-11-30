@@ -447,7 +447,7 @@ function letBendsGo(){
   svg.addEventListener('mouseover', ev=>{
     if(readOnlyView || !ev.target.closest) return;
     const hit = ev.target.closest('.edge-hit');
-    if(hit) showBendsFor(hit.dataset.from, hit.dataset.to);
+    if(hit && !writingElsewhere(null, hit.dataset)) showBendsFor(hit.dataset.from, hit.dataset.to);
     else if(ev.target.closest('#bendLayer')) clearTimeout(bendHoverTimer);
   });
   svg.addEventListener('mouseout', ev=>{

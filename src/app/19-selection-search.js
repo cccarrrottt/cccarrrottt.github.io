@@ -101,6 +101,13 @@ function paintSelectionHighlight(id, opts){
     n.children.forEach(c=>related.add(c));
     // An array is what it holds: picking it steps none of that back.
     if(isArrayNode(n)) arrayMembersDeep(n).forEach(m=> related.add(m));
+    /* …and so an entry joined to an array is joined to everything in it:
+       the frame and what it holds are lit with it, not only the frame
+       (the owner's list of 30.11, evening). */
+    [...n.parents, ...n.children].forEach(r=>{
+      const a = nodes.get(r);
+      if(a && isArrayNode(a)) arrayMembersDeep(a).forEach(m=> related.add(m));
+    });
   }
   /* A callout is part of the connector it points at.
    *
@@ -289,7 +296,7 @@ function selectNode(id, opts){
   if(isArrayNode(n)) opts = Object.assign({}, opts, {quiet: true});
   /* …and so is a link node, whose colour and destination are on its bar
      and which has no words, notes or lineage of its own to show. */
-  if(isLinkNode(n)) opts = Object.assign({}, opts, {quiet: true});
+  if(isLinkNode(n) || isBareSpecial(n)) opts = Object.assign({}, opts, {quiet: true});
   // A picture or a loose block of text has no lineage, no tags and no note
   // — the entry panel would be almost entirely empty for it — so it is
   // selected (draggable, resizable, deletable) without opening one.
