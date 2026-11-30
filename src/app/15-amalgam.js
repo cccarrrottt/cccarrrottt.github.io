@@ -588,14 +588,21 @@ function amalgamStem(geo, from, pnodes){
      drawWayThrough       the tracings a lit lineage is seen along
      drawBarBeads         the grips and the beads, painted last
  */
+var barJointNow = null;
 function drawAmalgam(list, ports){
   const geo = amalgamGeometry(list, ports);
   if(!geo) return;
   const m = amalgamLayout(geo, list, ports);
   amalgamSeams(m);
-  m.members.forEach((e, i)=> drawBarLineage(m, e, i));
-  drawBarReach(m);
-  m.departed.forEach(d=> drawDepartedLineage(m, d));
+  /* Where the bar's lineages meet, for a sum's operator, which stands over
+     that joint and nowhere else (drawEdgeNote; the owner's comment on the
+     placements of 30.11). Only while this merge's lines are drawn. */
+  barJointNow = {to: m.b.id, at: m.dimple, ux: m.ux, uy: m.uy};
+  try{
+    m.members.forEach((e, i)=> drawBarLineage(m, e, i));
+    drawBarReach(m);
+    m.departed.forEach(d=> drawDepartedLineage(m, d));
+  } finally { barJointNow = null; }
   amalgamBars.get(m.b.id).pieces = m.barPieces;
   drawWayThrough(m);
   const colors = m.allMembers.map(amalgamMemberColor);
