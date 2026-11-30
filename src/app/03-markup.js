@@ -468,7 +468,7 @@ function stickerBox(fontSize){ return (fontSize || NODE_FS) * STICKER_CAP; }
 function runsWidth(runs, fallback, family){
   return (runs || []).reduce((w, t)=>{
     if(t.type !== 'plain') return w + 0;
-    return w + measureText(t.text, {bold: !!t.bold, italic: !!t.italic,
+    return w + measureText(t.text, {bold: !!t.bold, italic: !!t.italic, caps: !!t.caps,
       fontSize: t.size || fallback,
       family: t.font ? fontFamilyFor(t.font) : family});
   }, 0);
@@ -485,7 +485,7 @@ function lineWidth(words, fontOpts){
       ? runsWidth(w.baseRuns, w.size || fontSize, family)
       : w.type==='ref'
       ? measureText(refMarkText(w.key), {fontSize:(w.size || fontSize || NODE_FS)*REF_FS_SCALE, family, bold: refBold(), italic: refItalic()})
-      : measureText(w.text, {bold: !!w.bold, italic: !!w.italic,
+      : measureText(w.text, {bold: !!w.bold, italic: !!w.italic, caps: !!w.caps,
                              fontSize: w.size || fontSize,
                              family: w.font ? fontFamilyFor(w.font) : family});
   });

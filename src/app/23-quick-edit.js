@@ -571,6 +571,7 @@ function openEntrySettings(id){
     return;
   }
   if(selectedId !== id){ selectNode(id); paintMultiSelection(); }
+  if(isBareSpecial(nodes.get(id))) return;
   if(detailEditForm.style.display === 'none' || !detailEditForm.style.display){
     detailEditToggle.onclick({stopPropagation(){}});
   }

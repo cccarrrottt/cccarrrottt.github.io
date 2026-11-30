@@ -349,10 +349,14 @@ def main():
     # to 34b-add-menus.js. 211 → 212 in the same version: a reader runs
     # the calculator's precedence and the step that gives an older chart
     # short ids as it opens, until the owner's next Save commits them.
+    # 212 → 213 in 0.30.1: the owner's list of 30.11 gave the reader a
+    # lever drawn as the sketch drew it, a result placed by what is free
+    # round it, small capitals measured as drawn, and an area kept whole
+    # when the chart is far away.
     import gzip
     gz = lambda name: len(gzip.compress((tmp / 'dist' / 'site' / name).read_bytes(), 9))
     app_name = next((n for n in files if n.startswith('app.')), None)
-    CEILINGS = {'the reader\'s program': (app_name, 212_000), 'the page': ('index.html', 30_000)}
+    CEILINGS = {'the reader\'s program': (app_name, 213_000), 'the page': ('index.html', 30_000)}
     for what, (name, most) in CEILINGS.items():
         size = gz(name) if name else None
         check(f'{what} is at most {most // 1000} KB gzipped', size is not None and size <= most, f'{name}: {size}')
@@ -450,7 +454,12 @@ def main():
           and json.loads(published.read_text(encoding='utf-8'))['$schema'] == built_by.site_origin() + '/chart.schema.json')
     check('which the page names as where its data is',
           '<link rel="alternate" type="application/json" href="chart.json">' in site[:site.index('<!-- @@PAGE:BEGIN@@ -->')])
-    og = ['og:title', 'og:description', 'og:image', 'og:url', 'twitter:card']
+    # A description is the chart's (settings.description), and a chart may
+    # have none: the owner's Save of 30.11 took both words out, and the
+    # build then leaves the tag out rather than write an empty one.
+    og = ['og:title', 'og:image', 'og:url', 'twitter:card']
+    if (json.loads(own).get('settings') or {}).get('description'):
+        og.append('og:description')
     check('the site says what a link to it is, for a chat to show',
           all(f'"{k}"' in site[:site.index('<!-- @@PAGE:BEGIN@@ -->')] for k in og)
           and 'content="https://' in site and '/og-image.png"' in site)

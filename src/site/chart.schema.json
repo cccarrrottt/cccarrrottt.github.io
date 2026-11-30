@@ -93,7 +93,8 @@
         "bar": {
           "description": "Where an amalgam's merge bar was put by hand.",
           "type": "object", "required": ["k", "lead"],
-          "properties": {"k": {"enum": ["x", "y"]}, "lead": {"type": "number"}, "after": {"type": "boolean"}}
+          "properties": {"k": {"enum": ["x", "y"]}, "lead": {"type": "number"}, "after": {"type": "boolean"},
+                         "faces": {"type": "boolean", "description": "The merged arrow comes into the face towards the bar's far side: a sum's result between its numbers (0.30.1)."}}
         },
         "members": {"type": "array", "items": {"$ref": "#/definitions/id"}, "description": "An array's entries."},
         "hatch": {"enum": ["diag-r", "diag-l", "vert", "horiz"]},
@@ -194,7 +195,8 @@
         "scenarios": {"type": "array", "items": {"type": "object", "required": ["when", "then"], "properties": {
           "id": {"type": "string"},
           "name": {"type": "string", "maxLength": 80, "description": "What the studio calls it; with none, «Scenario» and its place in the list (0.30.0)."},
-          "when": {"type": "object", "properties": {"type": {"enum": ["press", "inView", "animEnd", "shown", "hidden", "start", "switchOn", "switchOff"]}, "node": {"type": "string"}}},
+          "when": {"type": "object", "properties": {"type": {"enum": ["press", "inView", "animEnd", "shown", "hidden", "start", "switchOn", "switchOff", "switchAt", "mathIs"]}, "node": {"type": "string"},
+                   "value": {"type": "number", "description": "The lever's position, from one, or the number held, for switchAt and mathIs (0.30.1)."}}},
           "once": {"type": "boolean", "description": "Fires the first time only (0.27.1)."},
           "then": {"type": "array", "items": {"type": "object", "required": ["do"], "properties": {"do": {"enum": ["show", "hide", "fly", "anim"]}, "node": {"type": "string"}, "anim": {"enum": ["pulse", "glow", "shake"]},
                    "wait": {"type": "number", "minimum": 0, "maximum": 3600, "description": "Seconds after the step above, or after the trigger (0.27.1)."}}}}
