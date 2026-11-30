@@ -502,8 +502,16 @@ function amalgamStem(geo, from, pnodes){
      with the crossing running into its back (the owner's list of 31.10).
      The last leg gets the head and a corner first, and the first leg what
      is left — at least a corner's worth while there is that much. */
+  /* …and where the gap is deep enough, a stub's length out of the bar,
+     where it stays: through the middle, the stretch out of the bar grew
+     and shrank by half of every move the entry made, up and down and
+     with the jitter of a finger carrying it sideways (the owner's list of
+     29.11, with a video). The owner's rule for every connector holds
+     here too: the stretch out of the source does not change as the other
+     end moves; the stretch with the head takes up the difference. */
   const knee = (j, f)=>{
     const g = f - j, sg = Math.sign(g) || 1, need = ARROW_LEN + R + 2;
+    if(Math.abs(g) - STUB >= Math.max(need, ARROW_LEG)) return j + sg * STUB;
     if(Math.abs(g) / 2 >= need) return (j + f) / 2;
     return f - sg * Math.max(Math.abs(g) / 2, Math.min(need, Math.abs(g) - R));
   };

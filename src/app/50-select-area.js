@@ -122,7 +122,41 @@ function areaPartAt(w, pointerType){
   if(w.x > a.x && w.x < a.x + a.w && w.y > a.y && w.y < a.y + a.h) return 'move';
   return null;
 }
+/* Two fingers move the map, whatever the tool is doing (the owner's list
+   of 29.11, evening): a second finger coming down lets go of what the
+   first was drawing or pulling — the frame goes back to how it was — and
+   the two of them pan and pinch as they do anywhere on the chart. The
+   pointers on the glass are counted, as the second's pointerdown comes
+   before its touchstart and before anything else hears it. */
+var areaTouches = new Set();
+var areaPinch = null;
+function areaLetGo(){
+  const h = areaHand;
+  areaHand = null;
+  if(!h) return;
+  try{ svg.releasePointerCapture(h.id); }catch(e){}
+  if(h.part === 'new'){
+    const base = selArea ? selArea.base : null;
+    selArea = null;
+    if(base && base.size) setSelection([...base], selectedId && base.has(selectedId) ? selectedId : [...base][0]);
+    else deselect();
+  } else if(h.was){
+    selArea = Object.assign(selArea || {}, h.was);
+    delete selArea.picked;
+    areaSelect();
+  }
+  drawArea();
+}
 function areaDown(ev){
+  if(areaToolOn && !readOnlyView && ev.pointerType === 'touch'){
+    areaTouches.add(ev.pointerId);
+    if(areaTouches.size > 1 || areaPinch){
+      areaLetGo();
+      ev.preventDefault();
+      ev.stopPropagation();
+      return;
+    }
+  }
   if(!areaTakes(ev)) return;
   if(ev.button !== undefined && ev.button !== 0) return;
   ev.preventDefault();
@@ -165,6 +199,7 @@ function areaMove(ev){
   areaSelect();
 }
 function areaUp(ev){
+  areaTouches.delete(ev.pointerId);
   const h = areaHand;
   if(!h || ev.pointerId !== h.id) return;
   ev.preventDefault();
@@ -178,6 +213,30 @@ function areaUp(ev){
   } else areaSelect();
   drawArea();
 }
+/* The two fingers' own pan, on the touch events the tool keeps from the
+   rest of the chart; pinchBasis and pinchMove are the chart's own. */
+svg.addEventListener('touchstart', ev=>{
+  if(!areaToolOn || readOnlyView || ev.touches.length < 2) return;
+  ev.stopPropagation();
+  ev.preventDefault();
+  areaLetGo();
+  areaPinch = areaPinch || {};
+  pinchBasis(areaPinch, ev.touches);
+}, {capture: true, passive: false});
+svg.addEventListener('touchmove', ev=>{
+  if(!areaPinch) return;
+  ev.stopPropagation();
+  ev.preventDefault();
+  if(ev.touches.length >= 2) pinchMove(areaPinch, ev.touches);
+}, {capture: true, passive: false});
+const areaPinchEnd = ev=>{
+  if(!areaPinch) return;
+  ev.stopPropagation();
+  if(ev.touches.length >= 2) pinchBasis(areaPinch, ev.touches);
+  else if(!ev.touches.length){ areaPinch = null; areaTouches.clear(); if(selArea) drawArea(); }
+};
+svg.addEventListener('touchend', areaPinchEnd, {capture: true});
+svg.addEventListener('touchcancel', areaPinchEnd, {capture: true});
 svg.addEventListener('pointerdown', areaDown, true);
 svg.addEventListener('pointermove', areaMove, true);
 svg.addEventListener('pointerup', areaUp, true);

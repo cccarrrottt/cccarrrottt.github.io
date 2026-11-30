@@ -990,7 +990,7 @@
     return {shown: !m.hidden, acts: [...m.querySelectorAll('button')].filter(b=> !b.hidden).map(b=> b.dataset.act),
             sel: selectedId, box: m.getBoundingClientRect().toJSON()}; });
   check('a right click on an entry picks it and offers Cut, Copy, Paste and Delete at the pointer',
-        m1.shown && m1.sel === 'rc_a' && m1.acts.join() === 'cut,copy,paste,ports,delete' &&
+        m1.shown && m1.sel === 'rc_a' && m1.acts.join() === 'cut,copy,paste,ports,template,delete' &&
         Math.abs(m1.box.left - r.a.x) < 8 && Math.abs(m1.box.top - r.a.y) < 8, JSON.stringify(m1));
   await page.keyboard.press('Escape');
   await page.evaluate(()=>{ selectNode('rc_a'); multiSelection.add('rc_a'); multiSelection.add('rc_b'); });
@@ -1653,7 +1653,7 @@
         JSON.stringify(errsOwners && errsOwners.slice(0, 3).map(e => [e.dataPath, e.message, JSON.stringify(e.dataPath.split(/[.[\]]+/).filter(Boolean).reduce((o, k) => o && o[k], owners))])));
   check('and so is one with every kind of thing a chart holds', okFull, JSON.stringify(errsFull && errsFull.slice(0, 3)));
   check('it names its schema and its form, at the top', full.$schema === 'https://cccarrrottt.github.io/chart.schema.json' &&
-        full.format === 4 && !('format' in full.settings), JSON.stringify({s: full.$schema, f: full.format}));
+        full.format === 5 && !('format' in full.settings), JSON.stringify({s: full.$schema, f: full.format}));
   check('one entry to a line, so two exports compare line by line', r.oneToALine);
   check('Import reads it back to the same chart', r.back, JSON.stringify(r.diff));
   check('a JSON chart from a newer page is refused', /newer version/.test(r.newer), r.newer);
@@ -1687,7 +1687,7 @@
   await p.goto(`http://127.0.0.1:${PORT}/${PAGE}`, {waitUntil: 'load'});
   const opened = await p.waitForFunction(() => typeof rebuildChart === 'function' && document.querySelectorAll('#nodeLayer .node').length === 2,
                                          null, {timeout: 8000}).then(() => true, () => false);
-  const got = opened ? await p.evaluate(() => ({colour: nodes.get('oa').color, image: nodes.get('ob').image})) : null;
+  const got = opened ? await p.evaluate(() => { const id = o => (SETTINGS.formerIds || {})[o] || o; return {colour: nodes.get(id('oa')).color, image: nodes.get(id('ob')).image}; }) : null;
   check('a chart with a coloured tag and a picture from a web address opens, and draws both',
         opened && errs.length === 0 && got.colour === '#cc2222' && got.image === 'https://pictures.example/p.png',
         JSON.stringify({opened, errs, got}));

@@ -343,10 +343,16 @@ def main():
     # 206 → 208 in 0.29.0: the owner's list of 28.11 gave the reader the
     # history as a wiki's list, a phone without hover rules and the
     # router's room for a head, all of which a reader runs.
+    # 208 → 211 in 0.30.0: the owner's evening list of 29.11 gave the
+    # reader a lever to draw and press, numbers to count up, and small
+    # capitals to draw; the "..." card, which only the editor opens, went
+    # to 34b-add-menus.js. 211 → 212 in the same version: a reader runs
+    # the calculator's precedence and the step that gives an older chart
+    # short ids as it opens, until the owner's next Save commits them.
     import gzip
     gz = lambda name: len(gzip.compress((tmp / 'dist' / 'site' / name).read_bytes(), 9))
     app_name = next((n for n in files if n.startswith('app.')), None)
-    CEILINGS = {'the reader\'s program': (app_name, 208_000), 'the page': ('index.html', 30_000)}
+    CEILINGS = {'the reader\'s program': (app_name, 212_000), 'the page': ('index.html', 30_000)}
     for what, (name, most) in CEILINGS.items():
         size = gz(name) if name else None
         check(f'{what} is at most {most // 1000} KB gzipped', size is not None and size <= most, f'{name}: {size}')

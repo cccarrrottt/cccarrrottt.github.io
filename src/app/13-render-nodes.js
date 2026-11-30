@@ -445,6 +445,98 @@ function flipSwitch(id){
     putEntry(w.index, w.entry, opts);
   });
 }
+/* A lever (the owner's list of 29.11, evening), drawn inside its own
+   box in the box's colour: a handle on a base that leans from one end of
+   its travel to the other, a slider along a track, or a dial's pointer.
+   A mark stands at each position and the one it is at is filled. A press
+   moves it on by one, round to the first after the last: for a reader at
+   once, and theirs alone; in the editor a double press does, and that is
+   the position the chart starts at. */
+function drawLever(g, n, liveN){
+  const L = n.lever, s = Math.min(n.w, n.h);
+  const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+  const frac = L.count > 1 ? L.at / (L.count - 1) : 0;
+  const fg = el('g', {class: 'lever-face look-' + L.look, 'data-lever': n.id, role: 'slider', tabindex: '0',
+                      'aria-valuemin': '0', 'aria-valuemax': String(L.count - 1), 'aria-valuenow': String(L.at),
+                      style: `--lever-ink:${n.color || 'var(--ink)'};`}, g);
+  /* The whole box is the press's, so it is not missed by a hair. */
+  el('rect', {class: 'lever-hit', x: n.x.toFixed(2), y: n.y.toFixed(2), width: n.w.toFixed(2), height: n.h.toFixed(2)}, fg);
+  const mark = (x, y, k)=> el('circle', {class: 'lever-stop' + (k === L.at ? ' at' : ''), cx: x.toFixed(2), cy: y.toFixed(2), r: (s * 0.045).toFixed(2)}, fg);
+  if(L.look === 'slider'){
+    const x0 = n.x + n.w * 0.2, x1 = n.x + n.w * 0.8;
+    el('line', {class: 'lever-track', x1: x0.toFixed(2), y1: cy.toFixed(2), x2: x1.toFixed(2), y2: cy.toFixed(2), 'stroke-width': (s * 0.07).toFixed(2)}, fg);
+    for(let k = 0; k < L.count; k++) mark(x0 + (x1 - x0) * k / (L.count - 1), cy + s * 0.2, k);
+    const kx = x0 + (x1 - x0) * frac, kw = s * 0.16, kh = s * 0.3;
+    el('rect', {class: 'lever-knob', x: (kx - kw / 2).toFixed(2), y: (cy - kh / 2).toFixed(2), width: kw.toFixed(2), height: kh.toFixed(2), rx: (s * 0.03).toFixed(2)}, fg);
+  } else if(L.look === 'dial'){
+    const r = s * 0.3, a0 = -135, a1 = 135;
+    el('circle', {class: 'lever-track', cx: cx.toFixed(2), cy: cy.toFixed(2), r: r.toFixed(2), 'stroke-width': (s * 0.04).toFixed(2)}, fg);
+    const at = deg=> [cx + Math.sin(deg * Math.PI / 180), cy - Math.cos(deg * Math.PI / 180)];
+    for(let k = 0; k < L.count; k++){
+      const a = a0 + (a1 - a0) * k / (L.count - 1), [ux, uy] = at(a);
+      mark(cx + (ux - cx) * r * 1.32, cy + (uy - cy) * r * 1.32, k);
+    }
+    const [px, py] = at(a0 + (a1 - a0) * frac);
+    el('line', {class: 'lever-handle', x1: cx.toFixed(2), y1: cy.toFixed(2), x2: (cx + (px - cx) * r * 0.82).toFixed(2),
+                y2: (cy + (py - cy) * r * 0.82).toFixed(2), 'stroke-width': (s * 0.07).toFixed(2)}, fg);
+    el('circle', {class: 'lever-knob', cx: cx.toFixed(2), cy: cy.toFixed(2), r: (s * 0.07).toFixed(2)}, fg);
+  } else {
+    /* A handle on a block, as a lever in a game of blocks is: the block
+       stays, the handle leans from one side to the other. */
+    const bw = s * 0.5, bh = s * 0.16, by = n.y + n.h / 2 + s * 0.2;
+    const len = s * 0.4, a0 = -50, a1 = 50, a = a0 + (a1 - a0) * frac;
+    const px = cx, py = by;
+    const tip = [px + Math.sin(a * Math.PI / 180) * len, py - Math.cos(a * Math.PI / 180) * len];
+    for(let k = 0; k < L.count; k++){
+      const ak = (a0 + (a1 - a0) * k / (L.count - 1)) * Math.PI / 180;
+      mark(px + Math.sin(ak) * len * 1.22, py - Math.cos(ak) * len * 1.22, k);
+    }
+    el('line', {class: 'lever-handle', x1: px.toFixed(2), y1: py.toFixed(2), x2: tip[0].toFixed(2), y2: tip[1].toFixed(2),
+                'stroke-width': (s * 0.07).toFixed(2)}, fg);
+    el('circle', {class: 'lever-knob', cx: tip[0].toFixed(2), cy: tip[1].toFixed(2), r: (s * 0.075).toFixed(2)}, fg);
+    el('rect', {class: 'lever-base', x: (cx - bw / 2).toFixed(2), y: by.toFixed(2), width: bw.toFixed(2), height: bh.toFixed(2), rx: (s * 0.02).toFixed(2)}, fg);
+  }
+  /* A reader moves it with one press; whoever edits, with a double one,
+     as a link is followed (the owner's word of 29.11, evening), so one
+     press still picks it and carries it. */
+  let down = null;
+  fg.addEventListener('pointerdown', ev=>{ down = {x: ev.clientX, y: ev.clientY}; });
+  fg.addEventListener('click', ev=>{
+    const d = down;
+    down = null;
+    if(!readOnlyView || !d || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 4) return;
+    ev.stopPropagation();
+    flipLever(liveN().id);
+  });
+  fg.addEventListener('dblclick', ev=>{
+    ev.stopPropagation();
+    if(!readOnlyView) flipLever(liveN().id);
+  });
+  fg.addEventListener('keydown', ev=>{
+    if(ev.key !== 'Enter' && ev.key !== ' ') return;
+    ev.stopPropagation(); ev.preventDefault();
+    flipLever(liveN().id);
+  });
+}
+function flipLever(id){
+  const n = nodes.get(id);
+  if(!n || !n.lever) return;
+  const next = (n.lever.at + 1) % n.lever.count;
+  if(readOnlyView){
+    switchSteps.set(id, next);
+    rebuildChart();
+    scenariosFire(next ? 'switchOn' : 'switchOff', id);
+    return;
+  }
+  applyEdit(()=>{
+    const w = workingEntry(id);
+    if(!w) return;
+    const opts = entryOpts(w.entry);
+    opts.switch = Object.assign({}, opts.switch || {}, {at: next});
+    if(!next) delete opts.switch.at;
+    putEntry(w.index, w.entry, opts);
+  });
+}
 function drawOrKeep(n, kept, draw){
   const old = kept.get(n.id);
   const layers = ENTRY_LAYERS();
@@ -1227,7 +1319,16 @@ const drawOne = (n)=>{
      `make(inset)` gives the geometry for an outline that far inside the
      ring's own line. A DOUBLE border is two rails either side of that
      line, the same two a double connector draws (see DOUBLE_BAND_W). */
+  /* A border is solid, whatever its colour says (the owner's list of
+     29.11): a colour that carries its own see-through, '#22cc', is drawn
+     as the shade it shows on the paper, as a connector's head already
+     was (solidInk). See-through, it showed whatever lay under it —
+     another entry's border, an arrowhead, a connector — as a darker
+     patch where the two met, and the paper as a lighter rim where a
+     hole in an array's hatching ran under it. An array's frame is the
+     one outline meant to be seen through, and keeps its own. */
   const borderRing = (tag, make, colour, fillStyle)=>{
+    if(!isArray) colour = solidInk(colour);
     const split = borderKey === 'double';
     const a = Object.assign({}, make(split ? -DOUBLE_LINE_OFF : 0), {stroke: colour});
     const weight = split ? `stroke-width:${DOUBLE_LINE_W.toFixed(3)};` : '';
@@ -2341,6 +2442,7 @@ const drawOne = (n)=>{
   });
 
   if(n.switch && !isFree && !isLinkNode && !isSplit) drawSwitchPill(g, n, liveN);
+  if(n.lever && !isFree && !isLinkNode && !isSplit) drawLever(g, n, liveN);
   /* Ports fixed by hand are marked where they are, so it can be seen
      where a connector may meet the entry. */
   if(n.ports && !isFree && !isLinkNode && !isSplit){

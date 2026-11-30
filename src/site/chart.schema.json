@@ -115,8 +115,11 @@
                              {"$ref": "#/definitions/figureTemplate"}]},
         "bioSide": {"enum": ["left", "right"]},
         "medium": {"type": "string"},
-        "switch": {"type": "object", "additionalProperties": false, "properties": {"on": {"type": "boolean"}, "offLabel": {"type": "string"}, "onLabel": {"type": "string"}, "onColor": {"$ref": "#/definitions/hex"}},
-                   "description": "An entry that is 0 or 1: what it starts at, the words its pill shows at each, and the colour it wears at 1 (0.28.0)."},
+        "switch": {"type": "object", "additionalProperties": false, "properties": {"on": {"type": "boolean"}, "offLabel": {"type": "string"}, "onLabel": {"type": "string"}, "onColor": {"$ref": "#/definitions/hex"},
+                                                                                "look": {"enum": ["lever", "slider", "dial"]}, "count": {"type": "integer", "minimum": 2, "maximum": 8}, "at": {"type": "integer", "minimum": 0, "maximum": 7},
+                                                                                "inks": {"type": "array", "maxItems": 8, "items": {"anyOf": [{"$ref": "#/definitions/hex"}, {"type": "null"}]}}},
+                   "description": "An entry that is 0 or 1: what it starts at, the words its pill shows at each, and the colour it wears at 1 (0.28.0). With a look it is a lever (0.30.0): an object with no words, of count positions, starting at at, wearing inks[k] at position k."},
+        "math": {"enum": ["number", "result"], "description": "A number to count with, or the result worked out from the numbers drawn into it, by the operators on their connectors (0.30.0)."},
         "ports": {"type": "object", "additionalProperties": false, "properties": {"top": {"type": "integer", "minimum": 0, "maximum": 16}, "right": {"type": "integer", "minimum": 0, "maximum": 16}, "bottom": {"type": "integer", "minimum": 0, "maximum": 16}, "left": {"type": "integer", "minimum": 0, "maximum": 16}},
                   "description": "How many ports each side has, evenly spaced; connectors meet the entry only there (0.28.0)."}
       }
@@ -190,7 +193,8 @@
         "presets": {"type": "object", "properties": {"rect": {"type": "object", "properties": {"colors": {"type": "array", "items": {"type": "string"}, "maxItems": 4}, "bg": {"type": "array", "items": {"type": "string"}, "maxItems": 4}, "border": {"enum": ["solid","dashed","dotted","dashdot","double","wavy"]}, "square": {"type": "boolean"}, "font": {"type": "string"}, "fontSize": {"type": "number"}, "align": {"enum": ["left","right"]}}}, "ellipse": {"type": "object", "properties": {"colors": {"type": "array", "items": {"type": "string"}, "maxItems": 4}, "bg": {"type": "array", "items": {"type": "string"}, "maxItems": 4}, "border": {"enum": ["solid","dashed","dotted","dashdot","double","wavy"]}, "square": {"type": "boolean"}, "font": {"type": "string"}, "fontSize": {"type": "number"}, "align": {"enum": ["left","right"]}}}, "link": {"type": "object", "properties": {"colors": {"type": "array", "items": {"type": "string"}, "maxItems": 4}, "bg": {"type": "array", "items": {"type": "string"}, "maxItems": 4}, "border": {"enum": ["solid","dashed","dotted","dashdot","double","wavy"]}, "square": {"type": "boolean"}, "font": {"type": "string"}, "fontSize": {"type": "number"}, "align": {"enum": ["left","right"]}}}}},
         "scenarios": {"type": "array", "items": {"type": "object", "required": ["when", "then"], "properties": {
           "id": {"type": "string"},
-          "when": {"type": "object", "properties": {"type": {"enum": ["press", "inView", "animEnd", "shown", "hidden", "start"]}, "node": {"type": "string"}}},
+          "name": {"type": "string", "maxLength": 80, "description": "What the studio calls it; with none, «Scenario» and its place in the list (0.30.0)."},
+          "when": {"type": "object", "properties": {"type": {"enum": ["press", "inView", "animEnd", "shown", "hidden", "start", "switchOn", "switchOff"]}, "node": {"type": "string"}}},
           "once": {"type": "boolean", "description": "Fires the first time only (0.27.1)."},
           "then": {"type": "array", "items": {"type": "object", "required": ["do"], "properties": {"do": {"enum": ["show", "hide", "fly", "anim"]}, "node": {"type": "string"}, "anim": {"enum": ["pulse", "glow", "shake"]},
                    "wait": {"type": "number", "minimum": 0, "maximum": 3600, "description": "Seconds after the step above, or after the trigger (0.27.1)."}}}}
@@ -216,6 +220,7 @@
                                          "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 40}}},
                 "description": "Notes pencilled by hand over the field (0.26.1): each stroke the world points it passes through, x and y in turn, and its width when it is not the pencil's own 2."},
         "background": {"type": "object", "additionalProperties": false, "properties": {"color": {"$ref": "#/definitions/hex"}, "gradient": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "maxItems": 7, "description": "Colours after `color`, top to bottom: the field is a gradient through them (0.28.0)."}, "image": {"type": "string"}, "fit": {"enum": ["cover", "tile"]}}, "description": "The field's ground: a colour, or a gradient from it, and a picture laid to fill it or repeated (0.26.5)."},
+        "formerIds": {"type": "object", "additionalProperties": {"type": "string"}, "description": "What entries were called before their ids were made short (0.30.0): an old id to the one it is now, so an address copied before still finds its entry."},
         "nodeTemplates": {"type": "array", "maxItems": 60, "items": {"type": "object", "required": ["id", "opts"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "opts": {"type": "object"}}},
                           "description": "Entries of the chart's own making, offered by the + menu: a look, a size and ports kept under a name (0.28.0)."},
         "hops": {"type": "boolean", "description": "false: connectors that cross are drawn straight through each other, with no hop (0.26.5)."},

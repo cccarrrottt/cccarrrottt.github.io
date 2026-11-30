@@ -4,9 +4,54 @@
    which keeps how a figure is DRAWN, since every reader draws them; on the
    site this is in the editor's file (LAZY_PARTS).
    ------------------------------------------------------------------ */
+/* Which of the special kinds and templates stand in the column: picked in
+   the "..." card, and kept in this browser, as how the menu is laid out
+   is the one editing's and not the chart's. */
+const ADD_KINDS_KEY = 'rhizome.addKinds';
+function addKindsShown(){
+  try {
+    const v = JSON.parse(localStorage.getItem(ADD_KINDS_KEY) || '[]');
+    return new Set(Array.isArray(v) ? v.filter(x=> typeof x === 'string') : []);
+  } catch(e){ return new Set(); }
+}
+function setAddKindShown(key, on){
+  const s = addKindsShown();
+  if(on) s.add(key); else s.delete(key);
+  try { localStorage.setItem(ADD_KINDS_KEY, JSON.stringify([...s])); } catch(e){}
+}
+function syncSpecialPicks(){
+  const shown = addKindsShown();
+  NODE_STYLE_PICKS.forEach(p=>{
+    if(!p.special) return;
+    const b = addFabStyles.querySelector(`.node-style-btn[data-value="${p.value}"]`);
+    if(!b) return;
+    const row = b.closest('.add-fab-row') || b;
+    row.hidden = !shown.has(p.value);
+  });
+}
+/* The "...", flat, at the foot of the column: the card of special kinds. */
+const addFabMore = document.createElement('button');
+addFabMore.type = 'button';
+addFabMore.id = 'addFabMore';
+addFabMore.className = 'add-fab-more';
+addFabMore.title = 'Special entries — a link, a switch, a number, and templates of your own';
+addFabMore.setAttribute('aria-haspopup', 'menu');
+addFabMore.setAttribute('aria-expanded', 'false');
+addFabMore.textContent = '...';
+addFabMore.addEventListener('click', ev=>{ ev.stopPropagation(); openFigureMenu(false); openPresetMenu(null); openSpecialsMenu(); });
+/* The "..." card, where the figures' card stands, and the "..." itself
+   last in the column, so it is the one nearest the +. */
+const addFabSpecials = document.createElement('div');
+addFabSpecials.className = 'add-fab-specials';
+addFabSpecials.id = 'addFabSpecials';
+addFab.appendChild(addFabSpecials);
+addFabStyles.appendChild(addFabMore);
+syncSpecialPicks();
+
 function openAddFab(){
   if(readOnlyView) return;
   addFab.classList.add('open');
+  syncSpecialPicks();
   syncTemplatePicks();
   addFabBtn.setAttribute('aria-expanded', 'true');
 }
@@ -16,17 +61,22 @@ function openAddFab(){
    and it is one grid step square until something is written in it. */
 function addEntryOfStyle(style, at){
   if(readOnlyView) return null;
-  /* A switch is an ordinary entry with a pill (opts.switch). */
-  const isSwitch = style === 'switch';
-  if(isSwitch) style = 'rect';
+  /* A switch is a lever now (the owner's list of 29.11, evening): a box
+     of its own size with no words, and a number is a Default entry that
+     holds one (opts.math). */
+  const isSwitch = style === 'switch', isMath = style === 'math';
+  if(isSwitch || isMath) style = 'rect';
   const shapeVal = style === 'rect' ? undefined : style;
-  const id = uniqueId(slugify(''), new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
   const spot = at || emptySpotNearCentre(shapeVal);
   /* What the gear beside the kind says it starts as (presets). */
-  const preset = (style === 'rect' || style === 'ellipse' || style === 'link') ? presetOptsFor(style) : {};
-  applyEdit(()=> workingNodes.push([id, '', undefined, undefined, undefined, shapeVal,
-                                    Object.assign(preset, {pos: [spot.x, spot.y]}, isSwitch ? {switch: {}} : {})]));
+  const preset = (!isSwitch && (style === 'rect' || style === 'ellipse' || style === 'link')) ? presetOptsFor(style) : {};
+  applyEdit(()=> workingNodes.push([id, isMath ? '0' : '', undefined, undefined, undefined, shapeVal,
+                                    Object.assign(preset, {pos: [spot.x, spot.y]},
+                                                  isSwitch ? {switch: {look: 'lever'}, size: [LEVER_SIZE, LEVER_SIZE]} : {},
+                                                  isMath ? {math: 'number', size: [MATH_SIZE[0], MATH_SIZE[1]]} : {})]));
   selectNode(id);
+  if(isSwitch) return id;
   /* Words go in where they will stand. A portrait and a picture have a
      picture to choose before anything else, which their settings ask for;
      a link has where it goes, which its bar asks for. */
@@ -421,6 +471,118 @@ function openFigureMenu(on){
   const btn = document.getElementById('addFabCustomize');
   if(btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
+/* The "..." card (the owner's list of 29.11, evening): the special kinds,
+   and the templates saved from entries, under Custom. Pressing one stands
+   it in the column, or takes it out again; a template's name is changed
+   by a double press on it, and its × lets it go. */
+function openSpecialsMenu(on){
+  const open = on === undefined ? !addFab.classList.contains('specials') : on;
+  if(open) buildSpecialsMenu();
+  addFab.classList.toggle('specials', open);
+  addFabMore.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function buildSpecialsMenu(){
+  addFabSpecials.textContent = '';
+  const shown = addKindsShown();
+  const card = document.createElement('div');
+  card.className = 'add-fab-figures-card specials-card';
+  addFabSpecials.appendChild(card);
+  const head = text=>{
+    const h = document.createElement('div');
+    h.className = 'add-fab-figures-head';
+    h.textContent = text;
+    card.appendChild(h);
+  };
+  const toggle = (b, key)=>{
+    b.classList.toggle('on', shown.has(key));
+    b.setAttribute('aria-pressed', shown.has(key) ? 'true' : 'false');
+    b.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      if(b.querySelector('input')) return;
+      setAddKindShown(key, !shown.has(key));
+      syncSpecialPicks();
+      syncTemplatePicks();
+      buildSpecialsMenu();
+    });
+  };
+  head('Special — press to keep in the menu');
+  const grid = document.createElement('div');
+  grid.className = 'add-fab-figures-grid specials-grid';
+  card.appendChild(grid);
+  NODE_STYLE_PICKS.filter(p=> p.special && !SHELVED[p.value]).forEach(p=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'node-style-btn special-pick';
+    b.dataset.value = p.value;
+    b.title = p.label + ' — ' + p.hint;
+    b.appendChild(nodeStyleIcon(p.value));
+    const cap = document.createElement('span');
+    cap.className = 'node-style-cap';
+    cap.textContent = p.label;
+    b.appendChild(cap);
+    toggle(b, p.value);
+    grid.appendChild(b);
+  });
+  if(SHELVED.template) return;
+  head('Custom');
+  const list = nodeTemplates();
+  if(!list.length){
+    const none = document.createElement('div');
+    none.className = 'specials-none';
+    none.textContent = 'Save an entry as a template from its menu (a right click or a long press), and it is here.';
+    card.appendChild(none);
+    return;
+  }
+  const tgrid = document.createElement('div');
+  tgrid.className = 'add-fab-figures-grid specials-grid';
+  card.appendChild(tgrid);
+  list.forEach(t=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'node-style-btn special-pick tpl';
+    b.dataset.template = t.id;
+    b.title = t.name + ' — press to keep it in the menu, a double press to rename it';
+    b.appendChild(nodeStyleIcon(t.opts && t.opts.ports ? 'ports' : 'rect'));
+    const cap = document.createElement('span');
+    cap.className = 'node-style-cap';
+    cap.textContent = t.name;
+    cap.setAttribute('translate', 'no');
+    b.appendChild(cap);
+    const x = document.createElement('span');
+    x.className = 'tpl-drop';
+    x.textContent = '×';
+    x.title = 'Forget this template';
+    x.addEventListener('click', ev=>{ ev.stopPropagation(); setAddKindShown('tpl:' + t.id, false); dropTemplate(t.id); buildSpecialsMenu(); });
+    b.appendChild(x);
+    b.addEventListener('dblclick', ev=>{
+      ev.stopPropagation();
+      const box = document.createElement('input');
+      box.type = 'text'; box.className = 'tpl-name-field'; box.maxLength = 80;
+      box.value = t.name;
+      box.setAttribute('translate', 'no');
+      cap.replaceWith(box);
+      box.focus(); box.select();
+      let done = false;
+      const finish = keep=>{
+        if(done) return;
+        done = true;
+        const name = box.value.trim();
+        if(keep && name && name !== t.name) renameTemplate(t.id, name);
+        buildSpecialsMenu();
+      };
+      box.addEventListener('keydown', e=>{
+        e.stopPropagation();
+        if(e.key === 'Enter') finish(true);
+        else if(e.key === 'Escape') finish(false);
+      });
+      box.addEventListener('blur', ()=> finish(true));
+      box.addEventListener('click', e=> e.stopPropagation());
+    });
+    toggle(b, 'tpl:' + t.id);
+    tgrid.appendChild(b);
+  });
+  card.addEventListener('mousedown', ev=> ev.stopPropagation());
+}
 function openPresetMenu(kind){
   presetKind = kind;
   addFab.classList.toggle('presets', !!kind);
@@ -534,7 +696,7 @@ function seatPresetCard(){
 /* An entry drawn as a figure, put down as Default puts one. */
 function addEntryOfFigure(fig, at){
   if(readOnlyView) return null;
-  const id = uniqueId(slugify(''), new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
   const spot = at || emptySpotNearCentre(undefined);
   // A figure is a Default entry of another shape, and starts as Default's preset says.
   applyEdit(()=> workingNodes.push([id, '', undefined, undefined, undefined, undefined,

@@ -27,6 +27,9 @@ var scnInside = null;         // inView scenarios whose entry is in sight now
 var scnTimers = [];           // steps waiting on their seconds
 var scnPick = null;           // the studio waiting for an entry: a callback
 var scnPanelKey = '';
+/* Which scenarios are folded in the studio: how somebody is looking at
+   the list right now, so it lives for the session, like My files' kinds. */
+var scnFolded = new Set();
 /* Vars, as applyVisibility reaches the studio at start-up (tools/tdz.js). */
 /* What sets a scenario off (the owner's list of 23.11 added the last four):
    an entry pressed, coming into sight, finishing an animation, being
@@ -65,6 +68,8 @@ function cleanScenarios(v){
     }).filter(Boolean);
     const id = typeof s.id === 'string' && s.id ? s.id : 's' + Math.random().toString(36).slice(2, 9);
     const one = {id, when, then};
+    const name = typeof s.name === 'string' ? s.name.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    if(name) one.name = name;
     if(s.once === true && type !== 'start') one.once = true;
     out.push(one);
   });
@@ -320,6 +325,8 @@ function scnChip(id, onPick){
   });
   return b;
 }
+/* What a scenario is called: its own name, or «Scenario» and its place. */
+function scenarioName(s, i){ return (s && s.name) || 'Scenario ' + (i + 1); }
 function buildStudioIfChanged(){
   const key = JSON.stringify(scenarioList());
   if(key !== scnPanelKey) buildStudio();
@@ -332,7 +339,36 @@ function buildStudio(){
   const list = scenarioList();
   if(!list.length) body.appendChild(scnEl('div', 'scn-empty', 'No scenarios yet. Add one, then Play to see it as a reader does.'));
   list.forEach((s, si)=>{
-    const card = scnEl('div', 'scn-card');
+    const card = scnEl('div', 'scn-card' + (scnFolded.has(s.id) ? ' folded' : ''));
+    /* Each scenario has a name and folds away under it (the owner's list
+       of 29.11, evening). Without a name of its own it is «Scenario» and
+       its place in the list; the name is typed over that, in place. */
+    const top = scnEl('div', 'scn-row scn-top');
+    const fold = scnEl('button', 'scn-fold', '▸');
+    fold.type = 'button';
+    fold.title = scnFolded.has(s.id) ? 'Unfold this scenario' : 'Fold this scenario away';
+    fold.addEventListener('click', ()=>{
+      if(scnFolded.has(s.id)) scnFolded.delete(s.id); else scnFolded.add(s.id);
+      buildStudio();
+    });
+    top.appendChild(fold);
+    const name = scnEl('input', 'scn-name');
+    name.type = 'text'; name.maxLength = 80; name.spellcheck = false;
+    name.value = s.name || '';
+    name.placeholder = scenarioName(s, si);
+    name.title = 'The name of this scenario';
+    name.addEventListener('change', ()=> editScenarios(l=>{
+      const v = name.value.replace(/\s+/g, ' ').trim();
+      if(v) l[si].name = v; else delete l[si].name;
+    }));
+    name.addEventListener('keydown', ev=>{ if(ev.key === 'Enter') name.blur(); ev.stopPropagation(); });
+    top.appendChild(name);
+    const del = scnEl('button', 'scn-x', '✕');
+    del.type = 'button'; del.title = 'Remove this scenario';
+    del.addEventListener('click', ()=> editScenarios(l=>{ l.splice(si, 1); }));
+    top.appendChild(del);
+    card.appendChild(top);
+    if(scnFolded.has(s.id)){ body.appendChild(card); return; }
     const head = scnEl('div', 'scn-row');
     head.appendChild(scnEl('span', 'scn-word', 'When'));
     if(s.when.type !== 'start') head.appendChild(scnChip(s.when.node, id=> editScenarios(l=>{ l[si].when.node = id; })));
@@ -344,10 +380,6 @@ function buildStudio(){
       rep.title = 'Every time it happens, or only the first time';
       head.appendChild(rep);
     }
-    const del = scnEl('button', 'scn-x', '✕');
-    del.type = 'button'; del.title = 'Remove this scenario';
-    del.addEventListener('click', ()=> editScenarios(l=>{ l.splice(si, 1); }));
-    head.appendChild(del);
     card.appendChild(head);
     s.then.forEach((a, ai)=>{
       const row = scnEl('div', 'scn-row scn-action');

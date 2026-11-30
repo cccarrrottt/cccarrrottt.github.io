@@ -162,6 +162,12 @@ function drawBendMarks(host, target){
   if(!rec || !rec.pts || rec.pts.length < 2) return;
   const bends = bendListOf(target.from, target.to);
   const pts = rec.pts;
+  /* No mark over an end's grip (the owner's list of 29.11): on a short
+     stretch out of a port, the middle of the stretch and its corner fell
+     on the grip and took the press meant for it. Only while the grips are
+     up, on the picked connector. */
+  const gripped = host.querySelector('.bend-end') ? [pts[0], pts[pts.length - 1]] : [];
+  const onGrip = (q)=> gripped.some(t=> Math.hypot(q.x - t.x, q.y - t.y) < ARROW_LEN + 1.5 + BEND_R + 3);
 
   /* A hollow mark in the middle of every ARM — every straight stretch of
      the route, however many points it happens to be drawn through. Drag
@@ -200,6 +206,7 @@ function drawBendMarks(host, target){
     const a = arms[k], b = arms[k + 1];
     const mid = {x:(a.x + b.x)/2, y:(a.y + b.y)/2};
     if(bends.some(q=> Math.hypot(q[0]-mid.x, q[1]-mid.y) < BEND_R*2)) continue;
+    if(onGrip(mid)) continue;
     const vertical = Math.abs(a.x - b.x) < 0.5;
     const g = el('g', {class:'bend-ghost ' + (vertical ? 'bend-ghost-v' : 'bend-ghost-h'),
                        'data-arm': k}, host);
@@ -234,6 +241,7 @@ function drawBendMarks(host, target){
   bends.forEach((b0, i)=>{
     const b = parked ? b0 : drawnAt(b0);
     const m = onLine({x:b[0], y:b[1]});
+    if(onGrip(m)) return;
     const g = el('g', {class:'bend-handle' + (parked ? ' bend-parked' : ''), 'data-i':i}, host);
     el('circle', {cx:m.x.toFixed(2), cy:m.y.toFixed(2), r:BEND_R + 4, class:'bend-hit'}, g);
     el('circle', {cx:m.x.toFixed(2), cy:m.y.toFixed(2), r:BEND_R, class:'bend-mark'}, g);
@@ -280,17 +288,28 @@ function drawEndGrips(host, target){
     while(j + di >= 0 && j + di < pts.length && Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y) < 4) j += di;
     return pts[j];
   };
-  [['from', ends[0], outFrom(line, 0, 1), !!style.arrowIn],
-   ['to', ends[ends.length - 1], outFrom(line, line.length - 1, -1), style.arrow !== false]].forEach(([end, tip, next, head])=>{
+  /* …in the shape of the end it is (the owner's list of 29.11): a head,
+     a T, an open head, or for no end at all the dashed head. Each is
+     taken hold of by the same round under it, whatever is drawn. */
+  const kindOf = (end)=> end === 'from'
+    ? (!style.arrowIn ? 'none' : style.teeIn ? 'tee' : style.openIn ? 'open' : 'head')
+    : (style.arrow === false ? 'none' : style.teeOut ? 'tee' : style.openOut ? 'open' : 'head');
+  [['from', ends[0], outFrom(line, 0, 1)],
+   ['to', ends[ends.length - 1], outFrom(line, line.length - 1, -1)]].forEach(([end, tip, next])=>{
     const id = end === 'from' ? target.from : target.to;
     if(!id || !nodes.has(id) || (member && end === 'to')) return;
+    const kind = kindOf(end);
     const deg = Math.atan2(tip.y - next.y, tip.x - next.x) * 180 / Math.PI;
-    const g = el('g', {class:'bend-end' + (head ? ' on-head' : ' no-head'), 'data-end': end,
+    const g = el('g', {class:'bend-end ' + (kind === 'none' ? 'no-head' : 'on-head end-' + kind), 'data-end': end,
                        transform:`translate(${tip.x.toFixed(2)},${tip.y.toFixed(2)}) rotate(${deg.toFixed(2)})`}, host);
     const grow = el('g', {class:'bend-end-grow'}, g);
     const L = ARROW_LEN + 1.5, H = ARROW_HALF + 1.2;
     el('circle', {cx: (-L / 2).toFixed(2), cy: 0, r: BEND_R + 3, class:'bend-hit'}, grow);
-    el('path', {d:`M0,0 L${-L},${-H} L${-L},${H} z`, class:'bend-end-mark'}, grow);
+    const T = TEE_HALF + 1.2, w = TEE_W + 1.6;
+    const d = kind === 'tee' ? `M${-TEE_GAP},${-T} L${-TEE_GAP},${T} L${-TEE_GAP - w},${T} L${-TEE_GAP - w},${-T} z`
+            : kind === 'open' ? `M${-L},${-H} L0,0 L${-L},${H}`
+            : `M0,0 L${-L},${-H} L${-L},${H} z`;
+    el('path', {d, class:'bend-end-mark'}, grow);
     el('title', {}, g).textContent = 'Drag onto another port of this entry to move this end there';
     g.addEventListener('mousedown', ev=> beginPortMove(ev, target, end));
     g.addEventListener('click', ev=> ev.stopPropagation());

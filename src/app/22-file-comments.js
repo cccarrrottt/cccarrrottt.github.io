@@ -366,6 +366,8 @@ function importChartFromText(text){
       const v = settingsIn && typeof settingsIn[k] === 'string' ? settingsIn[k] : '';
       if(v.trim()) SETTINGS[k] = v; else delete SETTINGS[k];
     });
+    const formerIn = cleanFormerIds(settingsIn && settingsIn.formerIds);
+    if(Object.keys(formerIn).length) SETTINGS.formerIds = formerIn; else delete SETTINGS.formerIds;
     // Last, so a step that adds an entry adds it to the chart coming in.
     migrateChart(chartFormatOf(settingsIn));
     rebuildStickerMap();
@@ -432,11 +434,11 @@ document.getElementById('fileExportJson').onclick = (ev)=>{ ev.stopPropagation()
    so a face left outside would come out as the system's. If the fonts
    cannot be fetched, the picture is still made, in the system's faces. */
 const PICTURE_SKIP = '#lodLayer, #bendLayer, #guideLayer, #leaderPickLayer, #leaderHitLayer, ' +
-  '#alignGrid, #suggestionLayer, .node-handles, .marquee, .connector-rubber, title';
+  '#alignGrid, #suggestionLayer, .node-handles, .marquee, .connector-rubber, .textbox-frame, title';
 const PICTURE_PROPS = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity',
   'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
   'opacity', 'visibility', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor',
-  'dominant-baseline', 'letter-spacing', 'text-decoration', 'paint-order', 'marker-start', 'marker-mid',
+  'dominant-baseline', 'letter-spacing', 'font-variant', 'text-decoration', 'paint-order', 'marker-start', 'marker-mid',
   'marker-end', 'filter', 'mask', 'clip-path', 'mix-blend-mode', 'vector-effect', 'color',
   'transform', 'transform-origin', 'transform-box'];
 function pictureBounds(){
