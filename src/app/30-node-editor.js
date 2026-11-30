@@ -1201,6 +1201,16 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
   const rec = richFields.get('nodeEditorText');
   if(!rec) return;
   rec.surface.addEventListener('input', ()=>{
+    /* A number is counted as it is typed (the owner's list of 30.11):
+       its sums change with each digit, not once the typing pauses. What
+       is not yet a number — a lone minus — waits as any typing does. */
+    const t = nodeEditorTarget, n = t && t.kind !== 'note' && nodes.get(t.id);
+    if(n && n.math === 'number' && t.tab == null && mathNumberOf(nodeEditorText.value) !== null){
+      if(nodeEditorCommitTimer){ clearTimeout(nodeEditorCommitTimer); nodeEditorCommitTimer = 0; }
+      commitNodeEditorText();
+      requestAnimationFrame(positionNodeEditor);
+      return;
+    }
     queueNodeEditorCommit();
     // The entry is growing under the field, so the field follows it.
     requestAnimationFrame(positionNodeEditor);

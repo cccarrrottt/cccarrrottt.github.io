@@ -239,7 +239,7 @@ function amalgamGeometry(list, ports){
          from wherever the entry now stood — a rule from before a face
          could be set by hand, and the one thing about the arrow that moved
          by itself. */
-      const facing = fixed ? after : behind ? after : (past === after);
+      const facing = fixed ? (typeof fixed.faces === 'boolean' ? fixed.faces : after) : behind ? after : (past === after);
       side = k === 'x' ? (facing ? 'left' : 'right')
                        : (facing ? 'top' : 'bottom');
       resting = {at, k, after, lead, fixed: !!fixed, spLo: sp.lo, spHi: sp.hi, clear,
@@ -1968,7 +1968,10 @@ function writeBarSpec(id, spec){
   const found = workingEntry(id);
   if(!found) return;
   const opts = entryOpts(found.entry);
-  if(spec) opts.bar = {k: spec.k, after: !!spec.after, lead: +(+spec.lead).toFixed(2)};
+  if(spec){
+    opts.bar = {k: spec.k, after: !!spec.after, lead: +(+spec.lead).toFixed(2)};
+    if(typeof spec.faces === 'boolean') opts.bar.faces = spec.faces;
+  }
   else delete opts.bar;
   putEntry(found.index, found.entry, opts);
 }

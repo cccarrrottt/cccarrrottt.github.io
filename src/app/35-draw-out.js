@@ -172,17 +172,73 @@ function mathJoin(sourceId, targetId){
     return true;
   }
   if(b.math !== 'number') return false;
-  /* The result stands to the right of the two, level with their middle. */
   const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
-  const x = snapToGrid(Math.max(a.x + a.w, b.x + b.w) + AMALGAM_HOME_GAP);
-  const y = snapToGrid((a.y + a.h / 2 + b.y + b.h / 2) / 2 - MATH_SIZE[1] / 2);
+  const spot = mathResultSpot(a, b, String(mathFormat((mathNumberOf(a.label) || 0) + (mathNumberOf(b.label) || 0))));
   applyEdit(()=>{
-    workingNodes.push([id, '', [sourceId, targetId], undefined, undefined, undefined, {pos: [x, y], merge: true, math: 'result', size: [MATH_SIZE[0], MATH_SIZE[1]]}]);
+    workingNodes.push([id, '', [sourceId, targetId], undefined, undefined, undefined,
+                       Object.assign({pos: [spot.x, spot.y], merge: true, math: 'result'}, spot.bar ? {bar: spot.bar} : {})]);
     plus(sourceId, id);
     plus(targetId, id);
   });
   selectNode(id);
   return true;
+}
+/* Where a sum's result is put (the owner's sketch of 30.11): over the
+   middle of its two numbers, the bar between them and it, or below the
+   bar in the gap between the two, or the same turned the other way —
+   under them, or above the bar laid under them. Two numbers one above
+   the other are the same turned a quarter: to the right, between them
+   on the right, to the left, between them on the left. The first of
+   these where the result, the bar and the arrow to it touch nothing else
+   on the chart is taken, and the first of all where nothing is free.
+   `bar` is the bar put where that answer needs it, for the two answers
+   between the numbers, where the bar is not where a merge puts its own;
+   the others leave it to the merge. */
+const MATH_RESULT_GAP = 40, MATH_BETWEEN_DROP = 16, MATH_CLEAR = 12;
+function mathResultSpot(a, b, words){
+  const w = Math.max(9, measureText(words, {fontSize: NODE_FS}) + 2), h = NODE_FIT_MINH / 2;
+  const across = Math.abs((a.x + a.w / 2) - (b.x + b.w / 2)) >= Math.abs((a.y + a.h / 2) - (b.y + b.h / 2));
+  /* Worked out along one axis, `u` along the two numbers and `v` across
+     them, and turned back at the end. */
+  const U = across ? 'x' : 'y', V = across ? 'y' : 'x', UL = across ? 'w' : 'h', VL = across ? 'h' : 'w';
+  const [p, q] = [a, b].sort((m, n)=> m[U] - n[U]);
+  const lo = Math.min(p[V], q[V]), hi = Math.max(p[V] + p[VL], q[V] + q[VL]);
+  const mid = (p[U] + p[UL] / 2 + q[U] + q[UL] / 2) / 2;
+  const ru = across ? w : h, rv = across ? h : w;
+  const gap = q[U] - (p[U] + p[UL]);
+  const k = across ? 'y' : 'x';
+  const tries = [
+    {v: lo - AMALGAM_LEAD - MATH_RESULT_GAP - rv, barV: lo - AMALGAM_LEAD},
+    gap >= ru + 2 * MATH_CLEAR ? {v: hi + MATH_BETWEEN_DROP, barV: lo - AMALGAM_LEAD,
+                                  bar: {k, after: false, lead: AMALGAM_LEAD, faces: true}} : null,
+    {v: hi + AMALGAM_LEAD + MATH_RESULT_GAP, barV: hi + AMALGAM_LEAD},
+    gap >= ru + 2 * MATH_CLEAR ? {v: lo - MATH_BETWEEN_DROP - rv, barV: hi + AMALGAM_LEAD,
+                                  bar: {k, after: true, lead: AMALGAM_LEAD, faces: false}} : null
+  ];
+  /* Side by side, the first answer is over them; one over the other, it
+     is to their right, which is the same list from its other end. */
+  if(!across) tries.push(tries.shift(), tries.shift());
+  const box = (u0, v0, du, dv)=> across ? {x: u0, y: v0, w: du, h: dv} : {x: v0, y: u0, w: dv, h: du};
+  const others = [...nodes.values()].filter(n=> n.id !== a.id && n.id !== b.id && !nodeHidden(n) && !isArrayNode(n));
+  const hits = r=> others.filter(n=> n.x < r.x + r.w + MATH_CLEAR && n.x + n.w > r.x - MATH_CLEAR &&
+                                    n.y < r.y + r.h + MATH_CLEAR && n.y + n.h > r.y - MATH_CLEAR).length;
+  /* Where every place is taken, the one that is taken least: the first in
+     the list would put the result on whatever made it the worst. */
+  const cost = t=>{
+    const res = box(mid - ru / 2, t.v, ru, rv);
+    const bar = box(p[U] + p[UL] / 2, t.barV - 2, q[U] + q[UL] / 2 - (p[U] + p[UL] / 2), 4);
+    const near = t.v < t.barV ? t.v + rv : t.v;
+    const arrow = box(mid - 2, Math.min(near, t.barV), 4, Math.abs(near - t.barV));
+    return 2 * hits(res) + hits(bar) + hits(arrow);
+  };
+  const open = tries.filter(Boolean);
+  let pick = open[0], least = Infinity;
+  for(const t of open){ const c = cost(t); if(c < least){ least = c; pick = t; } if(!c) break; }
+  const at = box(mid - ru / 2, pick.v, ru, rv);
+  /* Not on the grid: the arrow leaves the bar from the middle of the two
+     numbers, and a result a few units off that would take it in by a
+     step. */
+  return {x: round2(at.x), y: round2(at.y), bar: pick.bar || null};
 }
 /* A new line out of a split looks like the line the split was set on (the
  * owner's list of 24.10, evening).
@@ -528,6 +584,18 @@ function deleteEdges(list){
       if(idx>=0) EDGE_STYLES.splice(idx,1);
     });
   });
+  /* A sum's result goes with its connector (the owner's list of 30.11):
+     one left with fewer than two numbers to count is not a sum, and goes
+     with whatever still ran into it — in the same step of undo. */
+  const spent = [...new Set(list.map(t=> t.to))].filter(id=>{
+    const e = workingEntry(id);
+    return e && mathKindOf(entryOpts(e.entry), e.entry[5]) === 'result' && resolveExplicitParents(e.entry).length < 2;
+  });
+  if(spent.length){
+    const depth = undoStack.length;
+    deleteNodes(spent);
+    if(undoStack.length > depth) undoStack.pop();
+  }
   return true;
 }
 
@@ -550,6 +618,16 @@ function closePopoverIfTouching(ids){
 function deleteNodes(ids){
   const doomed = new Set(ids.filter(id=> workingIndex(id) !== -1));
   if(!doomed.size) return false;
+  /* …and a sum left with fewer than two numbers goes with them, and so on
+     down a sum counted into another (the owner's list of 30.11). */
+  for(let grew = true; grew;){
+    grew = false;
+    workingNodes.forEach(it=>{
+      if(doomed.has(it[0]) || mathKindOf(entryOpts(it), it[5]) !== 'result') return;
+      const parents = resolveExplicitParents(it);
+      if(parents.some(p=> doomed.has(p)) && parents.filter(p=> !doomed.has(p)).length < 2){ doomed.add(it[0]); grew = true; }
+    });
+  }
   closePopoverIfTouching(doomed);
   /* A split taken away gives its lines back to the line it stood on: what
      came out of it comes from what went into it, as it always did in the

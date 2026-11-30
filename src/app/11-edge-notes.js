@@ -783,6 +783,13 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
                    nodeEditorTarget.from === from && nodeEditorTarget.to === to) ||
                   (noteStarting && noteStarting.from === from && noteStarting.to === to);
   if(!text && !writing) return;
+  /* Between two numbers there is one operator (the owner's list of
+     30.11): the first of a sum's numbers is taken as it is, so its
+     connector draws none, and the next one's sits by the bar's joint,
+     where the two meet, until it is carried somewhere else. */
+  const sum = !writing && isMathEdge(from, to) ? nodes.get(to) : null;
+  if(sum && sum.mathFirst === from) return;
+  if(sum && typeof at !== 'number') at = 1;
   /* Where along the line it rides. It was pinned to the halfway point,
      which is the right place to START and the wrong place to be stuck: a
      remark belongs where the thing it remarks on is, and on a long

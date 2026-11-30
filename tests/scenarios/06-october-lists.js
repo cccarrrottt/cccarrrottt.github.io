@@ -3282,8 +3282,15 @@
     /* Each shape is read a frame after the move: a carry moves the entries
        at once and redraws their lines in the next frame (queueDragRedraw),
        before anything is painted. Read in between, the arrow looked a step
-       behind its merge — on a slow load, about every other run. */
-    const nextFrame = ()=> page.evaluate(()=> new Promise(ok=> requestAnimationFrame(()=> requestAnimationFrame(ok))));
+       behind its merge — on a slow load, about every other run. And a
+       redraw that cost more than DRAG_REDRAW_BUDGET puts the next one off
+       by as long (queueDragRedraw), on purpose: on four shards at once the
+       first, cold one does, so the read waits until no redraw is owed. */
+    const nextFrame = ()=> page.evaluate(()=> new Promise(ok=>{
+      const settled = ()=> requestAnimationFrame(()=> requestAnimationFrame(()=>
+        (dragRedrawFrame || dragRedrawTimer) ? settled() : ok()));
+      settled();
+    }));
     for(let i = 1; i <= 6; i++){ await page.mouse.move(a.x + i * 31, a.y + i * 13); await nextFrame(); during.push(await shapeOf()); }
     await page.mouse.up();
     await new Promise(ok=> setTimeout(ok, 150));

@@ -410,12 +410,16 @@ function inkBoxOf(txtEl, beside){
    that is handled by clearing it when they land, below. */
 const measureCache = new Map();
 const MEASURE_CACHE_MAX = 6000;
-function measureText(text, {bold, italic, fontSize, family}={}){
+/* `caps` measures a word in small capitals, which are wider than the
+   small letters they stand for: measured without, the words after them
+   were set over the gap before them (the owner's list of 30.11). */
+function measureText(text, {bold, italic, fontSize, family, caps}={}){
   const size = fontSize || NODE_FS;
   const face = family || "'IBM Plex Sans',sans-serif";
-  const key = text + '\u0000' + (bold?1:0) + (italic?1:0) + size + '\u0000' + face;
+  const key = text + '\u0000' + (bold?1:0) + (italic?1:0) + (caps?1:0) + size + '\u0000' + face;
   const hit = measureCache.get(key);
   if(hit !== undefined) return hit;
+  measureEl.setAttribute('font-variant', caps ? 'small-caps' : 'normal');
   measureEl.setAttribute('font-size', size);
   measureEl.setAttribute('font-weight', bold ? '700' : '500');
   measureEl.setAttribute('font-style', italic ? 'italic' : 'normal');
@@ -471,7 +475,8 @@ function widthsMoved(){
   for(const [key, w] of measureCache){
     const b = key.lastIndexOf('\u0000'), a = key.lastIndexOf('\u0000', b - 1);
     const text = key.slice(0, a), style = key.slice(a + 1, b), face = key.slice(b + 1);
-    measureEl.setAttribute('font-size', style.slice(2));
+    measureEl.setAttribute('font-size', style.slice(3));
+    measureEl.setAttribute('font-variant', style[2] === '1' ? 'small-caps' : 'normal');
     measureEl.setAttribute('font-weight', style[0] === '1' ? '700' : '500');
     measureEl.setAttribute('font-style', style[1] === '1' ? 'italic' : 'normal');
     measureEl.setAttribute('font-family', face);
@@ -510,7 +515,7 @@ function layoutLine(textEl, words, centerX, baselineY, fontOpts){
     ? runsWidth(w.baseRuns, w.size || fontSize, family)
     : w.type==='ref'
     ? measureText(refMarkText(w.key), {fontSize:(w.size || fontSize || NODE_FS)*REF_FS_SCALE, family, bold: refBold(), italic: refItalic()})
-    : measureText(w.text, {bold: !!w.bold, italic: !!w.italic,
+    : measureText(w.text, {bold: !!w.bold, italic: !!w.italic, caps: !!w.caps,
                            fontSize: w.size || fontSize,
                            family: w.font ? fontFamilyFor(w.font) : family}));
   // Glued word-fragments (the character-split CJK/long-run fallback in
@@ -604,7 +609,7 @@ function layoutLine(textEl, words, centerX, baselineY, fontOpts){
         (runs || []).forEach(t=>{
           if(t.type !== 'plain') return;
           const size = (t.size || own) * scale;
-          const tw = measureText(t.text, {bold: !!t.bold, italic: !!t.italic,
+          const tw = measureText(t.text, {bold: !!t.bold, italic: !!t.italic, caps: !!t.caps,
             fontSize: t.size || own,
             family: t.font ? fontFamilyFor(t.font) : family}) * scale;
           const el2 = el('tspan', {x: cx2.toFixed(2), y: y.toFixed(2)}, textEl);

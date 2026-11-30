@@ -1282,6 +1282,12 @@
   body.lod #fanLayer, body.lod #auraLayer, body.lod #backLayer, body.lod #arrayLayer, body.lod #edgeLayer,
   body.lod #leaderHitLayer, body.lod #nodeLayer, body.lod #arrowLayer, body.lod #frontLayer,
   body.lod #bioCardLayer, body.lod #bendLayer{display:none;}
+  /* …but for what the selection frame holds (lodKept, 39-lod.js). */
+  body.lod.lod-keeping #edgeLayer, body.lod.lod-keeping #nodeLayer, body.lod.lod-keeping #arrowLayer,
+  body.lod.lod-keeping #frontLayer, body.lod.lod-keeping #backLayer{display:inline;}
+  body.lod.lod-keeping #nodeLayer > :not(.lod-keep), body.lod.lod-keeping #frontLayer > :not(.lod-keep),
+  body.lod.lod-keeping #backLayer > :not(.lod-keep), body.lod.lod-keeping #edgeLayer > :not(.lod-keep),
+  body.lod.lod-keeping #arrowLayer > :not(.lod-keep){display:none;}
   #lodLayer{display:none;}
   body.lod #lodLayer{display:inline;}
   .lod-patch{opacity:0.5;cursor:zoom-in;}
@@ -2345,6 +2351,11 @@
   .tpl-name-field{width:56px;font:inherit;font-size:9px;padding:0 2px;border:1px solid var(--accent);
     border-radius:3px;background:var(--panel);color:var(--ink);}
   .specials-none{font-size:11px;color:var(--ink-faint);max-width:200px;line-height:1.35;padding:2px;}
+  /* The card in its own window over the chart (the owner's list of 30.11). */
+  .specials-sheet{width:min(360px, 88vw);}
+  .specials-overlay .add-fab-specials{position:static;padding:0;opacity:1;visibility:visible;transform:none;transition:none;}
+  .specials-overlay .specials-card{max-width:none;max-height:none;padding:0;border:none;box-shadow:none;background:none;gap:8px;}
+  .specials-overlay .specials-grid{grid-template-columns:repeat(auto-fill, 62px);}
   /* Default and, beside it, the button that opens the figures. */
   /* The gear sits on Default's corner, part of the column it belongs to
      rather than a step out from it (the owner's list of 2.11). */
@@ -2388,7 +2399,7 @@
   }
   .add-fab-preset svg{width:16px;height:16px;display:block;}
   .add-fab-preset:hover, .add-fab-preset.on{border-color:var(--accent);color:var(--accent);}
-  .preset-card{min-width:250px;gap:6px;}
+  .add-fab-figures-card.preset-card{min-width:250px;gap:6px;overflow:visible;max-height:none;}
   .preset-row{display:flex;align-items:center;gap:6px;}
   .preset-label{flex:0 0 84px;font-size:11px;color:var(--ink-dim);}
   .preset-row > .style-select, .preset-row > .preset-size{flex:1 1 auto;min-width:0;}
@@ -2396,6 +2407,15 @@
   .preset-size{width:64px;padding:3px 6px;border:1px solid var(--line);border-radius:4px;
     background:var(--panel-2);color:var(--ink);font:inherit;font-size:12px;}
   .preset-reset:disabled{opacity:0.3;cursor:default;}
+  /* The owner's sketch of 30.11: the colours side by side, the bar under. */
+  .preset-colours{display:flex;gap:18px;align-items:flex-start;}
+  .preset-col{flex-direction:column;align-items:flex-start;gap:3px;}
+  .preset-col .preset-label{flex:none;font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.6px;text-transform:uppercase;color:var(--ink-faint);}
+  .style-bar.preset-bar{position:static;box-shadow:none;padding:0;border:0;background:none;align-items:center;}
+  .preset-bar .preset-face{gap:4px;}
+  .preset-bar .style-select{height:22px;font-size:11px;max-width:96px;}
+  .preset-bar .preset-size{width:46px;height:22px;padding:0 4px;box-sizing:border-box;}
+  .preset-bar .preset-reset-all{border:0;background:none;}
   .add-fab-figures-card{
     display:flex;flex-direction:column;gap:4px;padding:6px 8px 8px;
     max-height:calc(100vh - 150px);overflow-y:auto;
@@ -4587,7 +4607,11 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .lever-track{fill:none;stroke:var(--lever-ink);stroke-linecap:round;opacity:0.35;}
 .lever-handle{stroke:var(--lever-ink);stroke-linecap:round;}
 .lever-knob{fill:var(--lever-ink);stroke:none;}
-.lever-base{fill:var(--panel-2);stroke:var(--lever-ink);stroke-width:1.2;}
+.lever-base{fill:var(--panel-2);stroke:var(--lever-ink);stroke-width:1.6;}
+.lever-num{fill:var(--lever-ink);text-anchor:middle;dominant-baseline:central;font-family:Arial, Helvetica, sans-serif;font-weight:600;pointer-events:none;}
+.node.node-lever > rect:not(.node-hover-pad){stroke:transparent !important;fill:transparent !important;filter:none !important;}
+/* …but a lever that is picked says so, by a dashed frame where its box is. */
+.node.node-lever.selected > rect:not(.node-hover-pad){stroke:var(--accent) !important;stroke-dasharray:3 3;stroke-width:1 !important;}
 .lever-stop{fill:none;stroke:var(--lever-ink);stroke-width:1;opacity:0.55;}
 .lever-stop.at{fill:var(--lever-ink);opacity:1;}
 .lever-face:focus-visible .lever-knob{stroke:var(--accent);stroke-width:2;}

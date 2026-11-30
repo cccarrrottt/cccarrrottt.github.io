@@ -44,6 +44,7 @@ function areaSelect(){
   a.picked = key;
   if(!ids.size) deselect();
   else setSelection([...ids], selectedId && ids.has(selectedId) ? selectedId : (hits.find(id=> ids.has(id)) || [...ids][0]));
+  markLodStale();
 }
 function drawArea(){
   if(!areaLayer) areaLayer = el('g', {class:'sel-area', id:'selArea'}, viewport);
@@ -76,6 +77,7 @@ function setAreaTool(on){
     } else selArea = null;
   } else selArea = null;
   document.body.classList.toggle('area-tool', areaToolOn);
+  markLodStale();
   areaModes.hidden = !areaToolOn;
   if(!areaToolOn) setAreaMode('set');
   const b = document.getElementById('areaTool');
