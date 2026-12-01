@@ -235,6 +235,12 @@
       const f = workingEntry(id);
       putEntry(f.index, f.entry, Object.assign(entryOpts(f.entry), {image: pic}));
     });
+    /* Until the picture has loaded its proportions are not known, and the
+       card draws it fitted over a blurred copy of itself; on a slow runner
+       200 ms was not always enough, and the copy was counted as a second
+       picture. Read once the proportions are in and the redraw they ask
+       for has run. */
+    for(let i = 0; i < 60 && !imgAspects.get(pic); i++) await new Promise(r => setTimeout(r, 50));
     await new Promise(r => setTimeout(r, 200));
     const withPic = read();
     applyEdit(() => { const i = workingNodes.findIndex(n => n[0] === id); if(i >= 0) workingNodes.splice(i, 1); });
