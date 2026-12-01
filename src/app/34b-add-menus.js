@@ -714,7 +714,7 @@ function buildPresetMenu(){
     colours.appendChild(col);
   };
   if(keys.includes('colors')) strip('colors', 'Border colors', DEFAULT_NODE_COLOR);
-  if(keys.includes('bg')) strip('bg', 'Background', null);
+  if(keys.includes('bg')) strip('bg', 'Fill', null);
   if(colours.childNodes.length) card.appendChild(colours);
   /* The bar. Its menus open as the style bar's do, one at a time. */
   const bar = document.createElement('div');

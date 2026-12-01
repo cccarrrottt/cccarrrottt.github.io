@@ -495,13 +495,23 @@ function leverOf(id, opts, shape){
   const start = clampAt(sw.at);
   const at = (typeof switchSteps !== 'undefined' && switchSteps && switchSteps.has(id)) ? clampAt(switchSteps.get(id)) : start;
   const inks = Array.isArray(sw.inks) ? sw.inks.slice(0, count).map(c=> (typeof c === 'string' && HEX_RE.test(c)) ? c.toLowerCase() : null) : [];
-  return {look: sw.look, count, at, start, inks};
+  /* What its positions stand for (the owner's list of 1.12): a range of
+     values a step apart, from `from`, the first at the first position.
+     One, two, three… unless given, which is how they were counted. */
+  const from = Number.isFinite(+sw.from) && sw.from !== null && sw.from !== '' ? +sw.from : 1;
+  const step = Number.isFinite(+sw.step) && +sw.step > 0 ? +sw.step : 1;
+  return {look: sw.look, count, at, start, inks, from, step};
 }
 /* A number to count with (the owner's list of 29.11, evening): an entry
    whose words are one number, or the result of the numbers drawn into
    it. What it holds is worked out every pass from the chart, never
    written into it, as a merge's colours are. */
 const MATH_OPS = new Map([['+', '+'], ['-', '−'], ['−', '−'], ['×', '×'], ['*', '×'], ['x', '×'], ['÷', '÷'], ['/', '÷'], [':', '÷'], ['^', '^'], ['%', '%']]);
+/* The value a lever's position stands for, rounded as a person writes
+   it: a step of 0.1 does not come out 0.30000000000000004. */
+function leverValue(L, k){
+  return Math.round((L.from + k * L.step) * 1e9) / 1e9;
+}
 function mathKindOf(opts, shape){
   const m = opts && opts.math;
   return (m === 'number' || m === 'result') && !shape ? m : null;

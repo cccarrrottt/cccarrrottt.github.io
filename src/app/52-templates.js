@@ -195,6 +195,7 @@ function openMaker(tid){
   if(name && !t) name.focus();
 }
 function closeMaker(){
+  if(typeof closeTbDrop === 'function') closeTbDrop();
   makerOverlay.classList.remove('open');
   makerDraft = null;
 }
@@ -283,16 +284,30 @@ function buildMaker(){
   name.addEventListener('input', ()=>{ d.name = name.value; });
   name.addEventListener('keydown', ev=>{ ev.stopPropagation(); if(ev.key === 'Enter') saveMaker(); });
   nr.appendChild(name);
-  // The figure it is drawn as: a box, or one of the flowchart's.
+  /* The figure it is drawn as, a box or one of the flowchart's, picked
+     by its picture as the add menu's figures are (the owner's list of
+     1.12: shapes are shown, not named). */
   const fr = row('Figure');
-  const fig = document.createElement('select');
-  fig.className = 'style-select maker-figure';
+  const grid = document.createElement('div');
+  grid.className = 'maker-figures';
+  const curFig = typeof d.opts.figure === 'string' && isBuiltinFigure(d.opts.figure) ? d.opts.figure : '';
   [{value: '', label: 'Box'}].concat(figurePicks()).forEach(p=>{
-    const o = document.createElement('option'); o.value = p.value; o.textContent = p.label; fig.appendChild(o);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'maker-figure';
+    b.dataset.value = p.value;
+    b.title = p.label;
+    b.appendChild(figureIcon(p.value || 'process'));
+    b.classList.toggle('on', p.value === curFig);
+    b.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      grid.querySelectorAll('.maker-figure.on').forEach(x=> x.classList.remove('on'));
+      b.classList.add('on');
+      makerSet('figure', p.value || undefined);
+    });
+    grid.appendChild(b);
   });
-  fig.value = typeof d.opts.figure === 'string' && isBuiltinFigure(d.opts.figure) ? d.opts.figure : '';
-  fig.addEventListener('change', ()=> makerSet('figure', fig.value || undefined));
-  fr.appendChild(fig);
+  fr.appendChild(grid);
   /* Its colours, as an entry's are set: a square for each, pressed to
      change it and emptied to take it out, and a dashed square to add one. */
   const colours = (label, key, blankTitle)=>{
@@ -338,30 +353,54 @@ function buildMaker(){
   };
   colours('Border', 'colors', 'Add a colour to the border');
   colours('Fill', 'bg', 'Add a colour to the fill');
-  // How its outline is drawn, and its corners.
+  /* How its outline is drawn, and its corners, as the style bar has
+     them: the border a menu of its pictures, the corners one button,
+     lit for rounded. No words (the owner's list of 1.12). The size is
+     not asked: a template is put down at MAKER_SIZE, or the size it was
+     saved with, and sized by hand on the chart like any entry. */
   const lr = row('Outline');
-  const line = document.createElement('select');
-  line.className = 'style-select maker-border';
-  Object.keys(BORDER_STYLES).forEach(k=>{
-    const o = document.createElement('option'); o.value = k; o.textContent = BORDER_STYLES[k].label; line.appendChild(o);
+  const bar = document.createElement('div');
+  bar.className = 'style-bar preset-bar maker-bar';
+  lr.appendChild(bar);
+  /* The border's menu drops as the text toolbar's lists do, over the
+     page, so the sheet's scrolling box does not cut it short. */
+  const brow = document.createElement('div');
+  brow.className = 'style-bar-group style-bar-drop maker-border';
+  const bface = document.createElement('button');
+  bface.type = 'button';
+  bface.className = 'style-bar-drop-face';
+  const showBorder = ()=>{
+    const cur = BORDER_STYLES[d.opts.border] ? d.opts.border : 'solid';
+    const lit = STYLE_BAR_BORDERS.find(x=> x[0] === cur) || STYLE_BAR_BORDERS[0];
+    bface.textContent = lit[1];
+    bface.title = 'Border: ' + lit[2];
+    return cur;
+  };
+  bface.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    openTbDrop(bface, STYLE_BAR_BORDERS.map(([v, glyph, title])=> ({value: v, html: escapeHtml(glyph), title, translate: false})),
+      showBorder(), v=>{ makerSet('border', v === 'solid' ? undefined : v); showBorder(); });
   });
-  line.value = BORDER_STYLES[d.opts.border] ? d.opts.border : 'solid';
-  line.addEventListener('change', ()=> makerSet('border', line.value === 'solid' ? undefined : line.value));
-  lr.appendChild(line);
-  const corners = document.createElement('select');
-  corners.className = 'style-select maker-corners';
-  [['square', 'Square corners'], ['round', 'Rounded corners']].forEach(([v, t])=>{
-    const o = document.createElement('option'); o.value = v; o.textContent = t; corners.appendChild(o);
+  brow.appendChild(bface);
+  bar.appendChild(brow);
+  showBorder();
+  const crow = document.createElement('div');
+  crow.className = 'style-bar-group maker-corners';
+  const [cv, cglyph, ctitle] = STYLE_BAR_CORNERS[0];
+  const cb = document.createElement('button');
+  cb.type = 'button';
+  cb.dataset.value = cv;
+  cb.textContent = cglyph;
+  cb.title = ctitle;
+  cb.classList.toggle('on', d.opts.square === false);
+  cb.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    const round = d.opts.square !== false;
+    makerSet('square', round ? false : undefined);
+    cb.classList.toggle('on', round);
   });
-  corners.value = d.opts.square === false ? 'round' : 'square';
-  corners.addEventListener('change', ()=> makerSet('square', corners.value === 'round' ? false : undefined));
-  lr.appendChild(corners);
-  // How big it is put down.
-  const sr = row('Size');
-  const size = d.opts.size;
-  number(sr, size[0], 20, 600, v=>{ makerSet('size', [v, d.opts.size[1]]); }, 'maker-w');
-  const by = document.createElement('span'); by.className = 'maker-by'; by.textContent = '×'; sr.appendChild(by);
-  number(sr, size[1], 12, 600, v=>{ makerSet('size', [d.opts.size[0], v]); }, 'maker-h');
+  crow.appendChild(cb);
+  bar.appendChild(crow);
   /* Its ports, side by side: none anywhere is the usual fan along every
      side; a count on any side fixes every side, the rest at none. */
   const ph = document.createElement('div');

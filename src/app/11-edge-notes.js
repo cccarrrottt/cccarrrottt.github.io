@@ -961,16 +961,14 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
      line is its half extent along the perpendicular. */
   let cxT = x, cyT = y;
   if(joint){
-    /* Over the joint by the plate's own size, the way any note clears its
-       line: its bottom edge EDGE_NOTE_CLEAR above the bar, and, where it
-       stands to one side of the arrow or the bar, its near edge as far
-       from that line. */
-    const J = joint.at, R = nodes.get(to), C = EDGE_NOTE_CLEAR;
-    const rc = R ? {x: R.x + R.w / 2, y: R.y + R.h / 2} : J;
-    const sideX = (Math.abs(joint.ux) >= Math.abs(joint.uy))
-      ? (rc.y < J.y ? 1 : 0) : (rc.x > J.x ? -1 : 1);
-    cxT = J.x + sideX * (C + pw / 2);
-    cyT = J.y - C - ph / 2;
+    /* It stood over the joint by the plate's own size, clear of the bar
+       and to one side of the arrow (the owner's word on 30.11)… */
+    /* …and since the owner's list of 1.12, ON the joint: the plate stands
+       where the arrow out of the sum leaves the bar, in the place of the
+       point it docks at. */
+    const J = joint.at;
+    cxT = J.x;
+    cyT = J.y;
   } else if(pos !== 'on'){
     const plen = Math.hypot(px, py) || 1, ux = px / plen, uy = py / plen;
     const reach = Math.abs(ux) * pw / 2 + Math.abs(uy) * ph / 2;

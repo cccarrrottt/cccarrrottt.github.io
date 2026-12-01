@@ -118,8 +118,9 @@
         "medium": {"type": "string"},
         "switch": {"type": "object", "additionalProperties": false, "properties": {"on": {"type": "boolean"}, "offLabel": {"type": "string"}, "onLabel": {"type": "string"}, "onColor": {"$ref": "#/definitions/hex"},
                                                                                 "look": {"enum": ["lever", "slider", "dial"]}, "count": {"type": "integer", "minimum": 2, "maximum": 8}, "at": {"type": "integer", "minimum": 0, "maximum": 7},
+                                                                                "from": {"type": "number"}, "step": {"type": "number", "exclusiveMinimum": 0},
                                                                                 "inks": {"type": "array", "maxItems": 8, "items": {"anyOf": [{"$ref": "#/definitions/hex"}, {"type": "null"}]}}},
-                   "description": "An entry that is 0 or 1: what it starts at, the words its pill shows at each, and the colour it wears at 1 (0.28.0). With a look it is a lever (0.30.0): an object with no words, of count positions, starting at at, wearing inks[k] at position k."},
+                   "description": "An entry that is 0 or 1: what it starts at, the words its pill shows at each, and the colour it wears at 1 (0.28.0). With a look it is a lever (0.30.0): an object with no words, of count positions, starting at at, wearing inks[k] at position k. Its positions stand for the values from, from + step, … (1, 2, … unless given; 0.30.3)."},
         "math": {"enum": ["number", "result"], "description": "A number to count with, or the result worked out from the numbers drawn into it, by the operators on their connectors (0.30.0)."},
         "ports": {"type": "object", "additionalProperties": false, "properties": {"top": {"type": "integer", "minimum": 0, "maximum": 16}, "right": {"type": "integer", "minimum": 0, "maximum": 16}, "bottom": {"type": "integer", "minimum": 0, "maximum": 16}, "left": {"type": "integer", "minimum": 0, "maximum": 16}},
                   "description": "How many ports each side has, evenly spaced; connectors meet the entry only there (0.28.0)."}
