@@ -200,15 +200,28 @@ function arrayHatchHoles(a){
   const id = defId('hatch-holes-', a.id);
   const mask = el('mask', {id, maskUnits:'userSpaceOnUse', x: x0, y: y0, width: x1 - x0, height: y1 - y0}, nodeDefs);
   el('rect', {x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill:'#fff'}, mask);
-  const clear = arrayPad(a) + 0.5;
+  /* A hair past the outer edge of its outermost ring, for the edge's
+     smoothing. It was the array's whole gap and a half more, and round a
+     small entry the hatching stood off as a white frame wider than the
+     entry's own border (the owner's list of 1.12, evening: "такой
+     сильный отступ"). The mask stays a mask, so what shows through the
+     hole is still the ground, and the layers are as they were. */
+  const clear = 1;
   over.forEach(m=>{
-    // Past the outer edge of its outermost ring by the array's gap, and a hair for the edge's smoothing.
     const out = outerReachOf(m).side + clear;
     if(isRoundShape(m)){
       el('ellipse', {cx: m.x + m.w/2, cy: m.y + m.h/2, rx: m.w/2 + out, ry: m.h/2 + out, fill:'#000', class:'hatch-hole', 'data-hole': m.id}, mask);
     } else {
       const corner = hasSquareCorners(m) ? 0 : (m.cornerAt == null ? 5 : m.cornerAt) + out;
-      el('rect', {x: m.x - out, y: m.y - out, width: m.w + out*2, height: m.h + out*2,
+      /* …but a side standing at the array's own gap from its frame is cut
+         through to the frame: hatching in that narrow band was the broken
+         stubs of the list of 28.11, and stays gone. */
+      const gap = arrayPad(a) + outerReachOf(m).side + 1;
+      const l = m.x - a.x <= gap ? a.x - 2 : m.x - out;
+      const t = m.y - a.y <= gap ? a.y - 2 : m.y - out;
+      const r = a.x + a.w - (m.x + m.w) <= gap ? a.x + a.w + 2 : m.x + m.w + out;
+      const b = a.y + a.h - (m.y + m.h) <= gap ? a.y + a.h + 2 : m.y + m.h + out;
+      el('rect', {x: l, y: t, width: r - l, height: b - t,
                   rx: corner, fill:'#000', class:'hatch-hole', 'data-hole': m.id}, mask);
     }
     // …and under the tabs it stands on its top edge, which are its border too.

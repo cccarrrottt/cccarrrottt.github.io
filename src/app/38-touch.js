@@ -182,7 +182,11 @@ function openTouchMenu(x, y, kind, byMouse){
     const can = t ? mergeOffersFor(t.from, t.to) : {};
     if(t && t.from !== '') offers.push('delete');
     if(can.merge) offers.push('merge');
-    if(can.unmerge) offers.push('unmerge');
+    /* Not on a sum's lines (the owner's list of 1.12): a number drawn
+       into a sum is a term of it, taken out by taking its line away. */
+    const mathLine = t && (isMathEdge(t.from, t.to) || (nodes.get(t.from) || {}).math === 'result' ||
+                          (t.from === '' && (nodes.get(t.to) || {}).math === 'result'));
+    if(can.unmerge && !mathLine) offers.push('unmerge');
     if(t && splitOffered(t.from, t.to)) offers.push('split');
   }
   /* A split, held on its own, offers a new line out of it. */

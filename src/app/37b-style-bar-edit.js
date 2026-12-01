@@ -187,6 +187,10 @@ function syncStyleBarRows(){
     /* A callout on a shelf has no card: its words and its line are all
        there is, and the line's look is chosen on the line. */
     if(isCalloutNode(n) && n.leader && n.leader.shelf) rows.border.hidden = rows.corners.hidden = true;
+    /* A link is drawn as its own arrow-ended plate and its corners do not
+       follow the button: it was a button that did nothing (the owner's
+       list of 1.12, evening). */
+    if(isLink) rows.corners.hidden = true;
     /* The ripple is drawn only where WAVY_BORDER_SHAPES does not refuse it
        — a portrait ripples by a way of its own (isWavyPortrait) — and a
        rippled box keeps its rounded corners whatever is chosen, so the
@@ -434,4 +438,55 @@ function applyStyleBar(group, value){
     });
   }
   syncStyleBar();
+}
+
+/* One of the bar's menus, dropped on its own from something that is not
+   the bar: a sum's operator, the maker's border (the owner's comments on
+   the 1.12 previews: a list there looks as the bar's border list does).
+   It is the bar's own list, in a bar of its own laid over the page, and
+   it goes with a pick, Escape, or a press anywhere else. */
+let barDrop = null;
+function closeBarDrop(){
+  if(!barDrop) return;
+  barDrop.remove();
+  barDrop = null;
+  document.removeEventListener('pointerdown', barDropAway, true);
+  document.removeEventListener('keydown', barDropKey, true);
+}
+function barDropAway(ev){ if(barDrop && !barDrop.contains(ev.target) && ev.target !== barDrop.anchor) closeBarDrop(); }
+function barDropKey(ev){ if(ev.key === 'Escape'){ ev.stopPropagation(); closeBarDrop(); } }
+function openBarDrop(anchor, list, cur, pick){
+  const again = barDrop && barDrop.anchor === anchor;
+  closeBarDrop();
+  if(again || !anchor || !anchor.isConnected) return null;
+  const bar = document.createElement('div');
+  bar.className = 'style-bar bar-drop';
+  bar.anchor = anchor;
+  const row = document.createElement('div');
+  row.className = 'style-bar-group style-bar-drop open';
+  const opts = document.createElement('div');
+  opts.className = 'style-bar-drop-list';
+  list.forEach(([v, glyph, title])=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.value = v;
+    if(glyph.startsWith('<svg')) b.innerHTML = glyph; else b.textContent = glyph;
+    b.title = title;
+    b.setAttribute('translate', 'no');
+    b.classList.toggle('on', v === cur);
+    b.addEventListener('click', ev=>{ ev.stopPropagation(); closeBarDrop(); pick(v); });
+    opts.appendChild(b);
+  });
+  row.appendChild(opts);
+  bar.appendChild(row);
+  document.body.appendChild(bar);
+  const r = anchor.getBoundingClientRect();
+  const h = opts.offsetHeight, w = opts.offsetWidth;
+  const below = window.innerHeight - r.bottom - 8 >= h;
+  bar.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
+  bar.style.top = (below ? r.bottom + 2 : Math.max(6, r.top - h - 6)) + 'px';
+  barDrop = bar;
+  document.addEventListener('pointerdown', barDropAway, true);
+  document.addEventListener('keydown', barDropKey, true);
+  return bar;
 }

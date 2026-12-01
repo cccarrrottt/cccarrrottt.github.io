@@ -320,6 +320,30 @@ function drawEndGrips(host, target){
    it (connectorDropTarget): a ring's handle if it is on one, else the
    nearest side. Anywhere else, the end stays where it was. */
 var portMove = null;
+/* An entry with ports of its own (opts.ports) is met at one of them, so
+   a carried end lands on the port nearest the pointer, whichever side it
+   is on (the owner's list of 1.12, evening), and `ownPortAt` reads back
+   which port a drawn end sits on. */
+function nearestOwnPort(n, w){
+  if(!n || !n.ports) return null;
+  let best = null, d = Infinity;
+  PORT_SIDES.forEach(side=>{
+    const k = n.ports[side] || 0;
+    for(let i = 0; i < k; i++){
+      const p = portOnSide(n, side, i, k, 0);
+      const q = Math.hypot(p.x - w.x, p.y - w.y);
+      if(q < d){ d = q; best = {side, port: i}; }
+    }
+  });
+  return best;
+}
+function ownPortAt(n, p){
+  if(!n || !n.ports || !p) return null;
+  const near = nearestOwnPort(n, p);
+  if(!near) return null;
+  const q = portOnSide(n, near.side, near.port, n.ports[near.side], 0);
+  return Math.hypot(q.x - p.x, q.y - p.y) < 1.5 ? near : null;
+}
 function beginPortMove(ev, target, end){
   if(ev.button !== 0 || readOnlyView) return;
   ev.stopPropagation();
@@ -336,6 +360,15 @@ window.addEventListener('mousemove', ev=>{
   qNodes('.node.connect-target').forEach(g=> g.classList.remove('connect-target'));
   qNodes('.node-handle.drop-target').forEach(h=> h.classList.remove('drop-target'));
   portMove.hit = hit && hit.node.id === portMove.id ? hit : null;
+  if(portMove.hit && portMove.hit.node.ports){
+    const own = nearestOwnPort(portMove.hit.node, clientToWorld(ev.clientX, ev.clientY));
+    if(own) Object.assign(portMove.hit, {side: own.side, port: own.port, ring: 0, handle: null});
+  }
+  qNodes('.fixed-port.near').forEach(c=> c.classList.remove('near'));
+  if(portMove.hit && Number.isInteger(portMove.hit.port)){
+    const dot = portMove.hit.g.querySelector(`.fixed-port[data-port="${portMove.hit.side}-${portMove.hit.port}"]`);
+    if(dot) dot.classList.add('near');
+  }
   if(portMove.hit){
     portMove.hit.g.classList.add('connect-target');
     if(portMove.hit.handle) portMove.hit.handle.classList.add('drop-target');
@@ -355,7 +388,8 @@ function drawPortMovePreview(st){
   }
   while(portPreviewLayer.firstChild) portPreviewLayer.removeChild(portPreviewLayer.firstChild);
   if(!st || !st.hit) return;
-  const key = st.hit.side + '|' + (st.hit.ring || 0);
+  const own = Number.isInteger(st.hit.port);
+  const key = st.hit.side + '|' + (st.hit.ring || 0) + '|' + (own ? st.hit.port : '');
   const e = structEdges.find(x=> x.from === st.from && x.to === st.to);
   const a = nodes.get(st.from), b = nodes.get(st.to);
   if(!e || !a || !b) return;
@@ -364,7 +398,8 @@ function drawPortMovePreview(st){
     const now = resolvePorts(structEdges).get(e);
     if(!now || !now.p1 || !now.p2) return;
     const n = st.end === 'from' ? a : b;
-    const port = Object.assign(portOnSide(n, st.hit.side, 0, 1, st.hit.ring || 0),
+    const port = Object.assign(own ? portOnSide(n, st.hit.side, st.hit.port, n.ports[st.hit.side], 0)
+                                   : portOnSide(n, st.hit.side, 0, 1, st.hit.ring || 0),
                                {owner: n.id, side: st.hit.side, ring: st.hit.ring || 0});
     const style = Object.assign({}, edgeStyleFor(st.from, st.to),
       st.end === 'from' ? {fromSide: st.hit.side, fromRing: st.hit.ring || undefined}
@@ -395,11 +430,59 @@ window.addEventListener('mouseup', ()=>{
   portMove = null;
   drawPortMovePreview(null);
   svg.classList.remove('port-moving');
+  qNodes('.fixed-port.near').forEach(c=> c.classList.remove('near'));
   qNodes('.node.connect-target').forEach(g=> g.classList.remove('connect-target'));
   qNodes('.node-handle.drop-target').forEach(h=> h.classList.remove('drop-target'));
   if(!st.hit) return;
-  movePortTo(st.from, st.to, st.end, st.hit.side, st.hit.ring);
+  if(Number.isInteger(st.hit.port)) moveToOwnPort(st.from, st.to, st.end, st.hit.side, st.hit.port);
+  else movePortTo(st.from, st.to, st.end, st.hit.side, st.hit.ring);
 });
+/* An end carried to another of its entry's own ports takes it; if a
+   connector is already there, the two change places (the owner's list of
+   1.12, evening): the one that was there goes to the port the carried end
+   left. */
+function moveToOwnPort(from, to, end, side, port){
+  const id = end === 'from' ? from : to;
+  const n = nodes.get(id);
+  if(!n || !n.ports || !(n.ports[side] > port)) return false;
+  const seats = resolvePorts(structEdges);
+  const endAt = (e, which)=>{ const r = seats.get(e); return r ? ownPortAt(n, which === 'from' ? r.p1 : r.p2) : null; };
+  const me = structEdges.find(e=> e.from === from && e.to === to);
+  if(!me) return false;
+  const was = endAt(me, end);
+  if(was && was.side === side && was.port === port) return false;
+  /* Every other end on the entry stays at the port it is at, said in
+     so many words: shared out in order, they would close up round the
+     gap the carried end left. */
+  let other = null;
+  const stay = [];
+  structEdges.forEach(e=>{
+    ['from', 'to'].forEach(which=>{
+      if((e === me && which === end) || e[which] !== id) return;
+      const at = endAt(e, which);
+      if(!at) return;
+      if(!other && at.side === side && at.port === port) other = {e, which};
+      else stay.push({e, which, at});
+    });
+  });
+  const put = (f, t, which, s, p)=>{
+    const kept = edgeStyleFor(f, t);
+    const sk = which === 'from' ? 'fromSide' : 'toSide', pk = which === 'from' ? 'fromPort' : 'toPort';
+    const rk = which === 'from' ? 'fromRing' : 'toRing';
+    const pin = Array.isArray(kept.bendSides) && kept.bendSides.length === 2
+      ? (which === 'from' ? [s, kept.bendSides[1]] : [kept.bendSides[0], s]) : kept.bendSides;
+    setEdgeStyleOverride(f, t, Object.assign({}, kept, {[sk]: s, [pk]: p, [rk]: undefined, bendSides: pin}));
+  };
+  applyEdit(()=>{
+    put(from, to, end, side, port);
+    if(other && was) put(other.e.from, other.e.to, other.which, was.side, was.port);
+    stay.forEach(o=>{
+      const st = edgeStyleFor(o.e.from, o.e.to);
+      if(st[o.which === 'from' ? 'fromPort' : 'toPort'] == null) put(o.e.from, o.e.to, o.which, o.at.side, o.at.port);
+    });
+  });
+  return true;
+}
 function movePortTo(from, to, end, side, ring){
   if(!SIDES.includes(side)) return false;
   const kept = edgeStyleFor(from, to);
@@ -447,7 +530,7 @@ function letBendsGo(){
   svg.addEventListener('mouseover', ev=>{
     if(readOnlyView || !ev.target.closest) return;
     const hit = ev.target.closest('.edge-hit');
-    if(hit && !writingElsewhere(null, hit.dataset)) showBendsFor(hit.dataset.from, hit.dataset.to);
+    if(hit && !writingElsewhere(null, hit.dataset) && !focusElsewhere({from: hit.dataset.from, to: hit.dataset.to})) showBendsFor(hit.dataset.from, hit.dataset.to);
     else if(ev.target.closest('#bendLayer')) clearTimeout(bendHoverTimer);
   });
   svg.addEventListener('mouseout', ev=>{

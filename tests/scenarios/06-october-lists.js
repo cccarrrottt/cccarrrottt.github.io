@@ -1270,14 +1270,20 @@
                           note:'a long note that goes round the corner', noteAlong:true, noteAt:0.98});
       });
       await wait(300);
-      /* A callout on a connector that runs through two colours is drawn
-         in the one its leader has — the colour at its anchor. */
+      /* A callout on a connector that runs through two colours: its
+         leader is the colour the line has at its anchor, and its card
+         wears both colours swept across itself (the owner's list of 1.12
+         and the comment on its preview; until then the card took the
+         leader's one colour). */
       const lead = document.querySelector('.callout-leader[data-id="ev_k"] .leader-line');
       const frame = document.querySelector('.node[data-id="ev_k"] rect[stroke]');
       out.leader = lead && lead.getAttribute('stroke');
       out.frame = frame && frame.getAttribute('stroke');
-      out.cardMatches = !!out.leader && /^#/.test(out.leader) && out.leader === out.frame &&
-                        out.leader !== '#2f9a4a' && out.leader !== '#2b54c8';
+      { const ref = /#([^"')]+)/.exec(out.frame || '');
+        const own = ref && document.getElementById(ref[1]);
+        out.cardMatches = !!out.leader && /^#/.test(out.leader) && out.leader !== '#2f9a4a' && out.leader !== '#2b54c8' &&
+                          !!own && own.getAttribute('gradientUnits') !== 'userSpaceOnUse' &&
+                          [...own.querySelectorAll('stop')].map(st=> st.getAttribute('stop-color')).join() === '#2f9a4a,#2b54c8'; }
       /* Words along a square-elbowed line turn its corners round, and a
          note slid to an end keeps all its words on the line. */
       const tp = document.querySelector('.edge-note[data-from="ev_c"] textPath');
@@ -1329,7 +1335,7 @@
     }
     return out;
   });
-  check('a callout on a two-colour connector is drawn in its leader\'s colour', q.cardMatches, JSON.stringify(q));
+  check('a callout on a two-colour connector has its leader in the colour at its anchor and its card in both colours of its own (1.12)', q.cardMatches, JSON.stringify(q));
   check('words along a square-elbowed line turn its corners round', q.alongRound, JSON.stringify(q));
   check('and a note slid to an end keeps all its words on the line', q.alongHeld, JSON.stringify(q));
   check('a press on the words being written in stays in the field', q.editorKept, JSON.stringify(q));

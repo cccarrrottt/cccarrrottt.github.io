@@ -21,6 +21,10 @@ const INK_ERASE_PX = 9;           // how near, on screen, the eraser takes a str
 var inkLayer = null;
 var inkTool = null;               // 'pen' | 'eraser' | null
 var inkHand = null;               // the stroke or the erasing under way
+/* The colour the pencil writes in, once the eyedropper has given it one
+   (the owner's list of 1.12, evening); null is the page's ink. Kept with
+   the stroke as `c`, so a note keeps its colour. */
+var inkColour = null;
 
 function cleanInk(v){
   if(!Array.isArray(v)) return [];
@@ -28,7 +32,9 @@ function cleanInk(v){
                       s.pts.every(Number.isFinite))
           .map(s=>{
             const w = Number.isFinite(s.w) && s.w > 0 && s.w <= 40 ? s.w : INK_WIDTH;
-            return w === INK_WIDTH ? {pts: s.pts.slice()} : {pts: s.pts.slice(), w};
+            const out = w === INK_WIDTH ? {pts: s.pts.slice()} : {pts: s.pts.slice(), w};
+            if(typeof s.c === 'string' && HEX_RE.test(s.c)) out.c = s.c.toLowerCase();
+            return out;
           });
 }
 function inkStrokes(){ return cleanInk(SETTINGS.ink); }
@@ -53,8 +59,8 @@ function drawInk(list){
   const strokes = list || inkStrokes();
   inkLayer.textContent = '';
   strokes.forEach((s, i)=>{
-    el('path', {class:'ink-stroke', d: inkPathOf(s.pts), 'stroke-width': s.w || INK_WIDTH,
-                'data-ink': String(i)}, inkLayer);
+    el('path', Object.assign({class:'ink-stroke', d: inkPathOf(s.pts), 'stroke-width': s.w || INK_WIDTH,
+                'data-ink': String(i)}, s.c ? {style: 'stroke:' + s.c} : {}), inkLayer);
   });
 }
 /* How far a world point is from a stroke. */
@@ -119,7 +125,8 @@ function inkDown(ev){
   ev.stopPropagation();
   const w = clientToWorld(ev.clientX, ev.clientY);
   if(inkTool === 'pen'){
-    const path = el('path', {class:'ink-stroke ink-wet', 'stroke-width': INK_WIDTH}, inkLayer);
+    const path = el('path', Object.assign({class:'ink-stroke ink-wet', 'stroke-width': INK_WIDTH},
+                                          inkColour ? {style: 'stroke:' + inkColour} : {}), inkLayer);
     inkHand = {tool:'pen', id: ev.pointerId, pts:[w.x, w.y], last:{x: ev.clientX, y: ev.clientY}, path};
     path.setAttribute('d', inkPathOf(inkHand.pts));
   } else {
@@ -150,7 +157,7 @@ function inkUp(ev){
     hand.path.remove();
     const p = hand.pts.map(v=> Math.round(v * 10) / 10);
     if(p.length === 2) p.push(p[0], p[1]);
-    applyEdit(()=>{ SETTINGS.ink = inkStrokes().concat([{pts: p}]); });
+    applyEdit(()=>{ SETTINGS.ink = inkStrokes().concat([inkColour ? {pts: p, c: inkColour} : {pts: p}]); });
   } else if(hand.changed){
     applyEdit(()=>{ if(hand.list.length) SETTINGS.ink = hand.list; else delete SETTINGS.ink; });
   }

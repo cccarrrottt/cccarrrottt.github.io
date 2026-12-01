@@ -678,6 +678,25 @@ function writingElsewhere(id, note){
   if(note && t.kind === 'note' && t.from === note.from && t.to === note.to) return false;
   return true;
 }
+/* Whether something other than `what` ({id} or {from, to}) has the
+   focus: an entry or entries picked, a connector picked or its panel
+   open, words being written. While it does, pointing at anything else
+   brings up none of its grips, corner dots, ports or bar (the owner's
+   list of 1.12, evening: "всплывающие меню и точки и прочие элементы
+   других объектов не должны быть видны"); a press on it is still how
+   the focus moves there. */
+function focusElsewhere(what){
+  // A reader holds no grips or bars, and keeps every reading aid.
+  if(readOnlyView) return false;
+  const w = what || {};
+  if(writingElsewhere(w.id || null, w.from ? w : null)) return true;
+  const isEdge = t=> !!t && w.from !== undefined && t.from === w.from && t.to === w.to;
+  if(edgePopover.classList.contains('open') && currentEdgeStyleTarget && !isEdge(currentEdgeStyleTarget)) return true;
+  if(edgeSelection.size && !(w.from !== undefined && edgeSelection.has(calloutEdgeKey(w.from, w.to)))) return true;
+  if(selectedId && w.id !== selectedId) return true;
+  if(multiSelection.size && !(w.id && multiSelection.has(w.id))) return true;
+  return false;
+}
 let currentEdgeStyleTarget = null;   // {from,to} of the edge the popover is open for
 const edgePopover = document.getElementById('edgePopover');
 const detailEditForm = document.getElementById('detailEditForm');

@@ -339,7 +339,7 @@ const DEFAULT_EDGE_STYLE = { routing: 'orthogonal', dash: 'solid', arrow: true, 
                              noteBg: null, bends: null, bendSides: null,
                              noteDir: null, noteLen: null,
                              fromSide: null, toSide: null,
-                             fromRing: 0, toRing: 0, gradient: null, square: true,
+                             fromRing: 0, toRing: 0, fromPort: null, toPort: null, gradient: null, square: true,
                              noteFrame: true, noteSquare: true, noteAlong: false,
                              noteAlongFrame: false };
 function edgeStyleFor(from, to){
@@ -426,6 +426,11 @@ function edgeStyleFor(from, to){
     // NaN or a fraction would put the end on no border at all.
     fromRing: Number.isInteger(o.fromRing) && o.fromRing >= 0 ? o.fromRing : 0,
     toRing: Number.isInteger(o.toRing) && o.toRing >= 0 ? o.toRing : 0,
+    /* Which of an entry's own ports (opts.ports) the end takes, counted
+       along its side, when it was put there by hand (the owner's list of
+       1.12, evening). Absent, the ends share the side's ports in order. */
+    fromPort: Number.isInteger(o.fromPort) && o.fromPort >= 0 ? o.fromPort : null,
+    toPort: Number.isInteger(o.toPort) && o.toPort >= 0 ? o.toPort : null,
     /* Square elbows unless asked for rounded ones: only the rounding is
        stored, as square:false — the owner made square the default
        (2026-10-14), as it already was for an entry's corners. */
