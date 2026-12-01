@@ -189,13 +189,18 @@ if(ownerAvatar) ownerAvatar.addEventListener('error', ()=>{ ownerAvatar.hidden =
    face's lower right corner (the owner's list of 28.11) rather than a
    button of its own under the language; with no face, or signed out, it
    is back under the language as the way in. */
+/* Signed out, the way in stands where the face will: as big, in the same
+   place, a rounded square where the face is round (the owner's list of
+   1.12, evening). */
 function placeOwnerBtn(){
   if(!ownerFace || !ownerAvatar || !ownerBtn) return;
   const onFace = !ownerAvatar.hidden;
-  ownerFace.hidden = !onFace;
+  const wayIn = !onFace && !ownerBtn.hidden && !ownerBtn.classList.contains('signed-in');
+  ownerFace.hidden = !(onFace || wayIn);
+  ownerBtn.classList.toggle('as-face', wayIn);
   const home = document.querySelector('.tb-account');
-  if(onFace && ownerBtn.parentNode !== ownerFace) ownerFace.appendChild(ownerBtn);
-  else if(!onFace && home && ownerBtn.parentNode !== home) home.appendChild(ownerBtn);
+  if((onFace || wayIn) && ownerBtn.parentNode !== ownerFace) ownerFace.appendChild(ownerBtn);
+  else if(!onFace && !wayIn && home && ownerBtn.parentNode !== home) home.appendChild(ownerBtn);
 }
 function updateOwnerBtn(){
   if(!ownerBtn) return;
@@ -209,8 +214,8 @@ function updateOwnerBtn(){
     if(src && ownerAvatar.getAttribute('src') !== src) ownerAvatar.src = src;
     ownerAvatar.hidden = ownerBtn.hidden || !src;
     ownerAvatar.title = who ? `Signed in as ${who}` : '';
-    placeOwnerBtn();
   }
+  placeOwnerBtn();
   ownerBtn.title = siteOwner && siteEditor
     ? `Signed in as ${siteOwner}, who edits the chart with its owner. Sign out to see the chart as readers do.`
     : siteOwner

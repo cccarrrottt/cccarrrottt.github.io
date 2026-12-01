@@ -16,7 +16,7 @@
  * --------------------------------------------------------------------- */
 /* `var`, all three: the owner's page asks the service who it is as it
    starts (checkSiteOwner, part 36), and the answer is drawn from here. */
-var siteClouds = {ready: [], connected: [], picker: []};
+var siteClouds = {known: false, ready: [], connected: [], picker: []};
 var CLOUD_NAMES = {gdrive: 'Google Drive', yadisk: 'Yandex Disk'};
 /* Each drive's own mark, drawn small, so what came from one says which. */
 var CLOUD_MARKS = {
@@ -48,8 +48,17 @@ function cloudMarkEl(name){
 }
 
 /* ---- in My files --------------------------------------------------- */
+/* Every drive is shown to the owner, set up or not (the owner's list of
+   1.12, evening: the buttons had gone, because the service said no drive
+   was ready and a row of nothing is not drawn). One the service is not
+   set up for says so, and which Secrets it waits for, rather than
+   vanishing. An editor's /me names no drives, and is shown none. */
+/* A `var`: the row is drawn as the owner is confirmed, which start-up can
+   reach before this part has run. */
+var CLOUD_SECRETS = {gdrive: 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_API_KEY',
+                       yadisk: 'YANDEX_CLIENT_ID and YANDEX_CLIENT_SECRET'};
 function cloudsOffered(){
-  return ON_SITE && !readOnlyView && !!siteOwner && siteClouds.ready.some(k=> CLOUD_NAMES[k]);
+  return ON_SITE && !readOnlyView && !!siteOwner && siteClouds.known;
 }
 function renderCloudRow(){
   const row = document.getElementById('filesClouds');
@@ -57,7 +66,18 @@ function renderCloudRow(){
   row.hidden = !cloudsOffered();
   row.textContent = '';
   if(row.hidden) return;
-  siteClouds.ready.filter(k=> CLOUD_NAMES[k]).forEach(name=>{
+  Object.keys(CLOUD_NAMES).forEach(name=>{
+    if(siteClouds.ready.indexOf(name) < 0){
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cloud-btn unready';
+      b.dataset.cloud = name;
+      b.innerHTML = CLOUD_MARKS[name] + `<span>${escapeHtml(CLOUD_NAMES[name])}</span><span class="cloud-connect">Not set up</span>`;
+      b.title = `${CLOUD_NAMES[name]} is not set up on the write service: it needs ${CLOUD_SECRETS[name] || 'its Secrets'} among the service's Secrets in Cloudflare.`;
+      b.addEventListener('click', ev=>{ ev.stopPropagation(); setStickerStatus('err', b.title); });
+      row.appendChild(b);
+      return;
+    }
     const on = siteClouds.connected.indexOf(name) >= 0;
     const b = document.createElement('button');
     b.type = 'button';
@@ -88,7 +108,8 @@ function renderCloudRow(){
   });
 }
 function setCloudsFromService(c){
-  siteClouds = {ready: Array.isArray(c && c.ready) ? c.ready.slice() : [],
+  siteClouds = {known: !!(c && typeof c === 'object'),
+                ready: Array.isArray(c && c.ready) ? c.ready.slice() : [],
                 connected: Array.isArray(c && c.connected) ? c.connected.slice() : [],
                 picker: Array.isArray(c && c.picker) ? c.picker.slice() : []};
   renderCloudRow();

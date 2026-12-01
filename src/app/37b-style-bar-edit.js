@@ -187,6 +187,10 @@ function syncStyleBarRows(){
     /* A callout on a shelf has no card: its words and its line are all
        there is, and the line's look is chosen on the line. */
     if(isCalloutNode(n) && n.leader && n.leader.shelf) rows.border.hidden = rows.corners.hidden = true;
+    /* A link is drawn as its own arrow-ended plate and its corners do not
+       follow the button: it was a button that did nothing (the owner's
+       list of 1.12, evening). */
+    if(isLink) rows.corners.hidden = true;
     /* The ripple is drawn only where WAVY_BORDER_SHAPES does not refuse it
        — a portrait ripples by a way of its own (isWavyPortrait) — and a
        rippled box keeps its rounded corners whatever is chosen, so the

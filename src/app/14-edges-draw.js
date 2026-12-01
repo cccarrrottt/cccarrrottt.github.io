@@ -569,6 +569,7 @@ function redrawEdges(){
      them off for everyone who reads it (SETTINGS.hops). */
   drawHops(SETTINGS.hops === false ? [] : hopLines);
   syncHopsToggle();
+  hideTakenOwnPorts(ports);
   endRoutePass();
   keepEdgeDrawings(pass);
   flushPendingCallouts();
@@ -675,6 +676,35 @@ function segCross(a, b, c, d){
   const u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / den;
   if(t <= 0 || t >= 1 || u <= 0 || u >= 1) return null;
   return {t, u, x: a.x + rx * t, y: a.y + ry * t};
+}
+/* An entry's own port that a connector meets is not marked: the line's
+   end is the mark, and the ring drawn under its head read as a head run
+   into a bead (the owner's list of 1.12, evening — "не так же ровно и
+   чисто"). Said in a style sheet of its own rather than on the dots, so
+   the entries' drawings are not touched after they were drawn and each
+   can still be kept as it is (drawOrKeep). */
+var takenPortsSheet = null;
+function hideTakenOwnPorts(ports){
+  if(!takenPortsSheet){
+    takenPortsSheet = document.createElement('style');
+    takenPortsSheet.id = 'takenPortsSheet';
+    document.head.appendChild(takenPortsSheet);
+  }
+  const rules = [];
+  const mark = (n, p)=>{
+    if(!n || !n.ports || !p) return;
+    PORT_SIDES.forEach(side=>{
+      const k = n.ports[side] || 0;
+      for(let i = 0; i < k; i++){
+        const q = portOnSide(n, side, i, k, 0);
+        if(Math.hypot(q.x - p.x, q.y - p.y) < 1.5)
+          rules.push(`.node[data-id="${cssEscape(n.id)}"] .fixed-port[data-port="${side}-${i}"]`);
+      }
+    });
+  };
+  if(ports) ports.forEach((rec, e)=>{ mark(nodes.get(e.from), rec.p1); mark(nodes.get(e.to), rec.p2); });
+  const text = rules.length ? rules.join(',\n') + '{display:none;}' : '';
+  if(takenPortsSheet.textContent !== text) takenPortsSheet.textContent = text;
 }
 function drawHops(lines){
   hoppedLines = [];

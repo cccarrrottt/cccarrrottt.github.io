@@ -562,17 +562,23 @@ function notesOwnLine(line){
        the drawing still has under it, and a bar came up over an entry the
        pointer was never on (the owner's video of 9.11). */
     if(chartUnderHand()) return;
+    /* Nothing else's bar while one thing has the focus (the owner's list
+       of 1.12, evening). */
+    const mine = t=> !focusElsewhere(t);
     const band = ev.target.closest && ev.target.closest('.node-aura-hit');
+    if(band && !mine({id: band.dataset.id})) return;
     if(band){
       openStyleBar({kind:'decor', id: band.dataset.id});
       return;
     }
     const lead = ev.target.closest && ev.target.closest('.leader-line-hit');
+    if(lead && !mine({id: lead.dataset.id})) return;
     if(lead){
       openStyleBar({kind:'leader', id: lead.dataset.id});
       return;
     }
     const note = ev.target.closest && ev.target.closest('.edge-note');
+    if(note && !mine({from: note.dataset.from, to: note.dataset.to})) return;
     if(note){
       openStyleBar({kind:'note', from: note.dataset.from, to: note.dataset.to, x: ev.clientX, y: ev.clientY});
       return;
@@ -583,6 +589,7 @@ function notesOwnLine(line){
        written along a bend has its line beside it on every side, and the
        bar was taken by the line before the hand could reach it. */
     if(line && notesOwnLine(line)){ clearTimeout(styleBarTimer); return; }
+    if(line && !mine({from: line.dataset.from, to: line.dataset.to})) return;
     if(line){
       /* Not on a line stepped back behind a selection: it is not the
          subject, and a click on it lets the selection go (see edgeHit). */
@@ -592,7 +599,7 @@ function notesOwnLine(line){
       return;
     }
     const g = ev.target.closest && ev.target.closest('.node');
-    if(g && g.dataset.id && styleBarWants(nodes.get(g.dataset.id))){
+    if(g && g.dataset.id && mine({id: g.dataset.id}) && styleBarWants(nodes.get(g.dataset.id))){
       openStyleBar({kind:'node', id: g.dataset.id});
     }
   };
@@ -762,7 +769,8 @@ document.addEventListener('pointermove', (ev)=>{
     return;
   }
   const id = pictureAtPoint(ev);
-  if(id){
+  if(id && focusElsewhere({id})){ if(picturePlayerFor === id) return; }
+  else if(id){
     if(picturePlayerFor !== id || picturePlayer.hidden) openPicturePlayer(id);
     else { clearTimeout(picturePlayerTimer); placePicturePlayer(); }
     return;

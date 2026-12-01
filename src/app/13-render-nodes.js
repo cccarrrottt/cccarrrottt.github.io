@@ -459,6 +459,11 @@ function drawLever(g, n, liveN){
   const fg = el('g', {class: 'lever-face look-' + L.look, 'data-lever': n.id, role: 'slider', tabindex: '0',
                       'aria-valuemin': '0', 'aria-valuemax': String(L.count - 1), 'aria-valuenow': String(L.at),
                       style: `--lever-ink:${n.color || 'var(--ink)'};`}, g);
+  /* Under the entry's grips and strips, which a press on the lever's
+     whole box took from them: a picked lever could not be resized (the
+     owner's list of 1.12, evening). */
+  const ctl = g.querySelector(':scope > .node-controls');
+  if(ctl) g.insertBefore(fg, ctl);
   /* The whole box is the press's, so it is not missed by a hair. */
   el('rect', {class: 'lever-hit', x: n.x.toFixed(2), y: n.y.toFixed(2), width: n.w.toFixed(2), height: n.h.toFixed(2)}, fg);
   const mark = (x, y, k)=> el('circle', {class: 'lever-stop' + (k === L.at ? ' at' : ''), cx: x.toFixed(2), cy: y.toFixed(2), r: (s * 0.045).toFixed(2)}, fg);
@@ -2411,7 +2416,10 @@ const drawOne = (n)=>{
                                   isWavy
                                     ? Math.max(BAND_HIT_DEFAULT, POCKET_LIFT*2 + 2)
                                     : BAND_HIT_DEFAULT);
-        const hg = el('g', {class:'node-handle', 'data-side':side,
+        /* An entry with ports of its own is met only at them: a side
+           with none is not lit or taken hold of (the owner's list of
+           1.12, evening). */
+        const hg = el('g', {class:'node-handle' + (n.ports && !n.ports[side] ? ' no-port' : ''), 'data-side':side,
                             'data-ring':ring, 'data-id':n.id}, handles);
         // A wide invisible strip catches the pointer; the visible highlight
         // is the thinner one drawn on the border itself.
@@ -2472,10 +2480,12 @@ const drawOne = (n)=>{
      where a connector may meet the entry. */
   if(n.ports && !isFree && !isLinkNode && !isSplit){
     const pm = el('g', {class: 'fixed-ports', 'aria-hidden': 'true'}, g);
+    g.classList.add('own-ports');
     PORT_SIDES.forEach(side=>{
       for(let i = 0; i < (n.ports[side] || 0); i++){
         const p = portOnSide(n, side, i, n.ports[side], 0);
-        el('circle', {class: 'fixed-port', cx: (+p.x).toFixed(2), cy: (+p.y).toFixed(2), r: 2.2}, pm);
+        el('circle', {class: 'fixed-port', 'data-side': side, 'data-port': side + '-' + i,
+                      cx: (+p.x).toFixed(2), cy: (+p.y).toFixed(2), r: 2.2}, pm);
       }
     });
   }
@@ -2763,7 +2773,7 @@ const drawOne = (n)=>{
     // needed when you want it to stay while you work elsewhere.
     g.addEventListener('mouseenter', ()=>{
       if(bioCardPinned) return;
-      if(chartUnderHand() || writingElsewhere(n.id)) return;
+      if(chartUnderHand() || writingElsewhere(n.id) || focusElsewhere({id: n.id})) return;
       if(!bioHoverWanted(n.id)) return;
       openBioCard(n.id);
     });
@@ -2775,7 +2785,14 @@ const drawOne = (n)=>{
     });
     g.addEventListener('mouseenter', ()=> clearTimeout(bioHoverTimer));
   }
-  g.addEventListener('mouseenter',()=>{ if(writingElsewhere(n.id)) return; g.classList.add('hover'); nodeControlsOn(n.id); });
+  /* Not while something else has the focus (the owner's list of 1.12,
+     evening) — but a connector being carried still finds every entry's
+     sides, which the drag shows for all of them at once. */
+  g.addEventListener('mouseenter',()=>{
+    if(writingElsewhere(n.id)) return;
+    if(focusElsewhere({id: n.id}) && !svg.classList.contains('connector-dragging')) return;
+    g.classList.add('hover'); nodeControlsOn(n.id);
+  });
   g.addEventListener('mouseleave',()=>g.classList.remove('hover'));
 };
 if(preview){

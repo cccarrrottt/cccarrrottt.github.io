@@ -11,9 +11,31 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.30.3';
+const APP_VERSION = '0.30.4';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.30.4', date:'2026-12-01', title:'One at a time', notes:[
+'While one thing is picked or being written, every other entry\'s and connector\'s menus, grips and points stay away under the pointer.',
+'A switch can be resized by its corners again; picked, it glows as every other entry does, with no frame.',
+'An array\'s hatching and frame stand closer to the entries in it.',
+'A link has no corner grips.',
+'An entry with ports of its own lights only its ports under a connector\'s end. An end carried to another of its ports takes it, and where an end is there already, the two change places; every other end stays where it was. Which port an end is at is kept with the connector. The head at such a port sits square on it.',
+'The caret in an empty comment stands straight.',
+'Deleting a template or a figure of your own asks first. The maker of custom entries offers your own figures beside the program\'s.',
+'Node style is gone from an entry\'s editor: a kind is chosen when the entry is made.',
+'The toolbar is larger on a computer.',
+'Media can be searched, and every search field says Search….',
+'A fold pressed again while it is still closing opens again rather than glitching. Every file in My files says its format.',
+'A tag is dropped onto the entry under the pointer: that entry alone, or the whole selection when the entry is in it.',
+'The heads of the figure menu fold. Templates is My shapes, its upload is a + in its head, and your shapes are in My files as SVG.',
+'The buttons of the cloud drives are back in My files.',
+'The eyedropper takes a pixel from anywhere on the screen where the browser allows it, copies its colour, and the pencil writes in it until the button beside it gives the pencil its own ink back.',
+'The menu of kinds is the Node manager: every kind in it can be taken out of the + menu, the program\'s own as well, and the + menu stays open behind it.',
+'A scenario\'s condition can be joined by AND and OR to others, and each turned round by NOT; AND binds first. Its entries are shown as they are drawn, with their id; a press flies to the entry, a double press empties the place.',
+'The GitHub sign-in button stands where the avatar will, a rounded square.',
+'Two ports facing each other across a gap too narrow for a step that leaves the arrowhead its whole stretch go round instead, as they do when there is no gap at all.',
+'The media menu of a note\'s insert has no delete, and Media has its own icon.'
+  ]},
   {v:'0.30.3', date:'2026-12-01', title:'Shown, not named', notes:[
 'A picked lever is framed as a caption being written is: a thin grey dashed line. Its menu has a range, from the first value to the last, and a step: the positions stand for the values from the first by the step, at most eight of them, so how many there are and where it starts are no longer asked, and the block shows the value. A chart\'s levers keep counting from one by one until they are given others.',
 'A number or a sum is never smaller than the chart\'s cell, the size of a small a in Arial at 11.5.',

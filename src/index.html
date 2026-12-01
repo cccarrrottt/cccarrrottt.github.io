@@ -124,6 +124,10 @@
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><circle cx="17.6" cy="6.4" r="3.1" fill="currentColor"/><path d="M12.1 7.9l4 4" stroke-width="2.2"/><path d="M13.1 10.1l.8.8-7.1 7.1-1.9.6.6-1.9z"/><path d="M4.1 19.9c.8 1 1.1 1.6 1.1 2a1.1 1.1 0 0 1-2.2 0c0-.4.3-1 1.1-2z" fill="currentColor" stroke-width="1"/></svg>
         <span class="pipette-swatch" id="pipetteSwatch" hidden></span>
       </button>
+      <!-- Back to the pencil's own ink (the owner's list of 1.12, evening). -->
+      <button class="tool-btn pipette-reset" id="pipetteReset" hidden title="Forget the colour the eyedropper took: the pencil writes in its own ink again" aria-label="Forget the taken colour">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9a7.5 7.5 0 1 1-.6 6.4"/><path d="M4.5 4v5h5"/></svg>
+      </button>
       <button class="tool-btn" id="areaTool" title="Selection frame: draw a frame round what to pick, then pull its sides and corners or carry it; Shift adds, Alt takes away" aria-pressed="false">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" stroke-dasharray="2.6 2.4"/><rect x="3" y="3" width="4" height="4" fill="currentColor" stroke="none"/><rect x="17" y="17" width="4" height="4" fill="currentColor" stroke="none"/><rect x="17" y="3" width="4" height="4" fill="currentColor" stroke="none"/><rect x="3" y="17" width="4" height="4" fill="currentColor" stroke="none"/></svg>
       </button>
@@ -330,7 +334,10 @@
               <div class="tag-menu" id="editTagsMenu" hidden></div>
             </div>
           </div>
-          <div class="editor-field">
+          <!-- What kind of entry it is, kept for the code that reads it and not
+               shown: a kind is chosen when the entry is made (the owner's list
+               of 1.12, evening). -->
+          <div class="editor-field" id="editShapeField" hidden>
             <label for="editShapeInput">Node style</label>
             <select id="editShapeInput">
               <option value="rect">Default (rectangle)</option>
@@ -651,6 +658,12 @@
           <div class="files-head" title="Fold this kind away"><svg class="files-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 8.6 15.4 12 10 15.4z" fill="currentColor"/></svg><span>Video</span><span class="legend-group-fold">▸</span><span class="files-count" id="videoCount"></span></div>
           <div class="files-fold"><div class="files-grid" id="videoGrid"></div></div>
         </div>
+        <!-- The chart's own shapes, each an outline read from an .svg file
+             (the owner's list of 1.12, evening). -->
+        <div class="files-section" data-kind="shapes">
+          <div class="files-head" title="Fold this kind away"><svg class="files-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 18 9 5l5 9 3-4 3 8z"/></svg><span>Shapes</span><span class="legend-group-fold">▸</span><span class="files-count" id="shapeCount"></span></div>
+          <div class="files-fold"><div class="files-grid" id="shapeGrid"></div></div>
+        </div>
         <!-- The chart's own faces, brought in by the same + (the owner's
              word of 20.11). -->
         <div class="files-section" data-kind="fonts">
@@ -911,6 +924,7 @@
     '45-clouds.js',
     '46-hand-tools.js',
     '47-scenarios.js',
+    '47b-scenario-studio.js',
     '48-history.js',
     '49-background.js',
     '50-select-area.js',

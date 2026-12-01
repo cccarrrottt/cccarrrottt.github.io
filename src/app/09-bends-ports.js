@@ -675,9 +675,9 @@ function resolvePorts(edgesList, sideOverrides){
        the other end. */
     fromSide = sideWithPorts(a, fromSide, b);
     toSide = sideWithPorts(b, toSide, a);
-    ends.push({edge:e, end:'from', nodeId:e.from, node:a, side:fromSide, ring:style.fromRing,
+    ends.push({edge:e, end:'from', nodeId:e.from, node:a, side:fromSide, ring:style.fromRing, port:style.fromPort,
                other:b, merged: !!over});
-    ends.push({edge:e, end:'to',   nodeId:e.to,   node:b, side:toSide,   ring:style.toRing,   other:a});
+    ends.push({edge:e, end:'to',   nodeId:e.to,   node:b, side:toSide,   ring:style.toRing,   port:style.toPort,   other:a});
   });
 
   /* One family per SIDE, whatever ring each connector attaches to. The
@@ -741,9 +741,19 @@ function resolvePorts(edgesList, sideOverrides){
       /* Its own ports, however many connectors there are: spread over
          them in order, and sharing one when there are more connectors
          than ports, as fibres share a splitter's port. */
-      const k = fixed[list[0].side] || 1, m = list.length;
-      list.forEach((en, j)=> seat(en, m === 1 ? Math.floor((k - 1) / 2)
-        : m <= k ? Math.round(j * (k - 1) / (m - 1)) : Math.min(k - 1, Math.floor(j * k / m)), k));
+      /* An end put on a port by hand (fromPort/toPort, the owner's list
+         of 1.12, evening) keeps it; the rest share what is left as all
+         of them shared the side before. */
+      const k = fixed[list[0].side] || 1;
+      const pinned = new Map();
+      list.forEach(en=>{ if(Number.isInteger(en.port) && en.port < k && ![...pinned.values()].includes(en.port)) pinned.set(en, en.port); });
+      pinned.forEach((i, en)=> seat(en, i, k));
+      const rest = list.filter(en=> !pinned.has(en));
+      const open = [...Array(k).keys()].filter(i=> ![...pinned.values()].includes(i));
+      const slots = open.length ? open : [...Array(k).keys()];
+      const q = slots.length, m = rest.length;
+      rest.forEach((en, j)=> seat(en, slots[m === 1 ? Math.floor((q - 1) / 2)
+        : m <= q ? Math.round(j * (q - 1) / (m - 1)) : Math.min(q - 1, Math.floor(j * q / m))], k));
     } else if(isSplitNode(list[0].node)){
       list.forEach(en=> seat(en, 0, 1));
     } else if(mergedEnds.length && plainEnds.length){

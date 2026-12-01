@@ -153,6 +153,8 @@
         "gradient": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "minItems": 2, "maxItems": 2},
         "fromSide": {"$ref": "#/definitions/side"}, "toSide": {"$ref": "#/definitions/side"},
         "fromRing": {"type": "integer", "minimum": 0}, "toRing": {"type": "integer", "minimum": 0},
+        "fromPort": {"type": "integer", "minimum": 0, "description": "Which of the source entry's own ports (its `ports`) the line leaves by, counted along its side (0.30.4)."},
+        "toPort": {"type": "integer", "minimum": 0, "description": "Which of the target entry's own ports the line arrives at (0.30.4)."},
         "square": {"type": "boolean"}
       }
     },
@@ -197,7 +199,11 @@
           "id": {"type": "string"},
           "name": {"type": "string", "maxLength": 80, "description": "What the studio calls it; with none, «Scenario» and its place in the list (0.30.0)."},
           "when": {"type": "object", "properties": {"type": {"enum": ["press", "inView", "animEnd", "shown", "hidden", "start", "switchOn", "switchOff", "switchAt", "mathIs"]}, "node": {"type": "string"},
-                   "value": {"type": "number", "description": "The lever's position, from one, or the number held, for switchAt and mathIs (0.30.1)."}}},
+                   "value": {"type": "number", "description": "The lever's position, from one, or the number held, for switchAt and mathIs (0.30.1)."},
+                   "not": {"type": "boolean", "description": "Turned round: holds when it does not (0.30.4)."}}},
+          "also": {"type": "array", "items": {"type": "object", "properties": {"join": {"enum": ["and", "or"]}, "not": {"type": "boolean"},
+                   "type": {"enum": ["press", "inView", "animEnd", "shown", "hidden", "start", "switchOn", "switchOff", "switchAt", "mathIs"]}, "node": {"type": "string"}, "value": {"type": "number"}}},
+                   "description": "Further predicates, each joined to what is before it by AND or OR (AND read first), each turned round by `not` (0.30.4)."},
           "once": {"type": "boolean", "description": "Fires the first time only (0.27.1)."},
           "then": {"type": "array", "items": {"type": "object", "required": ["do"], "properties": {"do": {"enum": ["show", "hide", "fly", "anim"]}, "node": {"type": "string"}, "anim": {"enum": ["pulse", "glow", "shake"]},
                    "wait": {"type": "number", "minimum": 0, "maximum": 3600, "description": "Seconds after the step above, or after the trigger (0.27.1)."}}}}
@@ -220,7 +226,8 @@
         "ink": {"type": "array",
                 "items": {"type": "object", "required": ["pts"], "additionalProperties": false,
                           "properties": {"pts": {"type": "array", "items": {"type": "number"}, "minItems": 4},
-                                         "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 40}}},
+                                         "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 40},
+                                         "c": {"$ref": "#/definitions/hex", "description": "Its colour, when the pencil was given one by the eyedropper (0.30.4)."}}},
                 "description": "Notes pencilled by hand over the field (0.26.1): each stroke the world points it passes through, x and y in turn, and its width when it is not the pencil's own 2."},
         "background": {"type": "object", "additionalProperties": false, "properties": {"color": {"$ref": "#/definitions/hex"}, "gradient": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "maxItems": 7, "description": "Colours after `color`, top to bottom: the field is a gradient through them (0.28.0)."}, "image": {"type": "string"}, "fit": {"enum": ["cover", "tile"]}}, "description": "The field's ground: a colour, or a gradient from it, and a picture laid to fill it or repeated (0.26.5)."},
         "formerIds": {"type": "object", "additionalProperties": {"type": "string"}, "description": "What entries were called before their ids were made short (0.30.0): an old id to the one it is now, so an address copied before still finds its entry."},
