@@ -462,6 +462,24 @@ function makeEdgeGradient(colors, pts){
   });
   return `url(#${id})`;
 }
+/* The same colours as a connector's gradient, swept across a thing of
+   its own — a note, a callout's card — from its left side to its right,
+   as an entry's border is (the owner's comment on the 1.12 previews: a
+   remark wears the line's colours, but is not a window onto the line's
+   one sweep, which left it whatever stretch of colour it happened to
+   stand on). Anything that is not one of the connectors' gradients is
+   handed back as it came. */
+function ownGradientOf(paint){
+  const m = /^url\(#(edgegrad-\d+)\)$/.exec(paint || '');
+  const src = m && document.getElementById(m[1]);
+  if(!src) return paint;
+  const id = 'edgegrad-' + (edgeGradSeq++);
+  const grad = el('linearGradient', {id, x1: 0, y1: 0, x2: 1, y2: 0}, edgeDefs);
+  src.querySelectorAll('stop').forEach(st=>{
+    el('stop', {offset: st.getAttribute('offset'), 'stop-color': st.getAttribute('stop-color')}, grad);
+  });
+  return `url(#${id})`;
+}
 /* A gradient connector cannot use markers for its arrowheads. A marker's
    contents are drawn in the marker's own tiny coordinate system, so a
    gradient inside it is a separate sweep that restarts at the arrow —

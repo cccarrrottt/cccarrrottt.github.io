@@ -3144,12 +3144,19 @@
          positions, and the block writes the value. */
       buildLeverMenu(lv);
       const put = (cls, v)=>{ const b = document.querySelector('#switchMenu .' + cls); b.value = String(v); b.dispatchEvent(new Event('change')); };
-      out.fields = !!document.querySelector('#switchMenu .lever-from') && !!document.querySelector('#switchMenu .lever-to') && !!document.querySelector('#switchMenu .lever-step');
+      out.fields = !!document.querySelector('#switchMenu .lever-from') && !!document.querySelector('#switchMenu .lever-to') && !!document.querySelector('#switchMenu .lever-step') &&
+                   !document.querySelector('#switchMenu .lever-count, #switchMenu .lever-start, #switchMenu select.lever-look');
       put('lever-from', 0);
       put('lever-step', 0.5);
       const L = nodes.get(lv).lever;
       out.range = [L.from, L.step, L.count];
       out.rangeKept = L.from === 0 && L.step === 0.5 && L.count === 5;
+      /* The colours put close: the values over their squares, then the
+         look and one way back (the owner's comments on the preview). */
+      { const grid = document.querySelector('#switchMenu .lever-inks');
+        out.inks = !!grid && [...grid.querySelectorAll('.lever-ink-value')].map(v=> v.textContent).join(' ') === '0 0.5 1 1.5 2' &&
+                   grid.querySelectorAll('.lever-ink').length === 5 && !!grid.querySelector('.lever-look-btn') &&
+                   grid.querySelectorAll('.hex-reset').length === 1; }
       out.blockShows = g().querySelector('.lever-num').textContent;
       g().querySelector('.lever-hit').dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
       out.blockNext = g().querySelector('.lever-num').textContent;
@@ -3175,8 +3182,8 @@
       out.noUnmerge = !offered('m112a', sum) && !offered('m112b', sum) && !offered('', sum);
       /* Its operator is picked from a list, not written. */
       out.opDrop = openEdgeNoteEditor('m112b', sum) === true && !document.querySelector('.node-editor.open, .node-editor:not([hidden]) .rich-surface') &&
-                   !tbDrop.hidden && tbDrop.querySelectorAll('.tb-drop-item').length === 6;
-      tbDrop.querySelector('.tb-drop-item[data-value="×"]').click(); await wait(60);
+                   !!barDrop && barDrop.querySelectorAll('.style-bar-drop-list button').length === 6;
+      barDrop.querySelector('button[data-value="×"]').click(); await wait(60);
       out.opPicked = mathOpOf(edgeStyleFor('m112b', sum).note) === '×' && nodes.get(sum).label === '2';
       /* …and it stands on the joint, where the point was. */
       { const plate = document.querySelector(`.edge-note[data-to="${sum}"] .edge-note-plate`).getBoundingClientRect();
@@ -3197,8 +3204,13 @@
         const note = document.querySelector('.edge-note[data-from=""][data-to="g112m"] text');
         out.outPaint = out1 && out1.getAttribute('stroke');
         out.noteFill = note && (note.getAttribute('fill') || getComputedStyle(note).fill);
-        out.gradNote = !!out.outPaint && /^url\(/.test(out.outPaint) && !!out.noteFill &&
-                       !/^#ff0000$|rgb\(255, 0, 0\)/i.test(out.noteFill); }
+        /* …a sweep of its own, across it, not a window onto the line's
+           (the owner's comment on the preview). */
+        const ref = id=> (/#([^"')]+)/.exec(id || '') || [])[1];
+        const own = ref(out.noteFill) && document.getElementById(ref(out.noteFill));
+        out.ownSweep = !!own && ref(out.noteFill) !== ref(out.outPaint) && own.getAttribute('gradientUnits') !== 'userSpaceOnUse' &&
+                       own.querySelectorAll('stop').length === document.getElementById(ref(out.outPaint)).querySelectorAll('stop').length;
+        out.gradNote = !!out.outPaint && /^url\(/.test(out.outPaint) && out.ownSweep; }
 
       /* 4: the maker shows its figures as pictures, asks no size, and
          sets the outline from menus with no words. */
@@ -3212,7 +3224,7 @@
       mk2.querySelector('.maker-figure[data-value="decision"]').click();
       const face = mk2.querySelector('.maker-border .style-bar-drop-face');
       face.click();
-      tbDrop.querySelector('.tb-drop-item[data-value="dashed"]').click();
+      barDrop.querySelector('button[data-value="dashed"]').click();
       mk2.querySelector('.maker-corners button').click();
       out.outlineDrops = !mk2.querySelector('select') && face.textContent === '╌╌' &&
                          makerDraft.opts.figure === 'decision' && makerDraft.opts.border === 'dashed' && makerDraft.opts.square === false;
@@ -3227,14 +3239,14 @@
       return out;
     });
     check('a picked lever is framed as a caption being written: grey, dashed, thin (1.12)', r.leverFrame, JSON.stringify(r.frame));
-    check('a lever has a range and a step, and its block writes the value (1.12)',
-          r.fields && r.rangeKept && r.blockShows === '0' && r.blockNext === '0.5',
-          JSON.stringify([r.fields, r.range, r.blockShows, r.blockNext]));
+    check('a lever has a range and a step, which say how many positions there are, and its block writes the value (1.12)',
+          r.fields && r.rangeKept && r.inks && r.blockShows === '0' && r.blockNext === '0.5',
+          JSON.stringify([r.fields, r.range, r.inks, r.blockShows, r.blockNext]));
     check('a number is no smaller than a cell of the chart (1.12)', r.cell);
     check('a sum\'s lines offer no Unmerge (1.12)', r.noUnmerge);
     check('a sum\'s operator is picked from a list, and stands on the joint (1.12)', r.opDrop && r.opPicked && r.onJoint,
           JSON.stringify([r.opDrop, r.opPicked, r.onJoint]));
-    check('the note on a merge\'s way out wears its gradient (1.12)', r.gradNote, JSON.stringify([r.outPaint, r.noteFill]));
+    check('the note on a merge\'s way out wears its gradient, swept across the note itself (1.12)', r.gradNote, JSON.stringify([r.outPaint, r.noteFill]));
     check('the maker shows figures as pictures, asks no size, and sets the outline from menus without words (1.12)',
           r.figures && r.noSize && r.outlineDrops, JSON.stringify([r.figures, r.noSize, r.outlineDrops]));
     check('the colours inside an entry are its Fill (1.12)', r.fillEditor && r.fillPreset, JSON.stringify([r.fillEditor, r.fillPreset]));

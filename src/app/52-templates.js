@@ -195,7 +195,7 @@ function openMaker(tid){
   if(name && !t) name.focus();
 }
 function closeMaker(){
-  if(typeof closeTbDrop === 'function') closeTbDrop();
+  closeBarDrop();
   makerOverlay.classList.remove('open');
   makerDraft = null;
 }
@@ -362,8 +362,8 @@ function buildMaker(){
   const bar = document.createElement('div');
   bar.className = 'style-bar preset-bar maker-bar';
   lr.appendChild(bar);
-  /* The border's menu drops as the text toolbar's lists do, over the
-     page, so the sheet's scrolling box does not cut it short. */
+  /* The border's menu is the bar's own list, dropped over the page
+     (openBarDrop), so the sheet's scrolling box does not cut it short. */
   const brow = document.createElement('div');
   brow.className = 'style-bar-group style-bar-drop maker-border';
   const bface = document.createElement('button');
@@ -378,8 +378,7 @@ function buildMaker(){
   };
   bface.addEventListener('click', ev=>{
     ev.stopPropagation();
-    openTbDrop(bface, STYLE_BAR_BORDERS.map(([v, glyph, title])=> ({value: v, html: escapeHtml(glyph), title, translate: false})),
-      showBorder(), v=>{ makerSet('border', v === 'solid' ? undefined : v); showBorder(); });
+    openBarDrop(bface, STYLE_BAR_BORDERS, showBorder(), v=>{ makerSet('border', v === 'solid' ? undefined : v); showBorder(); });
   });
   brow.appendChild(bface);
   bar.appendChild(brow);
