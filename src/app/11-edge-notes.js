@@ -291,9 +291,12 @@ function sweepColourAt(paint, p){
    before its connector exists; once the leader's colour is known the card
    takes that instead, so the two are one colour however the connector is
    painted. Only what was drawn in the inherited colour changes. */
-function recolourCalloutCard(n, ink){
+function recolourCalloutCard(n, ink, wear){
   const was = calloutInheritedColor(n);
   if(!was || !ink) return;
+  /* `wear` is what the card is drawn in, the line's colours across it
+     when the line has several; the words typed over it take `ink`, one
+     colour, which is all a field's text can be. */
   /* …and the field typed over its words takes it too (the owner's list of
      31.10: the words were written in the colour from before the leader
      was drawn, which is not the one on the chart). */
@@ -305,15 +308,16 @@ function recolourCalloutCard(n, ink){
   const rec = drawnEntries.get(n.id);
   const from = new Set([was]);
   if(rec && rec.pieces[0] === g && rec.calloutInk) from.add(rec.calloutInk);
-  from.delete(ink);
+  const paint = wear || ink;
+  from.delete(paint);
   if(from.size) g.querySelectorAll('[stroke], [fill]').forEach(e=>{
-    if(from.has(e.getAttribute('stroke'))) e.setAttribute('stroke', ink);
-    if(from.has(e.getAttribute('fill'))) e.setAttribute('fill', ink);
+    if(from.has(e.getAttribute('stroke'))) e.setAttribute('stroke', paint);
+    if(from.has(e.getAttribute('fill'))) e.setAttribute('fill', paint);
   });
   /* The drawing is the pass's own plus this, so it is what the next pass
      asks after: a card recoloured here was "touched since it was drawn"
      and drawn afresh on every edit anywhere on the chart (code 1, 2.11). */
-  if(rec && rec.pieces[0] === g){ rec.calloutInk = ink; rec.after = drawingSig(rec.pieces); }
+  if(rec && rec.pieces[0] === g){ rec.calloutInk = paint; rec.after = drawingSig(rec.pieces); }
 }
 /* `pts` is the line as drawn, which is what the callouts stand on;
    `route`, when the line is drawn through its route rather than along it
@@ -390,7 +394,9 @@ function drawCalloutLeaders(from, to, pts, paint, route){
        remark and its leader were two colours (the owner's report, 22.10). */
     const own = !!(n.colors && n.colors.length);
     const ink = own ? n.colors[0] : (sweepColourAt(paint, m) || paint || 'var(--line)');
-    if(!own) recolourCalloutCard(n, ink);
+    /* The card wears the line's colours across itself, its own sweep
+       (1.12); the leader stays the colour the line has where it leaves. */
+    if(!own) recolourCalloutCard(n, ink, ownGradientOf(paint));
     /* A drafting leader, as on an engineering drawing: no card, the words
        standing on a shelf as wide as they are, and the leader running from
        the place it points at to the NEAR end of the shelf — or, where the
@@ -887,6 +893,7 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
      chart usually needs — something to sit on. */
   if(bg) plate.style.fill = bg;
   if(paint){
+    paint = ownGradientOf(paint);
     t.style.fill = paint;
     /* And so is the plate around them. The words already took the
        connector's ink; the border they sit in stayed the chart's default
@@ -1116,7 +1123,7 @@ function drawNoteAlong(g, text, pts, f, m, px, py, pos, paint, bg, style){
   const measured = noteAlongMeasure(words, ink.t);
   const inkH = measured.ink;
   [ring, ink].forEach(w=> w.span.setAttribute('dy', ((inkH.up - inkH.down) / 2).toFixed(2)));
-  if(paint) ink.t.style.fill = paint;
+  if(paint) ink.t.style.fill = ownGradientOf(paint);
   if(bg) ring.t.style.stroke = bg;
   /* Held inside the line: a note slid near an end ran its words off it,
      and a path drops the letters it has no room for. */

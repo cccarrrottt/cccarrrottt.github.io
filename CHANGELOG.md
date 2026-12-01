@@ -8,7 +8,7 @@ Releases before 0.9.0 were not numbered.
 
 ## 0.30.3 — "Shown, not named" (2026-12-01)
 
-- A picked lever is framed as a caption being written is: a thin grey dashed line. Its menu has a range, from the first value to the last, and a step: the positions stand for the values from the first by the step, at most eight of them, and the block shows the value. A chart's levers keep counting from one by one until they are given others.
+- A picked lever is framed as a caption being written is: a thin grey dashed line. Its menu has a range, from the first value to the last, and a step: the positions stand for the values from the first by the step, at most eight of them, so how many there are and where it starts are no longer asked, and the block shows the value. A chart's levers keep counting from one by one until they are given others.
 - A number or a sum is never smaller than the chart's cell, the size of a small a in Arial at 11.5.
 - A sum's connectors offer no Unmerge, in or out. Its operator is picked from a list of the six it knows, not written, and it stands on the joint of the two lines, where the point was.
 - A note or a callout on a merge's line wears the line's gradient, its border and its words alike, not the first colour alone.

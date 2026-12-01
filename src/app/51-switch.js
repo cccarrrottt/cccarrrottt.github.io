@@ -72,19 +72,11 @@ function buildLeverMenu(id){
     switchMenu.appendChild(r);
     return r;
   };
-  const select = (cls, options, cur, on)=>{
-    const sel = document.createElement('select');
-    sel.className = 'style-select ' + cls;
-    options.forEach(([v, t])=>{ const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
-    sel.value = cur;
-    sel.addEventListener('change', ()=>{ on(sel.value); buildLeverMenu(id); });
-    return sel;
-  };
-  row('Looks like').appendChild(select('lever-look', [['lever', 'Lever'], ['slider', 'Slider'], ['dial', 'Dial']], L.look,
-    v=> setLever(id, {look: v})));
+
   /* What the positions stand for (the owner's list of 1.12): the range,
-     first to last, and the step between them. The last and the step
-     between them say how many positions there are, at most LEVER_MAX. */
+     first to last, and the step between them. How many positions there
+     are is not asked: the range and the step say it, at most LEVER_MAX
+     (the owner's comment on the preview). */
   const numBox = (cls, value, title, put)=>{
     const box = document.createElement('input');
     box.type = 'number'; box.step = 'any'; box.className = 'lever-num-field ' + cls;
@@ -114,47 +106,73 @@ function buildLeverMenu(id){
     const c = countFor(L.from, last, v);
     setLever(id, {step: v, count: c, at: Math.min(L.start, c - 1), inks: inks.slice(0, c)});
   }));
-  const counts = [];
-  for(let k = 2; k <= LEVER_MAX; k++) counts.push([String(k), String(k)]);
-  row('Positions').appendChild(select('lever-count', counts, String(L.count), v=>{
-    const c = +v;
-    setLever(id, {count: c, at: Math.min(L.start, c - 1), inks: inks.slice(0, c)});
-  }));
-  const starts = [];
-  for(let k = 0; k < L.count; k++) starts.push([String(k), String(leverValue(L, k))]);
-  row('Starts at').appendChild(select('lever-start', starts, String(L.start), v=> setLever(id, {at: +v})));
+  /* Its colours, put close (the owner's comment on the preview): the
+     values along the top, as the range and the step make them, and
+     under each its square, pressed to change it and emptied to give it
+     back; after them the button for its look and one way back for all
+     the colours. The look has no row of its own. */
+  /* A position with no colour of its own wears the entry's: the one it
+     was given, not the one it has on now, which is the position's. */
+  const fallback = ()=>{
+    const own = w && w.entry[6] && w.entry[6].colors;
+    return (Array.isArray(own) && own[0]) || DEFAULT_NODE_COLOR;
+  };
+  const grid = document.createElement('div');
+  grid.className = 'lever-inks';
+  grid.style.gridTemplateColumns = `repeat(${L.count}, 22px) auto auto`;
   for(let k = 0; k < L.count; k++){
-    /* Counted from one, as the lever's block shows them (30.11). */
-    const r = row('Colour at ' + leverValue(L, k));
-    const wrap = document.createElement('div');
-    wrap.className = 'hex-field';
-    const box = document.createElement('input');
-    box.type = 'text'; box.className = 'tb-hex lever-ink'; box.maxLength = 9; box.spellcheck = false;
-    box.dataset.at = String(k);
-    box.value = inks[k] || '';
-    wrap.appendChild(box);
-    r.appendChild(wrap);
-    squareForHexInput(box, {title: 'The colour it wears at ' + leverValue(L, k), fallback: ()=> (nodes.get(id) || {}).color || '#1a1a1a'});
-    box.addEventListener('input', ()=>{
-      const v = hexFieldValue(box.value);
-      if(!HEX_RE.test(v)) return;
-      const next = inks.slice();
-      while(next.length < k) next.push(null);
-      next[k] = v.toLowerCase();
-      inks[k] = next[k];
-      setLever(id, {inks: next});
-    });
-    const reset = document.createElement('button');
-    reset.type = 'button'; reset.className = 'hex-reset'; reset.textContent = '⟲';
-    reset.title = 'Its own colour at ' + leverValue(L, k) + ' too'; reset.disabled = !inks[k];
-    reset.addEventListener('click', ev=>{
-      ev.stopPropagation();
-      const next = inks.slice(); next[k] = null;
-      setLever(id, {inks: next});
-      buildLeverMenu(id);
-    });
-    r.appendChild(reset);
+    const v = document.createElement('span');
+    v.className = 'lever-ink-value';
+    v.textContent = String(leverValue(L, k));
+    grid.appendChild(v);
   }
+  grid.appendChild(document.createElement('span'));
+  grid.appendChild(document.createElement('span'));
+  const putInk = (k, c)=>{
+    const next = inks.slice();
+    while(next.length < k) next.push(null);
+    next[k] = c ? c.toLowerCase() : null;
+    setLever(id, {inks: next});
+    buildLeverMenu(id);
+  };
+  for(let k = 0; k < L.count; k++){
+    const chip = document.createElement('span');
+    chip.className = 'swatch-chip swatch-pick lever-ink' + (inks[k] ? '' : ' inherited');
+    chip.dataset.at = String(k);
+    chip.style.background = inks[k] || fallback();
+    chip.title = 'The colour it wears at ' + leverValue(L, k) + (inks[k] ? '; empty to give back its own' : '; its own colour, press to set one');
+    chip.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      openHexBox(chip, {value: inks[k] || '', placeholder: inks[k] || fallback(), swatch: inks[k] || fallback(),
+        onCommit: c=>{ if(c || inks[k]) putInk(k, c); }});
+    });
+    grid.appendChild(chip);
+  }
+  const LOOKS = [['lever', 'Lever'], ['slider', 'Slider'], ['dial', 'Dial']];
+  const look = document.createElement('button');
+  look.type = 'button';
+  look.className = 'lever-look-btn';
+  look.innerHTML = CARET_SVG;
+  look.insertBefore(document.createTextNode(L.look === 'slider' ? '⊟' : L.look === 'dial' ? '◔' : '╽'), look.firstChild);
+  look.title = 'Its look: ' + (LOOKS.find(x=> x[0] === L.look) || LOOKS[0])[1];
+  look.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    openTbDrop(look, LOOKS.map(([v, t])=> ({value: v, html: escapeHtml(t)})), L.look, v=>{
+      if(v !== L.look){ setLever(id, {look: v}); buildLeverMenu(id); }
+    });
+  });
+  grid.appendChild(look);
+  const reset = document.createElement('button');
+  reset.type = 'button'; reset.className = 'hex-reset lever-inks-reset'; reset.textContent = '⟲';
+  reset.title = 'Its own colour at every position';
+  reset.disabled = !inks.some(Boolean);
+  reset.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    setLever(id, {inks: []});
+    buildLeverMenu(id);
+  });
+  grid.appendChild(reset);
+  switchMenu.appendChild(grid);
 }
 function buildSwitchMenu(id){
   if(nodes.get(id) && nodes.get(id).lever) return buildLeverMenu(id);

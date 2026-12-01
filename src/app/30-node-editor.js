@@ -745,13 +745,14 @@ function openNodeEditor(id, opts){
 /* And the same field on a connector's note. */
 /* A sum's connector says how its number is counted and nothing else, so
    its note is not written but picked (the owner's list of 1.12): a list
-   of the operators under it, as the text toolbar's lists are. */
+   of the operators under it, as the style bar's border list is. */
 const MATH_OP_PICKS = ['+', '−', '×', '÷', '^', '%'];
+const MATH_OP_TITLES = {'+': 'Add', '−': 'Take away', '×': 'Multiply', '÷': 'Divide', '^': 'Raise to the power', '%': 'The remainder'};
 function openMathOpDrop(from, to){
   const g = document.querySelector(`.edge-note[data-from="${CSS.escape(from)}"][data-to="${CSS.escape(to)}"]`);
   if(!g) return false;
   const now = mathOpOf(edgeStyleFor(from, to).note) || '+';
-  openTbDrop(g, MATH_OP_PICKS.map(v=> ({value: v, html: v, translate: false})), now, v=>{
+  openBarDrop(g, MATH_OP_PICKS.map(v=> [v, v, MATH_OP_TITLES[v]]), now, v=>{
     if(v === now) return;
     applyEdit(()=> setEdgeStyleOverride(from, to, Object.assign({}, edgeStyleFor(from, to), {note: v})));
   });
@@ -999,13 +1000,19 @@ function noteInkOf(from, to){
   const colourOf = (st)=> st.getAttribute('stop-color') || getComputedStyle(st).stopColor || '';
   const num = (k)=> parseFloat(grad.getAttribute(k));
   const x1 = num('x1'), y1 = num('y1'), x2 = num('x2'), y2 = num('y2');
-  if(stops.length < 2 || grad.getAttribute('gradientUnits') !== 'userSpaceOnUse' ||
-     ![x1, y1, x2, y2].every(Number.isFinite)) return colourOf(stops[0]);
-  let bb;
-  try{ bb = t.getBBox(); }catch(e){ return colourOf(stops[0]); }
-  const mx = bb.x + bb.width / 2, my = bb.y + bb.height / 2;
-  const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
-  const u = L2 > 0 ? Math.max(0, Math.min(1, ((mx - x1) * (x2 - x1) + (my - y1) * (y2 - y1)) / L2)) : 0;
+  if(stops.length < 2) return colourOf(stops[0]);
+  /* A note wears the line's colours across itself now (ownGradientOf, the
+     owner's comment on the 1.12 previews), so the field over it takes the
+     colour its own sweep has in its middle. */
+  let u = 0.5;
+  if(grad.getAttribute('gradientUnits') === 'userSpaceOnUse'){
+    if(![x1, y1, x2, y2].every(Number.isFinite)) return colourOf(stops[0]);
+    let bb;
+    try{ bb = t.getBBox(); }catch(e){ return colourOf(stops[0]); }
+    const mx = bb.x + bb.width / 2, my = bb.y + bb.height / 2;
+    const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+    u = L2 > 0 ? Math.max(0, Math.min(1, ((mx - x1) * (x2 - x1) + (my - y1) * (y2 - y1)) / L2)) : 0;
+  }
   const at = stops.map(st=> (parseFloat(st.getAttribute('offset')) || 0) / 100);
   let k = 0;
   while(k < stops.length - 2 && u > at[k + 1]) k++;

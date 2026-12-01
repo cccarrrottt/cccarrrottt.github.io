@@ -4668,3 +4668,17 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-num-field{width:56px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;
   background:var(--panel);color:var(--ink);}
 .lever-range-dash{font-size:11px;color:var(--ink-faint);}
+
+/* A lever's colours, put close (1.12): the values over their squares,
+   the look and one way back at the end of the squares' line. */
+.lever-inks{display:grid;column-gap:4px;row-gap:3px;align-items:center;justify-items:center;margin-top:4px;}
+.lever-ink-value{font-size:10px;color:var(--ink-dim);white-space:nowrap;}
+.lever-inks .swatch-chip{margin:0;}
+.lever-look-btn{display:inline-flex;align-items:center;gap:2px;height:22px;padding:0 4px;cursor:pointer;font:inherit;font-size:13px;
+  background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:4px;margin-left:4px;}
+.lever-look-btn svg{width:8px;height:8px;}
+/* One of the bar's menus dropped on its own (openBarDrop): no bar under
+   it, only its list, where the thing it was dropped from is. */
+.style-bar.bar-drop{position:fixed;z-index:1200;padding:0;border:0;background:none;box-shadow:none;}
+.style-bar.bar-drop::before{display:none;}
+.style-bar.bar-drop .style-bar-drop-list{position:static;margin:0;}
