@@ -1199,9 +1199,12 @@ function drawBarLineage(m, e, i){
   /* Asked unconditionally: whether there is anything to draw is one
      question with one answer, and drawEdgeNote is where it lives — an
      empty note is still drawn while it is being started. */
+  /* In the line's own paint, a gradient included, as any connector's
+     note and callout are (the owner's list of 1.12: on a merge they took
+     its first colour alone). */
   drawEdgeNote(style.note, notePts, style.notePos, e.from, e.to,
-                              style.noteAt, color, style.noteBg);
-  drawCalloutLeaders(e.from, e.to, notePts, color);
+                              style.noteAt, paint, style.noteBg);
+  drawCalloutLeaders(e.from, e.to, notePts, paint);
   edgeHit(d, e.from, e.to);
 }
 
@@ -1309,8 +1312,8 @@ function drawDepartedLineage(m, {e, how, start}){
   edgePath(attrs, style, edgeLayer);
   drawRingCap(p1, paint, dash, e.from, e.to, isDoubleDash(style), d);
   drawMergeMemberEnds(e, style, pts, p1, paint, tail);
-  drawEdgeNote(style.note, pts, style.notePos, e.from, e.to, style.noteAt, color, style.noteBg);
-  drawCalloutLeaders(e.from, e.to, pts, color);
+  drawEdgeNote(style.note, pts, style.notePos, e.from, e.to, style.noteAt, paint, style.noteBg);
+  drawCalloutLeaders(e.from, e.to, pts, paint);
   edgeHit(d, e.from, e.to);
   m.barPieces.push({from: e.from, d});
   if(how === 'end') m.starts.push({from: e.from, at: landings[allMembers.indexOf(e) === 0 ? 0 : n - 1]});
@@ -1584,7 +1587,6 @@ function drawMergedArrow(b, stem, colors, ring, side){
   const paint = os.gradient ? makeEdgeGradient(os.gradient, route)
     : (os.colorFixed && os.color) ? os.color
     : makeEdgeGradient(colors, route);
-  const ink = os.gradient ? os.gradient[0] : (os.colorFixed && os.color) ? os.color : colors[0];
   /* Its ends are its own too: an arrowhead into the entry by default, a T,
      or nothing; and at the bar, where it starts, an arrowhead or a T
      pointing back at the bar, or nothing as it always was. */
@@ -1625,8 +1627,10 @@ function drawMergedArrow(b, stem, colors, ring, side){
     if(os.teeIn) drawTeeHead(arrowLayer, at.x, at.y, startAngleDeg(route), paint, '', b.id, 0);
     else drawArrowHead(arrowLayer, at.x, at.y, startAngleDeg(route), paint, '', b.id, null, 0, os.openIn);
   }
-  drawEdgeNote(os.note, route, os.notePos, '', b.id, os.noteAt, ink, os.noteBg);
-  drawCalloutLeaders('', b.id, route, ink);
+  /* The merged arrow's note and callouts wear its gradient too (the
+     owner's list of 1.12), not its first colour. */
+  drawEdgeNote(os.note, route, os.notePos, '', b.id, os.noteAt, paint, os.noteBg);
+  drawCalloutLeaders('', b.id, route, paint);
   edgeHit(d, '', b.id);
 }
 /* A disc of paper under a bead, the bead's own size.

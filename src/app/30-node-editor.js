@@ -743,8 +743,23 @@ function openNodeEditor(id, opts){
   return openTextEditorOn({kind:'entry', id, tab: shownTabOf(id)}, opts);
 }
 /* And the same field on a connector's note. */
+/* A sum's connector says how its number is counted and nothing else, so
+   its note is not written but picked (the owner's list of 1.12): a list
+   of the operators under it, as the text toolbar's lists are. */
+const MATH_OP_PICKS = ['+', '−', '×', '÷', '^', '%'];
+function openMathOpDrop(from, to){
+  const g = document.querySelector(`.edge-note[data-from="${CSS.escape(from)}"][data-to="${CSS.escape(to)}"]`);
+  if(!g) return false;
+  const now = mathOpOf(edgeStyleFor(from, to).note) || '+';
+  openTbDrop(g, MATH_OP_PICKS.map(v=> ({value: v, html: v, translate: false})), now, v=>{
+    if(v === now) return;
+    applyEdit(()=> setEdgeStyleOverride(from, to, Object.assign({}, edgeStyleFor(from, to), {note: v})));
+  });
+  return true;
+}
 function openEdgeNoteEditor(from, to, opts){
   if(readOnlyView) return false;
+  if(isMathEdge(from, to)) return openMathOpDrop(from, to);
   const st = edgeStyleFor(from, to);
   /* Words, or a note that has just been asked for and has none yet — which
      is the only way a first note is ever written, since the field is where

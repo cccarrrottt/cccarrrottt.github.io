@@ -2885,12 +2885,13 @@
       const mid = (a.x + a.w / 2 + b.x + b.w / 2) / 2;
       out.above = Math.abs(sn.x + sn.w / 2 - mid) < 3 && sn.y + sn.h < a.y && !sn.bar;
       out.oneOp = document.querySelectorAll(`.edge-note[data-to="${sum}"]`).length === 1 && sn.mathFirst === 'm30a';
-      /* …standing over the joint where the two lines meet, beside the
-         arrow that goes up from it (the owner's comment on the preview). */
+      /* …standing on the joint where the two lines meet, in the place
+         of its point (the owner's list of 1.12; on 30.11 it stood over
+         it, beside the arrow). */
       { const plate = document.querySelector(`.edge-note[data-to="${sum}"] .edge-note-plate`).getBoundingClientRect();
         const bead = document.querySelector(`.amalgam-junction[data-to="${sum}"]`).getBoundingClientRect();
         const jx = bead.x + bead.width / 2, jy = bead.y + bead.height / 2;
-        out.overJoint = plate.bottom < jy && plate.bottom > jy - 12 && plate.left > jx && plate.left < jx + 12; }
+        out.overJoint = Math.abs(plate.x + plate.width / 2 - jx) < 1.5 && Math.abs(plate.y + plate.height / 2 - jy) < 1.5; }
       selectedId = 'm30a'; openNodeEditor('m30a'); await wait(150);
       const surf = document.querySelector('.node-editor .rich-surface');
       surf.textContent = '70'; surf.dispatchEvent(new Event('input', {bubbles: true}));
@@ -2914,7 +2915,7 @@
 
       /* 4: two more triggers, each with its number. */
       const sc = cleanScenarios([{when: {type: 'switchAt', node: lv, value: 2.4}, then: []}, {when: {type: 'mathIs', node: sum, value: '75'}, then: []}]);
-      out.triggers = sc[0].when.value === 2 && sc[1].when.value === 75;
+      out.triggers = sc[0].when.value === 2.4 && sc[1].when.value === 75;
       applyEdit(()=>{ SETTINGS.scenarios = [{id: 's30', when: {type: 'mathIs', node: sum, value: 75}, then: [{do: 'show', node: 'm30a'}]}]; });
       setStudio(true); await wait(150);
       out.valueField = !!document.querySelector('#studioPanel .scn-value');
@@ -2955,7 +2956,7 @@
     });
     check('a lever is a block with its position on it and a stick, with no box round it (30.11)',
           r.leverBare && r.leverPicked && r.leverNum === '1' && r.leverNum2 === '2', JSON.stringify([r.leverBare, r.leverPicked, r.leverNum, r.leverNum2]));
-    check('the operator stands over the joint of its two lines, beside the arrow (30.11, evening)', r.overJoint);
+    check('the operator stands on the joint of its two lines, where its point was (30.11, evening; 1.12)', r.overJoint);
     check('a number is its own size and opens no drawer; a sum stands over its middle with one operator, counts as it is typed, and goes with its line in one undo (30.11)',
           r.ownSize && r.noDrawer && r.above && r.oneOp && r.live && r.resultGone && r.oneUndo,
           JSON.stringify([r.ownSize, r.noDrawer, r.above, r.oneOp, r.live, r.resultGone, r.oneUndo]));
@@ -3071,12 +3072,11 @@
       const num = (sel, v)=>{ const b = mk.querySelector(sel); b.value = String(v); b.dispatchEvent(new Event('input')); };
       num('.ports-count[data-side="left"]', 1);
       num('.ports-count[data-side="right"]', 4);
-      num('.maker-h', 70);
       out.livePorts = mk.querySelectorAll('.maker-stage .node .port-mark, .maker-stage .node circle').length >= 5;
       mk.querySelector('.maker-save').click(); await wait(40);
       const t = (SETTINGS.nodeTemplates || [])[0];
       out.saved = !mk.classList.contains('open') && !!t && t.name === 'Splitter' &&
-                  t.opts.ports && t.opts.ports.left === 1 && t.opts.ports.right === 4 && t.opts.size[1] === 70;
+                  t.opts.ports && t.opts.ports.left === 1 && t.opts.ports.right === 4 && Array.isArray(t.opts.size);
       const pick = document.querySelector('#specialsOverlay .special-pick.tpl');
       out.drawnButton = !!pick && !!pick.querySelector('svg.entry-preview .node') && pick.classList.contains('on');
       openSpecialsMenu(false);
@@ -3123,4 +3123,119 @@
           JSON.stringify([r.makeThere, r.makerOpen, r.livePorts, r.saved, r.drawnButton, r.inColumn, r.madePorts]));
     check('Ports is offered only to an entry made with them (30.11, evening)', r.portsOffered && r.portsRefused,
           JSON.stringify([r.portsOffered, r.portsRefused]));
+  });
+
+  await scenario("the owner's list of 1.12: a lever framed as a caption is and given a range and a step, numbers no smaller than a cell, no Unmerge on a sum, its operator picked and standing on the joint, a merge's notes in its gradient, a maker of pictures, Fill", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      /* 1: picked, the lever is framed as a caption being written is:
+         grey, dashed, thin. */
+      const lv = addEntryOfStyle('switch', {x: 0, y: 0});
+      await wait(80);
+      const g = ()=> document.querySelector(`.node[data-id="${lv}"]`);
+      selectNode(lv); await wait(40);
+      { const cs = getComputedStyle(g().querySelector(':scope > rect:not(.node-hover-pad)'));
+        const probe = document.createElement('div'); probe.style.color = 'var(--ink-faint)'; document.body.appendChild(probe);
+        const faint = getComputedStyle(probe).color; probe.remove();
+        out.frame = [cs.strokeDasharray, cs.strokeWidth, cs.stroke === faint];
+        out.leverFrame = /^3(px)?,? *3(px)?$/.test(cs.strokeDasharray) && cs.strokeWidth === '1px' && cs.stroke === faint; }
+      /* …and its menu has a range and a step: from 0 by 0.5 to 2 is five
+         positions, and the block writes the value. */
+      buildLeverMenu(lv);
+      const put = (cls, v)=>{ const b = document.querySelector('#switchMenu .' + cls); b.value = String(v); b.dispatchEvent(new Event('change')); };
+      out.fields = !!document.querySelector('#switchMenu .lever-from') && !!document.querySelector('#switchMenu .lever-to') && !!document.querySelector('#switchMenu .lever-step');
+      put('lever-from', 0);
+      put('lever-step', 0.5);
+      const L = nodes.get(lv).lever;
+      out.range = [L.from, L.step, L.count];
+      out.rangeKept = L.from === 0 && L.step === 0.5 && L.count === 5;
+      out.blockShows = g().querySelector('.lever-num').textContent;
+      g().querySelector('.lever-hit').dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+      out.blockNext = g().querySelector('.lever-num').textContent;
+      deselect();
+
+      /* 2: a number is no smaller than the chart's cell. */
+      const mk = (id, v, x, y)=> applyEdit(()=>{ workingNodes.push([id, v, null, null, null, null, {pos: [x, y], math: 'number'}]); });
+      mk('m112a', '1', 400, 400); mk('m112b', '2', 560, 400);
+      const a = nodes.get('m112a');
+      out.cell = a.w >= GRID - 0.01 && a.h >= GRID - 0.01;
+      connectNodes('m112a', 'm112b');
+      const sum = selectedId;
+      deselect(); await wait(40);
+      /* No Unmerge on its lines, in or out. */
+      const offered = (from, to)=>{
+        currentEdgeStyleTarget = {from, to};
+        openTouchMenu(10, 10, 'edge');
+        const b = document.querySelector('#touchMenu [data-act="unmerge"]');
+        const on = !!b && !b.hidden;
+        closeTouchMenu();
+        return on;
+      };
+      out.noUnmerge = !offered('m112a', sum) && !offered('m112b', sum) && !offered('', sum);
+      /* Its operator is picked from a list, not written. */
+      out.opDrop = openEdgeNoteEditor('m112b', sum) === true && !document.querySelector('.node-editor.open, .node-editor:not([hidden]) .rich-surface') &&
+                   !tbDrop.hidden && tbDrop.querySelectorAll('.tb-drop-item').length === 6;
+      tbDrop.querySelector('.tb-drop-item[data-value="×"]').click(); await wait(60);
+      out.opPicked = mathOpOf(edgeStyleFor('m112b', sum).note) === '×' && nodes.get(sum).label === '2';
+      /* …and it stands on the joint, where the point was. */
+      { const plate = document.querySelector(`.edge-note[data-to="${sum}"] .edge-note-plate`).getBoundingClientRect();
+        const bead = document.querySelector(`.amalgam-junction[data-to="${sum}"]`).getBoundingClientRect();
+        out.onJoint = Math.abs(plate.x + plate.width / 2 - (bead.x + bead.width / 2)) < 1.5 &&
+                      Math.abs(plate.y + plate.height / 2 - (bead.y + bead.height / 2)) < 1.5; }
+
+      /* 3: the note on a merge's way out wears its gradient, not its
+         first colour. */
+      applyEdit(()=>{
+        workingNodes.push(['g112a', 'Red', null, null, null, null, {pos: [0, 800], colors: ['#ff0000']}]);
+        workingNodes.push(['g112b', 'Blue', null, null, null, null, {pos: [300, 800], colors: ['#0000ff']}]);
+        workingNodes.push(['g112m', 'Both', ['g112a', 'g112b'], null, null, null, {merge: true, pos: [150, 1100]}]);
+        EDGE_STYLES.push({from: '', to: 'g112m', note: 'Out', notePos: 'onLine'});
+      });
+      await wait(80);
+      { const out1 = document.querySelector('.edge.amalgam-out[data-to="g112m"]');
+        const note = document.querySelector('.edge-note[data-from=""][data-to="g112m"] text');
+        out.outPaint = out1 && out1.getAttribute('stroke');
+        out.noteFill = note && (note.getAttribute('fill') || getComputedStyle(note).fill);
+        out.gradNote = !!out.outPaint && /^url\(/.test(out.outPaint) && !!out.noteFill &&
+                       !/^#ff0000$|rgb\(255, 0, 0\)/i.test(out.noteFill); }
+
+      /* 4: the maker shows its figures as pictures, asks no size, and
+         sets the outline from menus with no words. */
+      applyEdit(()=>{ delete SETTINGS.nodeTemplates; });
+      openMaker();
+      await wait(40);
+      const mk2 = document.getElementById('makerOverlay');
+      const figs = mk2.querySelectorAll('.maker-figure');
+      out.figures = figs.length > 5 && [...figs].every(b=> b.querySelector('svg') && !b.textContent.trim()) && !mk2.querySelector('select.maker-figure');
+      out.noSize = !mk2.querySelector('.maker-w, .maker-h');
+      mk2.querySelector('.maker-figure[data-value="decision"]').click();
+      const face = mk2.querySelector('.maker-border .style-bar-drop-face');
+      face.click();
+      tbDrop.querySelector('.tb-drop-item[data-value="dashed"]').click();
+      mk2.querySelector('.maker-corners button').click();
+      out.outlineDrops = !mk2.querySelector('select') && face.textContent === '╌╌' &&
+                         makerDraft.opts.figure === 'decision' && makerDraft.opts.border === 'dashed' && makerDraft.opts.square === false;
+      closeMaker();
+
+      /* 5: a node's colours inside are its Fill, in every menu. */
+      out.fillEditor = document.querySelector('label[for="editBgInput"]').textContent === 'Fill';
+      openPresetMenu('rect');
+      const bgRow = document.querySelector('#addFabPresets .preset-col[data-key="bg"] .preset-label');
+      out.fillPreset = !!bgRow && bgRow.textContent === 'Fill';
+      openPresetMenu(null);
+      return out;
+    });
+    check('a picked lever is framed as a caption being written: grey, dashed, thin (1.12)', r.leverFrame, JSON.stringify(r.frame));
+    check('a lever has a range and a step, and its block writes the value (1.12)',
+          r.fields && r.rangeKept && r.blockShows === '0' && r.blockNext === '0.5',
+          JSON.stringify([r.fields, r.range, r.blockShows, r.blockNext]));
+    check('a number is no smaller than a cell of the chart (1.12)', r.cell);
+    check('a sum\'s lines offer no Unmerge (1.12)', r.noUnmerge);
+    check('a sum\'s operator is picked from a list, and stands on the joint (1.12)', r.opDrop && r.opPicked && r.onJoint,
+          JSON.stringify([r.opDrop, r.opPicked, r.onJoint]));
+    check('the note on a merge\'s way out wears its gradient (1.12)', r.gradNote, JSON.stringify([r.outPaint, r.noteFill]));
+    check('the maker shows figures as pictures, asks no size, and sets the outline from menus without words (1.12)',
+          r.figures && r.noSize && r.outlineDrops, JSON.stringify([r.figures, r.noSize, r.outlineDrops]));
+    check('the colours inside an entry are its Fill (1.12)', r.fillEditor && r.fillPreset, JSON.stringify([r.fillEditor, r.fillPreset]));
   });

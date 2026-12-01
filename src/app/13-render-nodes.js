@@ -483,7 +483,7 @@ function drawLever(g, n, liveN){
   } else {
     /* A handle on a block, drawn as the owner's sketch of 30.11 has it:
        no box round it, a block at the foot with the position it stands
-       at written in it, counted from one, and a stick with a ball and a
+       at written in it, as the value it stands for, and a stick with a ball and a
        collar under the ball. The first position stands upright and the
        others lean to the right, a step at a time, to 45° for two and
        60° for more. */
@@ -500,7 +500,7 @@ function drawLever(g, n, liveN){
     el('rect', {class: 'lever-base', x: (cx - bw / 2).toFixed(2), y: by.toFixed(2), width: bw.toFixed(2), height: bh.toFixed(2),
                 rx: (bh * 0.22).toFixed(2)}, fg);
     el('text', {class: 'lever-num', x: cx.toFixed(2), y: (by + bh / 2).toFixed(2), 'font-size': (bh * 0.72).toFixed(2)}, fg)
-      .textContent = String(L.at + 1);
+      .textContent = String(leverValue(L, L.at));
   }
   /* A reader moves it with one press; whoever edits, with a double one,
      as a link is followed (the owner's word of 29.11, evening), so one
@@ -532,7 +532,7 @@ function flipLever(id){
     switchSteps.set(id, next);
     rebuildChart();
     scenariosFire(next ? 'switchOn' : 'switchOff', id);
-    scenariosFire('switchAt', id, 0, next + 1);
+    scenariosFire('switchAt', id, 0, leverValue(n.lever, next));
     return;
   }
   applyEdit(()=>{
@@ -1036,6 +1036,13 @@ const drawOne = (n)=>{
           : closesOnInk ? round2(maxTotalH + inkPad*2)
           : Math.max(NODE_FIT_MINH, Math.ceil(maxTotalH) + NODE_PAD_Y*2);
   if(manual && minUpright && h < minUpright.h) h = minUpright.h;
+  /* A number or a sum is never smaller than the chart's smallest box, one
+     grid step square (the owner's list of 1.12): a "1" closed on its own
+     ink came out narrower than the step every other box is built from. */
+  if(n.math && !manual){
+    if(w < GRID){ n.w = w = GRID; if(!n.pos && typeof n.slotX === 'number') n.x = n.slotX + (n.slotW - w)/2; }
+    if(h < GRID) h = GRID;
+  }
   /* A figure card: everything above was the bands, laid out as a plain
      card's; the entry is the figure that holds them, and the bands stand
      where the figure centres its words (figureLayout). */

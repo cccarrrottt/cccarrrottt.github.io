@@ -85,7 +85,7 @@ function commitNodeEdit(){
     newBg = bgRaw.split(',').map(s=>s.trim()).filter(Boolean);
     for(const c of newBg){
       if(!HEX_RE.test(c)){
-        setEditStatus('err', `"${c}" isn't a valid hex color yet (e.g. #f4e9c9) — the background keeps what it has.`);
+        setEditStatus('err', `"${c}" isn't a valid hex color yet (e.g. #f4e9c9) — the fill keeps what it has.`);
         return;
       }
     }

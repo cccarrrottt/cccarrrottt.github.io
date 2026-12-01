@@ -67,7 +67,7 @@ function cleanScenarios(v){
     if(SCN_VALUED.includes(type)){
       const v = Number(s.when.value);
       when.value = !Number.isFinite(v) ? (type === 'switchAt' ? 1 : 0)
-                 : type === 'switchAt' ? Math.max(1, Math.min(LEVER_MAX, Math.round(v))) : v;
+                 : v;
     }
     const then = (Array.isArray(s.then) ? s.then : []).map(a=>{
       if(!a || typeof a !== 'object' || !SCN_ACTIONS.includes(a.do)) return null;
@@ -407,11 +407,10 @@ function buildStudio(){
     if(SCN_VALUED.includes(s.when.type)){
       const num = scnEl('input', 'scn-secs scn-value');
       const lever = s.when.type === 'switchAt';
-      num.type = 'number'; num.step = lever ? '1' : 'any';
-      if(lever){ num.min = '1'; num.max = String(LEVER_MAX); }
+      num.type = 'number'; num.step = 'any';
       num.inputMode = 'decimal';
       num.value = String(s.when.value);
-      num.title = lever ? 'The position, counted from one as the lever shows it' : 'The number it holds';
+      num.title = lever ? 'The value of the position, as the lever shows it' : 'The number it holds';
       num.addEventListener('change', ()=> editScenarios(l=>{
         const v = parseFloat(String(num.value).replace(',', '.'));
         if(Number.isFinite(v)) l[si].when.value = v;

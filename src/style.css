@@ -4614,7 +4614,14 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
   border-radius:4px;background:var(--panel);color:var(--ink);}
 .maker-num{width:56px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;
   background:var(--panel);color:var(--ink);}
-.maker-by{font-size:11px;color:var(--ink-faint);}
+.maker-figures{display:grid;grid-template-columns:repeat(5, 44px);gap:4px;}
+.maker-figure{width:44px;height:34px;padding:2px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  background:var(--panel-2);border:1px solid var(--line);border-radius:6px;}
+.maker-figure:hover{border-color:var(--ink-faint);}
+.maker-figure.on{border-color:var(--accent);}
+.maker-figure.on .nsi-box,.maker-figure.on .nsi-line{stroke:var(--accent);}
+.maker-figure .node-style-icon{width:36px;height:27px;}
+.maker-bar{display:flex;gap:4px;}
 .maker-ports-head{margin-top:2px;text-transform:none;letter-spacing:0;font-size:10px;}
 .maker-ports{gap:10px;}
 .maker-port{display:flex;flex-direction:column;gap:2px;font-size:10px;color:var(--ink-dim);}
@@ -4650,8 +4657,14 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-base{fill:var(--panel-2);stroke:var(--lever-ink);stroke-width:1.6;}
 .lever-num{fill:var(--lever-ink);text-anchor:middle;dominant-baseline:central;font-family:Arial, Helvetica, sans-serif;font-weight:600;pointer-events:none;}
 .node.node-lever > rect:not(.node-hover-pad){stroke:transparent !important;fill:transparent !important;filter:none !important;}
-/* …but a lever that is picked says so, by a dashed frame where its box is. */
-.node.node-lever.selected > rect:not(.node-hover-pad){stroke:var(--accent) !important;stroke-dasharray:3 3;stroke-width:1 !important;}
+/* …but a lever that is picked says so, by a dashed frame where its box is:
+   the one a caption's edge is drawn with to whoever can edit (the owner's
+   list of 1.12), the same grey, dashes and corners, not the accent. */
+.node.node-lever.selected > rect:not(.node-hover-pad){stroke:var(--ink-faint) !important;stroke-dasharray:3 3;stroke-width:1 !important;rx:1.5px;ry:1.5px;}
 .lever-stop{fill:none;stroke:var(--lever-ink);stroke-width:1;opacity:0.55;}
 .lever-stop.at{fill:var(--lever-ink);opacity:1;}
 .lever-face:focus-visible .lever-knob{stroke:var(--accent);stroke-width:2;}
+/* A lever's range and step (51-switch.js): two numbers and one, small. */
+.lever-num-field{width:56px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;
+  background:var(--panel);color:var(--ink);}
+.lever-range-dash{font-size:11px;color:var(--ink-faint);}
