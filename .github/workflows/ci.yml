@@ -269,8 +269,17 @@ jobs:
         timeout-minutes: 20
         run: |
           npm ci --no-audit --no-fund
+          # A try cut off by its timeout leaves its apt-get running, holding
+          # dpkg's lock, and the next try then fails at once on the lock
+          # rather than on whatever was slow (1.12: the first try ran out of
+          # time and the two after it never got started). So each try waits
+          # for the lock to be let go before it begins.
           for i in 1 2 3; do
-            timeout 300 npx playwright install --with-deps webkit && exit 0
+            for w in $(seq 1 60); do
+              sudo fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock >/dev/null 2>&1 || break
+              sleep 5
+            done
+            timeout 420 npx playwright install --with-deps webkit && exit 0
             echo "Installing WebKit with its system packages failed (attempt $i)"; sleep $((i * 15))
           done
           exit 1
