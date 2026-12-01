@@ -297,6 +297,8 @@
   .owner-face > .owner-btn{position:absolute;right:-4px;bottom:-4px;margin:0;padding:0;
     width:16px;height:16px;border-radius:3px;background:var(--panel);}
   .owner-face > .owner-btn svg{width:11px;height:11px;}
+  .owner-face > .owner-btn.as-face{position:static;width:26px;height:26px;border-radius:6px;background:transparent;}
+  .owner-face > .owner-btn.as-face svg{width:15px;height:15px;}
   /* Everything that writes to the chart is hidden outright in a read-only
      view rather than left visible and failing on click. Reading, search,
      tag filters, language tabs and the bio cards all stay. */
@@ -419,6 +421,8 @@
     .save-btn{width:40px;height:40px;border-radius:8px;}
     .owner-face > .owner-btn{width:18px;height:18px;}
     .owner-face > .owner-btn svg{width:12px;height:12px;}
+    .owner-face > .owner-btn.as-face{width:40px;height:40px;border-radius:9px;}
+    .owner-face > .owner-btn.as-face svg{width:20px;height:20px;}
     /* A message in the pill stands at the end of the tool row, out of
        the first row's way: in it, a long one pushed Save and the account
        onto a line of their own and the whole chart down by a row while it
@@ -434,32 +438,37 @@
   .tb-account .owner-btn{margin-left:0;padding:2px 8px;}
   .tb-account .owner-btn svg{width:14px;height:14px;}
   /* The second row: the width of the bar, thin, under a hairline. */
+  /* A size up on a computer (the owner's list of 1.12, evening): at 26 by
+     24 the tools read as small beside the bar above them. */
   .toolrow{
-    flex:0 0 calc(100% + 36px);margin:0 -18px;padding:4px 18px;
+    flex:0 0 calc(100% + 36px);margin:0 -18px;padding:5px 18px;
     display:flex;align-items:center;gap:4px;
     border-top:1px solid var(--line);background:var(--panel);
   }
   body.read-only .toolrow{display:none;}
   body.read-only:not(.reader-preview) #studioToggle{display:none;}
-  .toolrow-sep{width:1px;height:16px;background:var(--line);margin:0 6px;flex:0 0 auto;}
+  .toolrow-sep{width:1px;height:18px;background:var(--line);margin:0 6px;flex:0 0 auto;}
   .tool-btn{
-    position:relative;width:26px;height:24px;padding:0;flex:0 0 auto;
+    position:relative;width:30px;height:28px;padding:0;flex:0 0 auto;
     display:inline-flex;align-items:center;justify-content:center;
     background:var(--panel-2);border:1px solid var(--line);border-radius:5px;
     color:var(--ink-dim);cursor:pointer;
   }
-  .tool-btn svg{width:15px;height:15px;}
+  .tool-btn svg{width:17px;height:17px;}
   .tool-btn:hover{color:var(--ink);border-color:var(--accent);}
   .tool-btn.active, .tool-btn[aria-pressed="true"]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent);}
-  .toolrow .topbar-tools button{height:24px;border-radius:5px;}
-  .toolrow .touch-tools button, .toolrow .guide-toggle{width:26px;}
+  .toolrow .topbar-tools button{height:28px;border-radius:5px;}
+  .toolrow .touch-tools button, .toolrow .guide-toggle{width:30px;}
   .toolrow .touch-tools button:first-child{border-radius:5px 0 0 5px;}
   .toolrow .touch-tools button:last-child{border-radius:0 5px 5px 0;border-left:none;}
-  .toolrow .topbar-tools svg{width:14px;height:14px;}
+  .toolrow .topbar-tools svg{width:16px;height:16px;}
   /* The colour the eyedropper last took, in the corner of its key. */
   .pipette-swatch{position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:2px;
     border:1px solid var(--panel);box-shadow:0 0 0 1px var(--line);}
   .pipette-swatch[hidden]{display:none;}
+  .tool-btn.pipette-reset{margin-left:-2px;}
+  .tool-btn.pipette-reset svg{width:16px;height:16px;}
+  .tool-btn.pipette-reset[hidden]{display:none;}
 
   /* ---------- Main area ---------- */
   /* The drawing is a drawing, not a page of prose.
@@ -2367,6 +2376,9 @@
   .specials-overlay .add-fab-specials{position:static;padding:0;opacity:1;visibility:visible;transform:none;transition:none;}
   .specials-overlay .specials-card{max-width:none;max-height:none;padding:0;border:none;box-shadow:none;background:none;gap:8px;}
   .specials-overlay .specials-grid{grid-template-columns:repeat(auto-fill, 62px);}
+  /* Custom's + at the right end of its heading (the owner's list of 1.12, evening). */
+  .specials-card .add-fab-figures-head{display:flex;align-items:center;}
+  .specials-card .add-fab-figures-head .plus-mini{margin-left:auto;}
   /* Default and, beside it, the button that opens the figures. */
   /* The gear sits on Default's corner, part of the column it belongs to
      rather than a step out from it (the owner's list of 2.11). */
@@ -2499,8 +2511,13 @@
     0%, 55%{filter:drop-shadow(0 0 5px var(--accent)) drop-shadow(0 0 2px var(--accent));}
     100%{filter:none;}
   }
-  .figure-upload-plus{height:30px;display:flex;align-items:center;justify-content:center;color:var(--ink-dim);}
-  .figure-upload-plus svg{width:16px;height:16px;display:block;}
+  /* The card's headings fold, with the ▸ at the right and My shapes' +
+     after it, at the end of the line (the owner's list of 1.12, evening). */
+  .add-fab-figures-head.foldable{display:flex;align-items:center;gap:2px;cursor:pointer;user-select:none;}
+  .add-fab-figures-head.foldable .legend-group-fold{margin-left:auto;}
+  .add-fab-figures-head.foldable.collapsed .legend-group-fold{transform:none;}
+  .add-fab-figures-head.foldable:hover .legend-group-fold{color:var(--accent);}
+  .add-fab-figures-head .plus-mini{margin-left:4px;}
 
   /* Undo, redo and the guides, small, under the counts at the end of the
      bar (the owner's list of 23.10): they stood as two big round buttons
@@ -3148,6 +3165,10 @@
      every heading (the owner's note of 19.11). */
   .files-head .legend-group-fold{margin-left:auto;}
   .files-count{color:var(--ink-dim);}
+  /* A shape of one's own, drawn in its cell as the figure card draws it
+     (the owner's list of 1.12, evening: .svg files shown in My files). */
+  .file-cell .shape-pic{width:100%;height:64px;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+  .file-cell .shape-pic svg{width:56px;height:42px;}
   .files-grid{
     display:grid;grid-template-columns:repeat(auto-fill, minmax(88px, 1fr));
     gap:10px;padding:6px 0 4px;
@@ -3163,7 +3184,7 @@
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';font-size:9.5px;color:var(--ink-dim);
     width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
-  .file-cell .file-kind{position:absolute;top:4px;left:5px;font-family:'IBM Plex Mono',monospace;
+  .file-cell .file-kind, .sticker-cell .file-kind{position:absolute;top:4px;left:5px;font-family:'IBM Plex Mono',monospace;
     font-size:8.5px;letter-spacing:0.5px;text-transform:uppercase;color:var(--ink-faint);
     background:var(--panel);border-radius:3px;padding:0 3px;}
   /* The owner's cloud drives, under My files' head (45-clouds.js). */
@@ -3172,6 +3193,8 @@
   .cloud-btn{display:inline-flex;align-items:center;gap:6px;padding:4px 9px 4px 7px;border:1px solid var(--line);
     border-radius:7px;background:var(--panel-2);font:inherit;font-size:11px;color:var(--ink);cursor:pointer;}
   .cloud-btn:hover{border-color:var(--accent);}
+  .cloud-btn.unready{opacity:0.6;}
+  .cloud-btn.unready:hover{border-color:var(--line);}
   .cloud-btn svg, .cloud-title svg{width:16px;height:16px;flex:0 0 auto;}
   .cloud-btn .cloud-connect{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.5px;
     text-transform:uppercase;color:var(--accent);}
@@ -3269,13 +3292,7 @@
     position:absolute;left:3px;bottom:3px;font-size:9px;line-height:1;
     color:var(--paper);background:rgba(0,0,0,0.55);border-radius:3px;padding:2px 3px;
   }
-  .media-pick-del{
-    position:absolute;top:-6px;right:-6px;width:16px;height:16px;line-height:14px;
-    text-align:center;font-size:12px;border-radius:50%;
-    background:var(--panel);color:var(--ink-faint);border:1px solid var(--line);
-  }
-  .media-pick-del:hover{color:var(--accent);border-color:var(--accent);}
-  body.read-only .media-pick-del, body.read-only .media-picker-link{display:none;}
+  body.read-only .media-picker-link{display:none;}
   .media-picker-link{display:flex;gap:5px;margin-top:8px;}
   .media-picker-link input{
     flex:1;min-width:0;
@@ -4057,7 +4074,10 @@
     border-radius:4px;
   }
   /* A tag over the chart with entries picked: the chart says it will take it. */
-  #canvas.drop-onto{outline:2px dashed var(--accent);outline-offset:-4px;}
+  /* …and onto an entry, the entry glows as a picked one does. */
+  .node.drop-onto > rect:not(.node-hover-pad), .node.drop-onto > polygon, .node.drop-onto > ellipse, .node.drop-onto > path{
+    filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95)) drop-shadow(0 0 7px rgba(194,59,34,0.5));
+  }
   .ref-item.drop-before{box-shadow:inset 0 2px 0 0 var(--accent);}
   .ref-item.drop-after{box-shadow:inset 0 -2px 0 0 var(--accent);}
 
@@ -4556,6 +4576,15 @@ body.reader-preview .studio-foot .scn-add{display:none;}
 .scn-chip{font:inherit;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:2px 9px;cursor:pointer;}
 .scn-chip.empty, .scn-chip.picking{border-style:dashed;color:var(--accent);}
+/* An entry drawn small in its chip, its id after it (1.12, evening). */
+.scn-chip.has-entry{display:inline-flex;align-items:center;gap:4px;max-width:180px;}
+.scn-pic{height:18px;width:auto;max-width:110px;flex:0 1 auto;pointer-events:none;overflow:visible;}
+.scn-chip-id{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-faint);flex:0 0 auto;}
+.scn-not{font:inherit;font-size:10px;letter-spacing:0.4px;background:none;border:1px dashed var(--line);border-radius:4px;
+  color:var(--ink-faint);padding:1px 4px;cursor:pointer;}
+.scn-not.on{border-style:solid;border-color:var(--accent);color:var(--accent);}
+.scn-also{margin-left:14px;}
+.scn-join{font-weight:600;}
 .scn-wait{display:inline-flex;align-items:center;gap:3px;}
 .scn-secs{font:inherit;width:4.2em;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 4px;}
 .scn-x{font:inherit;margin-left:auto;background:none;border:0;color:var(--ink-faint);cursor:pointer;padding:2px 4px;}
@@ -4593,7 +4622,25 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .switch-pill:focus-visible .switch-bg{stroke-width:2.4;}
 .switch-menu .switch-words-field{width:120px;}
 .switch-menu .switch-off{margin-top:8px;}
-.fixed-port{fill:var(--paper);stroke:var(--ink);stroke-width:1.1;pointer-events:none;}
+.fixed-port{fill:var(--paper);stroke:var(--ink);stroke-width:1.1;pointer-events:none;
+  transform-box:fill-box;transform-origin:center;transition:transform 110ms ease;}
+/* An entry with ports of its own (the owner's list of 1.12, evening): no
+   strip is lit along its sides, and a side with no port is not taken hold
+   of at all; under the pointer it is the ports themselves that grow, the
+   ones on the side the pointer is at, and the one a carried end would
+   land on. */
+.node.own-ports .node-handle-band{display:none;}
+.node.own-ports .node-handle.no-port{pointer-events:none !important;}
+.node.own-ports:has(.node-handle[data-side="top"]:hover) .fixed-port[data-side="top"],
+.node.own-ports:has(.node-handle[data-side="right"]:hover) .fixed-port[data-side="right"],
+.node.own-ports:has(.node-handle[data-side="bottom"]:hover) .fixed-port[data-side="bottom"],
+.node.own-ports:has(.node-handle[data-side="left"]:hover) .fixed-port[data-side="left"],
+.node.own-ports:has(.node-handle.drop-target[data-side="top"]) .fixed-port[data-side="top"],
+.node.own-ports:has(.node-handle.drop-target[data-side="right"]) .fixed-port[data-side="right"],
+.node.own-ports:has(.node-handle.drop-target[data-side="bottom"]) .fixed-port[data-side="bottom"],
+.node.own-ports:has(.node-handle.drop-target[data-side="left"]) .fixed-port[data-side="left"],
+.fixed-port.near{transform:scale(1.7);}
+.fixed-port.near{stroke:var(--accent);display:inline !important;}
 .node-style-btn.tpl{position:relative;}
 .node-style-btn.tpl .tpl-drop{position:absolute;top:1px;right:3px;font-size:11px;line-height:1;opacity:0;color:var(--muted, #888);cursor:pointer;}
 .node-style-btn.tpl:hover .tpl-drop, .node-style-btn.tpl:focus-visible .tpl-drop{opacity:1;}
@@ -4614,7 +4661,14 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
   border-radius:4px;background:var(--panel);color:var(--ink);}
 .maker-num{width:56px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;
   background:var(--panel);color:var(--ink);}
-.maker-by{font-size:11px;color:var(--ink-faint);}
+.maker-figures{display:grid;grid-template-columns:repeat(5, 44px);gap:4px;}
+.maker-figure{width:44px;height:34px;padding:2px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  background:var(--panel-2);border:1px solid var(--line);border-radius:6px;}
+.maker-figure:hover{border-color:var(--ink-faint);}
+.maker-figure.on{border-color:var(--accent);}
+.maker-figure.on .nsi-box,.maker-figure.on .nsi-line{stroke:var(--accent);}
+.maker-figure .node-style-icon{width:36px;height:27px;}
+.maker-bar{display:flex;gap:4px;}
 .maker-ports-head{margin-top:2px;text-transform:none;letter-spacing:0;font-size:10px;}
 .maker-ports{gap:10px;}
 .maker-port{display:flex;flex-direction:column;gap:2px;font-size:10px;color:var(--ink-dim);}
@@ -4650,8 +4704,30 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-base{fill:var(--panel-2);stroke:var(--lever-ink);stroke-width:1.6;}
 .lever-num{fill:var(--lever-ink);text-anchor:middle;dominant-baseline:central;font-family:Arial, Helvetica, sans-serif;font-weight:600;pointer-events:none;}
 .node.node-lever > rect:not(.node-hover-pad){stroke:transparent !important;fill:transparent !important;filter:none !important;}
-/* …but a lever that is picked says so, by a dashed frame where its box is. */
-.node.node-lever.selected > rect:not(.node-hover-pad){stroke:var(--accent) !important;stroke-dasharray:3 3;stroke-width:1 !important;}
+/* …and a lever that is picked says so as any entry does, by the glow,
+   round what it draws, with no frame at all (the owner's list of 1.12,
+   evening: the dashed frame of the morning's list is gone). */
+.node.node-lever.selected .lever-face > :not(.lever-hit){
+  filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95)) drop-shadow(0 0 7px rgba(194,59,34,0.5));
+}
 .lever-stop{fill:none;stroke:var(--lever-ink);stroke-width:1;opacity:0.55;}
 .lever-stop.at{fill:var(--lever-ink);opacity:1;}
 .lever-face:focus-visible .lever-knob{stroke:var(--accent);stroke-width:2;}
+/* A lever's range and step (51-switch.js): two numbers and one, small. */
+.lever-num-field{width:56px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;
+  background:var(--panel);color:var(--ink);}
+.lever-range-dash{font-size:11px;color:var(--ink-faint);}
+
+/* A lever's colours, put close (1.12): the values over their squares,
+   the look and one way back at the end of the squares' line. */
+.lever-inks{display:grid;column-gap:4px;row-gap:3px;align-items:center;justify-items:center;margin-top:4px;}
+.lever-ink-value{font-size:10px;color:var(--ink-dim);white-space:nowrap;}
+.lever-inks .swatch-chip{margin:0;}
+.lever-look-btn{display:inline-flex;align-items:center;gap:2px;height:22px;padding:0 4px;cursor:pointer;font:inherit;font-size:13px;
+  background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:4px;margin-left:4px;}
+.lever-look-btn svg{width:8px;height:8px;}
+/* One of the bar's menus dropped on its own (openBarDrop): no bar under
+   it, only its list, where the thing it was dropped from is. */
+.style-bar.bar-drop{position:fixed;z-index:1200;padding:0;border:0;background:none;box-shadow:none;}
+.style-bar.bar-drop::before{display:none;}
+.style-bar.bar-drop .style-bar-drop-list{position:static;margin:0;}

@@ -210,7 +210,14 @@ function positionNodeEditor(){
      drawing's own line and hangs over the box, above and below alike. */
   const fitted = rec.surface.getBoundingClientRect();
   const padY = Math.max(0, (hBox - fitted.height) / 2);
-  const padX = wraps ? 0 : Math.max(0, (w - fitted.width) / 2);
+  /* An empty field has no words to centre, only a caret, and what it
+     measures as is the browser's idea of an empty line — a width that is
+     not the caret's, so the caret stood off the middle of a wide box
+     (the owner's screenshot of 1.12, evening). Empty, the field is the
+     box's width with no padding across, and the caret goes where the
+     field's own alignment puts it. */
+  const empty = !rec.surface.textContent.replace(/\u200b/g, '') && !rec.surface.querySelector('img, video, .sticker-glyph');
+  const padX = wraps || empty ? 0 : Math.max(0, (w - fitted.width) / 2);
   surf.padding = padY.toFixed(2) + 'px ' + padX.toFixed(2) + 'px';
   // The padding is inside the ceiling's box, so the ceiling makes room for it.
   if(remark) surf.maxWidth = (fitW * vs + edgePx + 2 * padX).toFixed(2) + 'px';
@@ -220,6 +227,7 @@ function positionNodeEditor(){
   const hang = Math.max(0, (fitted.height - hBox) / 2);
   if(!wraps){
     surf.minWidth = w + 'px';
+    if(empty){ surf.width = w + 'px'; surf.maxWidth = ''; }
     if(!remark && fitted.width > w && fitted.width - w < 4*vs) surf.width = w + 'px';
   }
   const bar = document.getElementById('nodeEditorBar');
@@ -743,8 +751,24 @@ function openNodeEditor(id, opts){
   return openTextEditorOn({kind:'entry', id, tab: shownTabOf(id)}, opts);
 }
 /* And the same field on a connector's note. */
+/* A sum's connector says how its number is counted and nothing else, so
+   its note is not written but picked (the owner's list of 1.12): a list
+   of the operators under it, as the style bar's border list is. */
+const MATH_OP_PICKS = ['+', '−', '×', '÷', '^', '%'];
+const MATH_OP_TITLES = {'+': 'Add', '−': 'Take away', '×': 'Multiply', '÷': 'Divide', '^': 'Raise to the power', '%': 'The remainder'};
+function openMathOpDrop(from, to){
+  const g = document.querySelector(`.edge-note[data-from="${CSS.escape(from)}"][data-to="${CSS.escape(to)}"]`);
+  if(!g) return false;
+  const now = mathOpOf(edgeStyleFor(from, to).note) || '+';
+  openBarDrop(g, MATH_OP_PICKS.map(v=> [v, v, MATH_OP_TITLES[v]]), now, v=>{
+    if(v === now) return;
+    applyEdit(()=> setEdgeStyleOverride(from, to, Object.assign({}, edgeStyleFor(from, to), {note: v})));
+  });
+  return true;
+}
 function openEdgeNoteEditor(from, to, opts){
   if(readOnlyView) return false;
+  if(isMathEdge(from, to)) return openMathOpDrop(from, to);
   const st = edgeStyleFor(from, to);
   /* Words, or a note that has just been asked for and has none yet — which
      is the only way a first note is ever written, since the field is where
@@ -984,13 +1008,19 @@ function noteInkOf(from, to){
   const colourOf = (st)=> st.getAttribute('stop-color') || getComputedStyle(st).stopColor || '';
   const num = (k)=> parseFloat(grad.getAttribute(k));
   const x1 = num('x1'), y1 = num('y1'), x2 = num('x2'), y2 = num('y2');
-  if(stops.length < 2 || grad.getAttribute('gradientUnits') !== 'userSpaceOnUse' ||
-     ![x1, y1, x2, y2].every(Number.isFinite)) return colourOf(stops[0]);
-  let bb;
-  try{ bb = t.getBBox(); }catch(e){ return colourOf(stops[0]); }
-  const mx = bb.x + bb.width / 2, my = bb.y + bb.height / 2;
-  const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
-  const u = L2 > 0 ? Math.max(0, Math.min(1, ((mx - x1) * (x2 - x1) + (my - y1) * (y2 - y1)) / L2)) : 0;
+  if(stops.length < 2) return colourOf(stops[0]);
+  /* A note wears the line's colours across itself now (ownGradientOf, the
+     owner's comment on the 1.12 previews), so the field over it takes the
+     colour its own sweep has in its middle. */
+  let u = 0.5;
+  if(grad.getAttribute('gradientUnits') === 'userSpaceOnUse'){
+    if(![x1, y1, x2, y2].every(Number.isFinite)) return colourOf(stops[0]);
+    let bb;
+    try{ bb = t.getBBox(); }catch(e){ return colourOf(stops[0]); }
+    const mx = bb.x + bb.width / 2, my = bb.y + bb.height / 2;
+    const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+    u = L2 > 0 ? Math.max(0, Math.min(1, ((mx - x1) * (x2 - x1) + (my - y1) * (y2 - y1)) / L2)) : 0;
+  }
   const at = stops.map(st=> (parseFloat(st.getAttribute('offset')) || 0) / 100);
   let k = 0;
   while(k < stops.length - 2 && u > at[k + 1]) k++;

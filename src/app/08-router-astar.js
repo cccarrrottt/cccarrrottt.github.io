@@ -349,11 +349,34 @@ function orthPointsAvoiding(p1, p2, excludeIds, lane, curve){
     if(typeof p.stub === 'number') return p.stub;
     return Math.max(stubLength(p, other), ARROW_LEG);
   };
+  /* Two ports facing each other across a gap too narrow for a step that
+     keeps the head's stretch whole go round instead, as they do when the
+     gap is gone altogether: out of the source its full run-out, past the
+     far port's level, and back into it from a head's length out (the
+     owner's list of 1.12, videos 6 and 7: with the sides set by hand, an
+     entry carried a little below its neighbour drew its head over a
+     stretch of six pixels, and the corner behind it under the head). Not
+     for two ports on one line, which a straight run joins, nor for a
+     curve, which sweeps through the middle of the gap. */
+  let goRound = false;
+  {
+    const f1 = SIDE_NORMAL[p1.side], f2 = SIDE_NORMAL[p2.side];
+    if(!curve && f1 && f2 && f1.x === -f2.x && f1.y === -f2.y
+       && typeof p1.stub !== 'number' && typeof p2.stub !== 'number'){
+      const room = (p2.x - p1.x) * f1.x + (p2.y - p1.y) * f1.y;
+      const across = Math.abs((p2.x - p1.x) * f1.y) + Math.abs((p2.y - p1.y) * f1.x);
+      if(across > 0.5 && room > 0 && room < ARROW_LEG + STUB_MIN){
+        goRound = true;
+        const len = stubLength(p1, null);
+        s1 = {x: p1.x + f1.x * len, y: p1.y + f1.y * len, keep: true};
+      }
+    }
+  }
   {
     const n = SIDE_NORMAL[p2.side];
     const room = n ? (p1.x - p2.x) * n.x + (p1.y - p2.y) * n.y : 0;
-    if(n && typeof p2.stub !== 'number' && (room <= 0 || room >= ARROW_LEG + STUB_MIN)){
-      const len = arrowRunOut(p2, p1);
+    if(n && typeof p2.stub !== 'number' && (goRound || room <= 0 || room >= ARROW_LEG + STUB_MIN)){
+      const len = goRound ? Math.max(stubLength(p2, null), ARROW_LEG) : arrowRunOut(p2, p1);
       s2 = {x: p2.x + n.x * len, y: p2.y + n.y * len, keep: true};
     }
   }
@@ -464,7 +487,7 @@ function orthPointsAvoiding(p1, p2, excludeIds, lane, curve){
      corner a stub's length out of its entry would bend the sweep there:
      it keeps the old step, bar in the middle, where it can swing. */
   let hold = null;
-  if(!curve && n1 && n2 && n1.x === -n2.x && n1.y === -n2.y
+  if(!curve && !goRound && n1 && n2 && n1.x === -n2.x && n1.y === -n2.y
      && typeof p1.stub !== 'number' && typeof p2.stub !== 'number'){
     const room = (p2.x - p1.x) * n1.x + (p2.y - p1.y) * n1.y;
     const across = Math.abs((p2.x - p1.x) * n1.y) + Math.abs((p2.y - p1.y) * n1.x);
@@ -490,6 +513,10 @@ function orthPointsAvoiding(p1, p2, excludeIds, lane, curve){
   const consider = joins=>{
     for(const mid of joins){
       const pts = tidyPoints([p1, ...mid, p2]);
+      /* Going round is the point: a shape that steps across the gap
+         after all folds both run-outs back on themselves, and once they
+         are unfolded its head's stretch is as short as before. */
+      if(goRound && headRunOf(unfoldEnds(pts, p1, p2)) < ARROW_LEG - 0.5) continue;
       const clear = pathClearParts(pts, midObstacles, endObstacles);
       if(bestClear && !clear) continue;
       const sc = scorePath(pts, endObstacles);
@@ -534,6 +561,23 @@ function orthPointsAvoiding(p1, p2, excludeIds, lane, curve){
     if(bar) routeBars.set(barKey, bar); else routeBars.delete(barKey);
   }
   return unfoldEnds(best || tidyPoints([p1, s1, s2, p2]), p1, p2);
+}
+/* How long the straight run into the far end is, through any points that
+   only sit on it. */
+function headRunOf(pts){
+  let run = 0;
+  for(let i = pts.length - 1; i > 0; i--){
+    const b = pts[i], a = pts[i-1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if(i < pts.length - 1){
+      const c = pts[i+1];
+      const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+      const dot = (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y);
+      if(Math.abs(cross) > 0.5 * len || dot <= 0) break;
+    }
+    run += len;
+  }
+  return run;
 }
 /* No end may run out PAST the line it then comes back to.
  *

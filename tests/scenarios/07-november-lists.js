@@ -1658,7 +1658,7 @@
         r.order = [...top.children].map(c=> c.classList.contains('eye-mini') ? 'eye'
           : c.classList.contains('media-kind-name') ? 'name' : c.classList.contains('media-fold') ? 'fold'
           : c.classList.contains('media-kind-count') ? 'count' : c.classList.contains('media-x') ? 'x' : (c.className || c.tagName));
-        r.inputs = document.querySelectorAll('#mediaList input').length;
+        r.inputs = document.querySelectorAll('#mediaList input:not(#mediaFilter)').length;
         r.writtenAs = !!document.querySelector('.media-written .media-line') && !document.querySelector('.media-format');
         const name = box.querySelector('.media-kind-name'), label = box.querySelector('.media-field-label');
         r.nameTag = name.tagName + ':' + label.tagName;
@@ -2012,6 +2012,10 @@
   const player = await page.evaluate(async ()=>{
     const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
     const r = {};
+    /* With nothing else picked: while another entry is, the picture's
+       player stays away like every other menu (the owner's list of 1.12,
+       evening). */
+    deselect();
     flyToNode('p1111_i'); await wait(200);
     const img = ()=> pictureElementOf('p1111_i');
     const centre = ()=>{ const b = img().getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
@@ -2527,7 +2531,11 @@
     buildFigureMenu();
     r.wornStays = !!tpl('Q19 tri');
     tpl('Q19 box').querySelector('.figure-template-drop').click();
-    r.unwornGoes = !tpl('Q19 box') && !(SETTINGS.figures || []).some(t=> t.name === 'Q19 box');
+    /* It asks first (the owner's list of 1.12, evening). */
+    r.asks = askOverlay.classList.contains('open');
+    document.getElementById('askOk').click();
+    await new Promise(ok=> setTimeout(ok, 30));
+    r.unwornGoes = r.asks && !tpl('Q19 box') && !(SETTINGS.figures || []).some(t=> t.name === 'Q19 box');
 
     /* 4. My files: the stickers and the pictures, under one button. */
     refill(STICKERS, [{key:'q19st', name:'q', src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='}]);
@@ -2613,7 +2621,7 @@
         out.readerSearch !== null && !/q19loose/.test(out.readerSearch) && !/q19loose/.test(out.spoken) && out.authorLoose,
         JSON.stringify([out.readerLoose, out.readerFiled, out.readerChips, out.readerSearch, out.spoken, out.authorLoose]));
   check('…a reader sees a tag’s colour square, and nothing about it can be pressed', out.readerSquare, JSON.stringify(out.readerSquareSeen));
-  check('a template an entry wears is in the add menu even when the chart did not keep it, and cannot be taken out while worn; one nobody wears can; a long name is cut with an ellipsis',
+  check('a template an entry wears is in the add menu even when the chart did not keep it, and cannot be taken out while worn; one nobody wears can, once asked; a long name is cut with an ellipsis',
         out.worn && out.oneLine && out.wornStays && out.unwornGoes, JSON.stringify([out.worn, out.oneLine, out.wornStays, out.unwornGoes]));
   check('My files replaces the Stickers button: the stickers, and every picture in the chart, which takes you to its entry',
         out.noStickerButton && out.filesOpen && out.filesSticker && out.filesPicture && out.filesGoes && out.faceKept,
@@ -2646,7 +2654,7 @@
   check('an array\'s hatching stops under the border and tabs of an entry in it, and comes back under one faded (19.11, evening)',
         hatchHoles.box && hatchHoles.tab && hatchHoles.gives, JSON.stringify(hatchHoles));
   check('…My files names images Images, keeps video in a section of its own, and folds each kind away under its heading (19.11, the owner\'s note), with its + beside the ✕ (20.11)',
-        out.heads === 'Stickers|Images|Video|Fonts' && out.videoOwn && out.folds && out.foldStays && out.unfolds && out.plusNoFold && out.plusByClose,
+        out.heads === 'Stickers|Images|Video|Shapes|Fonts' && out.videoOwn && out.folds && out.foldStays && out.unfolds && out.plusNoFold && out.plusByClose,
         JSON.stringify([out.heads, out.videoOwn, out.folds, out.foldStays, out.unfolds, out.plusByClose]));
   check('a legend row’s mark can be a picture of the author’s own, kept with the chart, shown to a reader as a picture, and taken off again',
         out.icon && out.iconKept && out.readerIcon && out.iconOff, JSON.stringify([out.icon, out.iconKept, out.readerIcon, out.iconOff]));

@@ -85,7 +85,7 @@ function commitNodeEdit(){
     newBg = bgRaw.split(',').map(s=>s.trim()).filter(Boolean);
     for(const c of newBg){
       if(!HEX_RE.test(c)){
-        setEditStatus('err', `"${c}" isn't a valid hex color yet (e.g. #f4e9c9) — the background keeps what it has.`);
+        setEditStatus('err', `"${c}" isn't a valid hex color yet (e.g. #f4e9c9) — the fill keeps what it has.`);
         return;
       }
     }
@@ -335,6 +335,7 @@ function isDefaultEdgeStyle(style){
     style.arrow===DEFAULT_EDGE_STYLE.arrow && !style.arrowIn && !style.teeOut && !style.teeIn && !style.openOut && !style.openIn && !style.barEnd && !style.sinusoid &&
     !style.note && !style.color &&
     !style.gradient && !style.fromSide && !style.toSide && !style.fromRing && !style.toRing &&
+    style.fromPort == null && style.toPort == null &&
     style.square !== false && !(style.bends && style.bends.length);
 }
 function setEdgeStyleOverride(from, to, style){

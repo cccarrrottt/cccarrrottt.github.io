@@ -1062,7 +1062,7 @@ function buildRefFilterRow(){
   const input = document.createElement('input');
   input.type = 'text';
   input.id = 'refsFilter';
-  input.placeholder = 'Find a reference\u2026';
+  input.placeholder = 'Search\u2026';
   input.spellcheck = false;
   input.value = refFilterText;
   input.addEventListener('input', ()=>{
@@ -1091,7 +1091,7 @@ function buildTagFilterRow(){
   const input = document.createElement('input');
   input.type = 'text';
   input.id = 'legendFilter';
-  input.placeholder = 'Find a tag\u2026';
+  input.placeholder = 'Search\u2026';
   input.spellcheck = false;
   input.value = tagFilterText;
   input.addEventListener('input', ()=>{
@@ -1135,8 +1135,23 @@ function makeEyeButton(shut, title){
  * comes first and the new section grows from its heading's height to its
  * own. `again` finds the section the change left behind. */
 const FOLD_MS = 180;
+/* A second press while a fold is still moving (the owner's video of 1.12,
+ * evening): the press that shut a section had not yet changed anything —
+ * the change comes when the closing is over — so the second press read
+ * the section as still open and shut it again, and the rows flashed in
+ * and out. Now a press during a closing takes the closing back (its
+ * change never happens), and a press during an opening stops the opening
+ * where it is and closes from there. */
 function foldWithMotion(section, shutting, change, again){
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const run = section && section.foldRun;
+  if(run){
+    section.foldRun = null;
+    run.dropped = true;
+    run.anim.cancel();
+    section.style.overflow = '';
+    if(run.shutting) return;
+  }
   if(still || !section || !section.isConnected || typeof section.animate !== 'function'){ change(); return; }
   const head = section.firstElementChild;
   const cs = getComputedStyle(section);
@@ -1147,7 +1162,13 @@ function foldWithMotion(section, shutting, change, again){
     if(from <= shutH + 1){ change(); return; }
     section.style.overflow = 'hidden';
     const a = section.animate([{height: from + 'px'}, {height: shutH + 'px'}], {duration: FOLD_MS, easing: 'ease-in-out'});
-    a.onfinish = a.oncancel = ()=>{ section.style.overflow = ''; change(); };
+    const me = {anim: a, shutting: true, dropped: false};
+    section.foldRun = me;
+    a.onfinish = a.oncancel = ()=>{
+      if(me.dropped) return;
+      if(section.foldRun === me) section.foldRun = null;
+      section.style.overflow = ''; change();
+    };
     return;
   }
   change();
@@ -1157,7 +1178,12 @@ function foldWithMotion(section, shutting, change, again){
   if(to <= shutH + 1) return;
   s.style.overflow = 'hidden';
   const a = s.animate([{height: shutH + 'px'}, {height: to + 'px'}], {duration: FOLD_MS, easing: 'ease-out'});
-  a.onfinish = a.oncancel = ()=>{ s.style.overflow = ''; };
+  const me = {anim: a, shutting: false, dropped: false};
+  s.foldRun = me;
+  a.onfinish = a.oncancel = ()=>{
+    if(s.foldRun === me) s.foldRun = null;
+    if(!me.dropped) s.style.overflow = '';
+  };
 }
 /* Which categories are folded shut, and what the reader is looking for.
  *
@@ -1459,32 +1485,7 @@ function buildTagRow(tag, catName){
   }
   return row;
 }
-/* A tag renamed: on every entry that carries it, in its category, with its
-   colour. Refused, with the reason in the status, when the new name is
-   taken, reserved, or the name of a tag that acts — renaming into one
-   would make every entry carrying it start doing something. */
-function renameTag(oldTag, raw){
-  const tag = (raw || '').trim();
-  if(!tag || tag === oldTag || readOnlyView){ buildSideTabs(); return; }
-  if(tag === UNTAGGED || tag === UNGROUPED || tagIsSpecial(tag)){
-    setLegendStatus('err', 'That name is reserved.'); buildSideTabs(); return;
-  }
-  if(tagExists(tag)){ setLegendStatus('err', `“${tag}” already exists.`); buildSideTabs(); return; }
-  if(hiddenTags.has(oldTag)){ hiddenTags.delete(oldTag); hiddenTags.add(tag); }
-  applyEdit(()=>{
-    TAG_CATS.forEach(c=>{ const i = c.tags.indexOf(oldTag); if(i >= 0) c.tags[i] = tag; });
-    const colour = tagColorOf(oldTag);
-    if(colour){ setTagColorIn(oldTag, null); setTagColorIn(tag, colour); }
-    workingNodes.forEach(t=>{
-      const opts = t[6];
-      if(!opts || !Array.isArray(opts.tags)) return;
-      const i = opts.tags.indexOf(oldTag);
-      if(i >= 0) opts.tags[i] = tag;
-    });
-  });
-  buildSideTabs();
-}
-
+/* Renaming a tag (renameTag) is in part 18b, with the editor. */
 /* ---- dragging a row out of one list and into another ----------------
  *
  * Two lists on the side tabs are arrangements rather than
@@ -1508,136 +1509,6 @@ let listDrag = null;
 let listDragEndedAt = 0;
 const LIST_DRAG_THRESHOLD = 4;
 
-function beginListDrag(ev, kind, key, label){
-  if(ev.button !== 0 || readOnlyView) return;
-  /* Not on a control. A row carries an eye, a delete button, a select —
-     pressing one of those is pressing it, not picking the row up. */
-  if(ev.target.closest('button, select, input, a')) return;
-  ev.preventDefault();
-  listDrag = {kind, key, label, startX:ev.clientX, startY:ev.clientY,
-              moved:false, ghost:null, target:null, where:null};
-}
-function listDragGhost(){
-  if(listDrag.ghost) return listDrag.ghost;
-  const g = document.createElement('div');
-  g.className = 'list-drag-ghost';
-  g.textContent = listDrag.label;
-  document.body.appendChild(g);
-  listDrag.ghost = g;
-  document.body.classList.add('list-dragging');
-  return g;
-}
-function clearListDragMarks(){
-  document.querySelectorAll('.drop-into, .drop-before, .drop-after, .drop-onto')
-    .forEach(e=> e.classList.remove('drop-into','drop-before','drop-after','drop-onto'));
-}
-function listDropUnder(x, y){
-  const under = document.elementFromPoint(x, y);
-  if(!under || !under.closest) return null;
-  if(listDrag.kind === 'tag'){
-    /* Over the chart, with entries picked, the tag goes onto every one of
-       them (the owner's list of 22.11, evening): pick an area, then carry
-       the tag out of the drawer onto it. Anywhere on the chart counts —
-       the picking already said where. */
-    if(listDrag.key !== UNTAGGED && under.closest('#canvas') && tagDropTargets().length) return {el: svg, where: 'onto'};
-    const grp = under.closest('.legend-group');
-    if(!grp) return null;
-    /* The uncategorised block IS a place to drop: dropping there is how a
-       tag comes back OUT of a category, which nothing offered before. The
-       Special group is not — what is in it is there because of what it is,
-       not because anybody filed it. */
-    if(grp.dataset.cat === UNGROUPED && !grp.classList.contains('legend-loose')) return null;
-    return {el: grp, where: 'into'};
-  }
-  if(listDrag.kind === 'mediaField'){
-    /* A field goes before or after another field of its own kind: on a
-       row of the list by its height, on a chip of the line by its width. */
-    const [kindId, fid] = listDrag.key.split('\u0000');
-    const at = under.closest('.media-field, .media-chip');
-    const box = at && at.closest('.media-kind');
-    if(!at || !box || box.dataset.kind !== kindId || at.dataset.field === fid) return null;
-    const r = at.getBoundingClientRect();
-    const across = at.classList.contains('media-chip');
-    return {el: at, where: (across ? x < r.left + r.width/2 : y < r.top + r.height/2) ? 'before' : 'after'};
-  }
-  const row = under.closest('.ref-item');
-  if(!row || row.dataset.key === listDrag.key) return null;
-  const r = row.getBoundingClientRect();
-  return {el: row, where: y < r.top + r.height/2 ? 'before' : 'after'};
-}
-/* Pointer events, so a row picked up by a finger (the grip of a field
-   in the Media drawer) is carried as one picked up by the mouse is. */
-window.addEventListener('pointermove', ev=>{
-  if(!listDrag) return;
-  if(!listDrag.moved){
-    if(Math.hypot(ev.clientX - listDrag.startX, ev.clientY - listDrag.startY) < LIST_DRAG_THRESHOLD) return;
-    listDrag.moved = true;
-  }
-  const g = listDragGhost();
-  g.style.left = (ev.clientX + 12) + 'px';
-  g.style.top  = (ev.clientY + 12) + 'px';
-  clearListDragMarks();
-  const hit = listDropUnder(ev.clientX, ev.clientY);
-  listDrag.target = hit ? hit.el : null;
-  listDrag.where = hit ? hit.where : null;
-  if(hit) hit.el.classList.add('drop-' + hit.where);
-  /* Carried onto the chart, the ghost says how many entries it lands on. */
-  if(listDrag.kind === 'tag')
-    g.textContent = listDrag.label + (hit && hit.where === 'onto' ? ' \u2192 ' + tagDropTargets().length : '');
-});
-/* What a tag carried onto the chart lands on: every entry picked. */
-function tagDropTargets(){
-  const ids = new Set(multiSelection);
-  if(selectedId) ids.add(selectedId);
-  return [...ids].filter(id=> nodes.has(id) && workingEntry(id));
-}
-function tagPickedEntries(tag){
-  const ids = tagDropTargets();
-  let added = 0;
-  applyEdit(()=> ids.forEach(id=>{
-    const found = workingEntry(id);
-    if(!found) return;
-    const opts = entryOpts(found.entry);
-    const tags = Array.isArray(opts.tags) ? opts.tags : (opts.tags = []);
-    if(tags.indexOf(tag) < 0){ tags.push(tag); added++; }
-    putEntry(found.index, found.entry, opts);
-  }));
-  buildSideTabs();
-  setLegendStatus('ok', added ? 'Entries given the tag: ' + added : 'Every picked entry already has this tag.');
-}
-function endListDrag(){
-  const st = listDrag;
-  listDrag = null;
-  if(!st) return;
-  if(st.ghost) st.ghost.remove();
-  document.body.classList.remove('list-dragging');
-  clearListDragMarks();
-  if(st.moved) listDragEndedAt = Date.now();
-  if(!st.moved || !st.target) return;
-  if(st.kind === 'tag' && st.where === 'onto'){
-    tagPickedEntries(st.key);
-    return;
-  }
-  if(st.kind === 'tag'){
-    const cat = st.target.dataset.cat;
-    if(!cat) return;
-    if(cat === UNGROUPED){
-      if(!st.target.classList.contains('legend-loose')) return;
-      applyEdit(()=> assignTagCategory(st.key, ''));
-      buildSideTabs();
-      setLegendStatus('ok', `“${st.key}” is out of its category.`);
-      return;
-    }
-    applyEdit(()=> assignTagCategory(st.key, cat));
-    buildSideTabs();
-    setLegendStatus('ok', `“${st.key}” is now under ${cat}.`);
-  } else if(st.kind === 'ref'){
-    reorderRef(st.key, st.target.dataset.key, st.where);
-  } else if(st.kind === 'mediaField'){
-    const [kindId, fid] = st.key.split('\u0000');
-    moveMediaField(kindId, fid, st.target.dataset.field, st.where);
-  }
-}
-window.addEventListener('pointerup', endListDrag);
-window.addEventListener('pointercancel', endListDrag);
+/* The dragging itself is in part 18b, fetched with the editor: a reader
+   picks no rows up. */
 
