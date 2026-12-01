@@ -1203,9 +1203,10 @@
       const card = document.querySelector('#addFabFigures .add-fab-figures-card').getBoundingClientRect();
       out.cardWidth = Math.round(card.width);
       const pages = document.querySelectorAll('#addFabFigures .figure-page');
-      const tiles = figureTemplatesOffered().length + 1;
+      // Since 1.12 (evening) the + that brings a shape in is on My shapes' heading, not a tile.
+      const tiles = figureTemplatesOffered().length;
       out.pages = pages.length === Math.ceil(tiles / 8) && [...pages].every((p, i)=> p.querySelectorAll('.node-style-btn').length === Math.min(8, tiles - i * 8)) &&
-                  pages[pages.length - 1].lastElementChild.classList.contains('figure-upload')
+                  !!document.querySelector('#addFabFigures .add-fab-figures-head .figure-upload')
         ? 'ok' : pages.length + ':' + [...pages].map(p=> p.querySelectorAll('.node-style-btn').length).join(',');
       const track = document.querySelector('#addFabFigures .figure-track');
       const prev = document.querySelector('#addFabFigures .figure-turn[data-step="-1"]');
@@ -1255,23 +1256,24 @@
       undoLastEdit(); await wait(80);
       out.areaUndone = look('e22b') === '/' && look('e22c') === '/';
 
-      /* A tag carried out of the drawer onto the chart goes on every entry
-         picked. */
+      /* A tag carried out of the drawer onto one of the picked entries
+         goes on every entry picked (onto an entry since 1.12, evening). */
       setSelection(['e22b', 'e22c'], 'e22b');
-      const over = toClient(X + 450, Y + 300);
+      const nb = nodes.get('e22b');
+      const over = toClient(nb.x + nb.w / 2, nb.y + nb.h / 2);
       beginListDrag({button: 0, target: document.body, preventDefault(){}, clientX: 30, clientY: 300}, 'tag', 'e22 tag', 'e22 tag');
       window.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, clientX: over.x - 40, clientY: over.y, pointerType: 'mouse'}));
       window.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, clientX: over.x, clientY: over.y, pointerType: 'mouse'}));
       const ghost = document.querySelector('.list-drag-ghost');
       out.ghost = ghost ? ghost.textContent : 'none';
-      out.chartTakes = svg.classList.contains('drop-onto');
+      out.chartTakes = qNode('.node[data-id="e22b"]').classList.contains('drop-onto') && !svg.classList.contains('drop-onto');
       const tagDepth = undoStack.length;
       window.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, clientX: over.x, clientY: over.y, pointerType: 'mouse'}));
       await wait(100);
       const tags = id=> (entryOpts(workingEntry(id).entry).tags || []).join();
       out.tagged = tags('e22b') === 'e22 tag' && tags('e22c') === 'e22 tag' && tags('e22d') === '' && undoStack.length === tagDepth + 1
         ? true : [tags('e22b'), tags('e22c'), tags('e22d'), undoStack.length - tagDepth].join('|');
-      out.markGone = !svg.classList.contains('drop-onto') && !document.querySelector('.list-drag-ghost');
+      out.markGone = !document.querySelector('.drop-onto') && !document.querySelector('.list-drag-ghost');
       deselect();
 
       /* Two fingers on the chart with the pencil in hand: no line, and
@@ -2345,8 +2347,14 @@
       const face = ownerFace.getBoundingClientRect(), door = ownerBtn.getBoundingClientRect();
       out.doorOnFace = ownerBtn.parentNode === ownerFace && Math.abs(door.width - door.height) < 1 &&
                        door.right > face.right - 1 && door.bottom > face.bottom - 1 && door.left > face.left + face.width / 2;
-      ownerAvatar.hidden = true; placeOwnerBtn(); ownerBtn.hidden = doorWas;
-      out.doorHome = ownerBtn.parentNode === document.querySelector('.tb-account') && ownerFace.hidden;
+      /* Signed out, the way in stands where the face does, as big, a
+         rounded square (the owner's list of 1.12, evening; it stood under
+         the language until then). */
+      ownerAvatar.hidden = true; placeOwnerBtn();
+      { const inB = ownerBtn.getBoundingClientRect(), fB = ownerFace.getBoundingClientRect();
+        out.doorHome = ownerBtn.parentNode === ownerFace && !ownerFace.hidden && ownerBtn.classList.contains('as-face') &&
+                       Math.abs(inB.width - fB.width) < 1.5 && Math.abs(inB.height - fB.height) < 1.5 && parseFloat(getComputedStyle(ownerBtn).borderTopLeftRadius) > 2; }
+      ownerBtn.hidden = doorWas; placeOwnerBtn();
 
       /* 4, 7: the marks. */
       const rb = document.querySelector('.tb-ruby-btn');
@@ -2404,7 +2412,7 @@
     check('the stretch into an entry holds its head, its corner and line between, every way round', r.legRule && !r.short.length, JSON.stringify(r.short.slice(0, 8)));
     check('the stub out of the near entry stays as the far entry moves away', !r.grew.length, JSON.stringify(r.grew.slice(0, 8)));
     check('carried, the long stretch grows and a short stub at the other entry stays', r.stubStays);
-    check('Save is square, and the way out is a square over the face\'s corner', r.saveSquare && r.doorOnFace && r.doorHome, JSON.stringify(r));
+    check('Save is square, the way out is a square over the face\'s corner, and the way in stands where the face does (1.12, evening)', r.saveSquare && r.doorOnFace && r.doorHome, JSON.stringify(r));
     check('the reading button, the kinds in My files and the hops wear their new marks', r.rubyFace && r.fileMarks && r.hopsMark, JSON.stringify(r));
     check('the background\'s colours are squares: one is the field\'s colour, a second makes a gradient (30.11, evening)', r.bgKeeps);
     check('a picked connector\'s end is its own grip, shaped as its head or dashed without one', r.endIsGrip);
@@ -2807,8 +2815,8 @@
           r.capsAfterStrike && r.capsOn && r.capsMarkup === 'hello {{c|world}}' && r.capsDrawn, JSON.stringify([r.capsAfterStrike, r.capsOn, r.capsMarkup, r.capsDrawn]));
     check('a scenario is named Scenario N until it is given a name, keeps the name, and folds to its top row (29.11, evening)',
           r.names.join('|') === 'Scenario 1|Opening' && r.named === 'First' && r.folded, JSON.stringify([r.names, r.named, r.folded]));
-    check('the + menu ends in a flat ..., and Link, Switch and Math stand only in its card until picked there (29.11, evening)',
-          r.moreLast && r.linkHidden && r.specials === 'link,switch,math' && r.linkShown && r.linkGone,
+    check('the + menu ends in a flat ..., and Link, Switch and Math stand only in its card until picked there, where the program\'s own kinds are too (29.11; 1.12, evening)',
+          r.moreLast && r.linkHidden && r.specials === 'rect,ellipse,textbox,image,link,switch,math' && r.linkShown && r.linkGone,
           JSON.stringify([r.moreLast, r.linkHidden, r.specials, r.linkShown, r.linkGone]));
     check('a template is Custom N, stands in the column once picked in the card, and is renamed there (29.11, evening)',
           /^Custom \d+$/.test(r.tplName) && r.tplInColumn && r.tplRenamed === 'Splitter', JSON.stringify([r.tplName, r.tplInColumn, r.tplRenamed]));
@@ -2863,7 +2871,9 @@
       const lv = addEntryOfStyle('switch', {x: 0, y: 0});
       await wait(80);
       const g = ()=> document.querySelector(`.node[data-id="${lv}"]`);
-      out.leverPicked = getComputedStyle(g().querySelector(':scope > rect:not(.node-hover-pad)')).strokeDasharray !== 'none';
+      /* Picked, it glows; no frame (1.12, evening). */
+      out.leverPicked = /drop-shadow/.test(getComputedStyle(g().querySelector('.lever-face > :not(.lever-hit)')).filter) &&
+        getComputedStyle(g().querySelector(':scope > rect:not(.node-hover-pad)')).strokeDasharray === 'none';
       deselect();
       const box = g().querySelector(':scope > rect:not(.node-hover-pad)');
       out.leverBare = g().classList.contains('node-lever') && getComputedStyle(box).stroke === 'rgba(0, 0, 0, 0)' &&
@@ -2926,7 +2936,8 @@
       openAddFab();
       document.getElementById('addFabMore').click(); await wait(80);
       const ov = document.getElementById('specialsOverlay');
-      out.window = ov.classList.contains('open') && !addFab.classList.contains('open') && ov.querySelectorAll('.special-pick').length >= 3;
+      /* …with the + menu kept behind it (1.12, evening). */
+      out.window = ov.classList.contains('open') && addFab.classList.contains('open') && ov.querySelectorAll('.special-pick').length >= 3;
       document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
       out.window = out.window && !ov.classList.contains('open');
 
@@ -3138,8 +3149,9 @@
       { const cs = getComputedStyle(g().querySelector(':scope > rect:not(.node-hover-pad)'));
         const probe = document.createElement('div'); probe.style.color = 'var(--ink-faint)'; document.body.appendChild(probe);
         const faint = getComputedStyle(probe).color; probe.remove();
-        out.frame = [cs.strokeDasharray, cs.strokeWidth, cs.stroke === faint];
-        out.leverFrame = /^3(px)?,? *3(px)?$/.test(cs.strokeDasharray) && cs.strokeWidth === '1px' && cs.stroke === faint; }
+        /* The morning's frame gave way to the glow by the evening's list. */
+        out.frame = [cs.strokeDasharray, cs.stroke, faint];
+        out.leverFrame = cs.strokeDasharray === 'none' && cs.stroke === 'rgba(0, 0, 0, 0)' && /drop-shadow/.test(getComputedStyle(g().querySelector('.lever-face > :not(.lever-hit)')).filter); }
       /* …and its menu has a range and a step: from 0 by 0.5 to 2 is five
          positions, and the block writes the value. */
       buildLeverMenu(lv);
@@ -3238,7 +3250,7 @@
       openPresetMenu(null);
       return out;
     });
-    check('a picked lever is framed as a caption being written: grey, dashed, thin (1.12)', r.leverFrame, JSON.stringify(r.frame));
+    check('a picked lever has no frame and glows, as any picked entry does (1.12, evening)', r.leverFrame, JSON.stringify(r.frame));
     check('a lever has a range and a step, which say how many positions there are, and its block writes the value (1.12)',
           r.fields && r.rangeKept && r.inks && r.blockShows === '0' && r.blockNext === '0.5',
           JSON.stringify([r.fields, r.range, r.inks, r.blockShows, r.blockNext]));
@@ -3250,4 +3262,118 @@
     check('the maker shows figures as pictures, asks no size, and sets the outline from menus without words (1.12)',
           r.figures && r.noSize && r.outlineDrops, JSON.stringify([r.figures, r.noSize, r.outlineDrops]));
     check('the colours inside an entry are its Fill (1.12)', r.fillEditor && r.fillPreset, JSON.stringify([r.fillEditor, r.fillPreset]));
+  });
+
+  await scenario("the owner's list of 1.12, evening: a Node manager, My shapes folded and offered in My files, a file's format, a fold pressed twice, another's grips kept away, an end carried to its entry's own port, a tag dropped on an entry, a colour taken for the pencil, AND, OR and NOT in a scenario, a narrow gap gone round", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(res=> setTimeout(res, ms));
+      const out = {};
+      applyEdit(()=>{
+        workingNodes.push(['e1a', 'Left', null, null, null, null, {pos: [6000, 6000]}]);
+        workingNodes.push(['e1b', 'Right', null, null, null, null, {pos: [6300, 6000]}]);
+        workingNodes.push(['px', 'Hub', null, null, null, null, {pos: [6000, 6400], ports: {bottom: 3}, size: [120, 40]}]);
+        workingNodes.push(['pc1', 'One', 'px', null, null, null, {pos: [5940, 6520]}]);
+        workingNodes.push(['pc2', 'Two', 'px', null, null, null, {pos: [6060, 6520]}]);
+      });
+      await wait(80);
+
+      /* 16: the menu of kinds is the Node manager, and every kind in it
+         can be put away. */
+      openSpecialsMenu(true);
+      await wait(30);
+      const ov = document.getElementById('specialsOverlay');
+      out.manager = ov.textContent.includes('Node manager');
+      openSpecialsMenu(false);
+
+      /* 13: the figure menu's heads fold, Templates is My shapes, and its
+         upload is a + in its head. */
+      buildFigureMenu();
+      const heads = [...document.querySelectorAll('#addFabFigures .legend-group-fold')];
+      const mine = [...document.querySelectorAll('#addFabFigures *')].find(el=> el.children.length && el.textContent.startsWith('My shapes'));
+      out.shapes = heads.length >= 2 && !!mine && !!document.querySelector('#addFabFigures .figure-upload') &&
+                   ![...document.querySelectorAll('#addFabFigures button')].some(b=> b.textContent.trim() === 'Upload SVG');
+
+      /* 11: a file says what it is. */
+      out.formats = [fileFormatOf('media/0a1b.png', ''), fileFormatOf('data:image/jpeg;base64,AAAA', ''), fileFormatOf('data:font/woff2;base64,AA', 'x.woff2')];
+
+      /* 11: pressing a fold again while it closes opens it again, and
+         it ends open. */
+      { const sec = document.createElement('div');
+        sec.innerHTML = '<div class="body" style="height:40px">x</div>';
+        document.body.appendChild(sec);
+        let shut = false;
+        foldWithMotion(sec, true, ()=>{ shut = true; sec.classList.add('folded'); });
+        foldWithMotion(sec, false, ()=>{ shut = false; sec.classList.remove('folded'); });
+        await wait(400);
+        out.foldRace = !shut && !sec.classList.contains('folded');
+        sec.remove(); }
+
+      /* 1: with one entry picked, another's grips and bars stay away. */
+      selectNode('e1a');
+      await wait(30);
+      out.elsewhere = focusElsewhere({id: 'e1b'}) === true && focusElsewhere({id: 'e1a'}) === false;
+      /* 12: a tag dropped on an entry outside the selection tags that
+         entry alone; on one inside it, the whole selection. */
+      out.dropOnto = JSON.stringify(tagDropTargets('e1b')) === '["e1b"]' && JSON.stringify(tagDropTargets('e1a')) === '["e1a"]';
+      deselect();
+      await wait(30);
+
+      /* 5: an end carried to a free port of its own entry takes it; to a
+         taken one, the two change places. */
+      const seat = ()=>{ const rs = resolvePorts(structEdges); const n = nodes.get('px');
+        return ['pc1', 'pc2'].map(c=>{ const e = structEdges.find(e=> e.from === 'px' && e.to === c); const at = ownPortAt(n, rs.get(e).p1); return at && at.port; }); };
+      const before = seat();
+      moveToOwnPort('px', 'pc1', 'from', 'bottom', 1); await wait(60);
+      const mid = seat();
+      moveToOwnPort('px', 'pc2', 'from', 'bottom', 1); await wait(60);
+      const after = seat();
+      out.ports = [before, mid, after];
+      out.portSwap = mid[0] === 1 && after[1] === 1 && after[0] === mid[1];
+
+      /* 15: a colour taken is the pencil's, until it is given back. */
+      takeColour('#123456');
+      out.taken = inkColour === '#123456' && !document.getElementById('pipetteReset').hidden;
+      forgetTakenColour();
+      out.given = inkColour === null && document.getElementById('pipetteReset').hidden;
+
+      /* 17: AND binds before OR, and NOT turns one round. */
+      const S = (also, not)=> ({when: {type: 'shown', node: 'e1a', not: !!not}, also});
+      out.logic = [
+        scenarioHolds(S([]), 0),
+        scenarioHolds(S([{join: 'and', type: 'hidden', node: 'e1b'}]), 0),
+        scenarioHolds(S([{join: 'and', type: 'hidden', node: 'e1b', not: true}]), 0),
+        scenarioHolds(S([{join: 'and', type: 'hidden', node: 'e1b'}, {join: 'or', type: 'shown', node: 'e1b'}]), 0),
+        scenarioHolds(S([], true), 0),
+      ];
+
+      /* 19: two ports facing across a gap too narrow for a step that
+         keeps the head's stretch whole go round instead. */
+      applyEdit(()=>{
+        workingNodes.push(['ga', 'Upper', null, null, null, null, {pos: [9000, 9000]}]);
+        workingNodes.push(['gb', 'Lower', 'ga', null, null, null, {pos: [9140, 9000]}]);
+      });
+      applyEdit(()=> setEdgeStyleOverride('ga', 'gb', Object.assign({}, edgeStyleFor('ga', 'gb'), {fromSide: 'bottom', toSide: 'top'})));
+      const runs = [];
+      for(const dy of [14, 20, 26, 32, 44]){
+        const a = nodes.get('ga'), b = nodes.get('gb');
+        applyEdit(()=>{ workingEntry('gb').entry[6].pos = [a.x + a.w/2 + 140, a.y + a.h + dy + b.h/2]; });
+        await wait(30);
+        const rec = drawnRoutes.get(calloutEdgeKey('ga', 'gb'));
+        runs.push(Math.round(headRunOf(rec.pts)));
+      }
+      out.runs = runs;
+      out.headWhole = runs.every(v=> v >= ARROW_LEG - 0.5);
+      return out;
+    });
+    check('the menu of kinds is the Node manager (1.12, evening)', r.manager);
+    check('the figure menu folds, Templates is My shapes, and its upload is a + in its head (1.12, evening)', r.shapes);
+    check('a file in My files says its format (1.12, evening)', JSON.stringify(r.formats) === '["png","jpg","woff2"]', JSON.stringify(r.formats));
+    check('a fold pressed again while it closes ends open (1.12, evening)', r.foldRace);
+    check('with one entry picked, another\'s grips and bars stay away (1.12, evening)', r.elsewhere);
+    check('a tag dropped on an entry tags that entry, or the selection it is in (1.12, evening)', r.dropOnto);
+    check('an end carried to its entry\'s own port takes it, and changes places with the end there (1.12, evening)', r.portSwap, JSON.stringify(r.ports));
+    check('a colour taken is the pencil\'s until it is given back (1.12, evening)', r.taken && r.given);
+    check('in a scenario AND binds before OR, and NOT turns a condition round (1.12, evening)',
+          JSON.stringify(r.logic) === '[true,false,true,true,false]', JSON.stringify(r.logic));
+    check('two ports facing across a narrow gap leave the head its whole stretch (1.12, evening)', r.headWhole, JSON.stringify(r.runs));
   });

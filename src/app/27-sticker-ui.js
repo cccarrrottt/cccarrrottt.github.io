@@ -159,6 +159,7 @@ function renderStickerLibrary(){
     cell.className = 'sticker-cell';
     const img = document.createElement('img');
     img.src = s.src; img.alt = s.name || s.key;
+    { const k = fileFormatBadge(s.src, s.name); if(k) cell.appendChild(k); }
     /* A sticker is its picture — there is nothing to read in a name, and
        the box asking for one only made the tile taller. Removing it also
        lets the tile shrink to the picture, which is why Delete no longer
@@ -256,6 +257,28 @@ document.querySelectorAll('#stickerOverlay .files-section').forEach(sec=>{
     });
   });
 });
+/* What kind of file a file is, in the letters its name ends in (the
+   owner's list of 1.12, evening: "у файлов должны отображаться форматы").
+   Read from a data URI's type, or from the end of a path or address; a
+   drive's address says nothing of it, so its name is asked. */
+const FILE_FORMAT_NAMES = {jpeg: 'jpg', 'svg+xml': 'svg', quicktime: 'mov', 'x-matroska': 'mkv', 'font-woff': 'woff', 'font-woff2': 'woff2',
+                           'x-font-ttf': 'ttf', 'x-font-otf': 'otf', 'vnd.ms-opentype': 'otf', sfnt: 'ttf'};
+function fileFormatOf(src, name){
+  const s = typeof src === 'string' ? src : '';
+  const m = /^data:[a-z]+\/([^;,]+)/i.exec(s);
+  if(m){ const t = m[1].toLowerCase(); return FILE_FORMAT_NAMES[t] || t.replace(/^x-/, '').replace(/\+xml$/, ''); }
+  const ext = str=>{ const e = /\.([a-z0-9]{2,5})$/i.exec(String(str || '').split(/[?#]/)[0]); return e ? e[1].toLowerCase() : ''; };
+  return (!/^data:/.test(s) && !cloudOfSrc(s) && ext(s)) || ext(name);
+}
+function fileFormatBadge(src, name){
+  const f = fileFormatOf(src, name);
+  if(!f) return null;
+  const k = document.createElement('span');
+  k.className = 'file-kind';
+  k.textContent = f === 'jpeg' ? 'jpg' : f;
+  k.setAttribute('translate', 'no');
+  return k;
+}
 function chartFileCell(f){
   const cell = document.createElement('button');
   cell.type = 'button';
@@ -271,13 +294,10 @@ function chartFileCell(f){
   // From one of the owner's drives: its mark (45-clouds.js).
   const cloud = cloudOfSrc(f.src);
   if(cloud) cell.appendChild(cloudMarkEl(cloud));
-  // Video has a section of its own now; a GIF is an image, and says it moves.
-  if(f.kind !== 'video' && pictureMoves(f.src)){
-    const k = document.createElement('span');
-    k.className = 'file-kind';
-    k.textContent = 'gif';
-    cell.appendChild(k);
-  }
+  /* Its format, in the corner: a GIF said so before anything else did,
+     and now every file does. */
+  { const k = fileFormatBadge(f.src, f.name) || (f.kind !== 'video' && pictureMoves(f.src) ? fileFormatBadge('x.gif') : null);
+    if(k) cell.appendChild(k); }
   /* …and moves as the stickers' do, or stands still, or moves only under
      the pointer (the owner's list of 24.11): the same three, pressed round
      in turn, for every entry that wears it. A cell is itself a button, so
@@ -344,6 +364,45 @@ function renderChartFiles(){
       return;
     }
     list.forEach(f=> g.appendChild(chartFileCell(f)));
+  });
+  renderShapeFiles();
+}
+/* The chart's own shapes: what My shapes in the figure card offers, each
+   drawn, named, marked svg; pressed, it goes to the nearest entry drawn
+   with it, as a picture's cell goes to its entry. */
+function renderShapeFiles(){
+  const g = document.getElementById('shapeGrid');
+  if(!g) return;
+  const list = typeof figureTemplatesOffered === 'function' ? (figureTemplatesOffered() || []) : [];
+  document.getElementById('shapeCount').textContent = list.length ? String(list.length) : '';
+  g.textContent = '';
+  if(!list.length){
+    const p = document.createElement('div');
+    p.className = 'sticker-empty';
+    p.textContent = 'No shapes of its own yet — bring one in from an .svg file with the + under My shapes in the figure card.';
+    g.appendChild(p);
+    return;
+  }
+  list.forEach(t=>{
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'file-cell shape-cell';
+    const pic = document.createElement('div');
+    pic.className = 'shape-pic';
+    pic.appendChild(figureIcon(t));
+    const name = document.createElement('div');
+    name.className = 'file-name';
+    name.textContent = t.name || '';
+    name.setAttribute('translate', 'no');
+    cell.append(pic, name, fileFormatBadge('x.svg'));
+    cell.title = (t.name || '') + (t.worn ? ' — ' + t.worn + (t.worn === 1 ? ' entry is' : ' entries are') + ' drawn with it' : '');
+    cell.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      if(!t.worn) return;
+      stickerOverlay.classList.remove('open');
+      showTemplateWearer(t, true);
+    });
+    g.appendChild(cell);
   });
 }
 /* ---- The chart's own faces (the owner's word of 20.11) --------------
@@ -476,6 +535,7 @@ function ownFontCell(f){
   cell.title = f.label + (worn.ids.length ? ' — on ' + worn.ids.map(id=>{
     const n = nodes.get(id); return n ? (stripMarkup(n.label || '').trim() || id) : id; }).join(', ') : '');
   cell.append(sample, name);
+  { const k = fileFormatBadge(f.src, f.label); if(k) cell.appendChild(k); }
   if(!readOnlyView){
     const del = document.createElement('button');
     del.type = 'button'; del.className = 'sticker-del'; del.textContent = '\u2715';

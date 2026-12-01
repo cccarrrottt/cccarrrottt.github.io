@@ -335,6 +335,7 @@ function isDefaultEdgeStyle(style){
     style.arrow===DEFAULT_EDGE_STYLE.arrow && !style.arrowIn && !style.teeOut && !style.teeIn && !style.openOut && !style.openIn && !style.barEnd && !style.sinusoid &&
     !style.note && !style.color &&
     !style.gradient && !style.fromSide && !style.toSide && !style.fromRing && !style.toRing &&
+    style.fromPort == null && style.toPort == null &&
     style.square !== false && !(style.bends && style.bends.length);
 }
 function setEdgeStyleOverride(from, to, style){

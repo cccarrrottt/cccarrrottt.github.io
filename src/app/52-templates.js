@@ -290,15 +290,23 @@ function buildMaker(){
   const fr = row('Figure');
   const grid = document.createElement('div');
   grid.className = 'maker-figures';
-  const curFig = typeof d.opts.figure === 'string' && isBuiltinFigure(d.opts.figure) ? d.opts.figure : '';
-  [{value: '', label: 'Box'}].concat(figurePicks()).forEach(p=>{
+  const fig = d.opts.figure;
+  const curFig = typeof fig === 'string' && isBuiltinFigure(fig) ? fig : '';
+  const curD = fig && typeof fig === 'object' ? fig.d : null;
+  /* …and after them the chart's own shapes, the ones My shapes in the
+     figure card offers (the owner's list of 1.12, evening). */
+  const mine = figureTemplatesOffered().map(t=> ({
+    value: Object.assign({name: t.name, d: t.d}, t.ar ? {ar: t.ar} : {}), label: t.name, icon: t, mine: true,
+  }));
+  [{value: '', label: 'Box'}].concat(figurePicks(), mine).forEach(p=>{
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'maker-figure';
-    b.dataset.value = p.value;
+    b.className = 'maker-figure' + (p.mine ? ' mine' : '');
+    if(!p.mine) b.dataset.value = p.value;
     b.title = p.label;
-    b.appendChild(figureIcon(p.value || 'process'));
-    b.classList.toggle('on', p.value === curFig);
+    if(p.mine) b.setAttribute('translate', 'no');
+    b.appendChild(figureIcon(p.mine ? p.icon : (p.value || 'process')));
+    b.classList.toggle('on', p.mine ? p.value.d === curD : (!curD && p.value === curFig));
     b.addEventListener('click', ev=>{
       ev.stopPropagation();
       grid.querySelectorAll('.maker-figure.on').forEach(x=> x.classList.remove('on'));
@@ -457,12 +465,9 @@ function syncTemplatePicks(){
     cap.textContent = t.name;
     cap.setAttribute('translate', 'no');
     b.appendChild(cap);
-    const x = document.createElement('span');
-    x.className = 'tpl-drop';
-    x.textContent = '×';
-    x.title = 'Forget this template';
-    x.addEventListener('click', ev=>{ ev.stopPropagation(); dropTemplate(t.id); });
-    b.appendChild(x);
+    // No × here (1.12, evening): a template is forgotten from the node
+    // manager only, and asked about first — the + column is for putting
+    // things down, and a × beside every button there was a slip away.
     b.addEventListener('click', ev=>{
       ev.stopPropagation();
       if(ev.pointerType === 'mouse'){ beginPlacing('rect', at=> addFromTemplate(t, at)); return; }

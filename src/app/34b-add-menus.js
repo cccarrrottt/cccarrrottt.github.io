@@ -19,14 +19,20 @@ function setAddKindShown(key, on){
   if(on) s.add(key); else s.delete(key);
   try { localStorage.setItem(ADD_KINDS_KEY, JSON.stringify([...s])); } catch(e){}
 }
+/* A special kind stands in the column once it is picked; the four
+   ordinary ones (Default, Character, Text, Image) stand there until they
+   are taken out, which the node manager lets them be too (the owner's
+   list of 1.12, evening). So what is kept of those is the taking out,
+   as "-<kind>", and a browser that never touched them shows them all. */
+function kindKey(p){ return p.special ? p.value : '-' + p.value; }
+function kindShown(shown, p){ return p.special ? shown.has(p.value) : !shown.has('-' + p.value); }
 function syncSpecialPicks(){
   const shown = addKindsShown();
   NODE_STYLE_PICKS.forEach(p=>{
-    if(!p.special) return;
     const b = addFabStyles.querySelector(`.node-style-btn[data-value="${p.value}"]`);
     if(!b) return;
     const row = b.closest('.add-fab-row') || b;
-    row.hidden = !shown.has(p.value);
+    row.hidden = !kindShown(shown, p);
   });
 }
 /* The "...", flat, at the foot of the column: the card of special kinds. */
@@ -34,7 +40,7 @@ const addFabMore = document.createElement('button');
 addFabMore.type = 'button';
 addFabMore.id = 'addFabMore';
 addFabMore.className = 'add-fab-more';
-addFabMore.title = 'Special entries — a link, a switch, a number, and templates of your own';
+addFabMore.title = 'Node manager — which kinds stand in this menu, and entries of your own';
 addFabMore.setAttribute('aria-haspopup', 'menu');
 addFabMore.setAttribute('aria-expanded', 'false');
 addFabMore.textContent = '...';
@@ -58,7 +64,7 @@ specialsOverlay.id = 'specialsOverlay';
   head.style.borderBottom = '1px solid var(--line)';
   const h = document.createElement('h2');
   h.className = 'head-type';
-  h.textContent = 'Special entries';
+  h.textContent = 'Node manager';
   const x = document.createElement('button');
   x.className = 'detail-close';
   x.setAttribute('aria-label', 'Close');
@@ -299,6 +305,10 @@ function figureButton(label, icon, onPick){
   b.addEventListener('click', ev=>{ ev.stopPropagation(); onPick(ev); });
   return b;
 }
+/* Which of the figure card's two headings are folded shut (the owner's
+   list of 1.12, evening: "сворачиваемыми, как все другие категории"),
+   for this session, as the drawers' folds are. */
+const figureFolds = {flow: false, mine: false};
 function buildFigureMenu(){
   addFabFigures.textContent = '';
   /* A card inside a clear band: the band is the pointer's way across from
@@ -307,10 +317,27 @@ function buildFigureMenu(){
   const card = document.createElement('div');
   card.className = 'add-fab-figures-card';
   addFabFigures.appendChild(card);
-  const head = (t)=>{ const h = document.createElement('div'); h.className = 'add-fab-figures-head'; h.textContent = t; card.appendChild(h); };
+  /* A heading folds what is under it away, with the ▸ every other fold
+     on the page wears, at the right; a press on its + does not fold it. */
+  const head = (t, key)=>{
+    const h = document.createElement('div');
+    h.className = 'add-fab-figures-head foldable' + (figureFolds[key] ? ' collapsed' : '');
+    h.dataset.fold = key;
+    const name = document.createElement('span');
+    name.className = 'figures-head-name';
+    name.textContent = t;
+    const mark = document.createElement('span');
+    mark.className = 'legend-group-fold';
+    mark.textContent = '\u25b8';
+    h.append(name, mark);
+    h.addEventListener('click', ev=>{ ev.stopPropagation(); figureFolds[key] = !figureFolds[key]; buildFigureMenu(); });
+    card.appendChild(h);
+    return h;
+  };
   const grid = ()=>{ const g = document.createElement('div'); g.className = 'add-fab-figures-grid'; card.appendChild(g); return g; };
-  head('Flowchart');
+  head('Flowchart', 'flow');
   const g1 = grid();
+  g1.hidden = figureFolds.flow;
   figurePicks().forEach(p=>{
     const b = figureButton(p.label, figureIcon(p.value), (ev)=> putDown(ev, at=> addEntryOfFigure(p.value, at)));
     b.dataset.value = p.value;
@@ -337,30 +364,34 @@ function buildFigureMenu(){
          cannot go, and takes the author to the nearest entry drawn with
          it, lit for a moment, so what is holding it is in plain sight. */
       if(t.worn){ showTemplateWearer(t); return; }
-      applyEdit(()=>{
-        const next = cleanFigureTemplates(SETTINGS.figures).filter(k=> k.d !== t.d);
-        if(next.length) SETTINGS.figures = next; else delete SETTINGS.figures;
+      /* Not worn, it goes only once the author has said so (the owner's
+         list of 1.12, evening — "защита от дурака"). */
+      askConfirm('Take “' + t.name + '” out?', 'The shape leaves the menu. Nothing on the chart is drawn with it.').then(yes=>{
+        if(!yes) return;
+        applyEdit(()=>{
+          const next = cleanFigureTemplates(SETTINGS.figures).filter(k=> k.d !== t.d);
+          if(next.length) SETTINGS.figures = next; else delete SETTINGS.figures;
+        });
+        buildFigureMenu();
       });
-      buildFigureMenu();
     });
     b.appendChild(x);
     return b;
   });
-  const up = document.createElement('button');
-  up.type = 'button';
-  up.className = 'node-style-btn figure-upload';
-  up.title = 'Bring in a template from an SVG file: its outline becomes a figure';
-  up.innerHTML = '<span class="figure-upload-plus">' + PLUS_SVG + '</span><span class="node-style-cap">Upload SVG</span>';
+  /* The + that brings one in is the + every list on the page adds with,
+     at the right end of the heading (the owner's list of 1.12, evening),
+     not a tile of its own among the shapes. */
+  const up = makePlusButton('Bring in a shape from an SVG file: its outline becomes a figure');
+  up.classList.add('figure-upload');
   up.addEventListener('click', ev=>{ ev.stopPropagation(); figureFileInput.click(); });
-  tiles.push(up);
   const count = Math.max(1, Math.ceil(tiles.length / FIGURE_PAGE));
   figurePage = Math.min(Math.max(0, figurePage), count - 1);
   /* The arrows on a row of their own over the heading, in the middle
      (the owner's word of 22.11, evening). */
   const top = document.createElement('div');
   top.className = 'add-fab-figures-head figure-pager';
-  head('Templates');
-  const name = card.lastElementChild;
+  const name = head('My shapes', 'mine');
+  name.appendChild(up);
   const view = document.createElement('div');
   view.className = 'figure-pages';
   const track = document.createElement('div');
@@ -389,7 +420,9 @@ function buildFigureMenu(){
     top.appendChild(at);
     top.appendChild(turn(1, 'The next page', 'M9 6.5v11l6.5-5.5z'));
   }
-  if(count > 1) card.insertBefore(top, name);
+  const mineShut = figureFolds.mine;
+  if(count > 1 && !mineShut) card.insertBefore(top, name);
+  view.hidden = mineShut || !tiles.length;
   card.appendChild(view);
   if(count > 1) swipeFigurePages(view, track);
   showFigurePage(false);
@@ -474,7 +507,7 @@ function turnFigurePage(step){
 }
 /* The entry drawn with this template nearest the middle of the view:
    the menu shuts, the view goes to it, and it glows for a moment. */
-function showTemplateWearer(t){
+function showTemplateWearer(t, quiet){
   const rect = svg.getBoundingClientRect();
   const mid = clientToWorld(rect.left + rect.width/2, rect.top + rect.height/2);
   let best = null, bestD = Infinity;
@@ -484,8 +517,10 @@ function showTemplateWearer(t){
     const d = Math.hypot(n.x + n.w/2 - mid.x, n.y + n.h/2 - mid.y);
     if(d < bestD){ bestD = d; best = n; }
   });
-  setSaveState('err', `“${t.name}” can’t be taken out: ${t.worn} ${t.worn === 1 ? 'entry is' : 'entries are'} drawn with it`);
-  setTimeout(refreshSaveUI, 2600);
+  if(!quiet){
+    setSaveState('err', `“${t.name}” can’t be taken out: ${t.worn} ${t.worn === 1 ? 'entry is' : 'entries are'} drawn with it`);
+    setTimeout(refreshSaveUI, 2600);
+  }
   if(!best) return;
   closeAddFab();
   flyToNode(best.id);
@@ -510,7 +545,11 @@ function openFigureMenu(on){
    by a double press on it, and its × lets it go. */
 function openSpecialsMenu(on){
   const open = on === undefined ? !specialsOverlay.classList.contains('open') : on;
-  if(open){ buildSpecialsMenu(); closeAddFab(); closeToolbarMenus(); }
+  /* The + menu stays up behind it (the owner's list of 1.12, evening),
+     held as a card opened from it holds it, so what is picked here is
+     seen arriving in the column and the menu is there when it shuts. */
+  if(open){ buildSpecialsMenu(); closeToolbarMenus(); if(addFab.classList.contains('open')) addFab.classList.add('specials'); }
+  else addFab.classList.remove('specials');
   specialsOverlay.classList.toggle('open', open);
   addFabMore.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
@@ -523,26 +562,32 @@ function buildSpecialsMenu(){
   const head = text=>{
     const h = document.createElement('div');
     h.className = 'add-fab-figures-head';
-    h.textContent = text;
+    const name = document.createElement('span');
+    name.textContent = text;
+    h.appendChild(name);
     card.appendChild(h);
+    return h;
   };
-  const toggle = (b, key)=>{
-    b.classList.toggle('on', shown.has(key));
-    b.setAttribute('aria-pressed', shown.has(key) ? 'true' : 'false');
+  /* `on` is whether it stands in the column, `flip` puts it there or
+     takes it out: an ordinary kind's key says it was taken out. */
+  const toggle = (b, on, flip)=>{
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.addEventListener('click', ev=>{
       ev.stopPropagation();
       if(b.querySelector('input')) return;
-      setAddKindShown(key, !shown.has(key));
+      flip();
       syncSpecialPicks();
       syncTemplatePicks();
       buildSpecialsMenu();
     });
   };
-  head('Special — press to keep in the menu');
+  /* No heading over the kinds (the owner's list of 1.12, evening): the
+     window's title says what they are, and a lit one is in the column. */
   const grid = document.createElement('div');
   grid.className = 'add-fab-figures-grid specials-grid';
   card.appendChild(grid);
-  NODE_STYLE_PICKS.filter(p=> p.special && !SHELVED[p.value]).forEach(p=>{
+  NODE_STYLE_PICKS.filter(p=> !SHELVED[p.value]).forEach(p=>{
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'node-style-btn special-pick';
@@ -553,28 +598,24 @@ function buildSpecialsMenu(){
     cap.className = 'node-style-cap';
     cap.textContent = p.label;
     b.appendChild(cap);
-    toggle(b, p.value);
+    const on = kindShown(shown, p);
+    toggle(b, on, ()=> setAddKindShown(kindKey(p), p.special ? !on : on));
     grid.appendChild(b);
   });
   if(SHELVED.template) return;
-  head('Custom');
+  /* The maker of an entry of one's own (52-templates.js) is the + at the
+     right end of Custom's heading (the owner's list of 1.12, evening),
+     not a big tile of its own. */
+  const customHead = head('Custom');
+  const make = makePlusButton('Make an entry of your own: its figure, colours, size and ports');
+  make.classList.add('maker-open');
+  make.addEventListener('click', ev=>{ ev.stopPropagation(); openMaker(); });
+  customHead.appendChild(make);
   const list = nodeTemplates();
   const tgrid = document.createElement('div');
   tgrid.className = 'add-fab-figures-grid specials-grid';
+  tgrid.hidden = !list.length;
   card.appendChild(tgrid);
-  /* Custom..., always first among them (the owner's list of 30.11,
-     evening): the maker of an entry of one's own (52-templates.js). */
-  const make = document.createElement('button');
-  make.type = 'button';
-  make.className = 'node-style-btn special-pick maker-open';
-  make.title = 'Make an entry of your own: its figure, colours, size and ports';
-  make.appendChild(nodeStyleIcon('custom'));
-  const makeCap = document.createElement('span');
-  makeCap.className = 'node-style-cap';
-  makeCap.textContent = 'Custom...';
-  make.appendChild(makeCap);
-  make.addEventListener('click', ev=>{ ev.stopPropagation(); openMaker(); });
-  tgrid.appendChild(make);
   list.forEach(t=>{
     const b = document.createElement('button');
     b.type = 'button';
@@ -591,7 +632,16 @@ function buildSpecialsMenu(){
     x.className = 'tpl-drop';
     x.textContent = '×';
     x.title = 'Forget this template';
-    x.addEventListener('click', ev=>{ ev.stopPropagation(); setAddKindShown('tpl:' + t.id, false); dropTemplate(t.id); buildSpecialsMenu(); });
+    /* Asked first (the owner's list of 1.12, evening — "защита от дурака"):
+       a template goes with everything about it, and Undo is the only way
+       back. */
+    x.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      askConfirm('Forget “' + t.name + '”?', 'The template leaves the + menu and this window. Entries already made from it stay as they are.').then(yes=>{
+        if(!yes) return;
+        setAddKindShown('tpl:' + t.id, false); dropTemplate(t.id); buildSpecialsMenu();
+      });
+    });
     b.appendChild(x);
     const pen = document.createElement('span');
     pen.className = 'tpl-edit';
@@ -623,7 +673,7 @@ function buildSpecialsMenu(){
       box.addEventListener('blur', ()=> finish(true));
       box.addEventListener('click', e=> e.stopPropagation());
     });
-    toggle(b, 'tpl:' + t.id);
+    toggle(b, shown.has('tpl:' + t.id), ()=> setAddKindShown('tpl:' + t.id, !shown.has('tpl:' + t.id)));
     tgrid.appendChild(b);
   });
   card.addEventListener('mousedown', ev=> ev.stopPropagation());

@@ -56,19 +56,30 @@ var SCN_ANIM_MS = {pulse: 1800, glow: 1400, shake: 500};
 var SCN_DEPTH = 24;
 var SCN_WAIT_MAX = 3600;
 
+/* One thing a scenario asks: its trigger, and since the owner's list of
+   1.12 (evening) the further ones joined to it by AND or OR, each of which
+   may be turned round by NOT. */
+var SCN_JOINS = ['and', 'or'];
+function cleanPredicate(p){
+  const type = SCN_TRIGGERS.includes(p.type) ? p.type : 'press';
+  const out = {type};
+  if(type !== 'start' && typeof p.node === 'string' && p.node) out.node = p.node;
+  if(SCN_VALUED.includes(type)){
+    const v = Number(p.value);
+    out.value = !Number.isFinite(v) ? (type === 'switchAt' ? 1 : 0) : v;
+  }
+  if(p.not === true) out.not = true;
+  return out;
+}
 function cleanScenarios(v){
   if(!Array.isArray(v)) return [];
   const out = [];
   v.forEach(s=>{
     if(!s || typeof s !== 'object' || !s.when || typeof s.when !== 'object') return;
-    const type = SCN_TRIGGERS.includes(s.when.type) ? s.when.type : 'press';
-    const when = {type};
-    if(type !== 'start' && typeof s.when.node === 'string' && s.when.node) when.node = s.when.node;
-    if(SCN_VALUED.includes(type)){
-      const v = Number(s.when.value);
-      when.value = !Number.isFinite(v) ? (type === 'switchAt' ? 1 : 0)
-                 : v;
-    }
+    const when = cleanPredicate(s.when);
+    const type = when.type;
+    const also = (Array.isArray(s.also) ? s.also : []).filter(p=> p && typeof p === 'object').slice(0, 12)
+      .map(p=> Object.assign({join: SCN_JOINS.includes(p.join) ? p.join : 'and'}, cleanPredicate(p)));
     const then = (Array.isArray(s.then) ? s.then : []).map(a=>{
       if(!a || typeof a !== 'object' || !SCN_ACTIONS.includes(a.do)) return null;
       const b = {do: a.do};
@@ -80,6 +91,7 @@ function cleanScenarios(v){
     }).filter(Boolean);
     const id = typeof s.id === 'string' && s.id ? s.id : 's' + Math.random().toString(36).slice(2, 9);
     const one = {id, when, then};
+    if(also.length) one.also = also;
     const name = typeof s.name === 'string' ? s.name.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
     if(name) one.name = name;
     if(s.once === true && type !== 'start') one.once = true;
@@ -131,17 +143,55 @@ function scenariosMathCheck(){
     const now = Number.isFinite(v) && Math.abs(v - s.when.value) < 1e-9;
     const was = scnMathWas.get(s.id);
     scnMathWas.set(s.id, now);
-    if(now && !was && !(s.once && scnSeen.has(s.id))){ scnSeen.add(s.id); setTimeout(() => runScenario(s, 1), 0); }
+    if(now && !was && !(s.once && scnSeen.has(s.id)) && (!s.also || scenarioHolds(s, 0))){ scnSeen.add(s.id); setTimeout(() => runScenario(s, 1), 0); }
   });
 }
 
 /* ---- Playing them ---- */
+/* Whether what a predicate asks holds now, as a state: an entry in sight
+   or on show, a switch on, a lever at a position, a number held. Pressed,
+   finished and opened are moments, not states — true only as the one
+   that has just happened (scenarioHolds). */
+function predicateHolds(p){
+  const n = p.node && nodes.get(p.node);
+  switch(p.type){
+    case 'inView': return entryInSight(n) === true;
+    case 'shown': return !!n && !nodeHidden(n) && !scenarioHeld(n);
+    case 'hidden': return !n || nodeHidden(n) || scenarioHeld(n);
+    case 'switchOn': return !!n && (n.lever ? n.lever.at > 0 : !!(n.switch && n.switch.on));
+    case 'switchOff': return !!n && !(n.lever ? n.lever.at > 0 : !!(n.switch && n.switch.on));
+    case 'switchAt': return !!n && !!n.lever && leverValue(n.lever, n.lever.at) === p.value;
+    case 'mathIs': {
+      const v = !n || !n.math ? NaN : n.math === 'result' ? n.mathValue : mathNumberOf(n.label);
+      return Number.isFinite(v) && Math.abs(v - p.value) < 1e-9;
+    }
+    default: return false;
+  }
+}
+/* The whole question, with `fired` the predicate that has just happened:
+   NOT turns one round, AND binds before OR, as it is read. */
+function scenarioHolds(s, fired){
+  const preds = [s.when].concat(s.also || []);
+  let any = false, all = true;
+  preds.forEach((p, i)=>{
+    const v = (i === fired ? true : predicateHolds(p)) !== !!p.not;
+    if(i > 0 && p.join === 'or'){ any = any || all; all = true; }
+    all = all && v;
+  });
+  return any || all;
+}
+function predicateIs(p, type, node, value){
+  if(p.type !== type || (type !== 'start' && p.node !== node)) return false;
+  return !SCN_VALUED.includes(type) || p.value === value;
+}
 /* Everything a trigger of this kind on this entry sets off. */
 function scenariosFire(type, node, depth, value){
   if(!readOnlyView || !scnShown || (depth || 0) > SCN_DEPTH) return;
   scenarioList().forEach(s=>{
-    if(s.when.type !== type || (type !== 'start' && s.when.node !== node)) return;
-    if(SCN_VALUED.includes(type) && s.when.value !== value) return;
+    const preds = [s.when].concat(s.also || []);
+    const hit = preds.map((p, i)=> predicateIs(p, type, node, value) ? i : -1).filter(i=> i >= 0);
+    if(!hit.length) return;
+    if(s.also || s.when.not ? !hit.some(i=> scenarioHolds(s, i)) : false) return;
     if(s.once && scnSeen.has(s.id)) return;
     scnSeen.add(s.id);
     runScenario(s, (depth || 0) + 1);
@@ -265,7 +315,7 @@ function scenariosInView(){
       const was = !!scnInside.get(s.id);
       const now = sight.get(id) === 'covered' ? was : sight.get(id);
       scnInside.set(s.id, now);
-      if(now && !was && !(s.once && scnSeen.has(s.id))){ scnSeen.add(s.id); runScenario(s, 1); }
+      if(now && !was && !(s.once && scnSeen.has(s.id)) && (!s.also || scenarioHolds(s, 0))){ scnSeen.add(s.id); runScenario(s, 1); }
     });
   });
 }
@@ -307,174 +357,8 @@ function scnPickSwallows(){ return !!scnPick || performance.now() - scnPickedAt 
   ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
 }, true));
 
-/* ---- The studio ---- */
+/* Asked by the page as it draws, so here rather than with the studio. */
 function studioPanelEl(){ return document.getElementById('studioPanel'); }
 function studioOpen(){ const p = studioPanelEl(); return !!p && !p.hidden; }
-function setStudio(open){
-  const p = studioPanelEl(), b = document.getElementById('studioToggle');
-  if(!p) return;
-  p.hidden = !open;
-  if(b){ b.classList.toggle('active', open); b.setAttribute('aria-pressed', open ? 'true' : 'false'); }
-  if(!open){ scnPick = null; document.body.classList.remove('scn-picking'); }
-  if(open) buildStudio();
-}
-function editScenarios(fn){
-  applyEdit(()=>{
-    const list = cleanScenarios(scenarioList());
-    fn(list);
-    const next = cleanScenarios(list);
-    if(next.length) SETTINGS.scenarios = next; else delete SETTINGS.scenarios;
-  });
-  buildStudio();
-}
-function scnEl(tag, cls, text){
-  const e = document.createElement(tag);
-  if(cls) e.className = cls;
-  if(text !== undefined) e.textContent = text;
-  return e;
-}
-function scnSelect(values, labels, value, onChange){
-  const s = scnEl('select', 'scn-select');
-  values.forEach((v, i)=>{ const o = scnEl('option', '', labels[i]); o.value = v; s.appendChild(o); });
-  s.value = value;
-  s.addEventListener('change', ()=> onChange(s.value));
-  return s;
-}
-/* An entry named by its words, pressed to choose another on the chart. */
-function scnChip(id, onPick){
-  const n = id && nodes.get(id);
-  const b = scnEl('button', 'scn-chip' + (n ? '' : ' empty'));
-  b.type = 'button';
-  b.textContent = n ? (textViewName(n) || n.id) : 'Pick an entry';
-  b.title = 'Press, then press an entry on the chart';
-  b.addEventListener('click', ()=>{
-    scnPick = onPick;
-    document.body.classList.add('scn-picking');
-    b.classList.add('picking');
-    b.textContent = 'Press an entry…';
-  });
-  return b;
-}
-/* What a scenario is called: its own name, or «Scenario» and its place. */
-function scenarioName(s, i){ return (s && s.name) || 'Scenario ' + (i + 1); }
-function buildStudioIfChanged(){
-  const key = JSON.stringify(scenarioList());
-  if(key !== scnPanelKey) buildStudio();
-}
-function buildStudio(){
-  const body = document.getElementById('studioList');
-  if(!body) return;
-  scnPanelKey = JSON.stringify(scenarioList());
-  body.innerHTML = '';
-  const list = scenarioList();
-  if(!list.length) body.appendChild(scnEl('div', 'scn-empty', 'No scenarios yet. Add one, then Play to see it as a reader does.'));
-  list.forEach((s, si)=>{
-    const card = scnEl('div', 'scn-card' + (scnFolded.has(s.id) ? ' folded' : ''));
-    /* Each scenario has a name and folds away under it (the owner's list
-       of 29.11, evening). Without a name of its own it is «Scenario» and
-       its place in the list; the name is typed over that, in place. */
-    const top = scnEl('div', 'scn-row scn-top');
-    const fold = scnEl('button', 'scn-fold', '▸');
-    fold.type = 'button';
-    fold.title = scnFolded.has(s.id) ? 'Unfold this scenario' : 'Fold this scenario away';
-    fold.addEventListener('click', ()=>{
-      if(scnFolded.has(s.id)) scnFolded.delete(s.id); else scnFolded.add(s.id);
-      buildStudio();
-    });
-    top.appendChild(fold);
-    const name = scnEl('input', 'scn-name');
-    name.type = 'text'; name.maxLength = 80; name.spellcheck = false;
-    name.value = s.name || '';
-    name.placeholder = scenarioName(s, si);
-    name.title = 'The name of this scenario';
-    name.addEventListener('change', ()=> editScenarios(l=>{
-      const v = name.value.replace(/\s+/g, ' ').trim();
-      if(v) l[si].name = v; else delete l[si].name;
-    }));
-    name.addEventListener('keydown', ev=>{ if(ev.key === 'Enter') name.blur(); ev.stopPropagation(); });
-    top.appendChild(name);
-    const del = scnEl('button', 'scn-x', '✕');
-    del.type = 'button'; del.title = 'Remove this scenario';
-    del.addEventListener('click', ()=> editScenarios(l=>{ l.splice(si, 1); }));
-    top.appendChild(del);
-    card.appendChild(top);
-    if(scnFolded.has(s.id)){ body.appendChild(card); return; }
-    const head = scnEl('div', 'scn-row');
-    head.appendChild(scnEl('span', 'scn-word', 'When'));
-    if(s.when.type !== 'start') head.appendChild(scnChip(s.when.node, id=> editScenarios(l=>{ l[si].when.node = id; })));
-    head.appendChild(scnSelect(SCN_TRIGGERS, SCN_TRIGGER_WORDS, s.when.type,
-      v=> editScenarios(l=>{ l[si].when.type = v; if(!SCN_VALUED.includes(v)) delete l[si].when.value; })));
-    if(SCN_VALUED.includes(s.when.type)){
-      const num = scnEl('input', 'scn-secs scn-value');
-      const lever = s.when.type === 'switchAt';
-      num.type = 'number'; num.step = 'any';
-      num.inputMode = 'decimal';
-      num.value = String(s.when.value);
-      num.title = lever ? 'The value of the position, as the lever shows it' : 'The number it holds';
-      num.addEventListener('change', ()=> editScenarios(l=>{
-        const v = parseFloat(String(num.value).replace(',', '.'));
-        if(Number.isFinite(v)) l[si].when.value = v;
-      }));
-      num.addEventListener('keydown', ev=> ev.stopPropagation());
-      head.appendChild(num);
-    }
-    if(s.when.type !== 'start'){
-      const rep = scnSelect(['every', 'once'], ['every time', 'once'], s.once ? 'once' : 'every',
-        v=> editScenarios(l=>{ if(v === 'once') l[si].once = true; else delete l[si].once; }));
-      rep.title = 'Every time it happens, or only the first time';
-      head.appendChild(rep);
-    }
-    card.appendChild(head);
-    s.then.forEach((a, ai)=>{
-      const row = scnEl('div', 'scn-row scn-action');
-      row.appendChild(scnSelect(SCN_ACTIONS, ['show', 'hide', 'fly to', 'animate'], a.do,
-        v=> editScenarios(l=>{ l[si].then[ai].do = v; })));
-      row.appendChild(scnChip(a.node, id=> editScenarios(l=>{ l[si].then[ai].node = id; })));
-      if(a.do === 'anim') row.appendChild(scnSelect(SCN_ANIMS, ['pulse', 'glow', 'shake'], a.anim,
-        v=> editScenarios(l=>{ l[si].then[ai].anim = v; })));
-      /* A timer: the seconds this step waits after the one above it. */
-      const wait = scnEl('label', 'scn-wait');
-      wait.title = ai ? 'Seconds to wait after the step above' : 'Seconds to wait after it happens';
-      wait.appendChild(scnEl('span', 'scn-word', 'after'));
-      const sec = scnEl('input', 'scn-secs');
-      sec.type = 'number'; sec.min = '0'; sec.max = String(SCN_WAIT_MAX); sec.step = '0.1';
-      sec.inputMode = 'decimal'; sec.placeholder = '0';
-      sec.value = a.wait ? String(a.wait) : '';
-      sec.addEventListener('change', ()=> editScenarios(l=>{
-        const v = parseFloat(sec.value);
-        if(v > 0) l[si].then[ai].wait = v; else delete l[si].then[ai].wait;
-      }));
-      wait.appendChild(sec);
-      wait.appendChild(scnEl('span', 'scn-word', 's'));
-      row.appendChild(wait);
-      const x = scnEl('button', 'scn-x', '✕');
-      x.type = 'button'; x.title = 'Remove this action';
-      x.addEventListener('click', ()=> editScenarios(l=>{ l[si].then.splice(ai, 1); }));
-      row.appendChild(x);
-      card.appendChild(row);
-    });
-    const add = scnEl('button', 'scn-add', '+ Action');
-    add.type = 'button';
-    add.addEventListener('click', ()=> editScenarios(l=>{ l[si].then.push({do: 'show'}); }));
-    card.appendChild(add);
-    body.appendChild(card);
-  });
-}
-(function wireStudio(){
-  const b = document.getElementById('studioToggle');
-  if(b){
-    b.addEventListener('mousedown', ev=> ev.stopPropagation());
-    b.addEventListener('click', ev=>{ ev.stopPropagation(); setStudio(!studioOpen()); });
-  }
-  const p = studioPanelEl();
-  if(p) p.addEventListener('mousedown', ev=> ev.stopPropagation());
-  const on = (id, fn)=>{ const e = document.getElementById(id); if(e) e.addEventListener('click', fn); };
-  on('studioAdd', ()=> editScenarios(l=>{ l.push({when: {type: 'press', node: selectedId || undefined}, then: [{do: 'show'}]}); }));
-  on('studioClose', ()=> setStudio(false));
-  /* Play is the reader's view, from the beginning; the studio stays open
-     over it, and Play again goes back to editing. */
-  on('studioPlay', ()=>{ scenariosReset(); setReaderPreview(!readerPreview); applyVisibility(); scenariosStart(); });
-  on('studioReset', ()=>{ scenariosReset(); applyVisibility(); scenariosStart(); });
-})();
 scenariosReset();
 if(readOnlyView){ applyVisibility(); scenariosStart(); }

@@ -210,7 +210,14 @@ function positionNodeEditor(){
      drawing's own line and hangs over the box, above and below alike. */
   const fitted = rec.surface.getBoundingClientRect();
   const padY = Math.max(0, (hBox - fitted.height) / 2);
-  const padX = wraps ? 0 : Math.max(0, (w - fitted.width) / 2);
+  /* An empty field has no words to centre, only a caret, and what it
+     measures as is the browser's idea of an empty line — a width that is
+     not the caret's, so the caret stood off the middle of a wide box
+     (the owner's screenshot of 1.12, evening). Empty, the field is the
+     box's width with no padding across, and the caret goes where the
+     field's own alignment puts it. */
+  const empty = !rec.surface.textContent.replace(/\u200b/g, '') && !rec.surface.querySelector('img, video, .sticker-glyph');
+  const padX = wraps || empty ? 0 : Math.max(0, (w - fitted.width) / 2);
   surf.padding = padY.toFixed(2) + 'px ' + padX.toFixed(2) + 'px';
   // The padding is inside the ceiling's box, so the ceiling makes room for it.
   if(remark) surf.maxWidth = (fitW * vs + edgePx + 2 * padX).toFixed(2) + 'px';
@@ -220,6 +227,7 @@ function positionNodeEditor(){
   const hang = Math.max(0, (fitted.height - hBox) / 2);
   if(!wraps){
     surf.minWidth = w + 'px';
+    if(empty){ surf.width = w + 'px'; surf.maxWidth = ''; }
     if(!remark && fitted.width > w && fitted.width - w < 4*vs) surf.width = w + 'px';
   }
   const bar = document.getElementById('nodeEditorBar');

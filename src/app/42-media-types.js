@@ -152,7 +152,9 @@ function mediaUses(id){
    its name, its count and its ✕ — since the drawer is a fifth of the
    edge and three unfolded kinds filled it (the owner's list of 2.11,
    evening). Kept on the function rather than in a const, which the
-   drawer could be built before. */
+   drawer could be built before. What it is filtered by is a `var` for
+   the same reason. */
+var mediaFilterText = '';
 function mediaKindsOpen(){ return mediaKindsOpen.set || (mediaKindsOpen.set = new Set()); }
 /* A kind's heading folds it, as a category's does, a moment after the
    click — the second click of a double is "rename", and folding the kind
@@ -179,6 +181,31 @@ function buildMediaTab(){
     head.appendChild(add);
   }
   mediaList.appendChild(head);
+  /* A search, as the tags and the references have (the owner's list of
+     1.12, evening): a kind is found by its name or by any of its fields. */
+  if(kinds.length){
+    const row = document.createElement('div');
+    row.className = 'legend-filter';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = 'mediaFilter';
+    input.placeholder = 'Search\u2026';
+    input.spellcheck = false;
+    input.value = mediaFilterText;
+    input.addEventListener('input', ()=>{
+      mediaFilterText = input.value.trim().toLowerCase();
+      buildMediaTab();
+      const again = document.getElementById('mediaFilter');
+      if(again){ again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    });
+    input.addEventListener('keydown', ev=>{
+      ev.stopPropagation();
+      if(ev.key === 'Escape'){ input.value = ''; mediaFilterText = ''; buildMediaTab(); }
+    });
+    input.addEventListener('click', ev=> ev.stopPropagation());
+    row.appendChild(input);
+    mediaList.appendChild(row);
+  }
   if(!kinds.length){
     const empty = document.createElement('div');
     empty.className = 'key-empty';
@@ -214,7 +241,9 @@ function buildMediaTab(){
     b.addEventListener('click', ev=>{ ev.stopPropagation(); onClick(); });
     return b;
   };
-  kinds.forEach(kind=>{
+  const found = kind=> !mediaFilterText ||
+    [kind.name].concat((kind.fields || []).map(f=> f.label)).some(t=> String(t || '').toLowerCase().includes(mediaFilterText));
+  kinds.filter(found).forEach(kind=>{
     const box = document.createElement('div');
     box.className = 'media-kind';
     box.dataset.kind = kind.id;
