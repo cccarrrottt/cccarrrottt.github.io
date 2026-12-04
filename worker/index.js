@@ -759,11 +759,11 @@ function cors(env, request){
           'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '600'};
 }
 /* A page that only ever runs our own script, and that no one can frame. */
-function page(html, status, policy){
+function page(html, status, policy, referrer){
   return new Response('<!doctype html><meta charset="utf-8"><title>Rhizome sign-in</title>' + html,
     {status: status || 200, headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
       'Content-Security-Policy': policy || "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'",
-      'Referrer-Policy': 'no-referrer'}});
+      'Referrer-Policy': referrer || 'no-referrer'}});
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 
@@ -1437,7 +1437,12 @@ async function cloudPickerPage(env, url, name){
   }
 </script>
 <script src="https://apis.google.com/js/api.js" onload="gapi.load('picker', {callback: openPicker})"
-        onerror="say('Google\\'s picker could not be loaded. Close this window and try again.')"></script>`, 200, policy);
+        onerror="say('Google\\'s picker could not be loaded. Close this window and try again.')"></script>`, 200, policy,
+  /* The Picker's key is held to this service's address, and Google knows
+     the address only from the Referer: with none it answers "The API
+     developer key is invalid" (the owner's second try, 04.12.2026). The
+     origin alone, never the path — the ticket in the query stays here. */
+  'strict-origin');
 }
 
 /* Picked: shared by link, and named by its address on this service. */
