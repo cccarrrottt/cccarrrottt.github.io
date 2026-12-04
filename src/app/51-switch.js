@@ -40,6 +40,7 @@ function setLever(id, change){
     const opts = entryOpts(w.entry);
     const sw = Object.assign({}, opts.switch || {}, change);
     if(!sw.at) delete sw.at;
+    if(sw.side !== 'left') delete sw.side;
     if(!sw.count || sw.count === 2) delete sw.count;
     if(sw.from === 1 || !Number.isFinite(sw.from)) delete sw.from;
     if(sw.step === 1 || !(sw.step > 0)) delete sw.step;
@@ -51,6 +52,8 @@ function setLever(id, change){
     putEntry(w.index, w.entry, opts);
   });
 }
+const LEAN_LEFT_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 13 4.5 5"/><circle cx="4.2" cy="4.2" r="1.6" fill="currentColor" stroke="none"/><path d="M4 13h8"/></svg>';
+const LEAN_RIGHT_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 13 11.5 5"/><circle cx="11.8" cy="4.2" r="1.6" fill="currentColor" stroke="none"/><path d="M4 13h8"/></svg>';
 function buildLeverMenu(id){
   const n = nodes.get(id);
   const L = n && n.lever;
@@ -106,6 +109,21 @@ function buildLeverMenu(id){
     const c = countFor(L.from, last, v);
     setLever(id, {step: v, count: c, at: Math.min(L.start, c - 1), inks: inks.slice(0, c)});
   }));
+  /* Which way it leans as it moves on (the owner's list of 4.12): to the
+     right, as it always has, or to the left. */
+  const lean = document.createElement('span');
+  lean.className = 'lever-lean';
+  [['left', LEAN_LEFT_SVG, 'Leans to the left'], ['right', LEAN_RIGHT_SVG, 'Leans to the right']].forEach(([v, svgText, t])=>{
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.lean = v; b.title = t; b.innerHTML = svgText;
+    b.classList.toggle('on', L.side === v);
+    b.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      if(L.side !== v){ setLever(id, {side: v === 'left' ? 'left' : undefined}); buildLeverMenu(id); }
+    });
+    lean.appendChild(b);
+  });
+  row('Leans').appendChild(lean);
   /* Its colours, put close (the owner's comment on the preview): the
      values along the top, as the range and the step make them, and
      under each its square, pressed to change it and emptied to give it
@@ -148,20 +166,7 @@ function buildLeverMenu(id){
     });
     grid.appendChild(chip);
   }
-  const LOOKS = [['lever', 'Lever'], ['slider', 'Slider'], ['dial', 'Dial']];
-  const look = document.createElement('button');
-  look.type = 'button';
-  look.className = 'lever-look-btn';
-  look.innerHTML = CARET_SVG;
-  look.insertBefore(document.createTextNode(L.look === 'slider' ? '⊟' : L.look === 'dial' ? '◔' : '╽'), look.firstChild);
-  look.title = 'Its look: ' + (LOOKS.find(x=> x[0] === L.look) || LOOKS[0])[1];
-  look.addEventListener('click', ev=>{
-    ev.stopPropagation();
-    openTbDrop(look, LOOKS.map(([v, t])=> ({value: v, html: escapeHtml(t)})), L.look, v=>{
-      if(v !== L.look){ setLever(id, {look: v}); buildLeverMenu(id); }
-    });
-  });
-  grid.appendChild(look);
+  grid.appendChild(document.createElement('span'));
   const reset = document.createElement('button');
   reset.type = 'button'; reset.className = 'hex-reset lever-inks-reset'; reset.textContent = '⟲';
   reset.title = 'Its own colour at every position';

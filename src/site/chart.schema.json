@@ -66,6 +66,7 @@
         "colors": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "description": "Its border colours, outermost first; absent takes its tags' colours."},
         "bg": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "description": "What it is filled with; more than one is a gradient."},
         "border": {"$ref": "#/definitions/border"},
+        "borderW": {"enum": [0.8, 2.4, 3.2, 4.8], "description": "The border's weight, when it is not the stock 1.6."},
         "decor": {"$ref": "#/definitions/border"},
         "square": {"type": "boolean"},
         "link": {"type": "string"},
@@ -205,7 +206,8 @@
                    "type": {"enum": ["press", "inView", "animEnd", "shown", "hidden", "start", "switchOn", "switchOff", "switchAt", "mathIs"]}, "node": {"type": "string"}, "value": {"type": "number"}}},
                    "description": "Further predicates, each joined to what is before it by AND or OR (AND read first), each turned round by `not` (0.30.4)."},
           "once": {"type": "boolean", "description": "Fires the first time only (0.27.1)."},
-          "then": {"type": "array", "items": {"type": "object", "required": ["do"], "properties": {"do": {"enum": ["show", "hide", "fly", "anim"]}, "node": {"type": "string"}, "anim": {"enum": ["pulse", "glow", "shake"]},
+          "then": {"type": "array", "items": {"type": "object", "required": ["do"], "properties": {"do": {"enum": ["show", "hide", "fly", "anim", "set"]}, "node": {"type": "string"}, "anim": {"enum": ["pulse", "glow", "shake"]},
+                   "value": {"type": "number", "description": "The number a set step puts into a number entry (0.30.5)."},
                    "wait": {"type": "number", "minimum": 0, "maximum": 3600, "description": "Seconds after the step above, or after the trigger (0.27.1)."}}}}
         }}},
         "legend": {"type": "object", "additionalProperties": {"type": "string"}},
