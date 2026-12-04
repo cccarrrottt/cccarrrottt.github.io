@@ -83,7 +83,8 @@
     {"key":"1000012050","name":"1000012050","src":"media/2e9e0f4b92a4c6d437600833509afed1f22259d41edf6dee63487ea80126fcd3.webp"}
   ],
   "media": [
-    {"key":"nagahurt","name":"NagaHurt","kind":"video","src":"media/daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm"}
+    {"key":"nagahurt","name":"NagaHurt","kind":"video","src":"media/daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm"},
+    {"key":"powerrangersreadingguide","name":"PowerRangersReadingGuide(2025-02)","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/gdrive/file/1mjJeW6UQUeHkz_c45WckRZLAVHQzime9?mark=j0KdlIQ7mlR35O7xaZkr50k9"}
   ],
   "comments": [],
   "tagCats": [
