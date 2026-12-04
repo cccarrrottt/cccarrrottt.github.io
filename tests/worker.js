@@ -933,6 +933,8 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('…and answers only the site the ticket was asked from, with what was picked',
           pickHtml.includes(`"origin":"${SITE}"`) && pickHtml.includes('"key":"p-key"') && pickHtml.includes('"app":"4242"') &&
           /postMessage\(\{rhizomePicked/.test(pickHtml));
+    check('the Picker\'s window names its origin to Google, and only its origin',
+          pick.headers.get('Referrer-Policy') === 'strict-origin', pick.headers.get('Referrer-Policy'));
     /* An inline handler looks a bare name up on the element and the document
        first: a callback called `open` there is document.open, which threw
        "Illegal invocation" on the owner's first try (04.12.2026). */
