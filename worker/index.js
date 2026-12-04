@@ -1416,7 +1416,12 @@ async function cloudPickerPage(env, url, name){
     if(window.opener) window.opener.postMessage({rhizomePicked: {cloud: 'gdrive', files}}, conf.origin);
     window.close();
   }
-  function open(){
+  /* Not \`open\`: the script tag's onload below is an inline handler, and
+     a bare name there is looked up on the element and the document before
+     the window, so \`open\` was document.open, and the Picker's loader
+     called it unbound — "Illegal invocation", and the window stayed on
+     "Opening Google Drive…". */
+  function openPicker(){
     const view = new google.picker.DocsView(google.picker.ViewId.DOCS_IMAGES_AND_VIDEOS).setIncludeFolders(true);
     new google.picker.PickerBuilder()
       .addView(view)
@@ -1431,7 +1436,7 @@ async function cloudPickerPage(env, url, name){
     say('');
   }
 </script>
-<script src="https://apis.google.com/js/api.js" onload="gapi.load('picker', {callback: open})"
+<script src="https://apis.google.com/js/api.js" onload="gapi.load('picker', {callback: openPicker})"
         onerror="say('Google\\'s picker could not be loaded. Close this window and try again.')"></script>`, 200, policy);
 }
 

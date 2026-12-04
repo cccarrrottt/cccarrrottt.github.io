@@ -933,6 +933,12 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('…and answers only the site the ticket was asked from, with what was picked',
           pickHtml.includes(`"origin":"${SITE}"`) && pickHtml.includes('"key":"p-key"') && pickHtml.includes('"app":"4242"') &&
           /postMessage\(\{rhizomePicked/.test(pickHtml));
+    /* An inline handler looks a bare name up on the element and the document
+       first: a callback called `open` there is document.open, which threw
+       "Illegal invocation" on the owner's first try (04.12.2026). */
+    check('the Picker\'s loader calls a name no document has',
+          /callback: openPicker\b/.test(pickHtml) && /function openPicker\(/.test(pickHtml) &&
+          !/callback: (open|write|close|clear)\b/.test(pickHtml));
     const badPick = await pcall('/cloud/gdrive/picker?ticket=' + encodeURIComponent(wasWhole));
     const badHtml = await badPick.text();
     check('a session is not a ticket for the Picker, and its window says so without a token',
