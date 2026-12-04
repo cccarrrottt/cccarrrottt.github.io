@@ -4732,6 +4732,8 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .style-bar.bar-drop .style-bar-drop-list{position:static;margin:0;}
 
 /* The theme key shows the ground the page is on (the owner's list of 4.12). */
+/* The theme button shows the ground it is on, not the one it would turn
+   to: a sun on light, the moon on dark (the owner's list of 4.12). */
 #themeToggle .theme-moon{display:none;}
 :root[data-theme="dark"] #themeToggle .theme-moon{display:inline;}
 :root[data-theme="dark"] #themeToggle .theme-sun{display:none;}
