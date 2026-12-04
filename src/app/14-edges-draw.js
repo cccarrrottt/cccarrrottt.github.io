@@ -54,7 +54,7 @@ function bareEndCut(style, port, id){
   if(!n || (port && port.ring) || (n.colors && n.colors.length > 1) || isFreeShape(n.shape || '')) return 0;
   const ink = portRingColor(n, 0);
   if(typeof ink !== 'string' || rgbaOf(ink).a >= 1) return 0;
-  return borderStyleOf(n) === 'double' ? DOUBLE_BAND_W / 2 : isWavyBorder(n) ? 0 : NODE_BORDER_W / 2;
+  return borderStyleOf(n) === 'double' ? DOUBLE_BAND_W / 2 : isWavyBorder(n) ? 0 : borderWOf(n) / 2;
 }
 function edgeHit(d, from, to){
   const hit = el('path', {class:'edge-hit', d, 'data-from':from, 'data-to':to}, edgeLayer);

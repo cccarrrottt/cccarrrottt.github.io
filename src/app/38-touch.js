@@ -194,14 +194,13 @@ function openTouchMenu(x, y, kind, byMouse){
   /* One entry with a box, held on its own, may have its ports fixed, be
      made a switch or saved as a template (51-switch.js, 52-templates.js) —
      the last two while they are not SHELVED. */
-  /* A switch is made from the + menu now, as an object of its own, so
-     Switch here only sets up one that is already a switch (the owner's
-     list of 29.11, evening). */
+  /* A switch is made from the + menu, and set up from its own bar (the
+     owner's list of 4.12): it is no longer offered here. */
   if((kind === true || kind === 'selection') && multiSelection.size <= 1 && switchable(nodes.get(selectedId))){
     const sn = nodes.get(selectedId);
     /* …and Ports only on an entry that was made with them (the owner's
        list of 30.11, evening; see openPortsMenu). */
-    offers.push(...['switch', 'ports', 'template'].filter(a=> !SHELVED[a] && (a !== 'switch' || sn.switch || sn.lever) && (a !== 'ports' || sn.ports)));
+    offers.push(...['ports', 'template'].filter(a=> !SHELVED[a] && (a !== 'ports' || sn.ports)));
   }
   touchMenu.at = {x, y};
   touchMenu.querySelectorAll('button').forEach(b=>{

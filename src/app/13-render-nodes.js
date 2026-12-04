@@ -82,7 +82,7 @@ function tabBaseOf(n){
 function borderHalfOf(n){
   return isWavyBorder(n) ? POCKET_AMP + NODE_BORDER_W / 2
        : borderStyleOf(n) === 'double' ? DOUBLE_BAND_W / 2
-       : NODE_BORDER_W / 2;
+       : borderWOf(n) / 2;
 }
 /* How far an entry's tabs stand above its border's outer edge, or 0 when
    it has none: the same conditions the drawing below asks (language chips
@@ -426,6 +426,17 @@ function drawSwitchPill(g, n, liveN){
   pg.addEventListener('click', flip);
   pg.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') flip(ev); });
 }
+function litPortNear(g, side, ev){
+  g.querySelectorAll('.fixed-port.lit').forEach(c=> c.classList.remove('lit'));
+  if(!side || !ev) return;
+  const at = clientToWorld(ev.clientX, ev.clientY);
+  let best = null, bd = Infinity;
+  g.querySelectorAll(`.fixed-port[data-side="${side}"]`).forEach(c=>{
+    const d = Math.hypot(+c.getAttribute('cx') - at.x, +c.getAttribute('cy') - at.y);
+    if(d < bd){ bd = d; best = c; }
+  });
+  if(best) best.classList.add('lit');
+}
 function flipSwitch(id){
   const n = nodes.get(id);
   if(!n || !n.switch) return;
@@ -454,9 +465,9 @@ function flipSwitch(id){
    the position the chart starts at. */
 function drawLever(g, n, liveN){
   const L = n.lever, s = Math.min(n.w, n.h);
-  const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+  const cx = n.x + n.w / 2;
   const frac = L.count > 1 ? L.at / (L.count - 1) : 0;
-  const fg = el('g', {class: 'lever-face look-' + L.look, 'data-lever': n.id, role: 'slider', tabindex: '0',
+  const fg = el('g', {class: 'lever-face' + (L.side === 'left' ? ' leans-left' : ''), 'data-lever': n.id, role: 'slider', tabindex: '0',
                       'aria-valuemin': '0', 'aria-valuemax': String(L.count - 1), 'aria-valuenow': String(L.at),
                       style: `--lever-ink:${n.color || 'var(--ink)'};`}, g);
   /* Under the entry's grips and strips, which a press on the lever's
@@ -466,47 +477,24 @@ function drawLever(g, n, liveN){
   if(ctl) g.insertBefore(fg, ctl);
   /* The whole box is the press's, so it is not missed by a hair. */
   el('rect', {class: 'lever-hit', x: n.x.toFixed(2), y: n.y.toFixed(2), width: n.w.toFixed(2), height: n.h.toFixed(2)}, fg);
-  const mark = (x, y, k)=> el('circle', {class: 'lever-stop' + (k === L.at ? ' at' : ''), cx: x.toFixed(2), cy: y.toFixed(2), r: (s * 0.045).toFixed(2)}, fg);
-  if(L.look === 'slider'){
-    const x0 = n.x + n.w * 0.2, x1 = n.x + n.w * 0.8;
-    el('line', {class: 'lever-track', x1: x0.toFixed(2), y1: cy.toFixed(2), x2: x1.toFixed(2), y2: cy.toFixed(2), 'stroke-width': (s * 0.07).toFixed(2)}, fg);
-    for(let k = 0; k < L.count; k++) mark(x0 + (x1 - x0) * k / (L.count - 1), cy + s * 0.2, k);
-    const kx = x0 + (x1 - x0) * frac, kw = s * 0.16, kh = s * 0.3;
-    el('rect', {class: 'lever-knob', x: (kx - kw / 2).toFixed(2), y: (cy - kh / 2).toFixed(2), width: kw.toFixed(2), height: kh.toFixed(2), rx: (s * 0.03).toFixed(2)}, fg);
-  } else if(L.look === 'dial'){
-    const r = s * 0.3, a0 = -135, a1 = 135;
-    el('circle', {class: 'lever-track', cx: cx.toFixed(2), cy: cy.toFixed(2), r: r.toFixed(2), 'stroke-width': (s * 0.04).toFixed(2)}, fg);
-    const at = deg=> [cx + Math.sin(deg * Math.PI / 180), cy - Math.cos(deg * Math.PI / 180)];
-    for(let k = 0; k < L.count; k++){
-      const a = a0 + (a1 - a0) * k / (L.count - 1), [ux, uy] = at(a);
-      mark(cx + (ux - cx) * r * 1.32, cy + (uy - cy) * r * 1.32, k);
-    }
-    const [px, py] = at(a0 + (a1 - a0) * frac);
-    el('line', {class: 'lever-handle', x1: cx.toFixed(2), y1: cy.toFixed(2), x2: (cx + (px - cx) * r * 0.82).toFixed(2),
-                y2: (cy + (py - cy) * r * 0.82).toFixed(2), 'stroke-width': (s * 0.07).toFixed(2)}, fg);
-    el('circle', {class: 'lever-knob', cx: cx.toFixed(2), cy: cy.toFixed(2), r: (s * 0.07).toFixed(2)}, fg);
-  } else {
-    /* A handle on a block, drawn as the owner's sketch of 30.11 has it:
-       no box round it, a block at the foot with the position it stands
-       at written in it, as the value it stands for, and a stick with a ball and a
-       collar under the ball. The first position stands upright and the
-       others lean to the right, a step at a time, to 45° for two and
-       60° for more. */
-    const h = n.h, bw = Math.min(n.w * 0.8, s * 0.95), bh = Math.max(10, h * 0.26);
-    const by = n.y + h * 0.94 - bh, px = cx, py = by;
-    const lean = L.count > 2 ? 60 : 45, a = lean * frac * Math.PI / 180;
-    const len = Math.max(8, by - n.y - s * 0.14);
-    const along = d=> [px + Math.sin(a) * d, py - Math.cos(a) * d];
-    const tip = along(len), collar = along(len - s * 0.12);
-    el('line', {class: 'lever-handle', x1: px.toFixed(2), y1: py.toFixed(2), x2: tip[0].toFixed(2), y2: tip[1].toFixed(2),
-                'stroke-width': (s * 0.1).toFixed(2)}, fg);
-    el('circle', {class: 'lever-knob', cx: collar[0].toFixed(2), cy: collar[1].toFixed(2), r: (s * 0.1).toFixed(2)}, fg);
-    el('circle', {class: 'lever-knob', cx: tip[0].toFixed(2), cy: tip[1].toFixed(2), r: (s * 0.075).toFixed(2)}, fg);
-    el('rect', {class: 'lever-base', x: (cx - bw / 2).toFixed(2), y: by.toFixed(2), width: bw.toFixed(2), height: bh.toFixed(2),
-                rx: (bh * 0.22).toFixed(2)}, fg);
-    el('text', {class: 'lever-num', x: cx.toFixed(2), y: (by + bh / 2).toFixed(2), 'font-size': (bh * 0.72).toFixed(2)}, fg)
-      .textContent = String(leverValue(L, L.at));
-  }
+  /* One look, kept to the least (the owner's list of 4.12): a thin
+     stick with a ball on a low block that carries the value it stands
+     at. The slider and the dial are put away for later (To do); a
+     chart that chose one is drawn as this. The first position stands
+     upright and the others lean, a step at a time, to 45° for two and
+     60° for more — to the right, or to the left when it is told to. */
+  const h = n.h, bw = Math.min(n.w * 0.7, s * 0.8), bh = Math.max(9, h * 0.2);
+  const by = n.y + h * 0.94 - bh, px = cx, py = by;
+  const lean = (L.count > 2 ? 60 : 45) * (L.side === 'left' ? -1 : 1), a = lean * frac * Math.PI / 180;
+  const len = Math.max(8, by - n.y - s * 0.12);
+  const tip = [px + Math.sin(a) * len, py - Math.cos(a) * len];
+  el('line', {class: 'lever-handle', x1: px.toFixed(2), y1: py.toFixed(2), x2: tip[0].toFixed(2), y2: tip[1].toFixed(2),
+              'stroke-width': Math.max(1.5, s * 0.045).toFixed(2)}, fg);
+  el('circle', {class: 'lever-knob', cx: tip[0].toFixed(2), cy: tip[1].toFixed(2), r: (s * 0.085).toFixed(2)}, fg);
+  el('rect', {class: 'lever-base', x: (cx - bw / 2).toFixed(2), y: by.toFixed(2), width: bw.toFixed(2), height: bh.toFixed(2),
+              rx: (bh / 2).toFixed(2)}, fg);
+  el('text', {class: 'lever-num', x: cx.toFixed(2), y: (by + bh / 2).toFixed(2), 'font-size': (bh * 0.66).toFixed(2)}, fg)
+    .textContent = String(leverValue(L, L.at));
   /* A reader moves it with one press; whoever edits, with a double one,
      as a link is followed (the owner's word of 29.11, evening), so one
      press still picks it and carries it. */
@@ -700,7 +688,8 @@ const drawOne = (n)=>{
   /* A lever is the block and the stick and nothing round them (the
      owner's sketch of 30.11); its box is still there to be picked,
      carried and connected by, and shows as a box does on hover. */
-  if(n.lever && n.lever.look === 'lever') g.classList.add('node-lever');
+  /* Every lever, whatever look it was given: there is one (4.12). */
+  if(n.lever) g.classList.add('node-lever');
   /* Behind every array drawn before it: those are the ones inside it. */
   if(isArray){ g.classList.add('node-array'); arrayLayer.insertBefore(g, arrayLayer.firstChild); }
   if(isBio) g.classList.add('node-bio');
@@ -1361,7 +1350,8 @@ const drawOne = (n)=>{
     if(!isArray) colour = solidInk(colour);
     const split = borderKey === 'double';
     const a = Object.assign({}, make(split ? -DOUBLE_LINE_OFF : 0), {stroke: colour});
-    const weight = split ? `stroke-width:${DOUBLE_LINE_W.toFixed(3)};` : '';
+    const weight = split ? `stroke-width:${DOUBLE_LINE_W.toFixed(3)};`
+                 : borderWOf(n) !== NODE_BORDER_W ? `stroke-width:${borderWOf(n)};` : '';
     if(fillStyle || weight) a.style = (fillStyle || '') + weight;
     if(borderDash) a['stroke-dasharray'] = borderDash;
     const first = el(tag, a, g);
@@ -1826,11 +1816,14 @@ const drawOne = (n)=>{
         line(yy - DOUBLE_LINE_OFF, 'card-rule', DOUBLE_LINE_W);
         return line(yy + DOUBLE_LINE_OFF, 'card-rule border-inner', DOUBLE_LINE_W);
       }
-      return line(yy, 'card-rule', NODE_BORDER_W);
+      return line(yy, 'card-rule', borderWOf(n));
     };
     if(cardImgB > n.y + 0.5 && n.image) rule(cardImgB);
     if(cardMedium || cardBody) rule(cardHeadB);
     /* A figure's own lines (a subroutine's bars, a cylinder's lip). */
+    if(cardFig) figureLayout(cardFig, w, h).parts.forEach(m=>
+      borderRing('path', ()=>({d: figurePolyD(m, n.x, n.y, true)}), c,
+                 bgFillStyle || 'fill:var(--panel);').classList.add('figure-part'));
     if(cardFig) figureLayout(cardFig, w, h).marks.forEach(m=>
       el('path', {d: figurePolyD(m, n.x, n.y, false), stroke: c, class:'figure-mark',
                   ...(borderDash ? {'stroke-dasharray': borderDash} : {})}, g));
@@ -1992,6 +1985,11 @@ const drawOne = (n)=>{
       };
       return [on(m[0], m[1])].concat(m.slice(1, -1), [on(m[m.length - 1], m[m.length - 2])]);
     };
+    /* The template's other closed shapes, filled and bordered as its
+       outline is, in its first colour (see figureLayout). */
+    figureLayout(fig, n.w, h).parts.forEach(m=>
+      borderRing('path', ()=>({d: figurePolyD(m, n.x, n.y, true)}), ringColors[0],
+                 bgFillStyle || 'fill:var(--panel);').classList.add('figure-part'));
     figureLayout(fig, n.w, h).marks.forEach(m=>
       el('path', {d: figurePolyD(carried(m), n.x, n.y, false), stroke: ringColors[0], class:'figure-mark',
                   ...(borderDash ? {'stroke-dasharray': borderDash} : {})}, g));
@@ -2437,8 +2435,22 @@ const drawOne = (n)=>{
           : `Drag from the ${side} edge to connect`;
         hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, ring, ringColor));
         hg.addEventListener('click', ev=> ev.stopPropagation());
+        /* On an entry with ports of its own the port under the hand is
+           lit, the one nearest along the side, and not every port the
+           side has (the owner's list of 4.12). */
+        if(n.ports){
+          hg.addEventListener('mousemove', ev=> litPortNear(g, side, ev));
+          hg.addEventListener('mouseleave', ()=> litPortNear(g, null));
+        }
       });
     });
+    /* The corner grips over the side strips, not under them. Each strip
+       runs the whole length of its side and reaches past the box, so
+       drawn after the grips they took every part of a corner dot but a
+       sliver outside both strips: a grip found one time in two (the
+       owner's list of 4.12). A corner is the grip's; the strips keep
+       the rest of their sides. */
+    controls.querySelectorAll(':scope > .node-resize').forEach(c=> controls.appendChild(c));
     /* A link to the entry, copied from beside it (the owner's list of
      * 1.11). The only button for it was in the open entry's panel, and a
      * link node never opens one — pressed, it goes where it points — so a
@@ -2557,7 +2569,10 @@ const drawOne = (n)=>{
      outline and its tabs are traced once more, at the back of the entry,
      and only that trace glows (#sel-halo draws the glow and not the trace
      itself): one halo round the shape they make together. */
-  if((chipGroup || linkWrap) && !isFree) drawSelectionHalo(g, isBio);
+  /* A template of several shapes glows as one, as an entry with tabs
+     does: each shape lit on its own laid its glow over its neighbours'
+     lines. */
+  if((chipGroup || linkWrap || g.querySelector(':scope > .figure-part')) && !isFree) drawSelectionHalo(g, isBio);
   /* Every dashed line the entry drew is dashed side by side (the owner's
      list of 25.11): each side of the border, each rule and each mark of a
      figure starts and ends on a whole dash, so a corner is one dash

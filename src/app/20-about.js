@@ -11,9 +11,23 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.30.4';
+const APP_VERSION = '0.30.5';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.30.5', date:'2026-12-04', title:'Either way', notes:[
+'A switch is set up from its own style bar, not a right click, and it can lean to the left as well as the right. It has one plainer look; the slider and the dial are put away for later. Picked, it glows as one drawing.',
+'Every operator of a sum of three numbers or more stands on a joint of its own.',
+'A note carried along a connector round a bend stays on its side of the line.',
+'A picked connector stays picked when one of its ends is carried to another port.',
+'The top corner grips of a picked entry take the pointer every time: the style bar and the side strips no longer cover them.',
+'The theme button shows a sun in the light theme and the moon in the dark.',
+'On a computer the scenario studio opens under its button. A scenario can set a number entry to a number.',
+'On an entry with ports of its own, only the port under the pointer lights. The default entry\'s preset can be turned into a custom entry. In the maker, ports and a size of its own are each behind a switch, and the size is counted in cells of the grid.',
+'An entry\'s border can be made lighter or heavier.',
+'A figure of several closed pieces draws, and takes a press on, every piece, and glows as one.',
+'Cloud drives open in a window over the page, with the account you are signed in as, a way to switch it and to sign out. The buttons are the drives\' logos, with a tick once connected and a cross when connecting failed. Signing in as the owner signs the drives in again. Yandex Disk files show their pictures and open; files from the drives say their format. A MEGA file can be added by its public link.',
+'An array\'s hatching no longer makes a hole of negative height for an entry just under it.',
+]},
   {v:'0.30.4', date:'2026-12-01', title:'One at a time', notes:[
 'While one thing is picked or being written, every other entry\'s and connector\'s menus, grips and points stay away under the pointer.',
 'A switch can be resized by its corners again; picked, it glows as every other entry does, with no frame.',

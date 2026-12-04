@@ -720,6 +720,8 @@ def site_policy(content, counted):
         "media-src 'self' data: blob: https:",
         f"connect-src 'self'{' ' + api if api else ''} https://api.github.com https://fonts.googleapis.com"
         " https://fonts.gstatic.com" + (' https://cloudflareinsights.com' if counted else ''),
+        # Google's Picker comes up over the chart, in the service's page (4.12).
+        f"frame-src 'self'{' ' + api if api else ''}",
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'none'",

@@ -13,8 +13,23 @@ function setStudio(open){
   p.hidden = !open;
   if(b){ b.classList.toggle('active', open); b.setAttribute('aria-pressed', open ? 'true' : 'false'); }
   if(!open){ scnPick = null; document.body.classList.remove('scn-picking'); }
-  if(open) buildStudio();
+  if(open){ buildStudio(); placeStudio(); }
 }
+/* On a computer the studio opens under its own key, as My files does
+   under its (the owner's list of 4.12): it stood at the far right end of
+   the window, nowhere near what opened it. A phone keeps it across the
+   width, where the stylesheet puts it. */
+function placeStudio(){
+  const p = studioPanelEl(), b = document.getElementById('studioToggle');
+  if(!p || p.hidden) return;
+  if(window.matchMedia('(max-width: 720px)').matches){
+    p.style.left = p.style.top = p.style.right = '';
+    return;
+  }
+  p.style.right = 'auto';
+  placeUnderButton(p, b);
+}
+window.addEventListener('resize', placeStudio);
 function editScenarios(fn){
   applyEdit(()=>{
     const list = cleanScenarios(scenarioList());
@@ -205,10 +220,31 @@ function buildStudio(){
     card.appendChild(cond);
     s.then.forEach((a, ai)=>{
       const row = scnEl('div', 'scn-row scn-action');
-      row.appendChild(scnSelect(SCN_ACTIONS, ['show', 'hide', 'fly to', 'animate'], a.do,
+      row.appendChild(scnSelect(SCN_ACTIONS, ['show', 'hide', 'fly to', 'animate', 'set number'], a.do,
         v=> editScenarios(l=>{ l[si].then[ai].do = v; })));
-      row.appendChild(scnChip(a.node, id=> editScenarios(l=>{ l[si].then[ai].node = id; }),
-                              ()=> editScenarios(l=>{ delete l[si].then[ai].node; })));
+      /* Set number is for a number entry and nothing else: any other
+         entry picked for it is not taken. */
+      row.appendChild(scnChip(a.node, id=>{
+        if(a.do === 'set' && !(nodes.get(id) && nodes.get(id).math === 'number')){
+          setSaveState('err', 'Set number is for a number entry');
+          setTimeout(refreshSaveUI, 2600);
+          buildStudio();
+          return;
+        }
+        editScenarios(l=>{ l[si].then[ai].node = id; });
+      }, ()=> editScenarios(l=>{ delete l[si].then[ai].node; })));
+      if(a.do === 'set'){
+        const num = scnEl('input', 'scn-secs scn-value');
+        num.type = 'number'; num.step = 'any'; num.inputMode = 'decimal';
+        num.value = String(a.value != null ? a.value : 0);
+        num.title = 'The number it is to hold';
+        num.addEventListener('change', ()=>{
+          const v = parseFloat(String(num.value).replace(',', '.'));
+          if(Number.isFinite(v)) editScenarios(l=>{ l[si].then[ai].value = v; });
+        });
+        num.addEventListener('keydown', ev=> ev.stopPropagation());
+        row.appendChild(num);
+      }
       if(a.do === 'anim') row.appendChild(scnSelect(SCN_ANIMS, ['pulse', 'glow', 'shake'], a.anim,
         v=> editScenarios(l=>{ l[si].then[ai].anim = v; })));
       /* A timer: the seconds this step waits after the one above it. */

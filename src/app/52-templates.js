@@ -183,11 +183,14 @@ document.addEventListener('keydown', ev=>{
 const MAKER_SIZE = [120, 48];
 const MAKER_COLOURS_MAX = 4;
 let makerDraft = null;
-function openMaker(tid){
+/* `seed`, with no template, is a look to start the new one from: the
+   Default preset's, from its card (the owner's list of 4.12). */
+function openMaker(tid, seed){
   if(readOnlyView) return;
   const t = tid ? nodeTemplates().find(x=> x.id === tid) : null;
-  const look = t ? JSON.parse(JSON.stringify(t.opts || {})) : {};
-  if(!Array.isArray(look.size)) look.size = MAKER_SIZE.slice();
+  const look = JSON.parse(JSON.stringify(t ? (t.opts || {}) : (seed || {})));
+  /* No size unless one is asked for (the Size switch below): such an
+     entry starts as small as Default does and grows with its words. */
   makerDraft = {id: t ? t.id : null, name: t ? t.name : '', opts: look};
   buildMaker();
   makerOverlay.classList.add('open');
@@ -363,9 +366,8 @@ function buildMaker(){
   colours('Fill', 'bg', 'Add a colour to the fill');
   /* How its outline is drawn, and its corners, as the style bar has
      them: the border a menu of its pictures, the corners one button,
-     lit for rounded. No words (the owner's list of 1.12). The size is
-     not asked: a template is put down at MAKER_SIZE, or the size it was
-     saved with, and sized by hand on the chart like any entry. */
+     lit for rounded. No words (the owner's list of 1.12). The size has
+     a switch of its own, below. */
   const lr = row('Outline');
   const bar = document.createElement('div');
   bar.className = 'style-bar preset-bar maker-bar';
@@ -408,12 +410,69 @@ function buildMaker(){
   });
   crow.appendChild(cb);
   bar.appendChild(crow);
-  /* Its ports, side by side: none anywhere is the usual fan along every
-     side; a count on any side fixes every side, the rest at none. */
-  const ph = document.createElement('div');
-  ph.className = 'bg-menu-head maker-ports-head';
-  ph.textContent = 'Ports: with none on any side, connectors meet it anywhere';
-  body.appendChild(ph);
+  /* A section behind a switch, as the drawer's multi-language tabs are
+     (the owner's list of 4.12): off, it is not asked and the entry does
+     what Default does; on, its fields stand under it. */
+  const section = (caption, on, flip)=>{
+    const wrap = document.createElement('label');
+    wrap.className = 'checkbox-field-row maker-switch';
+    const sw = document.createElement('span');
+    sw.className = 'toggle-switch';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = !!on;
+    const track = document.createElement('span'); track.className = 'toggle-track';
+    const thumb = document.createElement('span'); thumb.className = 'toggle-thumb';
+    sw.append(box, track, thumb);
+    const cap = document.createElement('span');
+    cap.className = 'toggle-caption';
+    cap.textContent = caption;
+    wrap.append(sw, cap);
+    body.appendChild(wrap);
+    box.addEventListener('change', ()=> flip(box.checked));
+    return box;
+  };
+  /* Its size, in the fine cells of the alignment grid. Off, it has
+     none: it starts as small as Default and grows with its words. */
+  const sizeOn = Array.isArray(d.opts.size);
+  const sizeBox = section('Its own size', sizeOn, on=>{
+    makerSet('size', on ? MAKER_SIZE.map(v=> Math.round(v / GRID) * GRID) : undefined);
+    buildMaker();
+  });
+  sizeBox.classList.add('maker-size-switch');
+  if(sizeOn){
+    const sr = row('Size');
+    sr.classList.add('maker-size');
+    [['w', 'Width', 0], ['h', 'Height', 1]].forEach(([k, label, i])=>{
+      const cell = document.createElement('label');
+      cell.className = 'maker-port';
+      const cap = document.createElement('span');
+      cap.textContent = label;
+      cell.appendChild(cap);
+      const box = number(cell, Math.max(1, Math.round(d.opts.size[i] / GRID)), 1, 200, v=>{
+        const next = d.opts.size.slice();
+        next[i] = v * GRID;
+        makerSet('size', next);
+      }, 'maker-cells');
+      box.dataset.axis = k;
+      box.title = 'In cells of the grid';
+      sr.appendChild(cell);
+    });
+    const unit = document.createElement('span');
+    unit.className = 'maker-unit';
+    unit.textContent = 'cells of the grid';
+    sr.appendChild(unit);
+  }
+  /* Its ports, side by side, once asked for: a count on any side fixes
+     every side, the rest at none. */
+  const portsOn = !!cleanPorts(d.opts.ports) || !!d.portsAsked;
+  const portsBox = section('Ports of its own', portsOn, on=>{
+    d.portsAsked = on;
+    if(!on) makerSet('ports', undefined);
+    buildMaker();
+  });
+  portsBox.classList.add('maker-ports-switch');
+  if(!portsOn){ foot(); return; }
   const pr = row('Ports');
   pr.classList.add('maker-ports');
   const now = cleanPorts(d.opts.ports) || {};
@@ -431,17 +490,20 @@ function buildMaker(){
     box.dataset.side = k;
     pr.appendChild(cell);
   });
-  const foot = document.createElement('div');
-  foot.className = 'maker-foot';
-  const cancel = document.createElement('button');
-  cancel.type = 'button'; cancel.className = 'editor-btn maker-cancel'; cancel.textContent = 'Cancel';
-  cancel.addEventListener('click', ev=>{ ev.stopPropagation(); closeMaker(); });
-  const save = document.createElement('button');
-  save.type = 'button'; save.className = 'editor-btn primary maker-save'; save.textContent = 'Save';
-  save.addEventListener('click', ev=>{ ev.stopPropagation(); saveMaker(); });
-  foot.append(cancel, save);
-  makerSheet.appendChild(foot);
-  syncMakerPreview();
+  foot();
+  function foot(){
+    const f = document.createElement('div');
+    f.className = 'maker-foot';
+    const cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.className = 'editor-btn maker-cancel'; cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', ev=>{ ev.stopPropagation(); closeMaker(); });
+    const save = document.createElement('button');
+    save.type = 'button'; save.className = 'editor-btn primary maker-save'; save.textContent = 'Save';
+    save.addEventListener('click', ev=>{ ev.stopPropagation(); saveMaker(); });
+    f.append(cancel, save);
+    makerSheet.appendChild(f);
+    syncMakerPreview();
+  }
 }
 
 /* The templates' own buttons, after the kinds, each with a × to let it go. */

@@ -520,7 +520,7 @@ function figureCurveH(){ return 1.3; }
 function figureLayout(fig, W, H){
   const P = (x, y)=> ({x, y});
   const PI = Math.PI;
-  let outline, marks = [], cx = W/2, cy = H/2;
+  let outline, marks = [], parts = [], cx = W/2, cy = H/2;
   switch(fig){
     case 'decision':
       outline = [P(W/2,0), P(W,H/2), P(W/2,H), P(0,H/2)]; break;
@@ -612,11 +612,21 @@ function figureLayout(fig, W, H){
       if(fig && fig.runs){
         const sc = (r)=> r.map(p=> P(p.x * W, p.y * H));
         outline = sc(fig.runs[0]);
-        marks = fig.runs.slice(1).map(sc);
+        /* A drawing brought in as a template is rarely one outline and a
+           few lines inside it: a face, a pair of glasses and a name are
+           each a closed shape of their own. Only the largest was the
+           entry's — filled, taken hold of, lit when picked — and the rest
+           were strokes the pointer went through (the owner's list of
+           4.12). A run that comes back to where it began is a part of
+           the shape like the outline; one that does not is a line. */
+        fig.runs.slice(1).forEach(r=>{
+          const a = r[0], b = r[r.length - 1];
+          (r.length >= 3 && Math.hypot(a.x - b.x, a.y - b.y) <= 3 ? parts : marks).push(sc(r));
+        });
       } else outline = [P(0,0), P(W,0), P(W,H), P(0,H)];
     }
   }
-  return {outline, marks, cx, cy};
+  return {outline, marks, parts, cx, cy};
 }
 /* The box a figure needs round words whose ink, with the entry's inset
    round it, is iw by ih. */
