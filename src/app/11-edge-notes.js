@@ -801,17 +801,19 @@ window.addEventListener('mouseup', ()=>{
  * zone rather than merely undefined. */
 var noteStarting = null;
 /* Where a sum's operator stands: between the number before it on the bar
-   and its own. Over the joint where the arrow leaves when that lies
-   between the two; otherwise over the landing of whichever of the two is
-   nearer that joint — the bead between them and the rest of the bar. */
+   and its own. A sum of two has one operator, and it stands on the joint
+   where the arrow leaves. Of three or more, each stands on the stretch of
+   bar between its two numbers: on the joint when the joint lies inside
+   that stretch, otherwise at the stretch's middle — the joint often sits
+   right on a number's landing, and both stretches that meet there took
+   it, one operator over another (the owner's list of 4.12). */
 function mathJointOf(bj, from){
   const lands = bj.lands || [];
   const k = lands.findIndex(l=> l.from === from);
-  if(k <= 0) return bj;
+  if(k <= 0 || lands.length < 3) return bj;
   const a = lands[k - 1], b = lands[k], lo = Math.min(a.off, b.off), hi = Math.max(a.off, b.off);
-  if(bj.junction >= lo - 0.5 && bj.junction <= hi + 0.5) return bj;
-  const near = Math.abs(a.off - bj.junction) < Math.abs(b.off - bj.junction) ? a : b;
-  return {to: bj.to, at: near.at, ux: bj.ux, uy: bj.uy};
+  if(bj.junction > lo + 0.5 && bj.junction < hi - 0.5) return bj;
+  return {to: bj.to, at: {x: (a.at.x + b.at.x) / 2, y: (a.at.y + b.at.y) / 2}, ux: bj.ux, uy: bj.uy};
 }
 function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
   /* An empty note is drawn only while it is being written.

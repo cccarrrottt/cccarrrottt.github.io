@@ -3476,14 +3476,16 @@
          every one on the same. */
       applyEdit(()=>{
         workingNodes.push(['m4a', '1', null, null, null, null, {pos: [8000, 8000], math: 'number'}]);
-        workingNodes.push(['m4b', '2', null, null, null, null, {pos: [8300, 8000], math: 'number'}]);
-        workingNodes.push(['m4c', '3', null, null, null, null, {pos: [8420, 8000], math: 'number'}]);
-        workingNodes.push(['m4s', '', ['m4a', 'm4b', 'm4c'], null, null, null, {pos: [8200, 7840], math: 'result', merge: true}]);
+        workingNodes.push(['m4b', '2', null, null, null, null, {pos: [8160, 8000], math: 'number'}]);
+        workingNodes.push(['m4c', '3', null, null, null, null, {pos: [8320, 8000], math: 'number'}]);
+        workingNodes.push(['m4s', '', ['m4a', 'm4b', 'm4c'], null, null, null, {pos: [8160, 7840], math: 'result', merge: true}]);
         ['m4a', 'm4b', 'm4c'].forEach(f=> EDGE_STYLES.push({from: f, to: 'm4s', note: '+'}));
       });
       await wait(80);
       const plates = [...document.querySelectorAll('.edge-note[data-to="m4s"] .edge-note-plate')].map(p=>{ const b = p.getBoundingClientRect(); return Math.round(b.x + b.width / 2); });
       out.plates = plates;
+      /* The middle number lands right under the joint, which both
+         stretches meeting there used to take. */
       out.ownJoints = plates.length === 2 && Math.abs(plates[0] - plates[1]) > 8;
 
       /* 3: a note carried round a bend keeps to its side of the line. */
