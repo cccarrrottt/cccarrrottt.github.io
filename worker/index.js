@@ -1798,13 +1798,32 @@ const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length %
 let nodes = [];
 function watch(api){
   const ask = api.request.bind(api);
-  api.request = (json, cb, retry) => ask(json, (err, res) => {
+  api.request = (json, cb, retry) => {
+    /* The whole tree is asked for in so many words (r:1), as MEGA's own
+       client does: asked as megajs asks, MEGA answered the owner's drive
+       with its three roots and nothing under them (5.12). */
+    if(json && json.a === 'f' && !json.n) json.r = 1;
+    return ask(json, (err, res) => {
     if(!err && json && json.a === 'f' && res && Array.isArray(res.f)){
-      nodes = res.f;
+      if(!json.n) nodes = res.f;
       res.f.forEach(n => { if(n && n.fa) fa[n.h] = n.fa; });
     }
     if(cb) cb(err, res);
   }, retry);
+  };
+}
+/* Should MEGA still send its roots alone, each is asked for what is
+   under it, and that is read as megajs reads the rest. */
+async function ensureTree(){
+  if(nodes.some(n => n && n.t < 2)) return;
+  for(const m of (storage.mounts || []).slice()){
+    try{
+      const res = await storage.api.request({a: 'f', c: 1, r: 1, n: m.nodeId});
+      const more = (res && Array.isArray(res.f) ? res.f : []).filter(n => n && n.h !== m.nodeId);
+      more.forEach(n => storage._importFile(n));
+      nodes = nodes.concat(more);
+    }catch(e){}
+  }
 }
 /* megajs hangs a node under its parent only if the parent came first in
    MEGA's answer, and MEGA does not promise that order: a drive whose
@@ -1853,6 +1872,7 @@ async function megaStart(){
       watch(storage.api);
       megaSay('Opening MEGA…');
       await storage.reload(true);
+      await ensureTree();
       linkAll();
       return show(storage.root);
     }catch(e){ storage = null; tell({rhizomeMegaLost: true}); }
@@ -1880,6 +1900,7 @@ function signIn(need2fa, why, was){
       await storage.ready;
       p.textContent = 'Opening your files…';
       await storage.reload(true);
+      await ensureTree();
       linkAll();
     }catch(e){
       storage = null;
