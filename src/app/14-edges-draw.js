@@ -22,6 +22,11 @@ function isDoubleDash(style){ return !!style && style.dash === 'double'; }
 function edgePath(attrs, style, layer){
   const target = layer || edgeLayer;
   if(attrs.stroke) attrs = Object.assign({}, attrs, {stroke: solidInk(attrs.stroke)});
+  /* A connector's own weight, as times the stock one (the owner's list
+     of 5.12): the stylesheet's widths are multiplied by --ew, a double
+     line's band and gutter together, a ripple's line too. */
+  if(style && style.weight && style.weight !== 1)
+    attrs = Object.assign({}, attrs, {style: ((attrs.style || '') + `--ew:${style.weight};`)});
   if(!isDoubleDash(style)) return el('path', attrs, target);
   const cls = attrs.class || 'edge';
   const outer = el('path', Object.assign({}, attrs, {class: cls + ' dbl-outer'}), target);
@@ -54,7 +59,7 @@ function bareEndCut(style, port, id){
   if(!n || (port && port.ring) || (n.colors && n.colors.length > 1) || isFreeShape(n.shape || '')) return 0;
   const ink = portRingColor(n, 0);
   if(typeof ink !== 'string' || rgbaOf(ink).a >= 1) return 0;
-  return borderStyleOf(n) === 'double' ? DOUBLE_BAND_W / 2 : isWavyBorder(n) ? 0 : borderWOf(n) / 2;
+  return borderStyleOf(n) === 'double' ? dblBandOf(n) / 2 : isWavyBorder(n) ? 0 : borderWOf(n) / 2;
 }
 function edgeHit(d, from, to){
   const hit = el('path', {class:'edge-hit', d, 'data-from':from, 'data-to':to}, edgeLayer);

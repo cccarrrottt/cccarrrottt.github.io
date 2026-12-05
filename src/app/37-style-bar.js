@@ -49,10 +49,14 @@ const STYLE_BAR_BORDERS = [
 ];
 /* How heavy an entry's border is (the owner's list of 4.12), drawn as
    lines of each weight, the stock one among them. */
-const STYLE_BAR_BORDER_W = [[0.8, 'Hairline'], [1.6, 'Regular'], [2.4, 'Heavy'], [3.2, 'Heavier'], [4.8, 'Heaviest']]
-  .map(([w, title])=> [String(w), '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" ' +
-    `stroke="currentColor" stroke-width="${Math.max(0.8, w * 0.9).toFixed(2)}"><path d="M2 8H14"/></svg>`,
-    title + ' border']);
+/* As how many times the stock weight, not as pictures of lines (the
+   owner's list of 5.12: "x1 по умолчанию, меньше x0.5, больше x1.5"). */
+const WEIGHT_TIMES = [0.5, 1, 1.5, 2, 3];
+const weightLabel = k=> '×' + k;
+const STYLE_BAR_BORDER_W = WEIGHT_TIMES
+  .map(k=> [String(+(k * NODE_BORDER_W).toFixed(2)), weightLabel(k), 'The border ' + weightLabel(k) + ' as heavy']);
+/* …and a connector's, kept as the times themselves (style.weight). */
+const STYLE_BAR_EDGE_W = WEIGHT_TIMES.map(k=> [String(k), weightLabel(k), 'The line ' + weightLabel(k) + ' as heavy']);
 /* One button, not two: lit, the corners are rounded; dark, they are
    square. Two buttons for one yes-or-no was one more thing on the bar. */
 const STYLE_BAR_CORNERS = [['round', '╭', 'Rounded corners — press again for square ones']];
@@ -119,7 +123,7 @@ const STYLE_BAR_END_BAR = {none: 'Nothing where it joins the bar',
    bar was a row of every look at once, wider than most entries it stood
    over). A toggle stays a button, since it has nothing to unfold. */
 const STYLE_BAR_MENUS = {
-  align: 'Text alignment', border: 'Border', borderW: 'Border weight', hatch: 'Hatching', decor: 'Scenery', edgeLine: 'Line',
+  align: 'Text alignment', border: 'Border', borderW: 'Border weight', edgeW: 'Line weight', hatch: 'Hatching', decor: 'Scenery', edgeLine: 'Line',
   leader: 'Leader line', endIn: 'The start', endOut: 'The end'
 };
 /* How an entry's lines stand (the owner's list of 11.11): drawn, as the
@@ -205,6 +209,7 @@ const styleBar = (()=>{
   };
   group('border', STYLE_BAR_BORDERS);
   group('borderW', STYLE_BAR_BORDER_W);
+  group('edgeW', STYLE_BAR_EDGE_W);
   group('hatch', STYLE_BAR_HATCH);
   group('decor', STYLE_BAR_DECOR);
   group('frame', STYLE_BAR_FRAMES);
@@ -218,10 +223,13 @@ const styleBar = (()=>{
   group('turn', STYLE_BAR_TURN);
   group('stack', STYLE_BAR_STACK);
   /* A switch's own settings, on its bar (the owner's list of 4.12): they
-     were a right click's, where nothing on the switch said they were. */
-  group('lever', [['settings', '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" ' +
-    'stroke-linecap="round" aria-hidden="true"><path d="M8 12.5 11 5.5"/><circle cx="11.3" cy="4.6" r="1.7" fill="currentColor" stroke="none"/>' +
-    '<rect x="3.5" y="12" width="9" height="2.5" rx="1.25"/></svg>', 'Its positions, their values and colours']]);
+     were a right click's, where nothing on the switch said they were.
+     And on the bar itself, not behind a button of it (the owner's list of
+     5.12: "избавься от подменю с диапазонами и шагами и вынеси этот
+     функционал в основное всплывающее меню"): the range, the step and
+     the colours are filled in here whenever the bar comes up on one
+     (buildSwitchMenu). */
+  group('lever', []).appendChild(Object.assign(document.createElement('div'), {className: 'lever-inline'}));
   group('leader', STYLE_BAR_LEADER);
   group('leaderForm', STYLE_BAR_LEADER_FORM);
   group('noteSide', STYLE_BAR_NOTE_SIDE);
@@ -370,6 +378,41 @@ const styleBar = (()=>{
       putEntry(found.index, found.entry, o);
     });
   });
+  /* …and what it shows in its circle: the arrow, or a letter or a number
+     of the author's (the owner's list of 5.12). Blank is the arrow. */
+  const markRow = group('linkMark', []);
+  markRow.classList.add('style-bar-goes');
+  const mark = document.createElement('input');
+  mark.type = 'text';
+  mark.className = 'link-mark-input';
+  mark.placeholder = '↗';
+  mark.maxLength = 8;
+  mark.title = 'What the circle shows: a letter or a number — blank is the arrow';
+  mark.spellcheck = false;
+  markRow.appendChild(mark);
+  mark.addEventListener('mousedown', ev=> ev.stopPropagation());
+  mark.addEventListener('keydown', ev=>{
+    ev.stopPropagation();
+    if(ev.key === 'Enter'){ ev.preventDefault(); mark.blur(); }
+    if(ev.key === 'Escape'){ ev.preventDefault(); mark.dataset.cancel = '1'; mark.blur(); }
+  });
+  mark.addEventListener('focus', ()=>{
+    mark.dataset.for = styleBarTarget && styleBarTarget.kind === 'node' ? styleBarTarget.id : '';
+  });
+  mark.addEventListener('blur', ()=>{
+    const id = mark.dataset.for, cancel = mark.dataset.cancel;
+    delete mark.dataset.cancel; delete mark.dataset.for;
+    if(cancel || !id || readOnlyView) return;
+    const found = workingEntry(id);
+    if(!found || !isLinkNode(nodes.get(id))) return;
+    const v = linkMarkOf({linkMark: mark.value}) || '';
+    if((entryOpts(found.entry).linkMark || '') === v) return;
+    applyEdit(()=>{
+      const o = entryOpts(found.entry);
+      if(v) o.linkMark = v; else delete o.linkMark;
+      putEntry(found.index, found.entry, o);
+    });
+  });
   /* A link to an array, as an entry has one in its drawer: an array has no
      drawer, and its bar is where everything else about it is. */
   const linkRow = document.createElement('div');
@@ -482,7 +525,7 @@ function letStyleBarGo(){
      rest while the hand types, and the field went with the bar. */
   styleBarTimer = setTimeout(()=>{
     const a = document.activeElement;
-    if(a && a.tagName === 'INPUT' && styleBar.contains(a)) return;
+    if(a && (a.tagName === 'INPUT' || a.tagName === 'SELECT') && styleBar.contains(a)) return;
     closeStyleBar();
   }, STYLE_BAR_LINGER);
 }
@@ -681,7 +724,16 @@ const picturePlayer = (()=>{
   });
   // A press on a button is not a press on the chart beneath it.
   bar.addEventListener('mousedown', ev=> ev.stopPropagation());
-  bar.addEventListener('dblclick', ev=> ev.stopPropagation());
+  /* …but two presses on it are two presses on the picture it stands over,
+     which open the picture to be looked at (the owner's list of 5.12). A
+     small portrait is all player, so there is nowhere else to press; its
+     buttons each choose one way to play, so pressing one twice is no
+     different from pressing it once. */
+  bar.addEventListener('dblclick', ev=>{
+    ev.stopPropagation(); ev.preventDefault();
+    const n = picturePlayerFor && nodes.get(picturePlayerFor);
+    if(n && n.image) openMediaViewer({src: n.image, kind: 'image', name: n.label || ''});
+  });
   document.querySelector('.app > .main').appendChild(bar);
   return bar;
 })();

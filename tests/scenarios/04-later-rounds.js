@@ -4472,7 +4472,7 @@
       await wait(150);
       const st = edgeStyleFor('fvA', 'fvB');
       out.edgeBarAt = JSON.stringify({groups, dash: st.dash, arrowIn: st.arrowIn, square: st.square});
-      out.edgeBar = groups.join() === 'edgeLine,corners,endIn,endOut' && st.dash === 'dotted' &&
+      out.edgeBar = groups.join() === 'edgeW,edgeLine,corners,endIn,endOut' && st.dash === 'dotted' &&
         // Square to start with since 0.12.0, so the press rounds them.
         st.arrowIn === true && st.square === false && !styleBar.hidden;
       closeStyleBar();

@@ -353,6 +353,11 @@ def main():
     # lever drawn as the sketch drew it, a result placed by what is free
     # round it, small capitals measured as drawn, and an area kept whole
     # when the chart is far away.
+    # 213 → 217 in 0.30.7: the owner's list of 5.12 gave the reader a
+    # window to look at a picture or a clip in, clips from YouTube and the
+    # like, every link that leads to a link shown about it, a character's
+    # language tabs on its card, and lines and borders drawn by weight —
+    # all of which a reader opens or draws.
     import gzip
     # The page is measured without the chart it carries: the chart is the
     # owner's to grow, and every Save on the site does (5.12: one entry
@@ -365,7 +370,7 @@ def main():
         return raw
     gz = lambda name: len(gzip.compress(bytes_of(name), 9))
     app_name = next((n for n in files if n.startswith('app.')), None)
-    CEILINGS = {'the reader\'s program': (app_name, 213_000), 'the page, but for its chart': ('index.html', 21_500)}
+    CEILINGS = {'the reader\'s program': (app_name, 217_000), 'the page, but for its chart': ('index.html', 21_500)}
     for what, (name, most) in CEILINGS.items():
         size = gz(name) if name else None
         check(f'{what} is at most {most // 1000} KB gzipped', size is not None and size <= most, f'{name}: {size}')

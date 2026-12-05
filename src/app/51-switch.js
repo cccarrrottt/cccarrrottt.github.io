@@ -10,7 +10,9 @@
    {on?, offLabel?, onLabel?, onColor?}, and every change is an edit.
    On the site it is part of the editor's file (LAZY_PARTS).
    ========================================================================= */
-const switchMenu = document.createElement('div');
+// `var`: the style bar fills its own copy of these settings (buildSwitchMenu
+// with a host), which start-up can reach before this line has run.
+var switchMenu = document.createElement('div');
 switchMenu.className = 'bg-menu switch-menu';
 switchMenu.id = 'switchMenu';
 switchMenu.hidden = true;
@@ -53,17 +55,21 @@ function setLever(id, change){
     putEntry(w.index, w.entry, opts);
   });
 }
-function buildLeverMenu(id){
+function buildLeverMenu(id, host){
+  host = host || switchMenu;
   const n = nodes.get(id);
   const L = n && n.lever;
   if(!L) return;
   const w = workingEntry(id);
   const inks = ((w && w.entry[6] && w.entry[6].switch && w.entry[6].switch.inks) || []).slice();
-  switchMenu.textContent = '';
-  const head = document.createElement('div');
-  head.className = 'bg-menu-head';
-  head.textContent = 'Switch';
-  switchMenu.appendChild(head);
+  host.textContent = '';
+  /* On the bar it needs no heading: the bar is on the switch. */
+  if(host === switchMenu){
+    const head = document.createElement('div');
+    head.className = 'bg-menu-head';
+    head.textContent = 'Switch';
+    host.appendChild(head);
+  }
   const row = (label)=>{
     const r = document.createElement('div');
     r.className = 'bg-menu-row';
@@ -71,7 +77,7 @@ function buildLeverMenu(id){
     l.className = 'bg-menu-label';
     l.textContent = label;
     r.appendChild(l);
-    switchMenu.appendChild(r);
+    host.appendChild(r);
     return r;
   };
 
@@ -86,7 +92,7 @@ function buildLeverMenu(id){
     box.addEventListener('change', ()=>{
       const v = parseFloat(String(box.value).replace(',', '.'));
       if(Number.isFinite(v)) put(v);
-      buildLeverMenu(id);
+      buildLeverMenu(id, host);
     });
     box.addEventListener('keydown', ev=>{ if(ev.key === 'Enter') box.blur(); ev.stopPropagation(); });
     return box;
@@ -135,7 +141,7 @@ function buildLeverMenu(id){
     while(next.length < k) next.push(null);
     next[k] = c ? c.toLowerCase() : null;
     setLever(id, {inks: next});
-    buildLeverMenu(id);
+    buildLeverMenu(id, host);
   };
   for(let k = 0; k < L.count; k++){
     const chip = document.createElement('span');
@@ -158,20 +164,24 @@ function buildLeverMenu(id){
   reset.addEventListener('click', ev=>{
     ev.stopPropagation();
     setLever(id, {inks: []});
-    buildLeverMenu(id);
+    buildLeverMenu(id, host);
   });
   grid.appendChild(reset);
-  switchMenu.appendChild(grid);
+  host.appendChild(grid);
 }
-function buildSwitchMenu(id){
-  if(nodes.get(id) && nodes.get(id).lever) return buildLeverMenu(id);
+function buildSwitchMenu(id, host){
+  host = host || switchMenu;
+  if(nodes.get(id) && nodes.get(id).lever) return buildLeverMenu(id, host);
   const w = workingEntry(id);
   const sw = (w && w.entry[6] && w.entry[6].switch) || {};
-  switchMenu.textContent = '';
-  const head = document.createElement('div');
-  head.className = 'bg-menu-head';
-  head.textContent = 'Switch';
-  switchMenu.appendChild(head);
+  host.textContent = '';
+  /* On the bar it needs no heading: the bar is on the switch. */
+  if(host === switchMenu){
+    const head = document.createElement('div');
+    head.className = 'bg-menu-head';
+    head.textContent = 'Switch';
+    host.appendChild(head);
+  }
   const row = (label)=>{
     const r = document.createElement('div');
     r.className = 'bg-menu-row';
@@ -179,7 +189,7 @@ function buildSwitchMenu(id){
     l.className = 'bg-menu-label';
     l.textContent = label;
     r.appendChild(l);
-    switchMenu.appendChild(r);
+    host.appendChild(r);
     return r;
   };
   const sr = row('Starts at');
@@ -219,13 +229,13 @@ function buildSwitchMenu(id){
   const reset = document.createElement('button');
   reset.type = 'button'; reset.className = 'hex-reset'; reset.textContent = '⟲';
   reset.title = 'Its own colour at 1 too'; reset.disabled = !sw.onColor;
-  reset.addEventListener('click', ev=>{ ev.stopPropagation(); setSwitch(id, {onColor: undefined}); buildSwitchMenu(id); });
+  reset.addEventListener('click', ev=>{ ev.stopPropagation(); setSwitch(id, {onColor: undefined}); buildSwitchMenu(id, host); });
   cr.appendChild(reset);
   const off = document.createElement('button');
   off.type = 'button'; off.className = 'switch-off';
   off.textContent = 'Not a switch';
-  off.addEventListener('click', ev=>{ ev.stopPropagation(); setSwitch(id, null); closeSwitchMenu(); });
-  switchMenu.appendChild(off);
+  off.addEventListener('click', ev=>{ ev.stopPropagation(); setSwitch(id, null); closeSwitchMenu(); if(host !== switchMenu) syncStyleBar(); });
+  host.appendChild(off);
 }
 /* Asked of an entry that is not a switch yet, it makes it one first. */
 function openSwitchMenu(x, y, id){

@@ -685,6 +685,10 @@ def build_site(head_rest, css, body, chart, app_js, data_sha):
           + ('' if esbuild_path() else ' (not minified: no esbuild)'))
 
 
+EMBED_FRAMES = (" https://www.youtube-nocookie.com https://player.vimeo.com https://rutube.ru"
+                " https://www.dailymotion.com https://vkvideo.ru")
+
+
 def site_policy(content, counted):
     """The site's Content-Security-Policy, as a <meta>: Pages sends no headers.
 
@@ -721,7 +725,9 @@ def site_policy(content, counted):
         f"connect-src 'self'{' ' + api if api else ''} https://api.github.com https://fonts.googleapis.com"
         " https://fonts.gstatic.com" + (' https://cloudflareinsights.com' if counted else ''),
         # Google's Picker comes up over the chart, in the service's page (4.12).
-        f"frame-src 'self'{' ' + api if api else ''}",
+        # …and a clip from another site plays in that site's own player, from
+        # these alone (VIDEO_EMBEDS, 04-assets.js, keeps the same list; 5.12).
+        f"frame-src 'self'{' ' + api if api else ''}" + EMBED_FRAMES,
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'none'",

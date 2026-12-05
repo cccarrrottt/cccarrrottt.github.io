@@ -17,7 +17,7 @@
 /* `var`, all of them: the owner's page asks the service who it is as it
    starts (checkSiteOwner, part 36), and the answer is drawn from here. */
 var siteClouds = {known: false, ready: [], connected: [], picker: [], accounts: {}, failed: {}, mega: false};
-var CLOUD_NAMES = {gdrive: 'Google Drive', yadisk: 'Yandex Disk', mega: 'MEGA'};
+var CLOUD_NAMES = {gdrive: 'Google Drive', yadisk: 'Yandex Disk', dropbox: 'Dropbox', mega: 'MEGA'};
 /* Each drive's own mark, drawn small, so what came from one says which. */
 var CLOUD_MARKS = {
   gdrive: '<svg viewBox="0 0 24 21" aria-hidden="true">' +
@@ -27,6 +27,8 @@ var CLOUD_MARKS = {
           '<ellipse cx="12" cy="13.5" rx="11" ry="7.5" fill="#1a8cff"/>' +
           '<ellipse cx="12" cy="10.5" rx="6.6" ry="4.4" fill="#fff"/>' +
           '<ellipse cx="12" cy="10.5" rx="3.4" ry="2.2" fill="#1a8cff"/></svg>',
+  dropbox: '<svg viewBox="0 0 24 22" aria-hidden="true" fill="#0061fe">' +
+          '<path d="M6 0 0 4l6 4 6-4zM18 0l-6 4 6 4 6-4zM0 12l6 4 6-4-6-4zM18 8l-6 4 6 4 6-4zM6 17.3l6 4 6-4-6-4z"/></svg>',
   mega:   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#d9272e"/>' +
           '<path d="M6.6 16.4V7.8l5.4 5.4 5.4-5.4v8.6" fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/></svg>'
 };
@@ -45,7 +47,7 @@ const CLOUD_PICTURE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="
 /* Which drive a picture's address is on, if any. */
 function cloudOfSrc(src){
   if(typeof src !== 'string' || !SITE_API) return null;
-  const m = /^\/cloud\/(gdrive|yadisk|mega)\/file\b/.exec(src.slice(SITE_API.replace(/\/+$/, '').length));
+  const m = /^\/cloud\/(gdrive|yadisk|dropbox|mega)\/file\b/.exec(src.slice(SITE_API.replace(/\/+$/, '').length));
   return m && src.indexOf(SITE_API.replace(/\/+$/, '') + '/cloud/') === 0 ? m[1] : null;
 }
 function cloudMarkEl(name){
@@ -67,7 +69,8 @@ function cloudMarkEl(name){
 /* A `var`: the row is drawn as the owner is confirmed, which start-up can
    reach before this part has run. */
 var CLOUD_SECRETS = {gdrive: 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_API_KEY',
-                       yadisk: 'YANDEX_CLIENT_ID and YANDEX_CLIENT_SECRET'};
+                       yadisk: 'YANDEX_CLIENT_ID and YANDEX_CLIENT_SECRET',
+                       dropbox: 'DROPBOX_APP_KEY and DROPBOX_APP_SECRET'};
 function cloudsOffered(){
   return ON_SITE && !readOnlyView && !!siteOwner && siteClouds.known;
 }
@@ -570,7 +573,10 @@ async function shareCloudFile(name, item){
 function addCloudMedia(body, item){
   const full = String(body.name || item.name || '');
   const shown = full || 'the file';
-  const ext = (/\.([a-z0-9]{2,5})$/i.exec(full) || [])[1];
+  /* A drive's name need not end in its format — Google Drive's often
+     does not (the owner's screenshot of 5.12) — so what the drive says
+     the file is answers then. */
+  const ext = (/\.([a-z0-9]{2,5})$/i.exec(full) || [])[1] || formatOfMime(body.mime || (item && item.mime));
   const src = ext && !/[?&]fmt=/.test(body.src) ? body.src + (body.src.indexOf('?') < 0 ? '?' : '&') + 'fmt=' + ext.toLowerCase() : body.src;
   /* Picked twice, it is still one file of the chart. */
   const bare = u=> String(u).replace(/[?&]fmt=[a-z0-9]+$/i, '');
