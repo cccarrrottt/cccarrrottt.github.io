@@ -48,8 +48,8 @@
     {"id":"n47","label":"1","pos":[70.49,677.8],"math":"number","size":[64,40]},
     {"id":"n48","label":"2","pos":[221.54,677.8],"math":"number","size":[64,40]},
     {"id":"n50","label":"","parent":["n47","n48"],"pos":[140.98,745.18],"merge":true,"math":"result","size":[64,40],"bar":{"k":"y","after":false,"lead":34}},
-    {"id":"n51","label":"фывфыв","parent":"n8","size":[120,48],"ports":{"top":5},"pos":[251.75,295.14]},
-    {"id":"n52","label":"","shape":"ellipse","pos":[433.01,443.08],"borderW":4.8,"bioSide":"right","bioCard":true,"multiLang":true,"langTabs":[{"tag":"🇷🇺","text":""},{"tag":"🇯🇵","text":""}]}
+    {"id":"n51","label":"фывфыв","parent":"n8","note":"{{m:nagahurt}}\n\n{{m:001}}","size":[120,48],"ports":{"top":5},"pos":[251.75,295.14]},
+    {"id":"n52","label":"ыфявфывфывф","shape":"ellipse","pos":[362.52,594.13],"borderW":4.8,"bioSide":"right","bioCard":true,"multiLang":true,"langTabs":[{"tag":"🇷🇺","text":""},{"tag":"🇯🇵","text":""}]}
   ],
   "edgeStyles": [
     {"from":"n1","to":"n2","routing":"orthogonal","dash":"solid","arrow":true,"note":"гнгн","color":"#c22","colorFixed":true,"fromSide":"top","toSide":"top","noteFrame":false,"noteAlong":true},
@@ -77,7 +77,7 @@
     {"from":"n47","to":"n50","routing":"orthogonal","dash":"solid","arrow":true,"note":"+"},
     {"from":"n48","to":"n50","routing":"orthogonal","dash":"solid","arrow":true,"note":"+"},
     {"from":"","to":"n50","routing":"orthogonal","dash":"solid","arrow":true,"toSide":"top","square":true},
-    {"from":"n8","to":"n51","routing":"orthogonal","dash":"solid","arrow":true,"fromSide":"top","toSide":"top"}
+    {"from":"n8","to":"n51","routing":"orthogonal","dash":"solid","arrow":true,"fromSide":"top","toSide":"top","square":true}
   ],
   "stickers": [
     {"key":"images","name":"images","src":"media/88dca481176dfc036576689788c3f7d740b50a61cf9f0726bd72ab1a24690603.png"},
@@ -85,7 +85,11 @@
   ],
   "media": [
     {"key":"nagahurt","name":"NagaHurt","kind":"video","src":"media/daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm"},
-    {"key":"powerrangersreadingguide","name":"PowerRangersReadingGuide(2025-02)","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/gdrive/file/1mjJeW6UQUeHkz_c45WckRZLAVHQzime9?mark=j0KdlIQ7mlR35O7xaZkr50k9"}
+    {"key":"powerrangersreadingguide","name":"PowerRangersReadingGuide(2025-02)","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/gdrive/file/1mjJeW6UQUeHkz_c45WckRZLAVHQzime9?mark=j0KdlIQ7mlR35O7xaZkr50k9"},
+    {"key":"end_of_g1_logo","name":"End_of_G1_logo","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/mega/file?id=elBSnRpA&key=w0Wv5lZeC9kOGR1F3-SJpP9SD9mN396MjXMbvqfs1gU&mark=L3T2BblpS2a0d4v2Lx0IxDcf&fmt=png"},
+    {"key":"001","name":"001","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/mega/file?id=L4wihTpK&key=pMw39DomTVOjMyjqTaIaeN2mCuFrVkaofz1Y7GIOCA0&mark=MEUyxmfs1HWwIPFqkCfBpVLR&fmt=png"},
+    {"key":"imgpsh_fullsize","name":"imgpsh_fullsize","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/yadisk/file?key=1okwcSZ%2BblWJDTx8hD7zNj6GH4xcycxO7i%2Bn2UbEGSpqBaZOSAF8SIkc%2FM4tD7Vfq%2FJ6bpmRyOJonT3VoXnDag%3D%3D&mark=dGdZ2TulrEo2qbhbiXyclxAk&fmt=png"},
+    {"key":"54","name":"54","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/gdrive/file/0B4a6PRwcFIjwZUk5U3lsTUw2anc?mark=h0odFmN7MdFCJUO1TVOTv4f7&fmt=jpg"}
   ],
   "comments": [],
   "tagCats": [
