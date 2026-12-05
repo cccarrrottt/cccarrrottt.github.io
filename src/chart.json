@@ -48,7 +48,8 @@
     {"id":"n47","label":"1","pos":[70.49,677.8],"math":"number","size":[64,40]},
     {"id":"n48","label":"2","pos":[221.54,677.8],"math":"number","size":[64,40]},
     {"id":"n50","label":"","parent":["n47","n48"],"pos":[140.98,745.18],"merge":true,"math":"result","size":[64,40],"bar":{"k":"y","after":false,"lead":34}},
-    {"id":"n51","label":"фывфыв","parent":"n8","size":[120,48],"ports":{"top":5},"pos":[251.75,295.14]}
+    {"id":"n51","label":"фывфыв","parent":"n8","size":[120,48],"ports":{"top":5},"pos":[251.75,295.14]},
+    {"id":"n52","label":"","shape":"ellipse","pos":[433.01,443.08],"borderW":4.8,"bioSide":"right","bioCard":true,"multiLang":true,"langTabs":[{"tag":"🇷🇺","text":""},{"tag":"🇯🇵","text":""}]}
   ],
   "edgeStyles": [
     {"from":"n1","to":"n2","routing":"orthogonal","dash":"solid","arrow":true,"note":"гнгн","color":"#c22","colorFixed":true,"fromSide":"top","toSide":"top","noteFrame":false,"noteAlong":true},
