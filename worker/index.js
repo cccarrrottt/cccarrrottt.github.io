@@ -1795,7 +1795,7 @@ function tell(msg){ if(window.parent !== window) window.parent.postMessage(msg, 
 const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 /* The calls megajs makes for the folders carry each file's attributes,
    its preview's handle among them, which megajs does not keep. */
-let nodes = [];
+let nodes = [], treeSn = null;
 function watch(api){
   const ask = api.request.bind(api);
   api.request = (json, cb, retry) => {
@@ -1805,12 +1805,39 @@ function watch(api){
     if(json && json.a === 'f' && !json.n) json.r = 1;
     return ask(json, (err, res) => {
     if(!err && json && json.a === 'f' && res && Array.isArray(res.f)){
-      if(!json.n) nodes = res.f;
+      if(!json.n){ nodes = res.f; treeSn = res.sn || null; }
       res.f.forEach(n => { if(n && n.fa) fa[n.h] = n.fa; });
     }
     if(cb) cb(err, res);
   }, retry);
   };
+}
+/* MEGA's answer to 'f' is a picture of the drive as of a moment (sn),
+   and what happened since comes as a stream of changes from there. For
+   the owner's drive (5.12) the picture held the three roots alone, and
+   every one of the 46 files came in the stream — which megajs reads only
+   when it keeps a connection open, and the picker does not. So the
+   stream is read here up to now, and handed to megajs's own reader of
+   it (the 'sc' it listens for), which puts each new node in its folder. */
+async function catchUp(){
+  const api = storage.api;
+  let sn = treeSn;
+  for(let i = 0; sn && i < 60; i++){
+    const res = await fetch(api.gateway + 'sc?' + new URLSearchParams({sn, ssl: 1, sid: api.sid}), {method: 'POST'});
+    const got = await res.json().catch(() => null);
+    if(!got || typeof got !== 'object') return;
+    if(Array.isArray(got.a) && got.a.length){
+      got.a.forEach(p => { if(p && p.a === 't' && p.t && Array.isArray(p.t.f)) nodes = nodes.concat(p.t.f); });
+      // One at a time, and none that would trip megajs's reader: a node
+      // deleted in the stream that it never had, or a move of a root.
+      got.a.forEach(p => {
+        if(p && p.a === 'd' && !(storage.files || {})[p.n]) return;
+        try{ api.emit('sc', [p]); }catch(e){}
+      });
+    }
+    if(got.w || !got.sn || got.sn === sn) return;
+    sn = got.sn;
+  }
 }
 /* Should MEGA still send its roots alone, each is asked for what is
    under it, and that is read as megajs reads the rest. */
@@ -1872,6 +1899,7 @@ async function megaStart(){
       watch(storage.api);
       megaSay('Opening MEGA…');
       await storage.reload(true);
+      await catchUp();
       await ensureTree();
       linkAll();
       return show(storage.root);
@@ -1900,6 +1928,7 @@ function signIn(need2fa, why, was){
       await storage.ready;
       p.textContent = 'Opening your files…';
       await storage.reload(true);
+      await catchUp();
       await ensureTree();
       linkAll();
     }catch(e){
