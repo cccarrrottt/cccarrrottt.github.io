@@ -1794,12 +1794,29 @@ function tell(msg){ if(window.parent !== window) window.parent.postMessage(msg, 
 const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 /* The calls megajs makes for the folders carry each file's attributes,
    its preview's handle among them, which megajs does not keep. */
+let nodes = [];
 function watch(api){
   const ask = api.request.bind(api);
   api.request = (json, cb, retry) => ask(json, (err, res) => {
-    if(!err && json && json.a === 'f' && res && Array.isArray(res.f)) res.f.forEach(n => { if(n && n.fa) fa[n.h] = n.fa; });
+    if(!err && json && json.a === 'f' && res && Array.isArray(res.f)){
+      nodes = res.f;
+      res.f.forEach(n => { if(n && n.fa) fa[n.h] = n.fa; });
+    }
     if(cb) cb(err, res);
   }, retry);
+}
+/* megajs hangs a node under its parent only if the parent came first in
+   MEGA's answer, and MEGA does not promise that order: a drive whose
+   files are listed before their folder opens empty. So once it has
+   loaded, every node is hung where MEGA says it belongs. */
+function linkAll(){
+  const files = storage.files || {};
+  for(const n of nodes){
+    const f = n && files[n.h], up = n && n.p && files[n.p];
+    if(!f || !up || !up.children) continue;
+    if(f.parent !== up) f.parent = up;
+    if(!up.children.includes(f)) up.children.push(f);
+  }
 }
 async function megaStart(){
   if(!window.mega || !mega.Storage){ megaSay('MEGA\'s library could not be loaded.', true); return; }
@@ -1811,6 +1828,7 @@ async function megaStart(){
       watch(storage.api);
       megaSay('Opening MEGA…');
       await storage.reload(true);
+      linkAll();
       return show(storage.root);
     }catch(e){ storage = null; tell({rhizomeMegaLost: true}); }
   }
@@ -1837,6 +1855,7 @@ function signIn(need2fa, why, was){
       await storage.ready;
       p.textContent = 'Opening your files…';
       await storage.reload(true);
+      linkAll();
     }catch(e){
       storage = null;
       const m = String(e && e.message || e);
@@ -1867,7 +1886,14 @@ function show(dir){
     bar.appendChild(b);
   });
   const grid = app().querySelector('.grid');
-  if(!kids.length){ const p = document.createElement('p'); p.textContent = 'No folders, pictures or clips here.'; grid.appendChild(p); }
+  if(!kids.length){
+    const p = document.createElement('p'); p.textContent = 'No folders, pictures or clips here.'; grid.appendChild(p);
+    // What MEGA sent, so an empty drive that should not be can be told apart.
+    const all = (dir.children || []).length, files = Object.keys(storage.files || {}).length;
+    const q = document.createElement('p'); q.className = 'nm';
+    q.textContent = 'Here: ' + all + ' item(s) of other kinds. MEGA listed ' + nodes.length + ' node(s) in all, ' + files + ' read.';
+    grid.appendChild(q);
+  }
   kids.forEach(k => {
     const c = document.createElement('button');
     c.type = 'button'; c.className = 'cell' + (picked.has(k.nodeId) ? ' on' : '');
@@ -1934,7 +1960,17 @@ async function cloudThumb(env, url){
   const no = new Response('not found', {status: 404});
   const t = await unseal(env, 'cloud-thumb', url.searchParams.get('t') || '');
   if(!t || !/^https:\/\/[a-z0-9.-]+\.yandex\.(net|ru)\//.test(t.u || '')) return no;
-  const res = await fetch(t.u, {headers: {Authorization: 'OAuth ' + t.at}});
+  /* Yandex may send the preview on to another of its hosts, and a
+     redirect across hosts drops the token; so each hop is followed here,
+     the token going only to Yandex's own. */
+  let at = t.u, res = null;
+  for(let hop = 0; hop < 4; hop++){
+    res = await fetch(at, {headers: {Authorization: 'OAuth ' + t.at}, redirect: 'manual'});
+    const next = res.status >= 300 && res.status < 400 && res.headers.get('Location');
+    if(!next) break;
+    at = new URL(next, at).toString();
+    if(!/^https:\/\/[a-z0-9.-]+\.yandex\.(net|ru)\//.test(at)) return no;
+  }
   const type = res.headers.get('Content-Type') || '';
   if(!res.ok || !/^image\//.test(type)) return no;
   return new Response(res.body, {status: 200, headers: {'Content-Type': type, 'Cache-Control': 'private, max-age=600',

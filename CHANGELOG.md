@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.30.6 — "Seen before picked" (2026-12-05)
+
+- MEGA's picker shows every folder and file of the drive, whatever order MEGA lists them in; an empty folder says how much MEGA sent.
+- Previews of pictures and clips show in the cloud drives' folders: they were asked for lazily before they were in the page, so never at all.
+
 ## 0.30.5 — "Either way" (2026-12-04)
 
 - A switch is set up from its own style bar, not a right click, and its stick travels from left to right. It has one plainer look; the slider and the dial are put away for later. Picked, it glows as one drawing.
