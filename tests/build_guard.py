@@ -354,9 +354,18 @@ def main():
     # round it, small capitals measured as drawn, and an area kept whole
     # when the chart is far away.
     import gzip
-    gz = lambda name: len(gzip.compress((tmp / 'dist' / 'site' / name).read_bytes(), 9))
+    # The page is measured without the chart it carries: the chart is the
+    # owner's to grow, and every Save on the site does (5.12: one entry
+    # added took the page past its ceiling, and the next code push red).
+    # What the ceiling is about is what the program puts round it.
+    def bytes_of(name):
+        raw = (tmp / 'dist' / 'site' / name).read_bytes()
+        if name == 'index.html':
+            raw = re.sub(rb'(<script type="application/json" id="chart-data">).*?(</script>)', rb'\1\2', raw, flags=re.S)
+        return raw
+    gz = lambda name: len(gzip.compress(bytes_of(name), 9))
     app_name = next((n for n in files if n.startswith('app.')), None)
-    CEILINGS = {'the reader\'s program': (app_name, 213_000), 'the page': ('index.html', 30_000)}
+    CEILINGS = {'the reader\'s program': (app_name, 213_000), 'the page, but for its chart': ('index.html', 21_500)}
     for what, (name, most) in CEILINGS.items():
         size = gz(name) if name else None
         check(f'{what} is at most {most // 1000} KB gzipped', size is not None and size <= most, f'{name}: {size}')

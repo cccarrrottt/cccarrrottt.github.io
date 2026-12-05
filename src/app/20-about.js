@@ -11,9 +11,13 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.30.5';
+const APP_VERSION = '0.30.6';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.30.6', date:'2026-12-05', title:'Seen before picked', notes:[
+'MEGA\'s picker shows every folder and file of the drive, whatever order MEGA lists them in; an empty folder says how much MEGA sent.',
+'Previews of pictures and clips show in the cloud drives\' folders: they were asked for lazily before they were in the page, so never at all.',
+]},
   {v:'0.30.5', date:'2026-12-04', title:'Either way', notes:[
 'A switch is set up from its own style bar, not a right click, and its stick travels from left to right. It has one plainer look; the slider and the dial are put away for later. Picked, it glows as one drawing.',
 'Every operator of a sum of three numbers or more stands on a joint of its own.',
