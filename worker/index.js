@@ -899,9 +899,10 @@ async function me(env, request, ctx){
      this session is connected to — the owner's alone, as the drives are. */
   return Object.assign({owner: s.owner, login: s.login, sha: now.sha, media: true},
                        s.editor ? {editor: true} : {},
-                       s.owner ? {clouds: Object.assign({ready: cloudsReady(env), connected: Object.keys(s.clouds || {}).filter(k => CLOUDS[k]),
+                       s.owner ? {clouds: Object.assign({ready: cloudsReady(env), connected: Object.keys(s.clouds || {}).filter(k => CLOUDS[k] || k === 'mega'),
                                                          accounts: cloudAccounts(s.clouds), mega: true},
-                                                       pickerReady(env) && cloudsReady(env).includes('gdrive') ? {picker: ['gdrive']} : {})} : {});
+                                                       /* MEGA's is always there: it is this service's own (5.12). */
+                                                       {picker: (pickerReady(env) && cloudsReady(env).includes('gdrive') ? ['gdrive'] : []).concat('mega')})} : {});
 }
 
 async function save(env, request, ctx){
@@ -1176,6 +1177,9 @@ export async function report(env, request){
  *                            into a new session (cloudKeep, 4.12)
  *   POST /cloud/mega/link    (owner) a MEGA file by its public link, and
  *   GET  /cloud/mega/file    what answers readers for it (see MEGA below)
+ *   …/cloud/mega/picker…     MEGA's own folders, signed in with megajs in
+ *                            a frame of this service (see MEGA's own
+ *                            folders, below)
  *
  * A provider whose app is not set up here (no client id or secret) is
  * simply not offered: /me lists the ones that are.
@@ -1287,11 +1291,13 @@ const CLOUD_KEEP_DAYS = 180;
 async function cloudKeep(env, s, clouds){
   const kept = {};
   for(const k of Object.keys(clouds || {})) if(CLOUDS[k] && clouds[k] && clouds[k].rt) kept[k] = {rt: clouds[k].rt, sc: clouds[k].sc || null, who: clouds[k].who || null};
+  // MEGA's session is kept as it is: it has no refresh token, and lasts until it is ended.
+  if(clouds && clouds.mega && clouds.mega.mg) kept.mega = {mg: clouds.mega.mg, who: clouds.mega.who || null};
   return seal(env, 'cloud-keep', {login: s.login, clouds: kept, exp: Date.now() + CLOUD_KEEP_DAYS * 86400000});
 }
 function cloudAccounts(clouds){
   const out = {};
-  for(const k of Object.keys(clouds || {})) if(CLOUDS[k] && clouds[k].who) out[k] = clouds[k].who;
+  for(const k of Object.keys(clouds || {})) if((CLOUDS[k] || k === 'mega') && clouds[k] && clouds[k].who) out[k] = clouds[k].who;
   return out;
 }
 async function cloudRestore(env, request, ctx){
@@ -1302,6 +1308,13 @@ async function cloudRestore(env, request, ctx){
   const clouds = Object.assign({}, s.clouds || {});
   const back = [], lost = [];
   for(const k of Object.keys(kept.clouds || {})){
+    if(k === 'mega' && !clouds.mega){
+      const mg = megaSessionOf(kept.clouds.mega && kept.clouds.mega.mg);
+      if(!mg || await megaSessionState(mg) === 'gone'){ lost.push(k); continue; }
+      clouds.mega = {mg, who: kept.clouds.mega.who || megaWho(mg)};
+      back.push(k);
+      continue;
+    }
     if(!CLOUDS[k] || !CLOUDS[k].ready(env) || clouds[k]) continue;
     const g = kept.clouds[k];
     /* The refresh token is tried at once, so the page can say which came
@@ -1377,7 +1390,7 @@ async function cloudBack(env, url, name){
   </script>`);
 }
 async function cloudAttach(env, request, ctx, name){
-  cloudOf(env, name);
+  if(name !== 'mega') cloudOf(env, name);
   const s = await session(env, request, ctx, 'owner');
   const body = await readJson(request, MAX_SMALL_BODY, 'the connection');
   const g = await unseal(env, 'cloud-grant', body && body.grant || '');
@@ -1387,9 +1400,11 @@ async function cloudAttach(env, request, ctx, name){
   return {connected: Object.keys(clouds), accounts: cloudAccounts(clouds), keep: await cloudKeep(env, s, clouds)};
 }
 async function cloudForget(env, request, ctx, name){
-  if(!CLOUDS[name]) throw httpError(404, 'not found');
+  if(!CLOUDS[name] && name !== 'mega') throw httpError(404, 'not found');
   const s = await session(env, request, ctx, 'owner');
   const clouds = Object.assign({}, s.clouds || {});
+  // Signing out of MEGA ends its session there too: it is the only key to it.
+  if(name === 'mega') await megaForget(clouds.mega && clouds.mega.mg);
   delete clouds[name];
   ctx.session = await sealClouds(env, s, clouds);
   return {connected: Object.keys(clouds), accounts: cloudAccounts(clouds), keep: await cloudKeep(env, s, clouds)};
@@ -1663,6 +1678,257 @@ async function megaFile(env, request, url){
   return new Response(plain, {status: 200, headers: Object.assign({}, open, {'Content-Type': type, 'Content-Length': String(plain.byteLength)})});
 }
 
+/* ---- MEGA's own folders, in a picker of this service's (5.12) --------
+ * The owner asked for MEGA to be picked from as the other drives are,
+ * with the account kept. MEGA has no OAuth, but its own client library
+ * (megajs) signs in in the browser with the address and the password,
+ * and the keys are worked out there: the password never leaves the
+ * browser it is typed in, and what MEGA keeps is a session id and the
+ * account's master key. So the picker is a page of this service, framed
+ * over the chart as Google's is (its own policy: megajs from jsdelivr,
+ * pinned by its hash, and nothing else may run), and:
+ *
+ *   POST /cloud/mega/picker-ticket  (owner) the frame's ticket, carrying
+ *                                   the MEGA session the owner has, if any
+ *   GET  /cloud/mega/picker         the frame: sign-in, folders, previews
+ *   POST /cloud/mega/seal           from the frame, on its ticket: the new
+ *                                   session sealed as a grant for the page
+ *   POST /cloud/mega/attach         (owner) as for the other drives
+ *   POST /cloud/mega/forget         (owner) and MEGA's session ended
+ *
+ * The session is kept as the other drives' grants are, inside the owner's
+ * sealed session and in the sealed `keep` (cloudKeep), so it comes back
+ * with GitHub. The site's page only ever holds it sealed. A file picked is
+ * given a public link in the frame (megajs's link()), and goes through
+ * /cloud/mega/link as a pasted link does. */
+const MEGAJS = 'https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js';
+const MEGAJS_SRI = 'sha384-llDu8qfyuqbEdb9RM8PJjPuwpreOeGxBt4X8PlVVI+9lAUXJiMdH7mhTQUHWqU4v';
+/* What of a megajs session is kept: never the password, which megajs
+   leaves among its options. */
+export function megaSessionOf(v){
+  if(!v || typeof v !== 'object') return null;
+  const ok = (x, re) => typeof x === 'string' && re.test(x);
+  if(!ok(v.key, /^[A-Za-z0-9_-]{22}$/) || !ok(v.sid, /^[A-Za-z0-9_-]{20,200}$/)) return null;
+  return {key: v.key, sid: v.sid, user: ok(v.user, /^[A-Za-z0-9_-]{1,40}$/) ? v.user : '',
+          name: typeof v.name === 'string' ? v.name.slice(0, 120) : '',
+          email: typeof v.email === 'string' && /^[^\s@]{1,100}@[^\s@]{1,100}$/.test(v.email) ? v.email : ''};
+}
+const megaWho = mg => ({name: mg.name || mg.email, email: mg.email, photo: null});
+/* Whether MEGA still takes a session: 'ok', 'gone' (it said so), or
+   'unknown' (it could not be asked; the session is kept). */
+async function megaSessionState(mg){
+  try{
+    const res = await fetch(MEGA_API + '?id=' + Math.floor(Math.random() * 1e9) + '&sid=' + encodeURIComponent(mg.sid),
+      {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify([{a: 'ug'}])});
+    const got = res.ok ? await res.json().catch(() => null) : null;
+    if(typeof got === 'number' || Array.isArray(got) && typeof got[0] === 'number') return 'gone';
+    return Array.isArray(got) && got[0] && typeof got[0] === 'object' ? 'ok' : 'unknown';
+  }catch(e){ return 'unknown'; }
+}
+async function megaPickerTicket(env, request, ctx){
+  const s = await session(env, request, ctx, 'owner');
+  const origin = request.headers.get('Origin') || '';
+  if(list(env.ALLOWED_ORIGINS).indexOf(origin) < 0) throw httpError(403, 'only the chart\'s own site may pick from a drive.');
+  const g = s.clouds && s.clouds.mega;
+  return {ticket: await seal(env, 'cloud-picker', {cloud: 'mega', login: s.login, origin, mg: g && g.mg || null,
+                                                   exp: Date.now() + STATE_MINUTES * 60000})};
+}
+async function megaSeal(env, request){
+  const body = await readJson(request, MAX_SMALL_BODY, 'the session');
+  const t = await unseal(env, 'cloud-picker', body && body.ticket || '');
+  if(!t || t.cloud !== 'mega') throw httpError(400, 'this window has expired; close it and press MEGA again.');
+  const mg = megaSessionOf(body.session);
+  if(!mg) throw httpError(400, 'that is not a MEGA session.');
+  return {grant: await seal(env, 'cloud-grant', {cloud: 'mega', login: t.login, g: {mg, who: megaWho(mg)},
+                                                 exp: Date.now() + STATE_MINUTES * 60000})};
+}
+async function megaForget(mg){
+  if(!mg) return;
+  try{
+    await fetch(MEGA_API + '?id=' + Math.floor(Math.random() * 1e9) + '&sid=' + encodeURIComponent(mg.sid),
+      {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify([{a: 'sml'}])});
+  }catch(e){}
+}
+async function megaPickerPage(env, url){
+  const t = await unseal(env, 'cloud-picker', url.searchParams.get('ticket') || '');
+  if(!t || t.cloud !== 'mega') return page('<p>This window has expired. Close it and press MEGA again.</p>', 400);
+  const conf = JSON.stringify({ticket: url.searchParams.get('ticket'), origin: t.origin, mg: t.mg || null})
+    .replace(/</g, '\\u003c');
+  const policy = `default-src 'none'; script-src 'unsafe-inline' ${MEGAJS}; connect-src 'self' https:; ` +
+    "img-src blob: data:; style-src 'unsafe-inline'; frame-ancestors " +
+    (/^https:\/\/[^\s;'"]+$/.test(t.origin || '') ? t.origin : "'none'");
+  return page(`<style>${MEGA_PICKER_CSS}</style>
+<div id="app"><p id="say">Opening MEGA…</p></div>
+<script>const conf = ${conf};</script>
+<script>${MEGA_PICKER_JS}</script>
+<script src="${MEGAJS}" integrity="${MEGAJS_SRI}" crossorigin="anonymous" onload="megaStart()"
+        onerror="megaSay('MEGA\\'s library could not be loaded. Close this window and try again.')"></script>`, 200, policy);
+}
+const MEGA_PICKER_CSS = `html,body{height:100%;margin:0}
+body{font:14px system-ui,sans-serif;color:#222;background:#fff}
+#app{height:100%;display:flex;flex-direction:column}
+#say{margin:16px;color:#555}#say.err{color:#b3261e}form.in #say{margin:0}
+form.in{margin:24px auto;width:min(320px,90%);display:flex;flex-direction:column;gap:8px}
+form.in input{font:inherit;padding:7px 9px;border:1px solid #ccc;border-radius:6px}
+button{font:inherit;padding:6px 12px;border:1px solid #ccc;border-radius:6px;background:#f5f5f5;cursor:pointer}
+button.go{background:#d9272e;border-color:#d9272e;color:#fff}button:disabled{opacity:.5;cursor:default}
+.bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid #eee;flex-wrap:wrap}
+.trail button{border:none;background:none;padding:2px 4px;color:#555}
+.grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:12px;align-content:start}
+.cell{border:1px solid #e3e3e3;border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;cursor:pointer;background:#fff;text-align:left}
+.cell.on{border-color:#d9272e;box-shadow:0 0 0 2px rgba(217,39,46,.25)}
+.pic{height:84px;border-radius:5px;background:#f2f2f2 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#999;font-size:26px}
+.nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foot{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid #eee}
+.foot input{flex:1;font:inherit;padding:6px 8px;border:1px solid #ccc;border-radius:6px;min-width:0}`;
+/* The frame's own program. Plain script: it runs on this service's
+   address, where the policy lets in nothing but itself and megajs. */
+const MEGA_PICKER_JS = String.raw`
+const MEDIA = /\.(jpe?g|png|gif|webp|avif|bmp|mp4|m4v|webm|mov|ogv)$/i;
+const PICS = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
+let storage = null, at = null, trail = [], picked = new Map();
+const fa = {};
+const app = () => document.getElementById('app');
+function megaSay(t, bad){ app().innerHTML = '<p id="say"></p>'; const p = document.getElementById('say'); p.textContent = t; if(bad) p.className = 'err'; }
+function tell(msg){ if(window.parent !== window) window.parent.postMessage(msg, conf.origin); }
+const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+/* The calls megajs makes for the folders carry each file's attributes,
+   its preview's handle among them, which megajs does not keep. */
+function watch(api){
+  const ask = api.request.bind(api);
+  api.request = (json, cb, retry) => ask(json, (err, res) => {
+    if(!err && json && json.a === 'f' && res && Array.isArray(res.f)) res.f.forEach(n => { if(n && n.fa) fa[n.h] = n.fa; });
+    if(cb) cb(err, res);
+  }, retry);
+}
+async function megaStart(){
+  if(!window.mega || !mega.Storage){ megaSay('MEGA\'s library could not be loaded.', true); return; }
+  if(conf.mg){
+    try{
+      storage = mega.Storage.fromJSON({key: conf.mg.key, sid: conf.mg.sid, name: conf.mg.name, user: conf.mg.user,
+                                       options: {email: conf.mg.email, keepalive: false}});
+      storage.email = conf.mg.email;
+      watch(storage.api);
+      megaSay('Opening MEGA…');
+      await storage.reload(true);
+      return show(storage.root);
+    }catch(e){ storage = null; tell({rhizomeMegaLost: true}); }
+  }
+  signIn();
+}
+function signIn(need2fa, why, was){
+  app().innerHTML = '<form class="in"><b>Sign in to MEGA</b><input name="email" type="email" placeholder="Email" autocomplete="username" required>' +
+    '<input name="password" type="password" placeholder="Password" autocomplete="current-password" required>' +
+    '<input name="code" inputmode="numeric" placeholder="Two-factor code" autocomplete="one-time-code"' + (need2fa ? ' required' : ' hidden') + '>' +
+    '<button class="go">Sign in</button><p id="say"></p>' +
+    '<small>Your password is used here, in MEGA\'s own library, and is sent nowhere else; the chart keeps only MEGA\'s session, sealed.</small></form>';
+  const f = app().querySelector('form');
+  if(why){ const p = document.getElementById('say'); p.textContent = why; p.className = 'err'; }
+  // Asked again for a code, what was typed stays where it was.
+  if(was){ f.email.value = was.email; f.password.value = was.password; (need2fa ? f.code : f.password).focus(); }
+  f.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const go = f.querySelector('button'); go.disabled = true;
+    const p = document.getElementById('say'); p.className = ''; p.textContent = 'Signing in…';
+    const email = f.email.value.trim(), password = f.password.value, code = f.code.value.trim();
+    try{
+      storage = new mega.Storage(Object.assign({email, password, keepalive: false, autoload: false}, code ? {secondFactorCode: code} : {}));
+      watch(storage.api);
+      await storage.ready;
+      p.textContent = 'Opening your files…';
+      await storage.reload(true);
+    }catch(e){
+      storage = null;
+      const m = String(e && e.message || e);
+      if(/EMFAREQUIRED|-26/.test(m)) return signIn(true, code ? 'That code was not accepted. Enter the current one.' : 'Enter the code from your authenticator app.', {email, password});
+      return signIn(need2fa, /ENOENT|-9|EACCESS|-11|ESID/.test(m) ? 'That address and password do not open a MEGA account.' : 'MEGA said: ' + m);
+    }
+    const s = storage.toJSON();
+    const res = await fetch('seal', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ticket: conf.ticket, session: {key: s.key, sid: s.sid, name: s.name, user: s.user, email: storage.email || email}})});
+    const got = res.ok ? await res.json().catch(() => null) : null;
+    if(got && got.grant) tell({rhizomeCloud: {cloud: 'mega', grant: got.grant}});
+    show(storage.root);
+  });
+}
+function show(dir){
+  at = dir;
+  const kids = (dir.children || []).filter(k => k.directory || MEDIA.test(k.name || ''))
+    .sort((a, b) => (b.directory - a.directory) || String(a.name).localeCompare(String(b.name)));
+  app().innerHTML = '<div class="bar trail"></div><div class="grid"></div>' +
+    '<div class="foot"><input class="link" type="url" placeholder="…or paste a public link: https://mega.nz/file/…#…">' +
+    '<button class="cancel">Cancel</button><button class="go add" disabled>Add</button></div>';
+  const bar = app().querySelector('.trail');
+  const path = []; for(let d = dir; d; d = d.parent) path.unshift(d);
+  path.forEach((d, i) => {
+    const b = document.createElement('button');
+    b.textContent = (i ? '› ' : '') + (d === storage.root ? 'Cloud drive' : d.name);
+    b.addEventListener('click', () => show(d));
+    bar.appendChild(b);
+  });
+  const grid = app().querySelector('.grid');
+  if(!kids.length){ const p = document.createElement('p'); p.textContent = 'No folders, pictures or clips here.'; grid.appendChild(p); }
+  kids.forEach(k => {
+    const c = document.createElement('button');
+    c.type = 'button'; c.className = 'cell' + (picked.has(k.nodeId) ? ' on' : '');
+    const pic = document.createElement('div'); pic.className = 'pic'; pic.textContent = k.directory ? '📁' : PICS.test(k.name) ? '' : '▶';
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = k.name; c.title = k.name;
+    c.append(pic, nm);
+    c.addEventListener('click', () => {
+      if(k.directory) return show(k);
+      picked.has(k.nodeId) ? picked.delete(k.nodeId) : picked.set(k.nodeId, k);
+      c.classList.toggle('on', picked.has(k.nodeId));
+      app().querySelector('.add').disabled = !picked.size && !app().querySelector('.link').value.trim();
+    });
+    grid.appendChild(c);
+    if(!k.directory) preview(k).then(u => { if(u){ pic.style.backgroundImage = 'url(' + u + ')'; pic.textContent = ''; } });
+  });
+  const link = app().querySelector('.link'), add = app().querySelector('.add');
+  link.addEventListener('input', () => { add.disabled = !picked.size && !link.value.trim(); });
+  app().querySelector('.cancel').addEventListener('click', () => tell({rhizomePicked: {cloud: 'mega', files: [], closed: true}}));
+  add.addEventListener('click', async () => {
+    add.disabled = true; add.textContent = 'Sharing…';
+    const files = [];
+    try{
+      for(const k of picked.values()) files.push({link: await k.link(), name: k.name});
+    }catch(e){ add.textContent = 'Add'; add.disabled = false; return; }
+    if(link.value.trim()) files.push({link: link.value.trim(), name: ''});
+    picked.clear();
+    tell({rhizomePicked: {cloud: 'mega', files}});
+  });
+}
+/* A file's preview: MEGA keeps it beside the file, encrypted with the
+   file's key, as AES-CBC with no padding. */
+async function preview(k){
+  try{
+    const m = /(?:^|\/)\d+:0\*([A-Za-z0-9_-]{11})/.exec(fa[k.nodeId] || '');
+    if(!m || !k.key) return null;
+    const got = await storage.api.request({a: 'ufa', fah: m[1], ssl: 2, r: 1});
+    if(!got || typeof got.p !== 'string') return null;
+    const res = await fetch(got.p + '/0', {method: 'POST', body: b64(m[1])});
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const dv = new DataView(buf.buffer);
+    const data = buf.length >= 12 && dv.getUint32(8, true) === buf.length - 12 ? buf.subarray(12)
+               : buf.length >= 8 && dv.getUint32(4, true) === buf.length - 8 ? buf.subarray(8) : buf;
+    const key = new Uint8Array(16), kk = new Uint8Array(k.key);
+    for(let i = 0; i < 16; i++) key[i] = kk.length >= 32 ? kk[i] ^ kk[i + 16] : kk[i];
+    const plain = await unpaddedCbc(key, data);
+    if(!plain || plain[0] !== 0xFF || plain[1] !== 0xD8) return null;
+    return URL.createObjectURL(new Blob([plain], {type: 'image/jpeg'}));
+  }catch(e){ return null; }
+}
+async function unpaddedCbc(aes, data){
+  if(!data.length || data.length % 16) return null;
+  const iv = new Uint8Array(16);
+  const k = await crypto.subtle.importKey('raw', aes, 'AES-CBC', false, ['encrypt', 'decrypt']);
+  const last = data.subarray(data.length - 16), pad = new Uint8Array(16).fill(16);
+  for(let i = 0; i < 16; i++) pad[i] ^= last[i];
+  const extra = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CBC', iv}, k, pad)).subarray(0, 16);
+  const all = new Uint8Array(data.length + 16); all.set(data); all.set(extra, data.length);
+  return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-CBC', iv}, k, all));
+}
+`;
+
 /* A Yandex preview, for the owner looking through a folder (cloudList). */
 async function cloudThumb(env, url){
   const no = new Response('not found', {status: 404});
@@ -1819,6 +2085,11 @@ export default {
       if(request.method === 'POST' && url.pathname === '/cloud/restore') return json(withSession(await cloudRestore(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/cloud/mega/link') return json(withSession(await megaLink(env, request, ctx)), 200, h);
       if(request.method === 'GET' && url.pathname === '/cloud/mega/file') return await megaFile(env, request, url);
+      if(request.method === 'GET' && url.pathname === '/cloud/mega/picker') return await megaPickerPage(env, url);
+      if(request.method === 'POST' && url.pathname === '/cloud/mega/picker-ticket') return json(withSession(await megaPickerTicket(env, request, ctx)), 200, h);
+      if(request.method === 'POST' && url.pathname === '/cloud/mega/seal') return json(await megaSeal(env, request), 200, h);
+      if(request.method === 'POST' && url.pathname === '/cloud/mega/attach') return json(withSession(await cloudAttach(env, request, ctx, 'mega')), 200, h);
+      if(request.method === 'POST' && url.pathname === '/cloud/mega/forget') return json(withSession(await cloudForget(env, request, ctx, 'mega')), 200, h);
       const cl = /^\/cloud\/(gdrive|yadisk)\/(ticket|connect|back|attach|forget|list|pick|file|picker|picker-ticket|thumb)(?:\/|$)/.exec(url.pathname);
       if(cl){
         const [, name, what] = cl;

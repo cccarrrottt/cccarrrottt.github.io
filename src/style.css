@@ -4721,11 +4721,6 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-inks{display:grid;column-gap:4px;row-gap:3px;align-items:center;justify-items:center;margin-top:4px;}
 .lever-ink-value{font-size:10px;color:var(--ink-dim);white-space:nowrap;}
 .lever-inks .swatch-chip{margin:0;}
-.lever-lean{display:inline-flex;gap:2px;}
-.lever-lean button{width:26px;height:22px;cursor:pointer;font:inherit;font-size:12px;background:var(--panel-2);color:var(--ink-dim);
-  border:1px solid var(--line);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;}
-.lever-lean button.on{color:var(--accent);border-color:var(--accent);}
-/* One of the bar's menus dropped on its own (openBarDrop): no bar under
    it, only its list, where the thing it was dropped from is. */
 .style-bar.bar-drop{position:fixed;z-index:1200;padding:0;border:0;background:none;box-shadow:none;}
 .style-bar.bar-drop::before{display:none;}

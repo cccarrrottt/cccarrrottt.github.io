@@ -8,7 +8,7 @@ Releases before 0.9.0 were not numbered.
 
 ## 0.30.5 — "Either way" (2026-12-04)
 
-- A switch is set up from its own style bar, not a right click, and it can lean to the left as well as the right. It has one plainer look; the slider and the dial are put away for later. Picked, it glows as one drawing.
+- A switch is set up from its own style bar, not a right click, and its stick travels from left to right. It has one plainer look; the slider and the dial are put away for later. Picked, it glows as one drawing.
 - Every operator of a sum of three numbers or more stands on a joint of its own.
 - A note carried along a connector round a bend stays on its side of the line.
 - A picked connector stays picked when one of its ends is carried to another port.
@@ -18,7 +18,7 @@ Releases before 0.9.0 were not numbered.
 - On an entry with ports of its own, only the port under the pointer lights. The default entry's preset can be turned into a custom entry. In the maker, ports and a size of its own are each behind a switch, and the size is counted in cells of the grid.
 - An entry's border can be made lighter or heavier.
 - A figure of several closed pieces draws, and takes a press on, every piece, and glows as one.
-- Cloud drives open in a window over the page, with the account you are signed in as, a way to switch it and to sign out. The buttons are the drives' logos, with a tick once connected and a cross when connecting failed. Signing in as the owner signs the drives in again. Yandex Disk files show their pictures and open; files from the drives say their format. A MEGA file can be added by its public link.
+- Cloud drives open in a window over the page, with the account you are signed in as, a way to switch it and to sign out. The buttons are the drives' logos, with a tick once connected and a cross when connecting failed. Signing in as the owner signs the drives in again. Yandex Disk files show their pictures and open; files from the drives say their format. MEGA opens in a picker of its own: sign in there (a two-factor code too), look through your folders with previews and pick several files; the account is kept like the others, and a public link can still be pasted.
 - An array's hatching no longer makes a hole of negative height for an entry just under it.
 
 ## 0.30.4 — "One at a time" (2026-12-01)

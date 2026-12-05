@@ -221,7 +221,7 @@ const styleBar = (()=>{
      were a right click's, where nothing on the switch said they were. */
   group('lever', [['settings', '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" ' +
     'stroke-linecap="round" aria-hidden="true"><path d="M8 12.5 11 5.5"/><circle cx="11.3" cy="4.6" r="1.7" fill="currentColor" stroke="none"/>' +
-    '<rect x="3.5" y="12" width="9" height="2.5" rx="1.25"/></svg>', 'Its positions, their values and colours, and which way it leans']]);
+    '<rect x="3.5" y="12" width="9" height="2.5" rx="1.25"/></svg>', 'Its positions, their values and colours']]);
   group('leader', STYLE_BAR_LEADER);
   group('leaderForm', STYLE_BAR_LEADER_FORM);
   group('noteSide', STYLE_BAR_NOTE_SIDE);

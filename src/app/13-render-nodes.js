@@ -467,7 +467,7 @@ function drawLever(g, n, liveN){
   const L = n.lever, s = Math.min(n.w, n.h);
   const cx = n.x + n.w / 2;
   const frac = L.count > 1 ? L.at / (L.count - 1) : 0;
-  const fg = el('g', {class: 'lever-face' + (L.side === 'left' ? ' leans-left' : ''), 'data-lever': n.id, role: 'slider', tabindex: '0',
+  const fg = el('g', {class: 'lever-face', 'data-lever': n.id, role: 'slider', tabindex: '0',
                       'aria-valuemin': '0', 'aria-valuemax': String(L.count - 1), 'aria-valuenow': String(L.at),
                       style: `--lever-ink:${n.color || 'var(--ink)'};`}, g);
   /* Under the entry's grips and strips, which a press on the lever's
@@ -480,12 +480,15 @@ function drawLever(g, n, liveN){
   /* One look, kept to the least (the owner's list of 4.12): a thin
      stick with a ball on a low block that carries the value it stands
      at. The slider and the dial are put away for later (To do); a
-     chart that chose one is drawn as this. The first position stands
-     upright and the others lean, a step at a time, to 45° for two and
-     60° for more — to the right, or to the left when it is told to. */
+     chart that chose one is drawn as this. It travels from left to
+     right as a lever does (the owner's word of 5.12): the first position
+     leans left, the last right, and the rest are spread between, 45°
+     either way for two and 60° for more. Which way it goes is not a
+     choice; the stick was upright at the first position, and on 4.12
+     could be told to lean the other way, which was the misreading. */
   const h = n.h, bw = Math.min(n.w * 0.7, s * 0.8), bh = Math.max(9, h * 0.2);
   const by = n.y + h * 0.94 - bh, px = cx, py = by;
-  const lean = (L.count > 2 ? 60 : 45) * (L.side === 'left' ? -1 : 1), a = lean * frac * Math.PI / 180;
+  const lean = L.count > 2 ? 60 : 45, a = lean * (frac * 2 - 1) * Math.PI / 180;
   const len = Math.max(8, by - n.y - s * 0.12);
   const tip = [px + Math.sin(a) * len, py - Math.cos(a) * len];
   el('line', {class: 'lever-handle', x1: px.toFixed(2), y1: py.toFixed(2), x2: tip[0].toFixed(2), y2: tip[1].toFixed(2),
