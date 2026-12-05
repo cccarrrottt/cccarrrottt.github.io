@@ -1779,6 +1779,7 @@ button.go{background:#d9272e;border-color:#d9272e;color:#fff}button:disabled{opa
 .cell.on{border-color:#d9272e;box-shadow:0 0 0 2px rgba(217,39,46,.25)}
 .pic{height:84px;border-radius:5px;background:#f2f2f2 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#999;font-size:26px}
 .nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.census{grid-column:1/-1;font-size:12px;color:#555;user-select:text;word-break:break-word}
 .foot{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid #eee}
 .foot input{flex:1;font:inherit;padding:6px 8px;border:1px solid #ccc;border-radius:6px;min-width:0}`;
 /* The frame's own program. Plain script: it runs on this service's
@@ -1797,13 +1798,32 @@ const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length %
 let nodes = [];
 function watch(api){
   const ask = api.request.bind(api);
-  api.request = (json, cb, retry) => ask(json, (err, res) => {
+  api.request = (json, cb, retry) => {
+    /* The whole tree is asked for in so many words (r:1), as MEGA's own
+       client does: asked as megajs asks, MEGA answered the owner's drive
+       with its three roots and nothing under them (5.12). */
+    if(json && json.a === 'f' && !json.n) json.r = 1;
+    return ask(json, (err, res) => {
     if(!err && json && json.a === 'f' && res && Array.isArray(res.f)){
-      nodes = res.f;
+      if(!json.n) nodes = res.f;
       res.f.forEach(n => { if(n && n.fa) fa[n.h] = n.fa; });
     }
     if(cb) cb(err, res);
   }, retry);
+  };
+}
+/* Should MEGA still send its roots alone, each is asked for what is
+   under it, and that is read as megajs reads the rest. */
+async function ensureTree(){
+  if(nodes.some(n => n && n.t < 2)) return;
+  for(const m of (storage.mounts || []).slice()){
+    try{
+      const res = await storage.api.request({a: 'f', c: 1, r: 1, n: m.nodeId});
+      const more = (res && Array.isArray(res.f) ? res.f : []).filter(n => n && n.h !== m.nodeId);
+      more.forEach(n => storage._importFile(n));
+      nodes = nodes.concat(more);
+    }catch(e){}
+  }
 }
 /* megajs hangs a node under its parent only if the parent came first in
    MEGA's answer, and MEGA does not promise that order: a drive whose
@@ -1817,6 +1837,30 @@ function linkAll(){
     if(f.parent !== up) f.parent = up;
     if(!up.children.includes(f)) up.children.push(f);
   }
+  /* What hangs under nothing MEGA sent — a folder someone shared with
+     the owner, whose parent is in their drive, not ours — is shown at the
+     top of the drive rather than nowhere. */
+  const root = storage.root;
+  if(!root || !root.children) return;
+  for(const n of nodes){
+    const f = n && files[n.h];
+    if(!f || f === root || n.t > 1 || (n.p && files[n.p])) continue;
+    f.parent = root;
+    if(!root.children.includes(f)) root.children.push(f);
+  }
+}
+/* What MEGA sent, said plainly, for a drive that opens empty when it
+   should not (5.12): every number that tells where the files went. */
+function megaCensus(){
+  const files = storage.files || {}, root = storage.root;
+  const kinds = {};
+  nodes.forEach(n => { const k = n && n.t; kinds[k] = (kinds[k] || 0) + 1; });
+  const under = root ? nodes.filter(n => n && n.p === root.nodeId).length : 0;
+  const lost = nodes.filter(n => n && n.p && !files[n.p]).length;
+  const named = Object.values(files).filter(f => f && f.name).length;
+  return 'MEGA sent ' + nodes.length + ' node(s) ' + JSON.stringify(kinds) + '; read ' + Object.keys(files).length +
+    ', ' + named + ' with a name; the drive is ' + (root ? root.nodeId : 'missing') + ', with ' + under +
+    ' node(s) under it; ' + lost + ' under a parent MEGA did not send; the account is ' + (storage.user || 'unnamed') + '.';
 }
 async function megaStart(){
   if(!window.mega || !mega.Storage){ megaSay('MEGA\'s library could not be loaded.', true); return; }
@@ -1828,6 +1872,7 @@ async function megaStart(){
       watch(storage.api);
       megaSay('Opening MEGA…');
       await storage.reload(true);
+      await ensureTree();
       linkAll();
       return show(storage.root);
     }catch(e){ storage = null; tell({rhizomeMegaLost: true}); }
@@ -1855,6 +1900,7 @@ function signIn(need2fa, why, was){
       await storage.ready;
       p.textContent = 'Opening your files…';
       await storage.reload(true);
+      await ensureTree();
       linkAll();
     }catch(e){
       storage = null;
@@ -1889,9 +1935,9 @@ function show(dir){
   if(!kids.length){
     const p = document.createElement('p'); p.textContent = 'No folders, pictures or clips here.'; grid.appendChild(p);
     // What MEGA sent, so an empty drive that should not be can be told apart.
-    const all = (dir.children || []).length, files = Object.keys(storage.files || {}).length;
-    const q = document.createElement('p'); q.className = 'nm';
-    q.textContent = 'Here: ' + all + ' item(s) of other kinds. MEGA listed ' + nodes.length + ' node(s) in all, ' + files + ' read.';
+    const q = document.createElement('p'); q.className = 'census';
+    q.textContent = 'Here: ' + (dir.children || []).length + ' item(s) of other kinds. ' + megaCensus();
+    console.log('[rhizome] ' + q.textContent);
     grid.appendChild(q);
   }
   kids.forEach(k => {
