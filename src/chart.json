@@ -13,7 +13,7 @@
     {"id":"n9","label":"Beast Wars: Uprising","parent":["n5","n6","n7","n8","n10"],"pos":[1.78,531.79],"square":true,"border":"dotted","bar":{"k":"y","after":true,"lead":33},"merge":true},
     {"id":"n10","label":"Beast Wars: Uprising","pos":[305.98,402.79],"colors":["#cccc"],"square":true,"size":[140.98,14.56]},
     {"id":"n11","label":"Beast Wars: Uprising","parent":["n5","n25"],"pos":[-424.54,402.63],"colors":["#20242b"],"square":true,"size":[107.59,14.56]},
-    {"id":"n12","label":"sdafsdf","shape":"callout","pos":[-163.58,483.45],"leader":{"from":"n5","to":"n9","at":0.5,"line":"dashed","shelf":true,"snap":"mid"}},
+    {"id":"n12","label":"sdafsdf","shape":"callout","pos":[-162.7,483.63],"leader":{"from":"n5","to":"n9","at":0.5,"line":"dashed","shelf":true,"snap":"mid"}},
     {"id":"n13","label":"Dghdhx{{s:images}}{{s:1000012050}}","parent":"n30","colors":["#20242b"],"pos":[-16.16,154.07],"border":"double"},
     {"id":"n14","label":"a","colors":["#20242b"],"pos":[-17.09,287.7],"tags":["local multiverse"],"square":true},
     {"id":"n15","label":"asdsa","shape":"ellipse","pos":[-211.02,88.91],"colors":["#20242b"],"image":"media/6e0523cdee2b91dd3614a252a3b474e4473e1359acafa5b6de3daa574299b9ec.gif","tags":["unreleased"]},
@@ -49,7 +49,19 @@
     {"id":"n48","label":"2","pos":[221.54,677.8],"math":"number","size":[64,40]},
     {"id":"n50","label":"","parent":["n47","n48"],"pos":[140.98,745.18],"merge":true,"math":"result","size":[64,40],"bar":{"k":"y","after":false,"lead":34}},
     {"id":"n51","label":"фывфыв","parent":"n8","note":"{{m:nagahurt}}\n\n{{m:001}}","size":[120,48],"ports":{"top":5},"pos":[251.75,295.14]},
-    {"id":"n52","label":"ыфявфывфывф","shape":"ellipse","pos":[362.52,594.13],"borderW":4.8,"bioSide":"right","bioCard":true,"multiLang":true,"langTabs":[{"tag":"🇷🇺","text":""},{"tag":"🇯🇵","text":""}]}
+    {"id":"n52","label":"ыфявфывфывф","shape":"ellipse","pos":[362.52,594.13],"borderW":4.8,"bioSide":"right","bioCard":true,"multiLang":true,"langTabs":[{"tag":"🇷🇺","text":""},{"tag":"🇯🇵","text":""}]},
+    {"id":"n53","label":"","pos":[-332.31,-815.67],"size":[10.07,10.07]},
+    {"id":"n54","label":"","parent":"n53","size":[10.07,10.07],"pos":[-332.31,-60.42]},
+    {"id":"n55","label":"{{f:plex|Крито-Микенский}}","shape":"callout","pos":[-302.1,-495.37],"leader":{"from":"n53","to":"n54","at":0.4324},"square":false,"borderW":2.4},
+    {"id":"n56","label":"{{f:plex|Гомеровский}}","shape":"callout","pos":[-417.9,-439.32],"leader":{"from":"n53","to":"n54","at":0.5,"snap":"mid"},"size":[60.42,12.63],"square":false,"borderW":2.4},
+    {"id":"n57","label":"{{f:plex|Архаический}}","shape":"callout","pos":[-302.1,-394.63],"leader":{"from":"n53","to":"n54","at":0.5676},"square":false,"borderW":2.4},
+    {"id":"n58","label":"{{f:plex|Классический}}","shape":"callout","pos":[-416.16,-344.34],"leader":{"from":"n53","to":"n54","at":0.6351},"square":false,"borderW":2.4},
+    {"id":"n59","label":"{{f:plex|Древнеримский}}","shape":"callout","pos":[-302.1,-293.95],"leader":{"from":"n53","to":"n54","at":0.7027},"square":false,"borderW":2.4},
+    {"id":"n60","label":"{{z:9|*2-3 тыс. лет*}}\n{{z:9|*до н. э.*}}","shape":"textbox","pos":[-294.22,-473.29],"size":[53.91,23.68]},
+    {"id":"n61","label":"{{z:9|*XI-IX вв.*}}\n{{z:9|*до н. э.*}}","shape":"textbox","size":[53.91,23.68],"pos":[-417.9,-422.94]},
+    {"id":"n62","label":"{{z:9|*VIII-VI вв.*}}\n{{z:9|*до н. э.*}}","shape":"textbox","size":[53.91,23.68],"pos":[-304.11,-372.59]},
+    {"id":"n63","label":"{{z:9|*V-IV вв.*}}\n{{z:9|*до н. э.*}}","shape":"textbox","size":[53.91,23.68],"pos":[-416.31,-322.24]},
+    {"id":"n64","label":"{{z:9|*IV-I вв.*}}\n{{z:9|*до н. э.*}}","shape":"textbox","size":[53.91,23.68],"pos":[-297.64,-271.89]}
   ],
   "edgeStyles": [
     {"from":"n1","to":"n2","routing":"orthogonal","dash":"solid","arrow":true,"note":"гнгн","color":"#c22","colorFixed":true,"fromSide":"top","toSide":"top","noteFrame":false,"noteAlong":true},
@@ -71,13 +83,14 @@
     {"from":"n17","to":"n18","routing":"orthogonal","dash":"solid","arrow":true,"color":"#20242b","colorFixed":true,"fromSide":"bottom","toSide":"top"},
     {"from":"n28","to":"n29","routing":"orthogonal","dash":"solid","arrow":true,"fromSide":"bottom","toSide":"top","square":true},
     {"from":"n32","to":"n7","routing":"orthogonal","dash":"solid","arrow":true,"fromSide":"bottom","toSide":"top"},
-    {"from":"n31","to":"n35","routing":"orthogonal","dash":"solid","arrow":true,"fromSide":"right","toSide":"left"},
+    {"from":"n31","to":"n35","routing":"orthogonal","dash":"solid","arrow":true,"sinusoid":true,"fromSide":"right","toSide":"left","square":true},
     {"from":"n6","to":"n20","routing":"orthogonal","dash":"solid","arrow":true,"fromSide":"bottom","toSide":"bottom"},
     {"from":"n43","to":"n28","routing":"orthogonal","dash":"solid","arrow":true,"fromSide":"bottom","toSide":"top"},
     {"from":"n47","to":"n50","routing":"orthogonal","dash":"solid","arrow":true,"note":"+"},
     {"from":"n48","to":"n50","routing":"orthogonal","dash":"solid","arrow":true,"note":"+"},
     {"from":"","to":"n50","routing":"orthogonal","dash":"solid","arrow":true,"toSide":"top","square":true},
-    {"from":"n8","to":"n51","routing":"orthogonal","dash":"solid","arrow":true,"fromSide":"top","toSide":"top","square":true}
+    {"from":"n8","to":"n51","routing":"orthogonal","dash":"solid","arrow":true,"fromSide":"top","toSide":"top","square":true},
+    {"from":"n53","to":"n54","routing":"orthogonal","dash":"solid","arrow":false,"fromSide":"bottom","toSide":"top","square":true}
   ],
   "stickers": [
     {"key":"images","name":"images","src":"media/88dca481176dfc036576689788c3f7d740b50a61cf9f0726bd72ab1a24690603.png"},
@@ -88,8 +101,7 @@
     {"key":"powerrangersreadingguide","name":"PowerRangersReadingGuide(2025-02)","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/gdrive/file/1mjJeW6UQUeHkz_c45WckRZLAVHQzime9?mark=j0KdlIQ7mlR35O7xaZkr50k9"},
     {"key":"end_of_g1_logo","name":"End_of_G1_logo","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/mega/file?id=elBSnRpA&key=w0Wv5lZeC9kOGR1F3-SJpP9SD9mN396MjXMbvqfs1gU&mark=L3T2BblpS2a0d4v2Lx0IxDcf&fmt=png"},
     {"key":"001","name":"001","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/mega/file?id=L4wihTpK&key=pMw39DomTVOjMyjqTaIaeN2mCuFrVkaofz1Y7GIOCA0&mark=MEUyxmfs1HWwIPFqkCfBpVLR&fmt=png"},
-    {"key":"imgpsh_fullsize","name":"imgpsh_fullsize","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/yadisk/file?key=1okwcSZ%2BblWJDTx8hD7zNj6GH4xcycxO7i%2Bn2UbEGSpqBaZOSAF8SIkc%2FM4tD7Vfq%2FJ6bpmRyOJonT3VoXnDag%3D%3D&mark=dGdZ2TulrEo2qbhbiXyclxAk&fmt=png"},
-    {"key":"54","name":"54","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/gdrive/file/0B4a6PRwcFIjwZUk5U3lsTUw2anc?mark=h0odFmN7MdFCJUO1TVOTv4f7&fmt=jpg"}
+    {"key":"imgpsh_fullsize","name":"imgpsh_fullsize","kind":"image","src":"https://rhizome-api.wowwodptr2.workers.dev/cloud/yadisk/file?key=1okwcSZ%2BblWJDTx8hD7zNj6GH4xcycxO7i%2Bn2UbEGSpqBaZOSAF8SIkc%2FM4tD7Vfq%2FJ6bpmRyOJonT3VoXnDag%3D%3D&mark=dGdZ2TulrEo2qbhbiXyclxAk&fmt=png"}
   ],
   "comments": [],
   "tagCats": [
