@@ -956,9 +956,9 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const ppost = (p, tok, b, origin) => pcall(p, {method: 'POST', headers: {Authorization: 'Bearer ' + tok, Origin: origin || SITE,
                                                    'Content-Type': 'application/json'}, body: JSON.stringify(b || {})});
     body = await (await ccall('/me', auth(own))).json();
-    check('without the Picker\'s keys the drives offer no Picker', !body.clouds.picker, JSON.stringify(body.clouds));
+    check('without the Picker\'s keys Google Drive offers no Picker (MEGA has its own)', !(body.clouds.picker || []).includes('gdrive'), JSON.stringify(body.clouds));
     body = await (await pcall('/me', auth(own))).json();
-    check('with them, /me says Google Drive is picked in Google\'s window', (body.clouds.picker || []).join() === 'gdrive', JSON.stringify(body.clouds));
+    check('with them, /me says Google Drive is picked in Google\'s window', (body.clouds.picker || []).includes('gdrive'), JSON.stringify(body.clouds));
     r = await post('/cloud/gdrive/picker-ticket', own);
     check('without them there is no Picker to open', r.status === 404);
     const pt = (await (await ppost('/cloud/gdrive/ticket', own)).json()).ticket;
@@ -1063,6 +1063,80 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('…and anything that is not a MEGA link is refused', r.status === 400);
     r = await post('/cloud/mega/link', await session('someone'), {link: megaLinkOf('AbCdEfGh')});
     check('…and only the owner may put one in', r.status === 403 || r.status === 401, r.status);
+
+    /* MEGA's own folders, in this service's picker (5.12): megajs signs
+       in in the frame; the service seals what MEGA keeps, never the
+       password, and keeps it as the other drives' grants are. */
+    const megaAsked = [];
+    let megaSidAlive = true;
+    const megaWas2 = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const u = new URL(typeof input === 'string' ? input : input.url);
+      if(u.host === 'g.api.mega.co.nz' && u.searchParams.get('sid')){
+        const [q] = JSON.parse(init.body);
+        megaAsked.push(q.a + ' ' + u.searchParams.get('sid'));
+        if(q.a === 'ug') return jsonRes(megaSidAlive ? [{u: 'Uh4ndle0001', name: 'Owner'}] : [-15]);
+        if(q.a === 'sml') return jsonRes([0]);
+      }
+      return megaWas2(input, init);
+    };
+    let mown = await session('TheOwner');
+    r = await ccall('/me', {headers: {Authorization: 'Bearer ' + mown, Origin: SITE}});
+    body = await r.json();
+    check('the service offers MEGA\'s own picker', body.clouds && (body.clouds.picker || []).includes('mega'), JSON.stringify(body.clouds));
+    r = await post('/cloud/mega/picker-ticket', mown, {});
+    body = await r.json();
+    const mticket = body.ticket;
+    check('the owner\'s page gets a ticket for MEGA\'s picker', r.status === 200 && typeof mticket === 'string');
+    r = await post('/cloud/mega/picker-ticket', await session('someone'), {});
+    check('…and nobody else does', r.status === 401 || r.status === 403, r.status);
+    r = await ccall('/cloud/mega/picker?ticket=' + encodeURIComponent(mticket));
+    let csp = r.headers.get('Content-Security-Policy') || '', html = await r.text();
+    check('the picker is framed by the site alone, and runs megajs only as pinned by its hash',
+          r.status === 200 && csp.includes('frame-ancestors ' + SITE) && csp.includes('https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js') &&
+          /integrity="sha384-[A-Za-z0-9+\/=]{64}"/.test(html) && !/<script src="https:\/\/(?!cdn\.jsdelivr\.net\/npm\/megajs@1\.3\.10\/)/.test(html), csp);
+    check('…with no session in it before one is signed in to', /"mg":null/.test(html));
+    r = await ccall('/cloud/mega/picker?ticket=nonsense');
+    check('…and refuses a ticket it did not give', r.status === 400);
+    const mgKey = b64u(crypto.getRandomValues(new Uint8Array(16))), mgSid = 'S' + 'x'.repeat(57);
+    const sealAsk = b => ccall('/cloud/mega/seal', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)});
+    r = await sealAsk({ticket: mticket, session: {key: mgKey, sid: mgSid, name: 'Owner', user: 'Uh4ndle0001', email: 'owner@example.com',
+                                                  options: {password: 'hunter2'}}});
+    body = await r.json();
+    check('the picker\'s session is sealed for the page on its ticket', r.status === 200 && typeof body.grant === 'string');
+    const mgrant = body.grant;
+    r = await sealAsk({ticket: 'nonsense', session: {key: mgKey, sid: mgSid}});
+    check('…and not without one', r.status === 400);
+    r = await sealAsk({ticket: mticket, session: {key: 'short', sid: mgSid}});
+    check('…nor anything that is not a MEGA session', r.status === 400);
+    r = await post('/cloud/mega/attach', mown, {grant: mgrant});
+    body = await r.json();
+    check('the owner\'s page attaches MEGA, and the account is named',
+          r.status === 200 && body.connected.includes('mega') && body.accounts.mega && body.accounts.mega.email === 'owner@example.com' &&
+          typeof body.keep === 'string' && typeof body.session === 'string', JSON.stringify(body));
+    mown = body.session;
+    const mkeep = body.keep;
+    r = await post('/cloud/mega/attach', await session('someone'), {grant: mgrant});
+    check('…and only the owner whose ticket it was', r.status === 401 || r.status === 403, r.status);
+    r = await post('/cloud/mega/picker-ticket', mown, {});
+    body = await r.json();
+    r = await ccall('/cloud/mega/picker?ticket=' + encodeURIComponent(body.ticket));
+    html = await r.text();
+    check('the next picker opens on the kept session, which holds no password',
+          html.includes('"sid":"' + mgSid + '"') && !html.includes('hunter2'));
+    let mfresh = await session('TheOwner');
+    r = await post('/cloud/restore', mfresh, {keep: mkeep});
+    body = await r.json();
+    check('signing in with GitHub brings MEGA back', r.status === 200 && body.restored.includes('mega') && body.connected.includes('mega'),
+          JSON.stringify(body));
+    megaSidAlive = false;
+    r = await post('/cloud/restore', await session('TheOwner'), {keep: mkeep});
+    body = await r.json();
+    check('…unless MEGA has ended the session, which is said', body.lost.includes('mega') && !body.connected.includes('mega'), JSON.stringify(body));
+    r = await post('/cloud/mega/forget', mown, {});
+    body = await r.json();
+    check('signing out of MEGA lets it go and ends the session at MEGA',
+          r.status === 200 && !body.connected.includes('mega') && megaAsked.includes('sml ' + mgSid), JSON.stringify(megaAsked));
     globalThis.fetch = ghFetch;
   }
 

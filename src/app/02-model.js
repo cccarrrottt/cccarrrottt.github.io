@@ -503,7 +503,7 @@ function leverOf(id, opts, shape){
      One, two, three… unless given, which is how they were counted. */
   const from = Number.isFinite(+sw.from) && sw.from !== null && sw.from !== '' ? +sw.from : 1;
   const step = Number.isFinite(+sw.step) && +sw.step > 0 ? +sw.step : 1;
-  return {look: sw.look, count, at, start, inks, from, step, side: sw.side === 'left' ? 'left' : 'right'};
+  return {look: sw.look, count, at, start, inks, from, step};
 }
 /* A number to count with (the owner's list of 29.11, evening): an entry
    whose words are one number, or the result of the numbers drawn into

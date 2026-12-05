@@ -93,15 +93,15 @@ function renderCloudRow(){
     b.setAttribute('aria-label', CLOUD_NAMES[name]);
     pair.appendChild(b);
     row.appendChild(pair);
-    if(name === 'mega'){
-      /* MEGA lets no app into an account; a file is put in by its
-         public link (megaLink, worker/index.js). */
+    if(name === 'mega' && !cloudHasPicker('mega')){
+      /* A service from before 5.12 has no picker of its own for MEGA;
+         a file is put in by its public link (megaLink, worker/index.js). */
       if(!siteClouds.mega){ b.classList.add('unready'); b.title = 'MEGA needs a newer write service.'; return; }
       b.title = 'MEGA: put a picture or a clip in My files by its public link';
       b.addEventListener('click', ev=>{ ev.stopPropagation(); askMegaLink(b); });
       return;
     }
-    if(siteClouds.ready.indexOf(name) < 0){
+    if(name !== 'mega' && siteClouds.ready.indexOf(name) < 0){
       b.classList.add('unready');
       b.title = `${CLOUD_NAMES[name]} is not set up on the write service: it needs ${CLOUD_SECRETS[name] || 'its Secrets'} among the service's Secrets in Cloudflare.`;
       b.addEventListener('click', ev=>{ ev.stopPropagation(); setStickerStatus('err', b.title); });
@@ -112,7 +112,10 @@ function renderCloudRow(){
     const who = cloudAccountText(name);
     b.title = on ? `${CLOUD_NAMES[name]}${who ? ' — ' + who : ''}: pick a picture or a clip`
                  : `Connect ${CLOUD_NAMES[name]}, to pick pictures and clips from it. A file picked is shared by link, so that readers can see it.`;
-    b.addEventListener('click', ev=>{ ev.stopPropagation(); on ? openCloudPick(name) : connectCloud(name); });
+    /* MEGA is signed in to inside its own picker (5.12): there is no
+       window of MEGA's to send the owner to. */
+    const go = ()=> (on || name === 'mega') ? openCloudPick(name) : connectCloud(name);
+    b.addEventListener('click', ev=>{ ev.stopPropagation(); go(); });
     if(on || failed){
       pair.classList.add('paired');
       const m = document.createElement('button');
@@ -122,7 +125,7 @@ function renderCloudRow(){
       m.innerHTML = '<span class="cloud-state-mark">' + (on ? CLOUD_TICK_SVG : CLOUD_CROSS_SVG) + '</span>';
       m.title = on ? `Signed in${who ? ' as ' + who : ''}` : `${CLOUD_NAMES[name]} could not be signed in: ${failed}. Press to try again.`;
       m.setAttribute('aria-label', m.title);
-      m.addEventListener('click', ev=>{ ev.stopPropagation(); on ? openCloudPick(name) : connectCloud(name); });
+      m.addEventListener('click', ev=>{ ev.stopPropagation(); go(); });
       pair.appendChild(m);
     }
   });
@@ -211,16 +214,23 @@ window.addEventListener('message', ev=>{
     takeCloudAnswer(body);
     clearStickerStatus();
     renderCloudRow();
+    /* MEGA was signed in to inside its picker, which is still open: its
+       head now names the account. */
+    if(got.cloud === 'mega'){
+      if(cloudModalFor === 'mega'){ const h = cloudModalCard.querySelector('.cloud-modal-head'); if(h) h.replaceWith(cloudModalHead('mega')); }
+      return;
+    }
     /* The drive's own picker comes up at once over the chart: it is a
        part of this page, not a window, so no click has to open it. */
     openCloudPick(got.cloud);
   }).catch(()=> setStickerStatus('err', 'The write service could not be reached.'));
 });
-function forgetCloud(name){
+function forgetCloud(name, then){
   cloudPost(`/cloud/${name}/forget`).then(({res, body})=>{
     if(res.ok && body) takeCloudAnswer(body);
     delete siteClouds.failed[name];
     renderCloudRow();
+    if(then) then();
   }).catch(()=> setStickerStatus('err', 'The write service could not be reached.'));
 }
 
@@ -292,7 +302,13 @@ function cloudModalHead(name){
   sw.type = 'button'; sw.className = 'editor-btn cloud-switch';
   sw.textContent = 'Switch account';
   sw.title = 'Sign in to another account of this drive';
-  sw.addEventListener('click', ev=>{ ev.stopPropagation(); closeCloudModal(); connectCloud(name); });
+  /* MEGA's other account is signed in to in its own picker, once this
+     one is let go of. */
+  sw.addEventListener('click', ev=>{
+    ev.stopPropagation(); closeCloudModal();
+    if(name === 'mega') forgetCloud('mega', ()=> openCloudPick('mega'));
+    else connectCloud(name);
+  });
   const out = document.createElement('button');
   out.type = 'button'; out.className = 'editor-btn cloud-signout';
   out.textContent = 'Sign out';
@@ -303,6 +319,9 @@ function cloudModalHead(name){
   x.setAttribute('aria-label', 'Close');
   x.textContent = '✕';
   x.addEventListener('click', ev=>{ ev.stopPropagation(); closeCloudModal(); });
+  // Not signed in yet (MEGA, whose picker signs in): nothing to switch or leave.
+  const signedIn = siteClouds.connected.indexOf(name) >= 0;
+  if(!signedIn){ em.textContent = 'Not signed in'; sw.hidden = out.hidden = true; }
   head.append(title, sw, out, x);
   return head;
 }
@@ -361,10 +380,27 @@ function openCloudPicker(name){
 }
 window.addEventListener('message', async ev=>{
   if(!ON_SITE || ev.origin !== siteApiOrigin()) return;
+  /* MEGA's session was ended elsewhere: the picker asks for the password
+     again, and the row says so meanwhile. */
+  if(ev.data && ev.data.rhizomeMegaLost){
+    siteClouds.connected = siteClouds.connected.filter(k=> k !== 'mega');
+    siteClouds.failed.mega = 'MEGA ended the session';
+    renderCloudRow();
+    if(cloudModalFor === 'mega'){ const h = cloudModalCard.querySelector('.cloud-modal-head'); if(h) h.replaceWith(cloudModalHead('mega')); }
+    return;
+  }
   const got = ev.data && ev.data.rhizomePicked;
   if(!got || !cloudHasPicker(got.cloud) || !Array.isArray(got.files) || readOnlyView) return;
   closeCloudModal();
   if(got.closed) return;
+  /* MEGA's picker gives public links, made in it, which go the way a
+     pasted one does. */
+  if(got.cloud === 'mega'){
+    const links = got.files.filter(f=> f && typeof f.link === 'string' && f.link).slice(0, 50);
+    if(links.length) openStickerLibrary();
+    for(const f of links) if(!await sendMegaLink(f.link)) return;
+    return;
+  }
   const files = got.files.filter(f=> f && typeof f.id === 'string' && f.id).slice(0, 50);
   let put = 0, last = '';
   if(files.length) openStickerLibrary();
@@ -408,14 +444,15 @@ function askMegaLink(near){
 }
 function sendMegaLink(link){
   setStickerStatus('', 'Asking MEGA for the file…');
-  cloudPost('/cloud/mega/link', {link}).then(({res, body})=>{
+  return cloudPost('/cloud/mega/link', {link}).then(({res, body})=>{
     if(!res.ok || !body || typeof body.src !== 'string' || cloudOfSrc(body.src) !== 'mega' || !mediaSrcOk(body.src)){
       setStickerStatus('err', (body && body.error) || 'MEGA did not give the file.');
-      return;
+      return false;
     }
     const r = addCloudMedia(body, {name: body.name});
     setStickerStatus(r.kind, r.msg);
-  }).catch(()=> setStickerStatus('err', 'The write service could not be reached.'));
+    return r.kind !== 'err';
+  }).catch(()=>{ setStickerStatus('err', 'The write service could not be reached.'); return false; });
 }
 
 /* ---- the window a drive is looked through in ------------------------ */

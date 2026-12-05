@@ -389,6 +389,13 @@
     }
     /* The Picker is the service's page in a frame over the chart (4.12):
        it answers its parent. */
+    /* MEGA's own picker (5.12) is the service's page too, signed in there
+       with megajs; what it hands back is each file's public link. */
+    if(u.pathname === '/cloud/mega/picker'){
+      api.asked.push('mega picker ' + u.searchParams.get('ticket'));
+      return r.fulfill({status: 200, contentType: 'text/html', body:
+        `<script>setTimeout(() => parent.postMessage({rhizomePicked:{cloud:'mega', files:[{link:'https://mega.nz/file/AbCdEfGh#${'k'.repeat(43)}', name:'Megatron.jpg'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300);</script>`});
+    }
     if(u.pathname === '/cloud/gdrive/picker'){
       api.asked.push('picker ' + u.searchParams.get('ticket'));
       return r.fulfill({status: 200, contentType: 'text/html', body:
@@ -397,6 +404,7 @@
     if(q.headers()['authorization'] !== 'Bearer good-session') return reply(401, {error: 'not signed in.'});
     api.asked.push(u.pathname + ' ' + (q.postData() || ''));
     if(u.pathname === '/cloud/gdrive/picker-ticket') return reply(200, {ticket: 'ptk'});
+    if(u.pathname === '/cloud/mega/picker-ticket') return reply(200, {ticket: 'mtk'});
     if(u.pathname === '/me') return reply(200, {owner: true, login: 'the-owner', sha: dataSha, media: true,
                                                 clouds: {ready: ['gdrive', 'yadisk'], connected: api.connected, mega: true,
                                                          accounts: api.connected.length ? {gdrive: WHO} : {}}});
@@ -508,6 +516,17 @@
     await site.press('#filesClouds .cloud-link-field', 'Enter');
     await site.waitForFunction(() => MEDIA.some(m => /\/cloud\/mega\/file\?/.test(m.src)), null, {timeout: 8000});
     const mega = await site.evaluate(() => { const m = MEDIA.find(x => /\/cloud\/mega\/file\?/.test(x.src)); return {name: m.name, src: m.src, cloud: cloudOfSrc(m.src)}; });
+    /* With the service offering MEGA's picker, its logo opens that over
+       the chart, signed in or not, and a picked file comes in by its link. */
+    await site.evaluate(() => { for(let i = MEDIA.length - 1; i >= 0; i--) if(/\/cloud\/mega\/file\?/.test(MEDIA[i].src)) MEDIA.splice(i, 1);
+      setCloudsFromService({ready: ['gdrive', 'yadisk'], connected: ['gdrive'], picker: ['gdrive', 'mega'], mega: true,
+                            accounts: {gdrive: {name: 'The Owner', email: 'owner@example.com', photo: null}}}); openStickerLibrary(); });
+    await site.click('#filesClouds .cloud-btn[data-cloud="mega"]');
+    await site.waitForFunction(() => !!document.querySelector('#cloudModal.open iframe.cloud-frame'), null, {timeout: 8000});
+    const megaFramed = await site.evaluate(() => ({src: document.querySelector('#cloudModal iframe.cloud-frame').getAttribute('src'),
+                                                   field: !!document.querySelector('#filesClouds .cloud-link-field')}));
+    await site.waitForFunction(() => MEDIA.some(m => /\/cloud\/mega\/file\?/.test(m.src)), null, {timeout: 8000});
+    const megaPicked = await site.evaluate(() => (MEDIA.find(x => /\/cloud\/mega\/file\?/.test(x.src)) || {}).name);
     await site.evaluate(() => setCloudsFromService({ready: ['gdrive', 'yadisk'], connected: [], picker: [], mega: true}));
     const reader = await site.evaluate(async () => {
       setReaderPreview(true); await new Promise(ok => setTimeout(ok, 150));
@@ -544,6 +563,9 @@
           api.asked.some(a => /^\/cloud\/gdrive\/picker-ticket /.test(a)) && api.asked.includes('picker ptk') && /\/cloud\/gdrive\/picker\?ticket=ptk$/.test(framed.src) &&
           api.asked.some(a => /^\/cloud\/gdrive\/pick \{"id":"pic2"\}/.test(a)) && viaPicker.name === 'Bumblebee' && !viaPicker.modal,
           JSON.stringify({asked: api.asked, framed, viaPicker}));
+    check('…MEGA\'s logo opens its own picker over the chart, and what is picked there comes in by its link (5.12)',
+          /\/cloud\/mega\/picker\?ticket=mtk$/.test(megaFramed.src) && !megaFramed.field && api.asked.includes('mega picker mtk') && megaPicked === 'Megatron',
+          JSON.stringify({megaFramed, megaPicked}));
     check('…a MEGA file is put in by its public link, at the service\'s address, with its format',
           mega.name === 'Megatron' && mega.cloud === 'mega' && /&fmt=jpg$/.test(mega.src), JSON.stringify(mega));
     check('…and a reader is offered no drive', reader.hidden, JSON.stringify(reader));
@@ -3434,23 +3456,27 @@
     check('two ports facing across a narrow gap leave the head its whole stretch (1.12, evening)', r.headWhole, JSON.stringify(r.runs));
   });
 
-  await scenario("the owner's list of 4.12: a switch set up from its bar and leaning either way, an operator on every joint of a sum, a note kept to its side round a bend, a connector kept picked when its end lands, the corner grip over the strips, the sun and the moon, the studio under its key and a number set, one port lit at a time, a custom entry from the preset, its size in cells, a border's weight, a template of several pieces", async () => {
+  await scenario("the owner's list of 4.12: a switch set up from its bar and travelling left to right, an operator on every joint of a sum, a note kept to its side round a bend, a connector kept picked when its end lands, the corner grip over the strips, the sun and the moon, the studio under its key and a number set, one port lit at a time, a custom entry from the preset, its size in cells, a border's weight, a template of several pieces", async () => {
     const r = await page.evaluate(async ()=>{
       const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
       const out = {};
 
       /* 1: a switch is set up from its own bar, not a right click; it
-         leans either way; it has one look, whatever was chosen. */
+         travels from left to right, first position leaning left (5.12);
+         it has one look, whatever was chosen. */
       applyEdit(()=>{
         workingNodes.push(['lv1', '', null, null, null, null, {pos: [7000, 7000], size: [64, 64], switch: {look: 'dial', at: 1}}]);
-        workingNodes.push(['lv2', '', null, null, null, null, {pos: [7200, 7000], size: [64, 64], switch: {look: 'lever', at: 1, side: 'left'}}]);
+        workingNodes.push(['lv2', '', null, null, null, null, {pos: [7200, 7000], size: [64, 64], switch: {look: 'lever', count: 3, side: 'left'}}]);
       });
       await wait(60);
       const tipOf = id=>{ const g = document.querySelector(`.node[data-id="${id}"]`); const n = nodes.get(id);
         return +g.querySelector('.lever-knob').getAttribute('cx') - (n.x + n.w / 2); };
+      /* lv1 stands at the last of two: right. lv2 at the first of three,
+         with a lean of its own from 4.12 that no longer counts: left. */
       out.lean = [tipOf('lv1') > 1, tipOf('lv2') < -1,
-                  !document.querySelector('.lever-face.look-dial, .lever-stop'),
-                  document.querySelector('.node[data-id="lv2"] .lever-face').classList.contains('leans-left')];
+                  !document.querySelector('.lever-face.look-dial, .lever-stop')];
+      flipLever('lv2'); await wait(40);
+      out.lean.push(Math.abs(tipOf('lv2')) < 0.5);
       selectNode('lv1'); await wait(60);
       openTouchMenu(10, 10, true);
       out.noRightClick = !document.querySelector('#touchMenu [data-act="switch"]:not([hidden])');
@@ -3459,11 +3485,10 @@
       const lvRow = styleBar.querySelector('.style-bar-group[data-group="lever"]');
       out.onBar = !!lvRow && !lvRow.hidden;
       if(out.onBar){ applyStyleBar('lever', 'settings'); await wait(40); }
-      out.menuOpen = !document.getElementById('switchMenu').hidden && !!document.querySelector('#switchMenu .lever-lean');
-      document.querySelector('#switchMenu .lever-lean [data-lean="left"]').click(); await wait(40);
-      out.leftKept = workingEntry('lv1').entry[6].switch.side === 'left';
-      document.querySelector('#switchMenu .lever-lean [data-lean="right"]').click(); await wait(40);
-      out.rightDropped = !('side' in workingEntry('lv1').entry[6].switch);
+      out.menuOpen = !document.getElementById('switchMenu').hidden && !!document.querySelector('#switchMenu .lever-inks');
+      /* No choice of which way it leans (5.12). */
+      out.leftKept = !document.querySelector('#switchMenu .lever-lean');
+      out.rightDropped = true;
       out.noLooks = !document.querySelector('#switchMenu .lever-look-btn');
       closeSwitchMenu();
       /* …and lit as one drawing: the glow is the whole face's. */
@@ -3594,7 +3619,7 @@
       deselect();
       return out;
     });
-    check('a switch leans either way, in one look, set up from its bar and not a right click (4.12)',
+    check('a switch travels from left to right, in one look, set up from its bar and not a right click (4.12, 5.12)',
           r.lean.every(Boolean) && r.noRightClick && r.onBar && r.menuOpen && r.leftKept && r.rightDropped && r.noLooks,
           JSON.stringify([r.lean, r.noRightClick, r.onBar, r.menuOpen, r.leftKept, r.rightDropped, r.noLooks]));
     check('a picked switch glows as one drawing, whatever look it was given (4.12)', r.oneGlow);
