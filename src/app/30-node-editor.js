@@ -119,6 +119,23 @@ function nodeEditorBoxFor(t){
   }
   return turn ? Object.assign({turn, outer}, outer) : outer;
 }
+/* The toolbar's height is part of where the field goes — the field stands
+   under it — and it can change after the field was placed: a face
+   arriving widens the font's name, the row no longer fits, and the tick
+   goes down to a second row. The field went down with it, a row below the
+   words it was covering, and the caret blinked under the text (the
+   owner's screenshot of 5.12). So a toolbar that changes height places
+   the editor again. */
+let nodeEditorBarH = 0;
+if(typeof ResizeObserver === 'function'){
+  const bar = document.getElementById('nodeEditorBar');
+  if(bar) new ResizeObserver(()=>{
+    const h = bar.getBoundingClientRect().height;
+    if(Math.abs(h - nodeEditorBarH) < 0.5) return;
+    nodeEditorBarH = h;
+    if(nodeEditorTarget && !nodeEditor.hidden) positionNodeEditor();
+  }).observe(bar);
+}
 function positionNodeEditor(){
   const box = nodeEditorBoxFor(nodeEditorTarget);
   if(!box){ closeNodeEditor(true); return; }
@@ -232,6 +249,7 @@ function positionNodeEditor(){
   }
   const bar = document.getElementById('nodeEditorBar');
   const barH = bar ? bar.getBoundingClientRect().height : 0;
+  nodeEditorBarH = barH;
   const gap = 4;
   /* Vertically CENTRED on the entry, because that is where the entry
      writes its words. A field pinned to the top of the box would put what

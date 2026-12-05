@@ -1,6 +1,6 @@
 # Rhizome Project
 
-**Version 0.30.6** — see `CHANGELOG.md`, and the version history at the foot of
+**Version 0.30.7** — see `CHANGELOG.md`, and the version history at the foot of
 the chart's own About panel (both are generated from `VERSION_LOG` in
 `src/app/20-about.js`, which is the single source of truth).
 
@@ -343,9 +343,16 @@ stores nothing.
   Yandex Disk REST API permissions to read the whole disk and to write
   anywhere on it (writing is what publishing a file needs). The Secrets are
   `YANDEX_CLIENT_ID` and `YANDEX_CLIENT_SECRET`.
+- **Dropbox.** At <https://www.dropbox.com/developers/apps>, make an app
+  with scoped access to the full Dropbox, add the redirect URI
+  `https://rhizome-api.wowwodptr2.workers.dev/cloud/dropbox/back`, and on
+  its Permissions tab tick `account_info.read`, `files.metadata.read`,
+  `files.content.read` and `sharing.write`. The Secrets are the app key
+  and secret, `DROPBOX_APP_KEY` and `DROPBOX_APP_SECRET`. A file picked is
+  shared by a public link, and readers are answered from that link.
 
-Mega is not offered: its files are encrypted in the browser, and showing one
-on the chart would mean decrypting it in every reader's browser.
+MEGA needs no Secrets: it is signed in to inside the service's own picker,
+and the service decrypts a picked file for readers from its public link.
 
 ### What the site counts, and what it is told
 
@@ -856,7 +863,7 @@ Both cost real bugs in this codebase, and both look fine in the source:
     node tests/regression.js          # against dist/nexus.html
     node tests/regression.js src      # against the split sources
 
-The browser suite is 179 named scenarios, and they are independent of one
+The browser suite is 180 named scenarios, and they are independent of one
 another — checked rather than assumed, by running it in shards and confirming
 the shards print exactly the checks one whole run prints. So it need not be
 waited through:

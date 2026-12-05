@@ -94,14 +94,16 @@ function drawOneBioCard(n, already){
      usually narrower still. A portrait's card stands beside the drawing
      rather than in the flow of it, so every pixel it does not need is a
      pixel of chart it is covering. */
-  let w = autoNodeWidth([n.label || ''], fontSize, fontFamily, NODE_MAX_LINES, BOXW);
+  /* The words of the language tab being shown, as on any other entry. */
+  const shownText = n.multiLang ? textForActive(n, activeLangTab.get(n.id)) : n.label;
+  let w = autoNodeWidth([shownText || ''], fontSize, fontFamily, NODE_MAX_LINES, BOXW);
   /* Wrapped once, at the width the label was found to fit, and the box
      then closed onto what that wrap made. Folding it a second time at the
      closed box's own measure could only break a line the first wrap did
      not, and leave the box too narrow for the line it had broken. */
   const fit = { maxWidth: w - 16, fontSize, family: fontFamily };
   const maxChars = Math.max(8, Math.round((w - 16) / (fontSize*0.55)));
-  const block = measureTextBlock(n.label, maxChars, lineH, fontScale,
+  const block = measureTextBlock(shownText, maxChars, lineH, fontScale,
                                  {fontSize, family: fontFamily}, fit);
   if(block.width > 0) w = Math.min(w, round2(block.width + BIO_CARD_INSET*2));
   /* The same arithmetic the width already uses, and the same an ordinary
@@ -223,14 +225,14 @@ function drawOneBioCard(n, already){
   const borderDash = (BORDER_STYLES[borderKey] || BORDER_STYLES.solid).dash;
   const dbl = borderKey === 'double';
   const outerR = n.w/2 + Math.max(0, ((n.colors && n.colors.length) || 1) - 1) * RING_STEP;
-  const railOut = dbl ? DOUBLE_LINE_OFF + DOUBLE_LINE_W / 2 : 0;
+  const railOut = dbl ? dblOffOf(n) + dblLineOf(n) / 2 : 0;
   const rim = n.w/2 - outerR - railOut;   // negative: outside the box, by the rings
   /* The card's rails both stand OUTSIDE its box: it is closed a pixel off
      its words, and a rail inside that box would sit on them. */
   /* A rippled frame stands a ripple and a pixel clear of the words, or
      its troughs would dip into them; the line reaches out to it. */
   const ripplePad = isWavyPortrait(n) ? POCKET_AMP + 1 : 0;
-  const cardRailOut = dbl ? 2 * DOUBLE_LINE_OFF + DOUBLE_LINE_W / 2 : ripplePad;
+  const cardRailOut = dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : ripplePad;
   const stub = {x1: flip ? n.x + rim : n.x + n.w - rim, y1: cy,
                 x2: flip ? x + w + cardRailOut : x - cardRailOut, y2: cy};
   const rippled = isWavyPortrait(n);
@@ -238,15 +240,15 @@ function drawOneBioCard(n, already){
     /* A rippled portrait's line ripples as a short wavy connector does,
        laid from its middle so it leaves the circle and meets the card at
        the baseline, where both of those are too (see rippleCount). */
-    el('path', {class:'bio-stub', stroke: n.color, fill:'none', 'stroke-width':1.2,
+    el('path', {class:'bio-stub', stroke: n.color, fill:'none', 'stroke-width': 1.2 * weightK(n),
                 d: wavyPath([{x: stub.x1, y: stub.y1}, {x: stub.x2, y: stub.y2}], 0, 0, true)}, g);
   } else if(dbl){
     el('line', Object.assign({class:'bio-stub', stroke: n.color,
-                              'stroke-width': DOUBLE_BAND_W}, stub), g);
+                              'stroke-width': dblBandOf(n)}, stub), g);
     el('line', Object.assign({class:'bio-stub bio-stub-gap',
-                              'stroke-width': DOUBLE_GAP_W}, stub), g);
+                              'stroke-width': DOUBLE_GAP_W * weightK(n)}, stub), g);
   } else {
-    const a = Object.assign({class:'bio-stub', stroke: n.color, 'stroke-width':1.2}, stub);
+    const a = Object.assign({class:'bio-stub', stroke: n.color, 'stroke-width': 1.2 * weightK(n)}, stub);
     if(borderDash) a['stroke-dasharray'] = borderDash;
     el('line', a, g);
   }
@@ -267,22 +269,26 @@ function drawOneBioCard(n, already){
      ring is two rails, the inner one where the single line would be and
      the outer one beyond it carrying the fill; see cardRailOut. */
   cardRings.forEach((c, i)=>{
-    const grow = i*RING_STEP + (dbl ? i * 2 * DOUBLE_LINE_OFF : 0);
-    const offs = dbl ? [2 * DOUBLE_LINE_OFF, 0] : [0];
+    const grow = i*RING_STEP + (dbl ? i * 2 * dblOffOf(n) : 0);
+    const offs = dbl ? [2 * dblOffOf(n), 0] : [0];
     offs.forEach((off, k)=>{
       const gg = grow + off;
       if(rippled){
         // The card's frame ripples as a rippled entry's box does.
         const gp = gg + ripplePad;
         el('path', {d: wavyRectPath(x-gp, y-gp, w+gp*2, h+gp*2, gp), stroke:c, class:'bio-card-ring',
-                    style: i>0 ? 'fill:none;' : `fill:${cardBg || 'var(--panel)'};`}, g);
+                    style: (i>0 ? 'fill:none;' : `fill:${cardBg || 'var(--panel)'};`) +
+                           (weightK(n) !== 1 ? `stroke-width:${weightK(n).toFixed(2)};` : '')}, g);
         return;
       }
       const a = {x:x-gg, y:y-gg, width:w+gg*2, height:h+gg*2,
                  rx: bioCardSquare(n) ? 0 : Math.max(0, BIO_CARD_INSET + gg),   // see inkCornerR
                  stroke:c, style: (i>0 || k>0) ? 'fill:none;'
                                                : `fill:${cardBg || 'var(--panel)'};`};
-      if(dbl) a['stroke-width'] = DOUBLE_LINE_W;
+      /* The card wears the portrait's weight, as it wears its style (the
+         owner's list of 5.12: the weight is the whole character's). */
+      if(dbl) a['stroke-width'] = dblLineOf(n);
+      else if(weightK(n) !== 1) a['stroke-width'] = +weightK(n).toFixed(2);
       if(borderDash) a['stroke-dasharray'] = borderDash;
       el('rect', a, g);
     });
@@ -301,13 +307,19 @@ function drawOneBioCard(n, already){
                              (n.bg && n.bg.length) ? n.bg[0] : null);
   const txt = el('text', {class:'node-label-text', x:x+w/2, y:0, 'font-size':fontSize, fill:cardInk,
     style:`font-family:${fontFamily};`}, g);
-  renderNodeText(txt, n.label, y + h/2 - (block.mid || 0), x + w/2 - (block.midX || 0),
+  renderNodeText(txt, shownText, y + h/2 - (block.mid || 0), x + w/2 - (block.midX || 0),
                  maxChars, lineH, fontScale, {fontSize, family:fontFamily}, fit);
 
   /* A card that was already on the drawing is put back at full strength in
      this same turn, before the browser has resolved a style for the new
      element — so there is no earlier value to animate from and no
      transition runs. A new one still arrives. */
+  /* Its language chips stand on the card's top edge, at its left
+     corner, as an entry's stand on its own. */
+  if(n.multiLang){
+    const out = (cardRings.length - 1) * RING_STEP + (dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : rippled ? ripplePad + POCKET_AMP : 0.5);
+    drawLangChipRow(n, g, {y: y - out, sink: 0, left: x - (cardRings.length - 1) * RING_STEP}, {ink: tabInkOf(cardRings)});
+  }
   if(already) g.classList.add('shown');
   else requestAnimationFrame(()=> g.classList.add('shown'));
 }

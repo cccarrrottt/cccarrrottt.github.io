@@ -199,8 +199,16 @@ function bioCardSquare(n){ return !!n && (n.shape || '') === 'ellipse' && !!n.sq
  * connector meets it, borderProfileOf reads the ripple off the circle
  * (rippledRadius). The owner chose this from drawn previews: the circle,
  * the line out to the card and the card's frame all ripple together. */
+/* …and a link node, which is a circle as a portrait is and ripples the
+   same way (the owner's list of 5.12: "Нода link сейчас не может иметь
+   волнистого стиля"). */
+const LINK_MARK_MAX = 3;
+function linkMarkOf(opts){
+  const m = opts && typeof opts.linkMark === 'string' ? Array.from(opts.linkMark.trim()).slice(0, LINK_MARK_MAX).join('') : '';
+  return m || null;
+}
 function isWavyPortrait(n){
-  return !!n && (n.shape || '') === 'ellipse' && borderStyleOf(n) === 'wavy';
+  return !!n && ((n.shape || '') === 'ellipse' || (n.shape || '') === 'link') && borderStyleOf(n) === 'wavy';
 }
 /* How many waves go round a circle of this radius: as near the ripple's
    own wavelength as a whole, EVEN number allows. Even, so the circle is at
@@ -636,12 +644,21 @@ const NODE_PAD_X = 7, NODE_PAD_Y = 5;
 const TEXT_GAP = 1;
 const NODE_BORDER_W = 1.6;          // .node > rect in the stylesheet; see DOUBLE_LINE_W
 /* The weights an entry's border may be set to (the owner's list of 4.12);
-   NODE_BORDER_W is the one stored as nothing. A double border keeps its
-   own rails, and a ripple its own band. */
+   NODE_BORDER_W is the one stored as nothing. Shown as how many times the
+   stock weight they are, ×0.5 to ×3 (the owner's list of 5.12), and a
+   double border and a ripple take them too (the same list): a double
+   border's two rails and the gutter between grow by the same times, a
+   ripple's line is drawn that heavy. */
 const BORDER_WEIGHTS = [0.8, 1.6, 2.4, 3.2, 4.8];
 function borderWOf(n){
-  return (n && n.borderW > 0 && borderStyleOf(n) !== 'double' && borderStyleOf(n) !== 'wavy') ? n.borderW : NODE_BORDER_W;
+  return (n && n.borderW > 0) ? n.borderW : NODE_BORDER_W;
 }
+/* How many times the stock weight an entry's border is. */
+function weightK(n){ return borderWOf(n) / NODE_BORDER_W; }
+/* A double border's band, rail and rail's offset, at that weight. */
+function dblBandOf(n){ return DOUBLE_BAND_W * weightK(n); }
+function dblLineOf(n){ return DOUBLE_LINE_W * weightK(n); }
+function dblOffOf(n){ return DOUBLE_LINE_OFF * weightK(n); }
 /* A double line is one shape wherever it is drawn: on a connector and as
    an entry's border alike, a band DOUBLE_BAND_W across with a gutter of
    DOUBLE_GAP_W down its middle, leaving two rails of equal weight. A
@@ -661,8 +678,8 @@ const DOUBLE_LINE_W = (DOUBLE_BAND_W - DOUBLE_GAP_W) / 2;
 const DOUBLE_LINE_OFF = (DOUBLE_BAND_W - DOUBLE_LINE_W) / 2;
 function borderReachIn(n){
   if(isTextboxShape(n)) return TEXTBOX_FRAME_W / 2;
-  if(isWavyBorder(n) || isWavyPortrait(n)) return POCKET_AMP + NODE_BORDER_W / 2;
-  if(borderStyleOf(n) === 'double') return DOUBLE_BAND_W / 2;
+  if(isWavyBorder(n) || isWavyPortrait(n)) return POCKET_AMP + borderWOf(n) / 2;
+  if(borderStyleOf(n) === 'double') return dblBandOf(n) / 2;
   return borderWOf(n) / 2;
 }
 /* A caption has no border, only the frame that shows while it is pointed
@@ -685,7 +702,7 @@ function isTextboxShape(n){ return !!n && (n.shape || '') === 'textbox'; }
 /* A rippled figure is not among them: its ripple stands outside its
    outline (figureOutlineD), so its words are as far in as a plain one's. */
 function textReachIn(n){
-  return (isWavyBorder(n) && !isWavyPortrait(n)) ? POCKET_AMP + NODE_BORDER_W / 2 - TEXT_GAP
+  return (isWavyBorder(n) && !isWavyPortrait(n)) ? POCKET_AMP + borderWOf(n) / 2 - TEXT_GAP
        : borderReachIn(n);
 }
 /* A figure asked to ripple. Not isWavyBorder, which means a rippled BOX —
@@ -722,7 +739,7 @@ function textInsetFor(n){ return TEXT_GAP + textReachIn(n); }
  * on the entry is measured from. */
 function inkCornerR(n){
   if(isTextboxShape(n)) return TEXT_GAP + TEXTBOX_FRAME_W / 2;
-  if(borderStyleOf(n) === 'double') return TEXT_GAP + DOUBLE_LINE_W / 2 + DOUBLE_LINE_OFF;
+  if(borderStyleOf(n) === 'double') return TEXT_GAP + dblLineOf(n) / 2 + dblOffOf(n);
   return TEXT_GAP + borderWOf(n) / 2;
 }
 function round2(v){ return Math.round(v * 100) / 100; }
@@ -1291,6 +1308,9 @@ function entryModelOf(item){
     w: (shape==='ellipse' ? BIO_SIZE : shape==='link' ? LINK_NODE_SIZE : shape==='split' ? SPLIT_SIZE : BOXW), h:56,
     children:[],
     link: (opts && opts.link) || null,
+    /* What a link node shows in its circle in place of the arrow: a
+       letter or a number, a few at most (the owner's list of 5.12). */
+    linkMark: shape === 'link' ? linkMarkOf(opts) : null,
     /* Ports fixed by hand (the owner's list of 25.11, after a fibre
        splitter): how many on each side, evenly spaced, and connectors meet
        the entry only there. Absent is the usual fan along every side. */

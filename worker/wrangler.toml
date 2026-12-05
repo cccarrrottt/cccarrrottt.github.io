@@ -40,6 +40,7 @@ workers_dev = true
 #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_API_KEY
 #   GOOGLE_PICKER_KEY, GOOGLE_APP_ID (Google's Picker, and drive.file)
 #   YANDEX_CLIENT_ID, YANDEX_CLIENT_SECRET
+#   DROPBOX_APP_KEY, DROPBOX_APP_SECRET
 # tests/worker.js refuses this file if any of them appears in it.
 [vars]
 REPO = "cccarrrottt/cccarrrottt.github.io"

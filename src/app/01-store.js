@@ -333,7 +333,8 @@ function hexColors(list){
   return out.length ? out : null;
 }
 
-const DEFAULT_EDGE_STYLE = { routing: 'orthogonal', dash: 'solid', arrow: true, arrowIn: false,
+const EDGE_WEIGHTS = [0.5, 1.5, 2, 3];
+const DEFAULT_EDGE_STYLE = { routing: 'orthogonal', dash: 'solid', arrow: true, arrowIn: false, weight: 1,
                              teeOut: false, teeIn: false, openOut: false, openIn: false, barEnd: null,
                              sinusoid: false, note: '', notePos: 'above', noteAt: 0.5,
                              noteBg: null, bends: null, bendSides: null,
@@ -370,6 +371,9 @@ function edgeStyleFor(from, to){
        on every chart would have grown a head on each of its lineages. */
     barEnd: ['out', 'tout', 'oout'].includes(o.barEnd) ? o.barEnd : null,
     sinusoid: !!o.sinusoid,
+    /* How heavy the line is, as times the stock weight (the owner's list
+       of 5.12); 1 is the absence of the field. */
+    weight: EDGE_WEIGHTS.includes(+o.weight) ? +o.weight : 1,
     note: typeof o.note === 'string' ? o.note : '',
     // 'above' | 'on' | 'below'. 'on' lays the note across the connector,
     // its plate covering the line — the right choice on a crowded chart,

@@ -2548,7 +2548,8 @@
     r.filesSticker = document.querySelectorAll('#stickerGrid .sticker-cell').length === 1;
     const cell = [...document.querySelectorAll('#filesGrid .file-cell')].find(c=> c.querySelector('img') && c.querySelector('img').getAttribute('src') === pic);
     r.filesPicture = !!cell;
-    if(cell){ cell.click(); await wait(150); }
+    // A press waits to see whether it is the first of two (5.12: two open the picture).
+    if(cell){ cell.click(); await wait(DOUBLE_CLICK_GRACE + 150); }
     r.filesGoes = selectedId === 'q19_p';
     r.faceKept = !!document.querySelector('#detailNoteToolbar .tb-sticker-btn svg');
     /* The owner's note on My files: images are called that, video has a

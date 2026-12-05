@@ -236,7 +236,7 @@ function chartFiles(){
       const texts = [n.label, n.note].concat((n.langTabs || []).map(t=> t && t.text));
       if(texts.some(t=> typeof t === 'string' && (t.indexOf(token + '}}') >= 0 || t.indexOf(token + '@') >= 0))) owners.push(n.id);
     });
-    add(m.src, m.kind === 'video' ? 'video' : 'image', m.name || m.key, owners[0]);
+    add(m.src, m.kind === 'video' || m.kind === 'embed' ? m.kind : 'image', m.name || m.key, owners[0]);
     owners.slice(1).forEach(o=> add(m.src, null, null, o));
   });
   if(typeof legendIconFiles === 'function') legendIconFiles().forEach(f=> add(f.src, 'image', f.name, null));
@@ -273,6 +273,35 @@ function fileFormatOf(src, name){
   if(fmt) return fmt[1].toLowerCase();
   return (!/^data:/.test(s) && !cloudOfSrc(s) && ext(s)) || ext(name);
 }
+/* The letters a type names, `image/jpeg` → jpg. */
+function formatOfMime(mime){
+  const m = /^[a-z]+\/([^;\s]+)/i.exec(String(mime || ''));
+  if(!m) return '';
+  const t = m[1].toLowerCase();
+  const f = FILE_FORMAT_NAMES[t] || t.replace(/^x-/, '').replace(/\+xml$/, '');
+  return /^[a-z0-9]{2,5}$/.test(f) ? f : '';
+}
+/* A drive's file picked before its format went into its address, or
+   whose name never said it, is asked: the service answers its files to
+   anybody (Access-Control-Allow-Origin *), and the first byte of one
+   carries its type. Remembered for the session, never written into the
+   chart — showing a file must not make the chart need a Save. */
+const cloudFormats = new Map();
+function askCloudFormat(src, cell){
+  if(typeof fetch !== 'function') return;
+  let ask = cloudFormats.get(src);
+  if(!ask){
+    ask = fetch(src, {headers: {Range: 'bytes=0-0'}, credentials: 'omit'})
+      .then(res=>{ try{ res.body && res.body.cancel(); }catch(e){}
+                   return res.ok ? formatOfMime(res.headers.get('Content-Type')) : ''; })
+      .catch(()=> '');
+    cloudFormats.set(src, ask);
+  }
+  ask.then(f=>{
+    const k = f && fileFormatBadge('x.' + f);
+    if(k && cell.isConnected && !cell.querySelector('.file-kind')) cell.appendChild(k);
+  });
+}
 function fileFormatBadge(src, name){
   const f = fileFormatOf(src, name);
   if(!f) return null;
@@ -286,21 +315,31 @@ function chartFileCell(f){
   const cell = document.createElement('button');
   cell.type = 'button';
   cell.className = 'file-cell';
-  const pic = document.createElement(f.kind === 'video' ? 'video' : 'img');
-  if(f.kind === 'video'){ pic.preload = 'metadata'; pic.muted = true; pic.playsInline = true; }
-  else { pic.alt = f.name || ''; pic.loading = 'lazy'; }
-  pic.src = f.src;
+  /* A clip on another site is shown by its still where the site gives one
+     (YouTube does), and by a play mark where it does not. */
+  const emb = f.kind === 'embed' ? embedOfSrc(f.src) : null;
+  const pic = document.createElement(f.kind === 'video' ? 'video' : (emb && !emb.thumb) ? 'div' : 'img');
+  if(f.kind === 'video'){ pic.preload = 'metadata'; pic.muted = true; pic.playsInline = true; pic.src = f.src; }
+  else if(emb && !emb.thumb){ pic.className = 'file-embed-blank'; }
+  else { pic.alt = f.name || ''; pic.loading = 'lazy'; pic.src = emb ? emb.thumb : f.src; }
   const name = document.createElement('div');
   name.className = 'file-name';
   name.textContent = f.name || '';
   cell.append(pic, name);
+  if(emb){
+    const play = document.createElement('span');
+    play.className = 'file-embed-play';
+    play.textContent = '\u25b6';
+    cell.appendChild(play);
+  }
   // From one of the owner's drives: its mark (45-clouds.js).
   const cloud = cloudOfSrc(f.src);
   if(cloud) cell.appendChild(cloudMarkEl(cloud));
   /* Its format, in the corner: a GIF said so before anything else did,
      and now every file does. */
-  { const k = fileFormatBadge(f.src, f.name) || (f.kind !== 'video' && pictureMoves(f.src) ? fileFormatBadge('x.gif') : null);
-    if(k) cell.appendChild(k); }
+  if(!emb){ const k = fileFormatBadge(f.src, f.name) || (f.kind !== 'video' && pictureMoves(f.src) ? fileFormatBadge('x.gif') : null);
+    if(k) cell.appendChild(k);
+    else if(cloud) askCloudFormat(f.src, cell); }
   /* …and moves as the stickers' do, or stands still, or moves only under
      the pointer (the owner's list of 24.11): the same three, pressed round
      in turn, for every entry that wears it. A cell is itself a button, so
@@ -336,22 +375,89 @@ function chartFileCell(f){
     anim.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') turn(ev); });
     cell.appendChild(anim);
   }
+  /* …and a ✕ that takes it out of the chart (the owner's list of 5.12:
+     "Видео и изображения невозможно удалить, т.к. нет такой кнопки"). The
+     legend's own marks are changed in the legend, so they have none. */
+  if(!readOnlyView && chartFileRemovable(f)){
+    const del = document.createElement('span');
+    del.className = 'sticker-del';
+    del.setAttribute('role', 'button');
+    del.tabIndex = 0;
+    del.textContent = '\u2715';
+    del.title = 'Take this file out of the chart';
+    del.setAttribute('aria-label', 'Take this file out of the chart');
+    const go = ev=>{ ev.stopPropagation(); ev.preventDefault(); removeChartFile(f); };
+    del.addEventListener('click', go);
+    del.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') go(ev); });
+    cell.appendChild(del);
+  }
   const where = f.owners.map(id=>{ const n = nodes.get(id); return n ? (stripMarkup(n.label || '').trim() || id) : id; });
   cell.title = (f.name || '') + (where.length ? ' — on ' + where.join(', ') : '');
+  /* One press goes to the entry that wears it; two open it to be looked
+     at (the owner's list of 5.12) — so the one waits to see whether a
+     second is coming, as a press on the chart does. */
+  let pressTimer = null;
   cell.addEventListener('click', ev=>{
     ev.stopPropagation();
     const id = f.owners[0];
     if(!id || !nodes.get(id)) return;
-    stickerOverlay.classList.remove('open');
-    selectNode(id); flyToNode(id);
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(()=>{
+      pressTimer = null;
+      stickerOverlay.classList.remove('open');
+      selectNode(id); flyToNode(id);
+    }, DOUBLE_CLICK_GRACE);
+  });
+  cell.addEventListener('dblclick', ev=>{
+    ev.stopPropagation(); ev.preventDefault();
+    clearTimeout(pressTimer); pressTimer = null;
+    openMediaViewer({src: f.src, kind: f.kind === 'video' || f.kind === 'embed' ? f.kind : 'image', name: f.name});
   });
   return cell;
+}
+/* A file is the chart's to take out when an entry wears it or it is one
+   of the figures texts are written with. */
+function chartFileRemovable(f){
+  return (f.owners.some(id=>{ const n = nodes.get(id); return n && n.image === f.src; })
+    || (typeof MEDIA !== 'undefined' && MEDIA.some(m=> m && m.src === f.src)));
+}
+/* Taken out everywhere at once, as one step Ctrl+Z puts back: off every
+   entry that wears it, and, a figure, out of the chart's list and out of
+   every text it stood in — a token left behind would name nothing. */
+function removeChartFile(f){
+  if(readOnlyView) return;
+  const keys = (typeof MEDIA !== 'undefined' ? MEDIA : []).filter(m=> m && m.src === f.src).map(m=> m.key);
+  const esc = k=> k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const tokens = keys.map(k=> new RegExp('\\n?\\{\\{m:' + esc(k) + '(?:@[^}]*)?\\}\\}\\n?', 'g'));
+  const strip = t=> typeof t === 'string' ? tokens.reduce((s, re)=> s.replace(re, '\n'), t).replace(/^\n+|\n+$/g, '') : t;
+  const used = t=> typeof t === 'string' && tokens.some(re=>{ re.lastIndex = 0; return re.test(t); });
+  applyEdit(()=>{
+    workingNodes.slice().forEach(it=>{
+      const found = workingEntry(it[0]);
+      if(!found) return;
+      const e = found.entry, opts = entryOpts(e);
+      let changed = false;
+      if(opts.image === f.src){ delete opts.image; delete opts.anim; changed = true; }
+      [1, 3, 4].forEach(k=>{ if(used(e[k])){ e[k] = strip(e[k]); changed = true; } });
+      if(Array.isArray(opts.langTabs) && opts.langTabs.some(t=> t && used(t.text))){
+        opts.langTabs = opts.langTabs.map(t=> t && used(t.text) ? Object.assign({}, t, {text: strip(t.text)}) : t);
+        changed = true;
+      }
+      if(changed) putEntry(found.index, e, opts);
+    });
+    if(keys.length){
+      for(let i = MEDIA.length - 1; i >= 0; i--) if(MEDIA[i] && MEDIA[i].src === f.src) MEDIA.splice(i, 1);
+      rebuildMediaMap();
+    }
+  });
+  renderChartFiles();
 }
 function renderChartFiles(){
   const grid = document.getElementById('filesGrid');
   if(!grid) return;
   const files = chartFiles();
-  const images = files.filter(f=> f.kind !== 'video'), videos = files.filter(f=> f.kind === 'video');
+  const images = files.filter(f=> f.kind !== 'video' && f.kind !== 'embed'),
+        videos = files.filter(f=> f.kind === 'video' || f.kind === 'embed');
   document.getElementById('stickerCount').textContent = STICKERS.length ? String(STICKERS.length) : '';
   document.querySelectorAll('#stickerOverlay .files-section').forEach(sec=>
     sec.classList.toggle('collapsed', filesFolded.has(sec.dataset.kind)));

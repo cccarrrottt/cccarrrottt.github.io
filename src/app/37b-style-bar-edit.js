@@ -83,10 +83,12 @@ function syncStyleBarRows(){
   rows.decor.hidden = !decorOn;
   rows.borderW.hidden = true;
   const isLink = t.kind === 'node' && isLinkNode(n);
-  rows.linkInk.hidden = rows.linkGoes.hidden = !isLink;
+  rows.linkInk.hidden = rows.linkGoes.hidden = rows.linkMark.hidden = !isLink;
   if(isLink){
     const input = rows.linkGoes.querySelector('input');
     if(document.activeElement !== input) input.value = n.link || '';
+    const markIn = rows.linkMark.querySelector('input');
+    if(document.activeElement !== markIn) markIn.value = n.linkMark || '';
   }
   const light = (row, value, off)=>{
     /* A greyed button still shows whether it is pressed. Greying says
@@ -113,12 +115,17 @@ function syncStyleBarRows(){
      nothing a connector could meet. */
   rows.stack.hidden = !styleBarFree(n);
   rows.lever.hidden = !(t.kind === 'node' && n && (n.lever || n.switch));
+  if(!rows.lever.hidden && typeof buildSwitchMenu === 'function'){
+    const inline = rows.lever.querySelector('.lever-inline');
+    // Not while one of its fields is being typed in: rebuilt, it lost the caret.
+    if(inline && !inline.contains(document.activeElement)) buildSwitchMenu(n.id, inline);
+  }
   rows.align.hidden = !(t.kind === 'node' && textAlignable(n));
   if(!rows.align.hidden) light(rows.align, n.align || 'center');
   if(!rows.stack.hidden){
     rows.border.hidden = rows.frame.hidden = rows.corners.hidden = true;
     rows.leader.hidden = rows.leaderForm.hidden = true;
-    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = true;
+    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = true;
     rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = rows.cardBg.hidden = true;
     light(rows.stack, (n.z || 0) < 0 ? 'behind' : '');
     styleBar.hidden = false;
@@ -129,7 +136,7 @@ function syncStyleBarRows(){
     rows.align.hidden = true;
     rows.border.hidden = rows.frame.hidden = rows.corners.hidden = true;
     rows.leader.hidden = rows.leaderForm.hidden = true;
-    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = true;
+    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = true;
     rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = rows.cardBg.hidden = true;
     light(rows.decor, decorStyleOf(decorOn));
     styleBar.hidden = false;
@@ -137,7 +144,7 @@ function syncStyleBarRows(){
     return;
   }
   rows.leader.hidden = rows.leaderForm.hidden = !callout;
-  rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = t.kind !== 'edge';
+  rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = t.kind !== 'edge';
   rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = t.kind !== 'note';
   rows.cardBg.hidden = !(n && isCalloutNode(n) && !(n.leader && n.leader.shelf));
   const showHex = (row, v)=>{
@@ -150,6 +157,7 @@ function syncStyleBarRows(){
     rows.border.hidden = rows.frame.hidden = true;
     rows.corners.hidden = false;
     light(rows.edgeLine, style.sinusoid ? 'sinusoid' : style.dash);
+    light(rows.edgeW, String(style.weight || 1));
     /* A curve and a straight line have no elbows, and a wave is drawn
        through them; the corners are greyed where they would change
        nothing. */
@@ -185,7 +193,7 @@ function syncStyleBarRows(){
     rows.border.hidden = false;
     rows.frame.hidden = true;
     const shape = n.shape || '';
-    const portrait = shape === 'ellipse';
+    const portrait = shape === 'ellipse' || shape === 'link';
     /* A callout on a shelf has no card: its words and its line are all
        there is, and the line's look is chosen on the line. */
     if(isCalloutNode(n) && n.leader && n.leader.shelf) rows.border.hidden = rows.corners.hidden = true;
@@ -201,9 +209,8 @@ function syncStyleBarRows(){
     light(rows.border, borderStyleOf(n), (v)=> v === 'wavy' && !portrait && WAVY_BORDER_SHAPES.includes(shape));
     /* A double border's rails and a ripple's band have weights of their
        own, so the weight is greyed under them, and kept for when they go. */
-    rows.borderW.hidden = rows.border.hidden || isLink || isArr;
-    light(rows.borderW, String(n.borderW || NODE_BORDER_W),
-          ()=> borderStyleOf(n) === 'double' || borderStyleOf(n) === 'wavy');
+    rows.borderW.hidden = rows.border.hidden || isArr;
+    light(rows.borderW, String(n.borderW || NODE_BORDER_W));
     light(rows.corners, n.square ? '' : 'round',
           ()=> portrait ? isWavyPortrait(n) : (isWavyBorder(n) || SQUARE_CORNER_SHAPES.includes(shape)));
     if(isLink) showHex(rows.linkInk, n.ownColors && n.ownColors.length ? n.ownColors[0] : '');
@@ -433,7 +440,9 @@ function applyStyleBar(group, value){
     applyEdit(()=> edgeGroupFor(t.from, t.to).forEach(({from, to})=>{
       const kept = edgeStyleFor(from, to);
       const change = {};
-      if(group === 'edgeLine'){
+      if(group === 'edgeW'){
+        change.weight = EDGE_WEIGHTS.includes(+value) ? +value : undefined;
+      } else if(group === 'edgeLine'){
         change.sinusoid = value === 'sinusoid' || undefined;
         change.dash = value === 'sinusoid' ? 'solid' : value;
       } else if(group === 'corners'){
