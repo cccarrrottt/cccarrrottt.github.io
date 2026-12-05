@@ -381,7 +381,7 @@
                   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'};
     const reply = (status, body) => r.fulfill({status, headers: cors, contentType: 'application/json', body: JSON.stringify(body)});
     if(q.method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
-    if(/^\/cloud\/(gdrive\/file\/pic[12]|mega\/file)$/.test(u.pathname)){ api.fileAsked++; return r.fulfill({status: 200, headers: {'Access-Control-Allow-Origin': '*'}, contentType: 'image/png', body: TINY_PNG}); }
+    if(/^\/cloud\/(gdrive\/file\/pic[12]|mega\/file|yadisk\/thumb)$/.test(u.pathname)){ api.fileAsked++; return r.fulfill({status: 200, headers: {'Access-Control-Allow-Origin': '*'}, contentType: 'image/png', body: TINY_PNG}); }
     if(u.pathname === '/cloud/gdrive/connect'){
       api.asked.push('connect ' + u.searchParams.get('ticket'));
       return r.fulfill({status: 200, contentType: 'text/html', body:
@@ -423,7 +423,7 @@
       const folder = JSON.parse(q.postData()).folder;
       return reply(200, {items: folder === 'fold1'
         ? [{id: 'pic1', name: 'Optimus.png', kind: 'image', mime: 'image/png', thumb: null}]
-        : [{id: 'fold1', name: 'Pictures', kind: 'folder'}, {id: 'vid1', name: 'Clip.mp4', kind: 'video', mime: 'video/mp4'}]});
+        : [{id: 'fold1', name: 'Pictures', kind: 'folder'}, {id: 'vid1', name: 'Clip.mp4', kind: 'video', mime: 'video/mp4', thumb: SITE_API + '/cloud/yadisk/thumb?t=v'}]});
     }
     if(u.pathname === '/cloud/gdrive/pick'){
       const id = JSON.parse(q.postData()).id;
@@ -460,7 +460,11 @@
     await site.click('#filesClouds .cloud-btn[data-cloud="gdrive"]');
     await site.waitForFunction(() => document.getElementById('cloudModal').classList.contains('open') &&
                                       document.querySelectorAll('#cloudGrid .cloud-item').length === 2, null, {timeout: 8000});
+    /* A preview is drawn in its cell (5.12: none ever was, because the
+       picture was asked for lazily before it was in the page). */
+    await site.waitForFunction(() => !!document.querySelector('#cloudGrid .cloud-item[data-kind="video"] .cloud-thumb img'), null, {timeout: 5000}).catch(() => {});
     const browsing = await site.evaluate(() => ({
+      thumb: !!document.querySelector('#cloudGrid .cloud-item[data-kind="video"] .cloud-thumb img'),
       items: [...document.querySelectorAll('#cloudGrid .cloud-item')].map(c => c.dataset.kind + ':' + c.textContent.trim()).join(),
       inCard: !!document.querySelector('#cloudModal .cloud-modal-card > #cloudOverlay.open'),
       account: (document.querySelector('#cloudModal .cloud-account') || {}).textContent || '',
@@ -551,6 +555,7 @@
           api.asked.includes('connect tkt') && api.asked.some(a => /^\/cloud\/gdrive\/attach \{"grant":"the-grant"\}/.test(a)) &&
           browsing.items === 'folder:Pictures,video:Clip.mp4' && browsing.inCard && browsing.up && browsing.row === 'gdrive+,yadisk-,mega-',
           JSON.stringify({asked: api.asked, browsing}));
+    check('…a file with a preview shows it in its cell (5.12)', browsing.thumb);
     check('…with the account it is signed in to, and the ways to change it or sign out',
           /The Owner/.test(browsing.account) && /owner@example\.com/.test(browsing.account) && browsing.head, JSON.stringify(browsing));
     check('…a folder opens in the same window, and the way back up with it', inFolder.path === 'Pictures' && !inFolder.up, JSON.stringify(inFolder));
