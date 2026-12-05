@@ -550,10 +550,10 @@
     await site.waitForFunction(() => !!document.querySelector('#filesClouds .cloud-state.ok'), null, {timeout: 8000});
     const restored = {row: await rowOf(), asked: api.asked.some(a => /^\/cloud\/restore \{"keep":"sealed-keep"\}/.test(a))};
     check('on the site, the owner\'s My files offers each drive as its logo alone, with no mark before it has been connected',
-          before.row === 'gdrive-,yadisk-,mega-' && before.marks === 3 && before.words === '' && before.states === 0, JSON.stringify(before));
+          before.row === 'gdrive-,yadisk-,dropbox-,mega-' && before.marks === 4 && before.words === '' && before.states === 0, JSON.stringify(before));
     check('…connecting one is a popup on a ticket, its grant attached to the session, and the drive opens over the chart, to its top',
           api.asked.includes('connect tkt') && api.asked.some(a => /^\/cloud\/gdrive\/attach \{"grant":"the-grant"\}/.test(a)) &&
-          browsing.items === 'folder:Pictures,video:Clip.mp4' && browsing.inCard && browsing.up && browsing.row === 'gdrive+,yadisk-,mega-',
+          browsing.items === 'folder:Pictures,video:Clip.mp4' && browsing.inCard && browsing.up && browsing.row === 'gdrive+,yadisk-,dropbox-,mega-',
           JSON.stringify({asked: api.asked, browsing}));
     check('…a file with a preview shows it in its cell (5.12)', browsing.thumb);
     check('…with the account it is signed in to, and the ways to change it or sign out',
@@ -563,7 +563,7 @@
           picked.n === 1 && picked.src === SITE_API + '/cloud/gdrive/file/pic1?mark=m&fmt=png' && picked.kind === 'image' && picked.name === 'Optimus' &&
           picked.mark && picked.format === 'png' && picked.open && !picked.modal && picked.dirty && /already/.test(picked.status), JSON.stringify(picked));
     check('…a drive signed out of is offered to connect again, with no mark, and what came from it stays; the drives are kept for the next sign-in',
-          after.row === 'gdrive-,yadisk-,mega-' && after.kept && after.keep === 'sealed-keep', JSON.stringify(after));
+          after.row === 'gdrive-,yadisk-,dropbox-,mega-' && after.kept && after.keep === 'sealed-keep', JSON.stringify(after));
     check('…with Google\'s Picker, the drive opens Google\'s window over the chart on a ticket, and what is picked there is shared into My files',
           api.asked.some(a => /^\/cloud\/gdrive\/picker-ticket /.test(a)) && api.asked.includes('picker ptk') && /\/cloud\/gdrive\/picker\?ticket=ptk$/.test(framed.src) &&
           api.asked.some(a => /^\/cloud\/gdrive\/pick \{"id":"pic2"\}/.test(a)) && viaPicker.name === 'Bumblebee' && !viaPicker.modal,
@@ -575,7 +575,7 @@
           mega.name === 'Megatron' && mega.cloud === 'mega' && /&fmt=jpg$/.test(mega.src), JSON.stringify(mega));
     check('…and a reader is offered no drive', reader.hidden, JSON.stringify(reader));
     check('signing in again brings the drives last connected back without a window, and marks the one that would not come',
-          restored.asked && restored.row === 'gdrive+,yadiskx,mega-', JSON.stringify(restored));
+          restored.asked && restored.row === 'gdrive+,yadiskx,dropbox-,mega-', JSON.stringify(restored));
     check('nothing the cloud drives do is refused by the site\'s own policy, or throws', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
     await c.close();
@@ -3643,4 +3643,159 @@
           r.weight === '3.2px' && r.weightRow && r.stockIsNothing, JSON.stringify([r.weight, r.weightRow, r.stockIsNothing]));
     check('a template of several pieces draws and takes a press on each, with one glow (4.12)',
           r.pieces === 2 && r.piecesHit && r.oneHalo, JSON.stringify([r.pieces, r.piecesHit, r.oneHalo]));
+  });
+
+  await scenario("the owner's list of 5.12: a cloud file's format from its type, a picture opened to look at, a clip from YouTube, a connector's weight, a heavier wavy and double border, a character's card heavier as a whole, a wavy link, every link that leads to one shown about it, a link's own mark, the caret on the words, a character's language tabs, a file taken out of My files, the keys of open panels lit, a port's catch, a whole sum lit", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      const PIC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+      /* 1: a cloud file's format, when its address says nothing, from
+         the type the drive gives. */
+      out.fmt = [formatOfMime('image/png'), formatOfMime('image/jpeg'), formatOfMime('video/quicktime'), formatOfMime('')];
+
+      /* 2: a picture opened by a double click, over the page; a sticker
+         is not; a clip from YouTube is that site's player, and a frame
+         from anywhere else is not let in. */
+      applyEdit(()=>{ workingNodes.push(['v5p', 'Pic', null, null, null, 'image', {pos: [9000, 9000], image: PIC}]); });
+      await wait(60);
+      { const img = document.querySelector('.node[data-id="v5p"] image');
+        img.dispatchEvent(new MouseEvent('dblclick', {bubbles: true, cancelable: true}));
+        await wait(30);
+        out.viewerOpen = !mediaViewer.hidden && !!mediaViewer.querySelector('.media-viewer-stage img');
+        out.viewerSrc = (mediaViewer.querySelector('.media-viewer-stage img') || {}).src === PIC;
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        await wait(20);
+        out.viewerShut = mediaViewer.hidden; }
+      out.yt = videoEmbedOf('https://youtu.be/dQw4w9WgXcQ?t=5');
+      out.notClip = videoEmbedOf('https://example.com/watch?v=dQw4w9WgXcQ');
+      out.foreignFrame = sanitizeMedia([{key: 'f', kind: 'embed', src: 'https://evil.example/embed/x'}]).length;
+      out.ownFrame = sanitizeMedia([{key: 'y', kind: 'embed', src: out.yt.src}]).length;
+      MEDIA.push({key: 'v5yt', name: 'YouTube', kind: 'embed', src: out.yt.src}); rebuildMediaMap();
+      out.frameHtml = /<iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ"/.test(mediaFigureHtml('v5yt'));
+      MEDIA.splice(MEDIA.findIndex(m=> m.key === 'v5yt'), 1); rebuildMediaMap();
+
+      /* 3: a connector's weight scales its line; a double border's band
+         and a wavy one's line grow with the entry's weight; a character's
+         card takes the weight with its portrait. */
+      applyEdit(()=>{
+        workingNodes.push(['v5a', 'A', null, null, null, null, {pos: [9000, 9300]}]);
+        workingNodes.push(['v5b', 'B', 'v5a', null, null, null, {pos: [9000, 9500]}]);
+        EDGE_STYLES.push({from: 'v5a', to: 'v5b', weight: 2});
+      });
+      await wait(60);
+      { const path = document.querySelector('path.edge.struct[data-from="v5a"][data-to="v5b"]') || document.querySelector('path.edge[data-from="v5a"][data-to="v5b"]:not(.edge-hit)');
+        out.edgeW = path ? getComputedStyle(path).strokeWidth : null; }
+      out.edgeStyleW = edgeStyleFor('v5a', 'v5b').weight;
+      out.dbl = [dblBandOf({borderW: NODE_BORDER_W}), dblBandOf({borderW: NODE_BORDER_W * 2})];
+      out.wavyW = borderWOf({border: 'wavy', borderW: NODE_BORDER_W * 2}) === NODE_BORDER_W * 2;
+      applyEdit(()=>{ workingNodes.push(['v5c', 'Char', null, null, null, 'ellipse', {pos: [9400, 9000], bioCard: true, borderW: NODE_BORDER_W * 2}]); });
+      await wait(60);
+      openBioCard('v5c', true); await wait(60);
+      { const card = document.querySelector('.bio-card-g rect');
+        out.cardW = card ? parseFloat(getComputedStyle(card).strokeWidth) : null; }
+      closeBioCard();
+
+      /* 4: a link can be wavy, wears a mark of its own, and every link that
+         leads to it is shown about it, each to be pressed. */
+      applyEdit(()=>{
+        workingNodes.push(['v5h', 'Hub', null, null, null, null, {pos: [9800, 9000]}]);
+        workingNodes.push(['v5L', '', 'v5h', null, null, 'link', {pos: [9800, 9150], linkMark: 'B2', border: 'wavy'}]);
+        workingNodes.push(['v5x', 'Far X', null, null, null, null, {pos: [10200, 9000]}]);
+        workingNodes.push(['v5lx', '', 'v5x', null, null, 'link', {pos: [10200, 9150], link: 'v5L'}]);
+        workingNodes.push(['v5y', 'Far Y', null, null, null, null, {pos: [10500, 9000]}]);
+        workingNodes.push(['v5ly', '', 'v5y', null, null, 'link', {pos: [10500, 9150], link: 'v5L'}]);
+      });
+      await wait(80);
+      out.linkWavy = isWavyPortrait(nodes.get('v5L'));
+      out.mark = (document.querySelector('.node[data-id="v5L"] .link-node-mark') || {}).textContent;
+      out.shown = linkShownTargets(nodes.get('v5L')).map(q=> q.id).sort();
+      showLinkPreview('v5L'); await wait(30);
+      out.previews = linkPreviewLayer.querySelectorAll('.link-preview.pickable').length;
+      { const ps = [...linkPreviewLayer.querySelectorAll('.link-preview.pickable')].map(p=> p.getBoundingClientRect());
+        out.apart = ps.length === 2 && !(ps[0].left < ps[1].right && ps[1].left < ps[0].right && ps[0].top < ps[1].bottom && ps[1].top < ps[0].bottom); }
+      showLinkPreview(null); await wait(500);
+
+      /* Follow-up 3: a character's card carries its language tabs, and a
+         tab chosen is the text the card shows. */
+      applyEdit(()=>{ workingNodes.push(['v5t', 'Base', null, null, null, 'ellipse', {pos: [9400, 9600], bioCard: true, multiLang: true,
+        langTabs: [{tag: 'JP', text: 'Nihongo'}, {tag: 'RU', text: 'Russkiy'}]}]); });
+      await wait(60);
+      openBioCard('v5t', true); await wait(60);
+      { const chips = [...document.querySelectorAll('.bio-card-g[data-id="v5t"] .lang-chip')];
+        out.chips = chips.length;
+        const ru = chips[chips.length - 1];  // JP and RU are drawn as their flags
+        if(ru) ru.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+        await wait(60);
+        out.cardText = (document.querySelector('.bio-card-g[data-id="v5t"]') || {}).textContent || ''; }
+      closeBioCard();
+
+      /* Follow-up 1: the caret is on the words, not a toolbar row below. */
+      { openNodeEditor('v5a'); await wait(80);
+        const ed = document.getElementById('nodeEditor');
+        const field = ed && ed.querySelector('[contenteditable="true"]');
+        const box = document.querySelector('.node[data-id="v5a"]').getBoundingClientRect();
+        const f = field ? field.getBoundingClientRect() : null;
+        out.caretOnWords = !!f && f.top >= box.top - 4 && f.top <= box.top + box.height / 2;
+        closeNodeEditor(true); await wait(30); }
+
+      /* 6, 7: a file is taken out of the chart from My files, as one step;
+         an open panel's key is lit. */
+      document.getElementById('filesToggle').click(); await wait(80);
+      out.filesLit = document.getElementById('filesToggle').classList.contains('active');
+      { const f = chartFiles().find(x=> x.src === PIC);
+        out.removable = !!f && chartFileRemovable(f);
+        removeChartFile(f); await wait(40);
+        out.removed = !workingEntry('v5p').entry[6].image;
+        undoLastEdit(); await wait(40);
+        out.back = workingEntry('v5p').entry[6].image === PIC; }
+      document.getElementById('filesToggle').click(); await wait(80);
+      out.filesUnlit = !document.getElementById('filesToggle').classList.contains('active');
+      document.getElementById('aboutToggle').click(); await wait(80);
+      out.aboutLit = document.getElementById('aboutToggle').classList.contains('active');
+      aboutOverlay.classList.remove('open'); await wait(80);
+
+      /* 9: a port has a round catch of its own, over the corner grips. */
+      applyEdit(()=>{ workingNodes.push(['v5q', 'Ports', null, null, null, null, {pos: [9800, 9600], ports: {top: 2}, size: [120, 60]}]); });
+      await wait(60);
+      nodeControlsOn('v5q');
+      out.catches = [...document.querySelectorAll('.node[data-id="v5q"] .port-catch circle')].map(c=> +c.getAttribute('r'));
+
+      /* 11: one number of a sum lights the whole sum. */
+      applyEdit(()=>{
+        workingNodes.push(['v5m1', '1', null, null, null, null, {pos: [10200, 9600], math: 'number'}]);
+        workingNodes.push(['v5m2', '2', null, null, null, null, {pos: [10360, 9600], math: 'number'}]);
+        workingNodes.push(['v5ms', '', ['v5m1', 'v5m2'], null, null, null, {pos: [10280, 9440], math: 'result', merge: true}]);
+      });
+      await wait(60);
+      selectNode('v5m1'); paintMultiSelection(); await wait(40);
+      out.sumLit = ['v5m2', 'v5ms'].every(id=> document.querySelector(`.node[data-id="${id}"]`).classList.contains('math-fellow'));
+      deselect(); await wait(20);
+      out.sumUnlit = !document.querySelector('.node.math-fellow');
+      return out;
+    });
+    check('a cloud file\'s format is read from the type its drive gives (5.12)',
+          JSON.stringify(r.fmt) === JSON.stringify(['png', 'jpg', 'mov', null]) || JSON.stringify(r.fmt) === JSON.stringify(['png', 'jpg', 'mov', '']), JSON.stringify(r.fmt));
+    check('a double click opens a picture over the page, and Esc puts it away (5.12)', r.viewerOpen && r.viewerSrc && r.viewerShut,
+          JSON.stringify([r.viewerOpen, r.viewerSrc, r.viewerShut]));
+    check('a YouTube link is put in as its player, and a frame from anywhere else is not (5.12)',
+          !!r.yt && r.yt.src === 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ' && !r.notClip && r.foreignFrame === 0 && r.ownFrame === 1 && r.frameHtml,
+          JSON.stringify([r.yt, r.notClip, r.foreignFrame, r.ownFrame, r.frameHtml]));
+    check('a connector\'s weight scales its line (5.12)', r.edgeStyleW === 2 && parseFloat(r.edgeW) >= 2.4, JSON.stringify([r.edgeStyleW, r.edgeW]));
+    check('a double border\'s band and a wavy one\'s line grow with its weight (5.12)', r.dbl[1] > r.dbl[0] && r.wavyW, JSON.stringify([r.dbl, r.wavyW]));
+    check('a character\'s card is as heavy as its portrait (5.12)', r.cardW > 1.5, String(r.cardW));
+    check('a link can be wavy and wear a mark of its own (5.12)', r.linkWavy && r.mark === 'B2', JSON.stringify([r.linkWavy, r.mark]));
+    check('every link that leads to a link is shown about it, apart, each to be pressed (5.12)',
+          JSON.stringify(r.shown) === '["v5x","v5y"]' || (r.shown.includes('v5x') && r.shown.includes('v5y')), JSON.stringify(r.shown));
+    check('…as previews of their own (5.12)', r.previews === 2 && r.apart, JSON.stringify([r.previews, r.apart]));
+    check('a character\'s card carries its language tabs and shows the one chosen (5.12)', r.chips >= 2 && /Russkiy/.test(r.cardText),
+          JSON.stringify([r.chips, r.cardText.slice(0, 80)]));
+    check('writing in an entry, the field is on its words (5.12)', r.caretOnWords);
+    check('a file is taken out of the chart from My files, as one step undone (5.12)', r.removable && r.removed && r.back,
+          JSON.stringify([r.removable, r.removed, r.back]));
+    check('the keys of My files and About are lit while they are open (5.12)', r.filesLit && r.filesUnlit && r.aboutLit,
+          JSON.stringify([r.filesLit, r.filesUnlit, r.aboutLit]));
+    check('each port has a round catch of its own (5.12)', r.catches.length === 2 && r.catches.every(x=> x === 6), JSON.stringify(r.catches));
+    check('one number of a sum lights the whole sum, and only while picked (5.12)', r.sumLit && r.sumUnlit, JSON.stringify([r.sumLit, r.sumUnlit]));
   });

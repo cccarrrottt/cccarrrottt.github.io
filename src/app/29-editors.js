@@ -336,7 +336,7 @@ function isDefaultEdgeStyle(style){
     !style.note && !style.color &&
     !style.gradient && !style.fromSide && !style.toSide && !style.fromRing && !style.toRing &&
     style.fromPort == null && style.toPort == null &&
-    style.square !== false && !(style.bends && style.bends.length);
+    style.square !== false && !(style.bends && style.bends.length) && !(style.weight && style.weight !== 1);
 }
 function setEdgeStyleOverride(from, to, style){
   const idx = EDGE_STYLES.findIndex(s=>s.from===from && s.to===to);

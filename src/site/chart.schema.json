@@ -70,6 +70,7 @@
         "decor": {"$ref": "#/definitions/border"},
         "square": {"type": "boolean"},
         "link": {"type": "string"},
+        "linkMark": {"type": "string", "maxLength": 12, "description": "A link node's mark in place of its arrow: a letter or a number."},
         "image": {"type": "string", "description": "A picture: a data: URI, an http(s) address, or media/<sha256>.<ext> beside the page."},
         "font": {"type": "string"},
         "fontSize": {"type": "number"},
@@ -140,6 +141,7 @@
         "openOut": {"type": "boolean", "description": "The arrowhead at the end is open, a > rather than a filled triangle."},
         "openIn": {"type": "boolean", "description": "The arrowhead at the start is open."},
         "sinusoid": {"type": "boolean"},
+        "weight": {"enum": [0.5, 1, 1.5, 2, 3], "description": "How heavy the line is, as times the stock weight (0.30.7)."},
         "note": {"type": "string"},
         "notePos": {"enum": ["above", "on", "below"]},
         "noteAt": {"type": "number", "minimum": 0, "maximum": 1},
@@ -167,7 +169,7 @@
     "media": {
       "type": "object", "required": ["key", "src"],
       "properties": {"key": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}, "name": {"type": "string"},
-                     "kind": {"enum": ["image", "video"]}, "src": {"type": "string"}}
+                     "kind": {"enum": ["image", "video", "embed"]}, "src": {"type": "string"}}
     },
     "comment": {
       "type": "object", "required": ["id", "text"],

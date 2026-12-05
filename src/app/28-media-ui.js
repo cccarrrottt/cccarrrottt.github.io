@@ -362,10 +362,13 @@ if(mediaFile) mediaFile.addEventListener('change', async ()=>{
     /* Which of the two it is, guessed from the address. A link has no MIME
        type until it is fetched, and guessing wrong only means the figure
        is drawn with the wrong element, which the reader can see at once. */
-    const kind = /\.(mp4|webm|ogv|ogg|mov|m4v)(\?|#|$)/i.test(url) ? 'video' : 'image';
-    const name = (url.split(/[\/?#]/).filter(Boolean).pop() || 'figure').slice(0, 40);
+    /* A clip on YouTube and the like is kept as the address of that site's
+       player for it (the owner's list of 5.12), and drawn in a frame. */
+    const emb = videoEmbedOf(url);
+    const kind = emb ? 'embed' : /\.(mp4|webm|ogv|ogg|mov|m4v)(\?|#|$)/i.test(url) ? 'video' : 'image';
+    const name = emb ? emb.site : (url.split(/[\/?#]/).filter(Boolean).pop() || 'figure').slice(0, 40);
     const key = uniqueMediaKey(name);
-    applyMediaEdit(()=> MEDIA.push({key, name, kind, src: safeUrl(url)}));
+    applyMediaEdit(()=> MEDIA.push({key, name, kind, src: emb ? emb.src : safeUrl(url)}));
     mediaLinkInput.value = '';
     const surface = mediaPickerTarget;
     renderMediaPicker();

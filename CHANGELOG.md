@@ -6,6 +6,20 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.30.7 — "Seen up close" (2026-12-05)
+
+- In MEGA's picker files show their previews, and every file picked from Google Drive says its format.
+- A double click on a picture or a clip — an entry's picture, a card's, a figure in a text, a file in My files — opens it over the page to look at: the wheel brings it closer, a drag moves it, Esc puts it away. Stickers stay as they are. A link to a clip on YouTube, Vimeo, Rutube, Dailymotion or VK Video is put in as that site's own player.
+- A connector can be made lighter or heavier, from ×0.5 to ×3, and so can a wavy or a double border and line. A character's weight is its whole card's, not only its portrait's, and a link's can be changed too. Weights are written as ×0.5, ×1, ×1.5 and so on.
+- A link can be wavy. Under the pointer, a link that several links lead to shows a preview of each, to pick and go to. A link can show a letter, a number or a short word of its own in place of the arrow.
+- A switch's style bar works, and its range and step are on the bar itself rather than in a menu of their own.
+- Writing in an entry, the caret is on the words again, not a row of the toolbar below them.
+- A character's card shows its language tabs above it, and shows the tab chosen.
+- In My files a picture or a clip can be taken out of the chart with its cross, and Fonts open and close without jumping. My files, Suggestions, Import/Export and About light up on the top bar while open, and both halves of a pair like Undo and Redo light up alike.
+- The ports of an entry with ports of its own take the pointer more easily.
+- Dropbox can be connected in My files, like the other drives.
+- Picking one number of a sum lights the whole sum.
+
 ## 0.30.6 — "Seen before picked" (2026-12-05)
 
 - MEGA's picker shows every folder and file of the drive, whatever order MEGA lists them in; an empty folder says how much MEGA sent.

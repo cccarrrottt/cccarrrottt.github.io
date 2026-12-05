@@ -764,6 +764,38 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
         const f = disk.items.find(x => x.path === path);
         return f ? jsonRes(Object.assign({}, f, disk.published.has(path) ? {public_key: disk.published.get(path)} : {})) : jsonRes({}, 404);
       }
+      // Dropbox (5.12): an RPC of POSTs, its errors a 409 with a body.
+      if(u.host === 'api.dropboxapi.com' && u.pathname === '/oauth2/token'){
+        const f = new URLSearchParams(init.body);
+        asked.push('dropbox token ' + f.get('grant_type') + ' ' + f.get('client_id'));
+        if(f.get('grant_type') === 'authorization_code' && f.get('code') === 'good')
+          return jsonRes({access_token: 'd-at-' + (++grants), expires_in: 14400, refresh_token: 'd-rt'});
+        return jsonRes({error: 'invalid_grant'}, 400);
+      }
+      if(u.host === 'api.dropboxapi.com'){
+        if(!/^Bearer d-at-/.test(auth)) return jsonRes({}, 401);
+        const a = init.body ? JSON.parse(init.body) : null;
+        asked.push('dropbox ' + u.pathname + ' ' + (init.body || '(none)'));
+        if(u.pathname === '/2/users/get_current_account')
+          return init.body ? jsonRes({error: 'body'}, 400) : jsonRes({email: 'owner@dropbox.example', name: {display_name: 'Owner D'}});
+        if(u.pathname === '/2/files/list_folder')
+          return jsonRes({entries: [{'.tag': 'file', name: 'z.png', path_lower: '/z.png'}, {'.tag': 'folder', name: 'Art', path_lower: '/art'},
+                                    {'.tag': 'file', name: 'notes.txt', path_lower: '/notes.txt'}, {'.tag': 'file', name: 'clip.mp4', path_lower: '/clip.mp4'}]});
+        if(u.pathname === '/2/files/get_metadata')
+          return a.path === '/z.png' ? jsonRes({'.tag': 'file', name: 'z.png'}) : jsonRes({'.tag': 'file', name: 'notes.txt'});
+        // Shared once already: Dropbox says so, with the link it has.
+        if(u.pathname === '/2/sharing/create_shared_link_with_settings')
+          return jsonRes({error: {'.tag': 'shared_link_already_exists', shared_link_already_exists: {metadata: {url: 'https://www.dropbox.com/scl/fi/abc123/z.png?rlkey=k1&dl=0'}}}}, 409);
+        return jsonRes({}, 404);
+      }
+      if(u.host === 'content.dropboxapi.com'){
+        asked.push('dropbox thumb ' + auth + ' ' + init.headers['Dropbox-API-Arg']);
+        return new Response('DTHUMB', {status: 200, headers: {'Content-Type': 'application/octet-stream'}});
+      }
+      if(u.host === 'www.dropbox.com'){
+        asked.push('dropbox raw ' + u.search + ' ' + ((init && init.headers && init.headers.Range) || ''));
+        return new Response('DBYTES', {status: 200, headers: {'Content-Type': 'application/octet-stream', 'Content-Length': '6'}});
+      }
       /* Yandex's download address answers as a download does, whatever
          the file is. */
       if(u.host === 'downloader.disk.yandex.ru' && /^\/preview\//.test(u.pathname)){
@@ -948,6 +980,58 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('a drive let go is out of the session', r.status === 200 && body.connected.join() === 'gdrive' &&
           !(await w.unseal(ENV, 'session', body.session)).clouds.yadisk);
 
+    /* Dropbox (the owner's list of 5.12), connected and picked from as
+       Yandex Disk is, and its files answered from their public link. */
+    {
+      const DENV = {...CENV, DROPBOX_APP_KEY: 'd-key', DROPBOX_APP_SECRET: 'd-secret'};
+      const dcall = (p, init) => svc.fetch(new Request(SVC + p, init), DENV);
+      const dpost = (p, t, b) => dcall(p, {method: 'POST', headers: {Authorization: 'Bearer ' + t, Origin: SITE, 'Content-Type': 'application/json'},
+                                           body: JSON.stringify(b || {})});
+      r = await dcall('/me', auth(tok));
+      body = await r.json();
+      check('Dropbox is offered once its key and secret are set', body.clouds && body.clouds.ready.join() === 'gdrive,yadisk,dropbox', JSON.stringify(body.clouds));
+      const t = (await (await dpost('/cloud/dropbox/ticket', tok)).json()).ticket;
+      const go = await dcall('/cloud/dropbox/connect?ticket=' + encodeURIComponent(t));
+      const to = go.status === 302 ? new URL(go.headers.get('Location')) : null;
+      check('…its popup goes to Dropbox\'s consent, offline, and back to this service',
+            !!to && to.host === 'www.dropbox.com' && to.searchParams.get('client_id') === 'd-key' &&
+            to.searchParams.get('token_access_type') === 'offline' && to.searchParams.get('redirect_uri') === SVC + '/cloud/dropbox/back', to && to.toString());
+      const back = await dcall('/cloud/dropbox/back?code=good&state=' + encodeURIComponent(to ? to.searchParams.get('state') : ''));
+      const m = /"grant":"([^"]+)"/.exec(await back.text());
+      r = await dpost('/cloud/dropbox/attach', tok, {grant: m && m[1]});
+      body = await r.json();
+      const dtok = body.session;
+      check('…and attached, with whose Dropbox it is (asked with no body, as Dropbox wants)',
+            r.status === 200 && body.connected.includes('dropbox') && body.accounts.dropbox && body.accounts.dropbox.name === 'Owner D', JSON.stringify(body).slice(0, 300));
+      r = await dpost('/cloud/dropbox/list', dtok, {});
+      body = await r.json();
+      check('a Dropbox folder lists its folders first, then its pictures and clips',
+            r.status === 200 && body.items.map(i => i.kind + ':' + i.name).join() === 'folder:Art,video:clip.mp4,image:z.png', JSON.stringify(body));
+      const dthumb = (body.items.find(i => i.kind === 'image') || {}).thumb || '';
+      check('…a picture\'s thumbnail at the service\'s address, the token not readable in it',
+            dthumb.indexOf(SVC + '/cloud/dropbox/thumb?t=') === 0 && !/d-at-/.test(dthumb), dthumb.slice(0, 80));
+      r = await dcall(dthumb.slice(SVC.length));
+      check('…which answers with the thumbnail, asked of Dropbox with the owner\'s token',
+            r.status === 200 && r.headers.get('Content-Type') === 'image/jpeg' && await r.text() === 'DTHUMB' &&
+            asked.some(a => /^dropbox thumb Bearer d-at-.*"\/z\.png"/.test(a)), r.status);
+      r = await dpost('/cloud/dropbox/pick', dtok, {id: '/notes.txt'});
+      check('only a picture or a clip of Dropbox can be picked', r.status === 400);
+      r = await dpost('/cloud/dropbox/pick', dtok, {id: '/z.png'});
+      body = await r.json();
+      check('a Dropbox file picked takes the link it already has, and is named by it',
+            r.status === 200 && body.kind === 'image' && body.mime === 'image/png' &&
+            body.src.indexOf(SVC + '/cloud/dropbox/file?link=' + encodeURIComponent('https://www.dropbox.com/scl/fi/abc123/z.png?rlkey=k1&dl=0') + '&mark=') === 0, JSON.stringify(body));
+      r = await dcall('/cloud/dropbox/file?link=' + encodeURIComponent('https://www.dropbox.com/scl/fi/abc123/z.png?rlkey=k1&dl=0'));
+      check('…which without its mark is nothing', r.status === 404);
+      r = await dcall(body.src.slice(SVC.length), {headers: {Range: 'bytes=0-2'}});
+      check('…and its address answers with the file as the picture it is, from the raw link, the range passed on',
+            r.status === 200 && r.headers.get('Content-Type') === 'image/png' && await r.text() === 'DBYTES' &&
+            asked.includes('dropbox raw ?rlkey=k1&raw=1 bytes=0-2'), asked.filter(a => /raw/.test(a)).join());
+      const evil = 'https://evil.example/z.png';
+      r = await dcall('/cloud/dropbox/file?link=' + encodeURIComponent(evil) + '&mark=' + await w.fileMark(ENV, 'dropbox', evil));
+      check('…and a link anywhere but Dropbox is nothing, mark or no mark', r.status === 404);
+    }
+
     /* Google's Picker (0.27.1): with its key and the project's number set,
        Google Drive is connected for drive.file — the files picked — and the
        owner picks in Google's window, which is this service's page. */
@@ -1096,6 +1180,18 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           /function linkAll\(\)/.test(html) && (html.match(/linkAll\(\);/g) || []).length === 2);
     check('…and reads MEGA\'s stream of changes since the tree\'s picture, where the owner\'s files were (5.12)',
           /async function catchUp\(\)/.test(html) && (html.match(/await catchUp\(\);/g) || []).length === 2);
+    { /* A file that came in the stream keeps its preview's handle: run
+         catchUp itself on a stream holding one, as the owner's drive does. */
+      const src = (/async function catchUp\(\)\{[\s\S]*?\n\}\n/.exec(html) || [''])[0];
+      const ctx = {fa: {}, nodes: [], treeSn: 's1', storage: {api: {gateway: 'https://g/', sid: 'x', emit(){}}, files: {}},
+                   URLSearchParams, fetch: async ()=> ({json: async ()=> ({w: 'https://w/', sn: 's2', a: [
+                     {a: 't', t: {f: [{h: 'F1', p: 'R', t: 0, fa: '924:0*AAAAAAAAAAA/925:1*BBBBBBBBBBB'}]}},
+                     {a: 'fa', n: 'F2', fa: '924:0*CCCCCCCCCCC'}]})})};
+      let ran = false;
+      try{ require('vm').runInNewContext(src + '\ncatchUp()', ctx); await new Promise(r=> setTimeout(r, 20)); ran = !!src; }catch(e){}
+      check('…and keeps the preview of every file that came in that stream (5.12: no previews in the picker)',
+            ran && ctx.fa.F1 === '924:0*AAAAAAAAAAA/925:1*BBBBBBBBBBB' && ctx.fa.F2 === '924:0*CCCCCCCCCCC', JSON.stringify(ctx.fa));
+    }
     check('the picker is framed by the site alone, and runs megajs only as pinned by its hash',
           r.status === 200 && csp.includes('frame-ancestors ' + SITE) && csp.includes('https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js') &&
           /integrity="sha384-[A-Za-z0-9+\/=]{64}"/.test(html) && !/<script src="https:\/\/(?!cdn\.jsdelivr\.net\/npm\/megajs@1\.3\.10\/)/.test(html), csp);

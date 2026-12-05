@@ -1190,6 +1190,10 @@ export async function report(env, request){
  *   GET  /cloud/gdrive/picker   the popup with Google's Picker in it, on a
  *                               ticket from POST /cloud/gdrive/picker-ticket
  *   YANDEX_CLIENT_ID, YANDEX_CLIENT_SECRET                   secrets
+ *   DROPBOX_APP_KEY, DROPBOX_APP_SECRET                      secrets (5.12)
+ *   GET  /cloud/dropbox/file?link=<l>  the file of a Dropbox link shared
+ *                                      with anyone, asked of Dropbox with
+ *                                      no account (see DROPBOX below)
  */
 const CLOUDS = {
   gdrive: {
@@ -1231,6 +1235,25 @@ const CLOUDS = {
     },
     token: (env, params) => cloudToken('https://oauth.yandex.ru/token',
       Object.assign({client_id: env.YANDEX_CLIENT_ID, client_secret: env.YANDEX_CLIENT_SECRET}, params))
+  },
+  /* Dropbox (the owner's list of 5.12). An app of the "scoped access"
+     kind, with files.metadata.read, files.content.read,
+     sharing.write and account_info.read; offline, so it renews. */
+  dropbox: {
+    name: 'Dropbox',
+    ready: env => !!(env.DROPBOX_APP_KEY && env.DROPBOX_APP_SECRET),
+    authorize: (env, back, state) => {
+      const u = new URL('https://www.dropbox.com/oauth2/authorize');
+      u.searchParams.set('client_id', env.DROPBOX_APP_KEY);
+      u.searchParams.set('redirect_uri', back);
+      u.searchParams.set('response_type', 'code');
+      u.searchParams.set('token_access_type', 'offline');
+      u.searchParams.set('force_reapprove', 'true');
+      u.searchParams.set('state', state);
+      return u.toString();
+    },
+    token: (env, params) => cloudToken('https://api.dropboxapi.com/oauth2/token',
+      Object.assign({client_id: env.DROPBOX_APP_KEY, client_secret: env.DROPBOX_APP_SECRET}, params))
   }
 };
 const CLOUD_LIST_MAX = 200;
@@ -1273,6 +1296,12 @@ async function cloudWho(name, at){
       const u = got && got.user;
       return u ? {name: String(u.displayName || '').slice(0, 120), email: String(u.emailAddress || '').slice(0, 200),
                   photo: /^https:\/\//.test(u.photoLink || '') ? String(u.photoLink).slice(0, 500) : null} : null;
+    }
+    if(name === 'dropbox'){
+      const u = await dropboxApi('users/get_current_account', at, null);
+      const nm = u && u.name && u.name.display_name;
+      return u ? {name: String(nm || u.email || '').slice(0, 120), email: String(u.email || '').slice(0, 200),
+                  photo: /^https:\/\//.test(u.profile_photo_url || '') ? String(u.profile_photo_url).slice(0, 500) : null} : null;
     }
     const got = await cloudApi('https://cloud-api.yandex.net/v1/disk/?fields=user', at, null, 'OAuth');
     const u = got && got.user;
@@ -1431,6 +1460,24 @@ async function cloudList(env, request, ctx, name){
       const kind = f.mimeType === 'application/vnd.google-apps.folder' ? 'folder' : kindOfMime(f.mimeType);
       if(kind) items.push({id: f.id, name: String(f.name || ''), kind, mime: f.mimeType, thumb: f.thumbnailLink || null});
     }
+  } else if(name === 'dropbox'){
+    const path = folder && /^\/[^\0]{0,1000}$/.test(folder) ? folder : '';
+    const got = await dropboxApi('files/list_folder', at, {path, limit: CLOUD_LIST_MAX});
+    const self = new URL(request.url).origin;
+    const exp = Date.now() + STATE_MINUTES * 60000;
+    const all = [];
+    for(const f of (got && got.entries) || []){
+      const kind = f['.tag'] === 'folder' ? 'folder' : f['.tag'] === 'file' ? kindOfMime(megaTypeOf(f.name)) : null;
+      if(!kind) continue;
+      /* A Dropbox thumbnail is answered only with the owner's token, as a
+         Yandex preview is: named by an address here, the token sealed in
+         it (cloudThumb). A clip has none worth asking for. */
+      const thumb = kind === 'image'
+        ? `${self}/cloud/dropbox/thumb?t=${await seal(env, 'cloud-thumb', {p: f.path_lower, at, exp})}` : null;
+      all.push({id: f.path_lower, name: String(f.name || ''), kind, mime: kind === 'folder' ? null : megaTypeOf(f.name), thumb});
+    }
+    all.sort((a, b) => a.name.localeCompare(b.name));
+    items.push(...all.filter(i => i.kind === 'folder'), ...all.filter(i => i.kind !== 'folder'));
   } else {
     const path = folder && /^disk:\//.test(folder) ? folder : 'disk:/';
     const u = new URL('https://cloud-api.yandex.net/v1/disk/resources');
@@ -1562,7 +1609,18 @@ async function cloudPick(env, request, ctx, name){
     if(!kind) throw httpError(400, 'only a picture or a clip can be put on the chart.');
     await cloudApi(`https://www.googleapis.com/drive/v3/files/${id}/permissions`, at,
       {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({role: 'reader', type: 'anyone'})});
-    return {src: `${self}/cloud/gdrive/file/${id}?mark=${await fileMark(env, 'gdrive', id)}`, name: String(f.name || id), kind};
+    return {src: `${self}/cloud/gdrive/file/${id}?mark=${await fileMark(env, 'gdrive', id)}`, name: String(f.name || id), kind, mime: String(f.mimeType || '')};
+  }
+  if(name === 'dropbox'){
+    if(!/^\/[^\0]{1,1000}$/.test(id)) throw httpError(400, 'that is not a file of the drive.');
+    const f = await dropboxApi('files/get_metadata', at, {path: id});
+    const mime = f && f['.tag'] === 'file' ? megaTypeOf(f.name) : null;
+    const kind = kindOfMime(mime);
+    if(!kind) throw httpError(400, 'only a picture or a clip can be put on the chart.');
+    const link = await dropboxShare(at, id);
+    if(!link) throw httpError(502, 'Dropbox did not share the file.');
+    return {src: `${self}/cloud/dropbox/file?link=${encodeURIComponent(link)}&mark=${await fileMark(env, 'dropbox', link)}`,
+            name: String(f.name || ''), kind, mime};
   }
   if(!/^disk:\//.test(id)) throw httpError(400, 'that is not a file of the drive.');
   const meta = u => cloudApi(u, at, null, 'OAuth');
@@ -1575,8 +1633,76 @@ async function cloudPick(env, request, ctx, name){
     f = await meta(`https://cloud-api.yandex.net/v1/disk/resources?path=${q}&fields=name,mime_type,public_key`);
   }
   if(!f || !f.public_key) throw httpError(502, 'Yandex Disk did not share the file.');
-  return {src: `${self}/cloud/yadisk/file?key=${encodeURIComponent(f.public_key)}&mark=${await fileMark(env, 'yadisk', f.public_key)}`, name: String(f.name || ''), kind};
+  return {src: `${self}/cloud/yadisk/file?key=${encodeURIComponent(f.public_key)}&mark=${await fileMark(env, 'yadisk', f.public_key)}`, name: String(f.name || ''), kind, mime: String(f.mime_type || '')};
 }
+/* ---- DROPBOX (the owner's list of 5.12) ---------------------------------
+ *
+ * Dropbox's API is RPC: every call a POST with a JSON body, and an error
+ * of the call itself a 409 with what went wrong in the body — which is
+ * how "this file already has a link" is said, and so is read here rather
+ * than by cloudApi. A picked file is shared by a link anyone can open,
+ * and readers are answered from that link with no account: the link
+ * with `raw=1` is the file itself. */
+const DROPBOX_LINK = /^https:\/\/www\.dropbox\.com\/(?:scl\/fi|s)\/[A-Za-z0-9_-]+\/[^?#\s]{1,300}(?:\?[A-Za-z0-9_=&.-]{0,300})?$/;
+async function dropboxApi(path, token, body, soft){
+  const init = {method: 'POST', headers: {'Authorization': 'Bearer ' + token}};
+  // A call with no arguments sends no body at all: "null" is refused.
+  if(body !== null){ init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
+  const res = await fetch('https://api.dropboxapi.com/2/' + path, init);
+  if(res.status === 401) throw httpError(409, 'the drive no longer accepts this connection; connect it again.');
+  if(res.status === 409 && soft) return {error: await res.json().catch(() => ({}))};
+  if(!res.ok) throw httpError(502, `the drive answered ${res.status}.`);
+  return res.json();
+}
+async function dropboxShare(at, path){
+  const made = await dropboxApi('sharing/create_shared_link_with_settings', at,
+    {path, settings: {requested_visibility: 'public', audience: 'public', access: 'viewer'}}, true);
+  let url = made && !made.error ? made.url : null;
+  if(!url){
+    const e = made && made.error && made.error.error;
+    url = e && e.shared_link_already_exists && e.shared_link_already_exists.metadata
+      ? e.shared_link_already_exists.metadata.url : null;
+  }
+  if(!url){
+    const got = await dropboxApi('sharing/list_shared_links', at, {path, direct_only: true}, true);
+    const l = got && !got.error && (got.links || []).find(x => x && x.link_permissions &&
+      x.link_permissions.resolved_visibility && x.link_permissions.resolved_visibility['.tag'] === 'public');
+    url = l ? l.url : null;
+  }
+  return typeof url === 'string' && DROPBOX_LINK.test(url) ? url : null;
+}
+/* The file of a link: `raw=1` in place of `dl=0`, which Dropbox answers
+   with the file (by way of its content host), not with its page. */
+export function dropboxRawOf(link){
+  if(!DROPBOX_LINK.test(String(link || ''))) return null;
+  const u = new URL(link);
+  u.searchParams.delete('dl');
+  u.searchParams.set('raw', '1');
+  return u.toString();
+}
+async function dropboxFile(env, request, url){
+  const open = {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff'};
+  const no = new Response('not found', {status: 404, headers: open});
+  if(!CLOUDS.dropbox.ready(env)) return no;
+  const link = url.searchParams.get('link') || '';
+  const raw = dropboxRawOf(link);
+  if(!raw || !await fileMarkOk(env, 'dropbox', link, url.searchParams.get('mark'))) return no;
+  // What the chart may show, from the name the link carries: nothing that would run.
+  const type = megaTypeOf(decodeURIComponent(new URL(link).pathname.split('/').pop() || ''));
+  if(!kindOfMime(type)) return no;
+  const headers = {};
+  const range = request.headers.get('Range');
+  if(range) headers.Range = range;
+  const res = await fetch(raw, {headers, redirect: 'follow'});
+  if(!res.ok && res.status !== 206) return new Response('not found', {status: res.status === 416 ? 416 : 404, headers: open});
+  const out = Object.assign({}, open, {'Content-Type': type});
+  for(const k of ['Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified']){
+    const v = res.headers.get(k);
+    if(v) out[k] = v;
+  }
+  return new Response(res.body, {status: res.status, headers: out});
+}
+
 /* ---- MEGA, by a file's public link (the owner's list of 4.12) ----------
  *
  * MEGA has no way to let an app into an account the way Google's and
@@ -1658,7 +1784,7 @@ async function megaLink(env, request, ctx){
   const ref = p.id + '!' + p.key;
   const self = new URL(request.url).origin;
   return {src: `${self}/cloud/mega/file?id=${p.id}&key=${p.key}&mark=${await fileMark(env, 'mega', ref)}`,
-          name, kind: kindOfMime(type)};
+          name, kind: kindOfMime(type), mime: type};
 }
 async function megaFile(env, request, url){
   const open = {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff'};
@@ -1827,7 +1953,17 @@ async function catchUp(){
     const got = await res.json().catch(() => null);
     if(!got || typeof got !== 'object') return;
     if(Array.isArray(got.a) && got.a.length){
-      got.a.forEach(p => { if(p && p.a === 't' && p.t && Array.isArray(p.t.f)) nodes = nodes.concat(p.t.f); });
+      /* …and each node's attributes kept as watch keeps them for the
+         tree: a drive whose files all came this way showed no preview
+         at all (the owner's list of 5.12). A change of attributes alone
+         ('fa') is one too. */
+      got.a.forEach(p => {
+        if(p && p.a === 't' && p.t && Array.isArray(p.t.f)){
+          nodes = nodes.concat(p.t.f);
+          p.t.f.forEach(n => { if(n && n.fa) fa[n.h] = n.fa; });
+        }
+        if(p && p.a === 'fa' && p.n && typeof p.fa === 'string') fa[p.n] = p.fa;
+      });
       // One at a time, and none that would trip megajs's reader: a node
       // deleted in the stream that it never had, or a move of a root.
       got.a.forEach(p => {
@@ -2034,6 +2170,15 @@ async function unpaddedCbc(aes, data){
 async function cloudThumb(env, url){
   const no = new Response('not found', {status: 404});
   const t = await unseal(env, 'cloud-thumb', url.searchParams.get('t') || '');
+  if(t && typeof t.p === 'string'){
+    // Dropbox's: asked of its content host, the path in a header.
+    const res = await fetch('https://content.dropboxapi.com/2/files/get_thumbnail_v2', {method: 'POST',
+      headers: {'Authorization': 'Bearer ' + t.at, 'Dropbox-API-Arg': JSON.stringify({resource: {'.tag': 'path', path: t.p},
+                format: 'jpeg', size: 'w256h256', mode: 'fitone_bestfit'}).replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))}});
+    if(!res.ok) return no;
+    return new Response(res.body, {status: 200, headers: {'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600',
+                                                           'X-Content-Type-Options': 'nosniff'}});
+  }
   if(!t || !/^https:\/\/[a-z0-9.-]+\.yandex\.(net|ru)\//.test(t.u || '')) return no;
   /* Yandex may send the preview on to another of its hosts, and a
      redirect across hosts drops the token; so each hop is followed here,
@@ -2201,11 +2346,11 @@ export default {
       if(request.method === 'POST' && url.pathname === '/cloud/mega/seal') return json(await megaSeal(env, request), 200, h);
       if(request.method === 'POST' && url.pathname === '/cloud/mega/attach') return json(withSession(await cloudAttach(env, request, ctx, 'mega')), 200, h);
       if(request.method === 'POST' && url.pathname === '/cloud/mega/forget') return json(withSession(await cloudForget(env, request, ctx, 'mega')), 200, h);
-      const cl = /^\/cloud\/(gdrive|yadisk)\/(ticket|connect|back|attach|forget|list|pick|file|picker|picker-ticket|thumb)(?:\/|$)/.exec(url.pathname);
+      const cl = /^\/cloud\/(gdrive|yadisk|dropbox)\/(ticket|connect|back|attach|forget|list|pick|file|picker|picker-ticket|thumb)(?:\/|$)/.exec(url.pathname);
       if(cl){
         const [, name, what] = cl;
-        if(request.method === 'GET' && what === 'file') return await cloudFile(env, request, url, name);
-        if(request.method === 'GET' && what === 'thumb' && name === 'yadisk') return await cloudThumb(env, url);
+        if(request.method === 'GET' && what === 'file') return name === 'dropbox' ? await dropboxFile(env, request, url) : await cloudFile(env, request, url, name);
+        if(request.method === 'GET' && what === 'thumb' && name !== 'gdrive') return await cloudThumb(env, url);
         if(request.method === 'GET' && what === 'connect') return await cloudConnect(env, url, name);
         if(request.method === 'GET' && what === 'back') return await cloudBack(env, url, name);
         if(request.method === 'GET' && what === 'picker') return await cloudPickerPage(env, url, name);
