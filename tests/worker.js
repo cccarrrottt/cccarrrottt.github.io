@@ -1092,6 +1092,8 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('…and nobody else does', r.status === 401 || r.status === 403, r.status);
     r = await ccall('/cloud/mega/picker?ticket=' + encodeURIComponent(mticket));
     let csp = r.headers.get('Content-Security-Policy') || '', html = await r.text();
+    check('the picker hangs every node MEGA lists under its parent, in whatever order MEGA lists them (5.12)',
+          /function linkAll\(\)/.test(html) && (html.match(/linkAll\(\);/g) || []).length === 2);
     check('the picker is framed by the site alone, and runs megajs only as pinned by its hash',
           r.status === 200 && csp.includes('frame-ancestors ' + SITE) && csp.includes('https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js') &&
           /integrity="sha384-[A-Za-z0-9+\/=]{64}"/.test(html) && !/<script src="https:\/\/(?!cdn\.jsdelivr\.net\/npm\/megajs@1\.3\.10\/)/.test(html), csp);

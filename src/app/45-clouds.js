@@ -517,11 +517,14 @@ function cloudItemCell(item){
   const pic = document.createElement('div');
   pic.className = 'cloud-thumb';
   pic.innerHTML = item.kind === 'folder' ? CLOUD_FOLDER_SVG : item.kind === 'video' ? CLOUD_CLIP_SVG : CLOUD_PICTURE_SVG;
-  /* Google gives a picture's thumbnail an address of its own; where it
-     will not draw, the drawn mark stays. */
+  /* A drive's preview has an address of its own (Yandex's on the
+     service, which holds the token); where it will not draw, the drawn
+     mark stays. Not loading="lazy": the picture is put in the page only
+     once it has loaded, and a lazy one out of the page is never asked
+     for at all — no preview ever showed (5.12). */
   if(item.thumb && /^https:\/\//.test(item.thumb)){
     const img = document.createElement('img');
-    img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+    img.alt = ''; img.referrerPolicy = 'no-referrer';
     img.onload = ()=>{ pic.textContent = ''; pic.appendChild(img); };
     img.src = item.thumb;
   }
