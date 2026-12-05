@@ -181,6 +181,10 @@ service's address in each redirect URI:
   project's number.
 - Yandex: `https://rhizome-api.<subdomain>.workers.dev/cloud/yadisk/back`;
   Secrets `YANDEX_CLIENT_ID`, `YANDEX_CLIENT_SECRET`.
+- Dropbox: `https://rhizome-api.<subdomain>.workers.dev/cloud/dropbox/back`;
+  an app with scoped access to the full Dropbox and the permissions
+  `account_info.read`, `files.metadata.read`, `files.content.read` and
+  `sharing.write`; Secrets `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`.
 
 A drive whose Secrets are missing is simply not offered. Pictures picked
 from a drive are shown to your readers by your service, from your quota.
