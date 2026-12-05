@@ -81,6 +81,7 @@ function syncStyleBarRows(){
   const rows = {};
   styleBar.querySelectorAll('.style-bar-group').forEach(r=> rows[r.dataset.group] = r);
   rows.decor.hidden = !decorOn;
+  rows.borderW.hidden = true;
   const isLink = t.kind === 'node' && isLinkNode(n);
   rows.linkInk.hidden = rows.linkGoes.hidden = !isLink;
   if(isLink){
@@ -111,6 +112,7 @@ function syncStyleBarRows(){
      picture have no border of their own to outline, no corners, and
      nothing a connector could meet. */
   rows.stack.hidden = !styleBarFree(n);
+  rows.lever.hidden = !(t.kind === 'node' && n && (n.lever || n.switch));
   rows.align.hidden = !(t.kind === 'node' && textAlignable(n));
   if(!rows.align.hidden) light(rows.align, n.align || 'center');
   if(!rows.stack.hidden){
@@ -197,6 +199,11 @@ function syncStyleBarRows(){
        buttons are greyed where they would change nothing, rather than left
        to look as if they had been ignored. */
     light(rows.border, borderStyleOf(n), (v)=> v === 'wavy' && !portrait && WAVY_BORDER_SHAPES.includes(shape));
+    /* A double border's rails and a ripple's band have weights of their
+       own, so the weight is greyed under them, and kept for when they go. */
+    rows.borderW.hidden = rows.border.hidden || isLink || isArr;
+    light(rows.borderW, String(n.borderW || NODE_BORDER_W),
+          ()=> borderStyleOf(n) === 'double' || borderStyleOf(n) === 'wavy');
     light(rows.corners, n.square ? '' : 'round',
           ()=> portrait ? isWavyPortrait(n) : (isWavyBorder(n) || SQUARE_CORNER_SHAPES.includes(shape)));
     if(isLink) showHex(rows.linkInk, n.ownColors && n.ownColors.length ? n.ownColors[0] : '');
@@ -319,10 +326,34 @@ function positionStyleBar(){
   styleBar.style.top = (above >= 4 ? above : bottom + 6) + 'px';
   styleBar.classList.toggle('bar-under', !(above >= 4));
   keepClearOfEntryPanel(styleBar);
+  /* The unseen strip that carries the hand across the gap stood over an
+     entry's corner grips: the bar starts at the entry's left edge, the
+     strip ran eight pixels past it, and the top-left grip, half of it
+     outside the box, was the strip's wherever the hand came from (the
+     owner's list of 4.12). Over an entry the strip runs between its
+     corners and stops a grip's reach short of each. */
+  let bl = '', br = '';
+  if(t.kind === 'node' || t.kind === 'decor'){
+    const n = nodes.get(t.id);
+    const sr = svg.getBoundingClientRect();
+    const barLeft = host.left + parseFloat(styleBar.style.left);
+    const reach = (RESIZE_DOT_HIT + 1.5) * vs;
+    const nl = sr.left + n.x * vs + vx, nr = sr.left + (n.x + n.w) * vs + vx;
+    bl = (nl + reach - barLeft) + 'px';
+    br = (barLeft + styleBar.offsetWidth - (nr - reach)) + 'px';
+  }
+  styleBar.style.setProperty('--bridge-l', bl);
+  styleBar.style.setProperty('--bridge-r', br);
 }
 function applyStyleBar(group, value){
   const t = styleBarTarget;
   if(!t) return;
+  if(t.kind === 'node' && group === 'lever'){
+    const b = styleBar.querySelector('.style-bar-group[data-group="lever"] button');
+    const r = b.getBoundingClientRect();
+    openSwitchMenu(r.left, r.bottom + 4, t.id);
+    return;
+  }
   if(t.kind === 'decor'){
     applyEdit(()=>{
       const found = workingEntry(t.id);
@@ -372,6 +403,10 @@ function applyStyleBar(group, value){
         if(value === 'left' || value === 'right') opts.align = value; else delete opts.align;
       } else if(group === 'border'){
         if(value === 'solid') delete opts.border; else opts.border = value;
+      } else if(group === 'borderW'){
+        // The stock weight is the absence of the field.
+        if(+value === NODE_BORDER_W || !BORDER_WEIGHTS.includes(+value)) delete opts.borderW;
+        else opts.borderW = +value;
       } else if(group === 'corners'){
         // A toggle. Square is the default, so it is the absence of the flag.
         if(opts.square === false) delete opts.square; else opts.square = false;

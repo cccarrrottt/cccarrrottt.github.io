@@ -475,6 +475,9 @@ var switchFlips = new Set();
 /* …and where a reader has put a lever (the owner's list of 29.11,
    evening): its id to the position it now stands at. Theirs alone. */
 var switchSteps = new Map();
+/* …and the numbers a scenario has put into number entries for them
+   (the owner's list of 4.12): id to the number. */
+var mathSets = new Map();
 /* Set aside by the owner (26.11) until they were thought through, and
    brought back reworked on 29.11: a switch is an object of its own now
    (a lever, leverOf), and the owner's templates are the Custom part of
@@ -632,6 +635,13 @@ const NODE_PAD_X = 7, NODE_PAD_Y = 5;
    width a label is folded at before the box closes on it. */
 const TEXT_GAP = 1;
 const NODE_BORDER_W = 1.6;          // .node > rect in the stylesheet; see DOUBLE_LINE_W
+/* The weights an entry's border may be set to (the owner's list of 4.12);
+   NODE_BORDER_W is the one stored as nothing. A double border keeps its
+   own rails, and a ripple its own band. */
+const BORDER_WEIGHTS = [0.8, 1.6, 2.4, 3.2, 4.8];
+function borderWOf(n){
+  return (n && n.borderW > 0 && borderStyleOf(n) !== 'double' && borderStyleOf(n) !== 'wavy') ? n.borderW : NODE_BORDER_W;
+}
 /* A double line is one shape wherever it is drawn: on a connector and as
    an entry's border alike, a band DOUBLE_BAND_W across with a gutter of
    DOUBLE_GAP_W down its middle, leaving two rails of equal weight. A
@@ -653,7 +663,7 @@ function borderReachIn(n){
   if(isTextboxShape(n)) return TEXTBOX_FRAME_W / 2;
   if(isWavyBorder(n) || isWavyPortrait(n)) return POCKET_AMP + NODE_BORDER_W / 2;
   if(borderStyleOf(n) === 'double') return DOUBLE_BAND_W / 2;
-  return NODE_BORDER_W / 2;
+  return borderWOf(n) / 2;
 }
 /* A caption has no border, only the frame that shows while it is pointed
    at or selected — but that frame is where the caption ends, and the words
@@ -713,7 +723,7 @@ function textInsetFor(n){ return TEXT_GAP + textReachIn(n); }
 function inkCornerR(n){
   if(isTextboxShape(n)) return TEXT_GAP + TEXTBOX_FRAME_W / 2;
   if(borderStyleOf(n) === 'double') return TEXT_GAP + DOUBLE_LINE_W / 2 + DOUBLE_LINE_OFF;
-  return TEXT_GAP + NODE_BORDER_W / 2;
+  return TEXT_GAP + borderWOf(n) / 2;
 }
 function round2(v){ return Math.round(v * 100) / 100; }
 /* The height of a one-line entry, which is what an entry's stored
@@ -1266,7 +1276,9 @@ function entryModelOf(item){
   const lever = leverOf(id, opts, shape);
   if(lever && lever.inks[lever.at]) colors = [lever.inks[lever.at]];
   return {
-    id, label, note:note||null,
+    id, note:note||null,
+    label: (mathKindOf(opts, shape) === 'number' && typeof mathSets !== 'undefined' && mathSets && mathSets.has(id))
+      ? String(mathSets.get(id)) : label,
     // A character bio is a small circle rather than a box: it carries a
     // portrait, not a paragraph, so it is sized by BIO_SIZE and its text
     // lives in a card that opens beside it.
@@ -1296,6 +1308,9 @@ function entryModelOf(item){
        double, or the wavy edge a pocket reality used to be. */
     border: (opts && typeof opts.border === 'string' && BORDER_STYLES[opts.border])
             ? opts.border : null,
+    /* And how heavy that line is, when it is not the stock weight (the
+       owner's list of 4.12): one of BORDER_WEIGHTS. */
+    borderW: (opts && BORDER_WEIGHTS.includes(+opts.borderW)) ? +opts.borderW : null,
     /* And how its SCENERY is drawn — a hub's echo, a local multiverse's
        stack — which is a look of its own and not the box's.
      *

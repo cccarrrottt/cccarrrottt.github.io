@@ -221,7 +221,10 @@ function arrayHatchHoles(a){
       const t = m.y - a.y <= gap ? a.y - 2 : m.y - out;
       const r = a.x + a.w - (m.x + m.w) <= gap ? a.x + a.w + 2 : m.x + m.w + out;
       const b = a.y + a.h - (m.y + m.h) <= gap ? a.y + a.h + 2 : m.y + m.h + out;
-      el('rect', {x: l, y: t, width: r - l, height: b - t,
+      /* An entry just under the array is let in for its tabs, which may
+         reach up into it; its own box lies past the frame, and a hole
+         for it would be a rectangle of negative height. */
+      if(r > l && b > t) el('rect', {x: l, y: t, width: r - l, height: b - t,
                   rx: corner, fill:'#000', class:'hatch-hole', 'data-hole': m.id}, mask);
     }
     // …and under the tabs it stands on its top edge, which are its border too.

@@ -44,7 +44,9 @@ var SCN_VALUED = ['switchAt', 'mathIs'];
 /* What each mathIs scenario's entry was holding when last asked, so it
    fires on coming to the number, not on every pass while it holds it. */
 var scnMathWas = new Map();
-var SCN_ACTIONS = ['show', 'hide', 'fly', 'anim'];
+/* `set` puts a number into a number entry (the owner's list of 4.12):
+   for the reader, as their own presses of a lever are, never saved. */
+var SCN_ACTIONS = ['show', 'hide', 'fly', 'anim', 'set'];
 var SCN_ANIMS = ['pulse', 'glow', 'shake'];
 /* How long each animation runs (style.css, .node.scn-*), so what follows
    it can start when it ends even on an entry that is not drawn. */
@@ -85,6 +87,7 @@ function cleanScenarios(v){
       const b = {do: a.do};
       if(typeof a.node === 'string' && a.node) b.node = a.node;
       if(a.do === 'anim') b.anim = SCN_ANIMS.includes(a.anim) ? a.anim : 'pulse';
+      if(a.do === 'set') b.value = Number.isFinite(Number(a.value)) && a.value !== '' && a.value !== null ? Number(a.value) : 0;
       const w = Number(a.wait);
       if(Number.isFinite(w) && w > 0) b.wait = Math.min(SCN_WAIT_MAX, Math.round(w * 10) / 10);
       return b;
@@ -130,6 +133,7 @@ function scenariosReset(){
   scnTimers = [];
   scnShown = new Set(); scnHidden = new Set(); scnSeen = new Set(); scnInside = new Map();
   scnMathWas = new Map();
+  if(mathSets.size){ mathSets.clear(); rebuildChart(); }
 }
 /* Every "holds the number" scenario whose entry has just come to its
    number — at the opening, and after any pass that changed what a sum
@@ -215,6 +219,7 @@ function runScenario(s, depth){
 }
 function scenarioSteps(steps, depth){
   const appeared = [], went = [], anims = [];
+  let counted = false;
   steps.forEach(a=>{
     const n = a.node && nodes.get(a.node);
     if(!n) return;
@@ -228,7 +233,11 @@ function scenarioSteps(steps, depth){
       if(!was) went.push(n.id);
     } else if(a.do === 'fly') flyToNode(n.id);
     else if(a.do === 'anim') anims.push(a);
+    else if(a.do === 'set' && n.math === 'number'){ mathSets.set(n.id, a.value); counted = true; }
   });
+  /* A number changed is the chart worked out again: every sum it goes
+     into, and the scenarios waiting on what they come to (mathIs). */
+  if(counted) rebuildChart();
   if(appeared.length || went.length){
     applyVisibility();
     if(typeof textViewChanged === 'function') textViewChanged();

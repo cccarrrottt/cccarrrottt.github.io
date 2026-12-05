@@ -362,6 +362,7 @@
   const dataSha = require('crypto').createHash('sha1')
     .update(Buffer.concat([Buffer.from(`blob ${dataRaw.length}\0`), dataRaw])).digest('hex');
   const api = {connected: [], asked: [], fileAsked: 0};
+  const WHO = {name: 'The Owner', email: 'owner@example.com', photo: null};
   const c = await browser.newContext({viewport:{width:1500, height:950}, serviceWorkers: 'block'});
   const quiet = r => r.fulfill({status: 200, contentType: 'text/css', body: ''});
   await c.route('https://fonts.googleapis.com/**', quiet);
@@ -380,27 +381,43 @@
                   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'};
     const reply = (status, body) => r.fulfill({status, headers: cors, contentType: 'application/json', body: JSON.stringify(body)});
     if(q.method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
-    if(/^\/cloud\/gdrive\/file\/pic[12]$/.test(u.pathname)){ api.fileAsked++; return r.fulfill({status: 200, headers: {'Access-Control-Allow-Origin': '*'}, contentType: 'image/png', body: TINY_PNG}); }
+    if(/^\/cloud\/(gdrive\/file\/pic[12]|mega\/file)$/.test(u.pathname)){ api.fileAsked++; return r.fulfill({status: 200, headers: {'Access-Control-Allow-Origin': '*'}, contentType: 'image/png', body: TINY_PNG}); }
     if(u.pathname === '/cloud/gdrive/connect'){
       api.asked.push('connect ' + u.searchParams.get('ticket'));
       return r.fulfill({status: 200, contentType: 'text/html', body:
         `<script>opener.postMessage({rhizomeCloud:{cloud:'gdrive', grant:'the-grant'}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
     }
+    /* The Picker is the service's page in a frame over the chart (4.12):
+       it answers its parent. */
+    /* MEGA's own picker (5.12) is the service's page too, signed in there
+       with megajs; what it hands back is each file's public link. */
+    if(u.pathname === '/cloud/mega/picker'){
+      api.asked.push('mega picker ' + u.searchParams.get('ticket'));
+      return r.fulfill({status: 200, contentType: 'text/html', body:
+        `<script>setTimeout(() => parent.postMessage({rhizomePicked:{cloud:'mega', files:[{link:'https://mega.nz/file/AbCdEfGh#${'k'.repeat(43)}', name:'Megatron.jpg'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300);</script>`});
+    }
     if(u.pathname === '/cloud/gdrive/picker'){
       api.asked.push('picker ' + u.searchParams.get('ticket'));
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>opener.postMessage({rhizomePicked:{cloud:'gdrive', files:[{id:'pic2', name:'Bumblebee.png'}]}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
+        `<script>setTimeout(() => (parent !== window ? parent : opener).postMessage({rhizomePicked:{cloud:'gdrive', files:[{id:'pic2', name:'Bumblebee.png'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300);</script>`});
     }
     if(q.headers()['authorization'] !== 'Bearer good-session') return reply(401, {error: 'not signed in.'});
     api.asked.push(u.pathname + ' ' + (q.postData() || ''));
     if(u.pathname === '/cloud/gdrive/picker-ticket') return reply(200, {ticket: 'ptk'});
+    if(u.pathname === '/cloud/mega/picker-ticket') return reply(200, {ticket: 'mtk'});
     if(u.pathname === '/me') return reply(200, {owner: true, login: 'the-owner', sha: dataSha, media: true,
-                                                clouds: {ready: ['gdrive', 'yadisk'], connected: api.connected}});
+                                                clouds: {ready: ['gdrive', 'yadisk'], connected: api.connected, mega: true,
+                                                         accounts: api.connected.length ? {gdrive: WHO} : {}}});
     if(u.pathname === '/cloud/gdrive/ticket') return reply(200, {ticket: 'tkt'});
     if(u.pathname === '/cloud/gdrive/attach'){
       if(JSON.parse(q.postData()).grant !== 'the-grant') return reply(400, {error: 'no'});
       api.connected = ['gdrive'];
-      return reply(200, {connected: api.connected});
+      return reply(200, {connected: api.connected, accounts: {gdrive: WHO}, keep: 'sealed-keep'});
+    }
+    if(u.pathname === '/cloud/restore'){
+      if(JSON.parse(q.postData()).keep !== 'sealed-keep') return reply(400, {error: 'no'});
+      api.connected = ['gdrive'];
+      return reply(200, {connected: api.connected, restored: ['gdrive'], lost: ['yadisk'], accounts: {gdrive: WHO}, keep: 'sealed-keep'});
     }
     if(u.pathname === '/cloud/gdrive/list'){
       const folder = JSON.parse(q.postData()).folder;
@@ -410,9 +427,13 @@
     }
     if(u.pathname === '/cloud/gdrive/pick'){
       const id = JSON.parse(q.postData()).id;
-      return reply(200, {src: SITE_API + '/cloud/gdrive/file/' + id, name: id === 'pic2' ? 'Bumblebee.png' : 'Optimus.png', kind: 'image'});
+      return reply(200, {src: SITE_API + '/cloud/gdrive/file/' + id + '?mark=m', name: id === 'pic2' ? 'Bumblebee.png' : 'Optimus.png', kind: 'image'});
     }
-    if(u.pathname === '/cloud/gdrive/forget'){ api.connected = []; return reply(200, {connected: []}); }
+    if(u.pathname === '/cloud/mega/link'){
+      if(JSON.parse(q.postData()).link !== 'https://mega.nz/file/AbCdEfGh#' + 'k'.repeat(43)) return reply(400, {error: 'not a link'});
+      return reply(200, {src: SITE_API + '/cloud/mega/file?id=AbCdEfGh&key=' + 'k'.repeat(43) + '&mark=m', name: 'Megatron.jpg', kind: 'image'});
+    }
+    if(u.pathname === '/cloud/gdrive/forget'){ api.connected = []; return reply(200, {connected: [], accounts: {}}); }
     return reply(404, {error: 'not found'});
   });
   await c.addInitScript(([origin]) => {
@@ -422,57 +443,91 @@
   const site = await c.newPage();
   site.on('pageerror', e => errs.push(e.message));
   site.on('console', m => { if(/Content Security Policy/i.test(m.text())) errs.push(m.text()); });
+  /* Each drive as the row shows it: + signed in, x failed, - neither. */
+  const rowOf = () => site.evaluate(() => [...document.querySelectorAll('#filesClouds .cloud-pair')].map(p => p.dataset.cloud +
+    (p.querySelector('.cloud-state.ok') ? '+' : p.querySelector('.cloud-state.bad') ? 'x' : '-')).join());
   try{
     await site.goto(SITE_ORIGIN + '/', {waitUntil: 'load'});
     await site.waitForFunction(() => typeof rebuildChart === 'function' && !readOnlyView, null, {timeout: 8000});
     await site.click('#filesToggle');
     await wait(200);
     const before = await site.evaluate(() => ({
-      buttons: [...document.querySelectorAll('#filesClouds .cloud-btn')].map(b => b.dataset.cloud + (b.classList.contains('connected') ? '+' : '-')).join(),
-      marks: document.querySelectorAll('#filesClouds .cloud-btn svg').length
+      marks: document.querySelectorAll('#filesClouds .cloud-btn svg').length,
+      words: [...document.querySelectorAll('#filesClouds .cloud-btn')].map(b => b.textContent.trim()).join(''),
+      states: document.querySelectorAll('#filesClouds .cloud-state').length
     }));
+    before.row = await rowOf();
     await site.click('#filesClouds .cloud-btn[data-cloud="gdrive"]');
-    await site.waitForFunction(() => document.getElementById('cloudOverlay').classList.contains('open') &&
+    await site.waitForFunction(() => document.getElementById('cloudModal').classList.contains('open') &&
                                       document.querySelectorAll('#cloudGrid .cloud-item').length === 2, null, {timeout: 8000});
     const browsing = await site.evaluate(() => ({
       items: [...document.querySelectorAll('#cloudGrid .cloud-item')].map(c => c.dataset.kind + ':' + c.textContent.trim()).join(),
-      title: document.getElementById('cloudTitle').textContent, up: document.getElementById('cloudUp').disabled,
-      row: [...document.querySelectorAll('#filesClouds .cloud-btn')].map(b => b.dataset.cloud + (b.classList.contains('connected') ? '+' : '-')).join()
+      inCard: !!document.querySelector('#cloudModal .cloud-modal-card > #cloudOverlay.open'),
+      account: (document.querySelector('#cloudModal .cloud-account') || {}).textContent || '',
+      head: !!document.querySelector('#cloudModal .cloud-switch') && !!document.querySelector('#cloudModal .cloud-signout'),
+      up: document.getElementById('cloudUp').disabled
     }));
+    browsing.row = await rowOf();
     await site.click('#cloudGrid .cloud-item[data-kind="folder"]');
     await site.waitForFunction(() => document.querySelector('#cloudGrid .cloud-item[data-id="pic1"]'), null, {timeout: 8000});
     const inFolder = await site.evaluate(() => ({path: document.getElementById('cloudPath').textContent, up: document.getElementById('cloudUp').disabled}));
     await site.click('#cloudGrid .cloud-item[data-id="pic1"]');
-    await site.waitForFunction(() => MEDIA.some(m => /\/cloud\/gdrive\/file\/pic1$/.test(m.src)), null, {timeout: 8000});
+    await site.waitForFunction(() => MEDIA.some(m => /\/cloud\/gdrive\/file\/pic1\?/.test(m.src)), null, {timeout: 8000});
     await site.click('#cloudGrid .cloud-item[data-id="pic1"]');
     await wait(300);
-    const picked = await site.evaluate(api => {
-      const m = MEDIA.filter(x => /\/cloud\/gdrive\/file\/pic1$/.test(x.src));
+    const picked = await site.evaluate(() => {
+      const m = MEDIA.filter(x => /\/cloud\/gdrive\/file\/pic1\?/.test(x.src));
+      const status = document.getElementById('cloudStatus').textContent;
       document.getElementById('cloudBack').click();
-      const cell = [...document.querySelectorAll('#filesGrid .file-cell')].find(x => x.querySelector('img') && /pic1$/.test(x.querySelector('img').src));
-      return {n: m.length, src: m[0] && m[0].src, kind: m[0] && m[0].kind, name: m[0] && m[0].name,
-              status: document.getElementById('cloudStatus').textContent,
+      const cell = [...document.querySelectorAll('#filesGrid .file-cell')].find(x => x.querySelector('img') && /pic1\?/.test(x.querySelector('img').src));
+      return {n: m.length, src: m[0] && m[0].src, kind: m[0] && m[0].kind, name: m[0] && m[0].name, status,
               mark: !!cell && !!cell.querySelector('.file-cloud[data-cloud="gdrive"] svg'),
+              format: cell && cell.querySelector('.file-kind') ? cell.querySelector('.file-kind').textContent : '',
+              modal: document.getElementById('cloudModal').classList.contains('open'),
               open: document.getElementById('stickerOverlay').classList.contains('open'),
               dirty: isDirty()};
     });
-    await site.click('#filesClouds .cloud-off[data-cloud="gdrive"]');
-    await wait(300);
-    const after = await site.evaluate(() => ({
-      row: [...document.querySelectorAll('#filesClouds .cloud-btn')].map(b => b.dataset.cloud + (b.classList.contains('connected') ? '+' : '-')).join(),
-      kept: MEDIA.some(m => /\/cloud\/gdrive\/file\/pic1$/.test(m.src))
-    }));
-    /* With Google's Picker set up (/me's `picker`), the connected drive's
-       button opens Google's window on the service instead of the folders,
-       and what was picked there comes back to be shared like a file from them. */
-    await site.evaluate(() => setCloudsFromService({ready: ['gdrive', 'yadisk'], connected: ['gdrive'], picker: ['gdrive']}));
     await site.click('#filesClouds .cloud-btn[data-cloud="gdrive"]');
-    await site.waitForFunction(() => MEDIA.some(m => /\/cloud\/gdrive\/file\/pic2$/.test(m.src)), null, {timeout: 8000});
+    await site.waitForFunction(() => document.getElementById('cloudModal').classList.contains('open'), null, {timeout: 8000});
+    await site.click('#cloudModal .cloud-signout');
+    await wait(300);
+    await site.click('#filesToggle').catch(() => {});
+    await wait(200);
+    const after = await site.evaluate(() => ({kept: MEDIA.some(m => /\/cloud\/gdrive\/file\/pic1\?/.test(m.src)),
+                                               keep: localStorage.getItem('rhizome.site.clouds')}));
+    after.row = await rowOf();
+    /* With Google's Picker set up (/me's `picker`), the connected drive's
+       button opens Google's window over the chart, in a frame, and what
+       was picked there comes back to be shared like a file from them. */
+    await site.evaluate(() => setCloudsFromService({ready: ['gdrive', 'yadisk'], connected: ['gdrive'], picker: ['gdrive'], mega: true,
+                                                    accounts: {gdrive: {name: 'The Owner', email: 'owner@example.com', photo: null}}}));
+    await site.click('#filesClouds .cloud-btn[data-cloud="gdrive"]');
+    await site.waitForFunction(() => !!document.querySelector('#cloudModal.open iframe.cloud-frame'), null, {timeout: 8000});
+    const framed = await site.evaluate(() => ({popups: 0, src: document.querySelector('#cloudModal iframe.cloud-frame').getAttribute('src')}));
+    await site.waitForFunction(() => MEDIA.some(m => /\/cloud\/gdrive\/file\/pic2\?/.test(m.src)), null, {timeout: 8000});
     const viaPicker = await site.evaluate(() => ({
-      name: (MEDIA.find(m => /pic2$/.test(m.src)) || {}).name,
-      folders: document.getElementById('cloudOverlay').classList.contains('open')
+      name: (MEDIA.find(m => /pic2\?/.test(m.src)) || {}).name,
+      modal: document.getElementById('cloudModal').classList.contains('open')
     }));
-    await site.evaluate(() => setCloudsFromService({ready: ['gdrive', 'yadisk'], connected: [], picker: []}));
+    /* MEGA, by a file's public link typed where its logo was. */
+    await site.evaluate(() => openStickerLibrary());
+    await site.click('#filesClouds .cloud-btn[data-cloud="mega"]');
+    await site.fill('#filesClouds .cloud-link-field', 'https://mega.nz/file/AbCdEfGh#' + 'k'.repeat(43));
+    await site.press('#filesClouds .cloud-link-field', 'Enter');
+    await site.waitForFunction(() => MEDIA.some(m => /\/cloud\/mega\/file\?/.test(m.src)), null, {timeout: 8000});
+    const mega = await site.evaluate(() => { const m = MEDIA.find(x => /\/cloud\/mega\/file\?/.test(x.src)); return {name: m.name, src: m.src, cloud: cloudOfSrc(m.src)}; });
+    /* With the service offering MEGA's picker, its logo opens that over
+       the chart, signed in or not, and a picked file comes in by its link. */
+    await site.evaluate(() => { for(let i = MEDIA.length - 1; i >= 0; i--) if(/\/cloud\/mega\/file\?/.test(MEDIA[i].src)) MEDIA.splice(i, 1);
+      setCloudsFromService({ready: ['gdrive', 'yadisk'], connected: ['gdrive'], picker: ['gdrive', 'mega'], mega: true,
+                            accounts: {gdrive: {name: 'The Owner', email: 'owner@example.com', photo: null}}}); openStickerLibrary(); });
+    await site.click('#filesClouds .cloud-btn[data-cloud="mega"]');
+    await site.waitForFunction(() => !!document.querySelector('#cloudModal.open iframe.cloud-frame'), null, {timeout: 8000});
+    const megaFramed = await site.evaluate(() => ({src: document.querySelector('#cloudModal iframe.cloud-frame').getAttribute('src'),
+                                                   field: !!document.querySelector('#filesClouds .cloud-link-field')}));
+    await site.waitForFunction(() => MEDIA.some(m => /\/cloud\/mega\/file\?/.test(m.src)), null, {timeout: 8000});
+    const megaPicked = await site.evaluate(() => (MEDIA.find(x => /\/cloud\/mega\/file\?/.test(x.src)) || {}).name);
+    await site.evaluate(() => setCloudsFromService({ready: ['gdrive', 'yadisk'], connected: [], picker: [], mega: true}));
     const reader = await site.evaluate(async () => {
       setReaderPreview(true); await new Promise(ok => setTimeout(ok, 150));
       openStickerLibrary();
@@ -480,23 +535,42 @@
       setReaderPreview(false); await new Promise(ok => setTimeout(ok, 150));
       return r;
     });
-    check('on the site, the owner\'s My files offers each drive the service is set up for, with its mark, to connect',
-          before.buttons === 'gdrive-,yadisk-' && before.marks === 2, JSON.stringify(before));
-    check('…connecting one is a popup on a ticket, its grant attached to the session, and the drive opens to its top',
+    /* Signed in again — a page opened afresh, a session with no drives:
+       the drives kept in this browser come back without a window, and
+       one that will not wears the cross. */
+    api.connected = [];
+    await site.evaluate(() => localStorage.setItem('rhizome.site.clouds', 'sealed-keep'));
+    await site.reload({waitUntil: 'load'});
+    await site.waitForFunction(() => typeof rebuildChart === 'function' && !readOnlyView, null, {timeout: 8000});
+    await site.click('#filesToggle');
+    await site.waitForFunction(() => !!document.querySelector('#filesClouds .cloud-state.ok'), null, {timeout: 8000});
+    const restored = {row: await rowOf(), asked: api.asked.some(a => /^\/cloud\/restore \{"keep":"sealed-keep"\}/.test(a))};
+    check('on the site, the owner\'s My files offers each drive as its logo alone, with no mark before it has been connected',
+          before.row === 'gdrive-,yadisk-,mega-' && before.marks === 3 && before.words === '' && before.states === 0, JSON.stringify(before));
+    check('…connecting one is a popup on a ticket, its grant attached to the session, and the drive opens over the chart, to its top',
           api.asked.includes('connect tkt') && api.asked.some(a => /^\/cloud\/gdrive\/attach \{"grant":"the-grant"\}/.test(a)) &&
-          browsing.items === 'folder:Pictures,video:Clip.mp4' && /Google Drive/.test(browsing.title) && browsing.up && browsing.row === 'gdrive+,yadisk-',
+          browsing.items === 'folder:Pictures,video:Clip.mp4' && browsing.inCard && browsing.up && browsing.row === 'gdrive+,yadisk-,mega-',
           JSON.stringify({asked: api.asked, browsing}));
+    check('…with the account it is signed in to, and the ways to change it or sign out',
+          /The Owner/.test(browsing.account) && /owner@example\.com/.test(browsing.account) && browsing.head, JSON.stringify(browsing));
     check('…a folder opens in the same window, and the way back up with it', inFolder.path === 'Pictures' && !inFolder.up, JSON.stringify(inFolder));
-    check('…a picture picked is in My files once, at the service\'s address, with the drive\'s mark, waiting for Save',
-          picked.n === 1 && picked.src === SITE_API + '/cloud/gdrive/file/pic1' && picked.kind === 'image' && picked.name === 'Optimus' &&
-          picked.mark && picked.open && picked.dirty && /already/.test(picked.status), JSON.stringify(picked));
-    check('…a drive let go is offered to connect again, and what came from it stays',
-          after.row === 'gdrive-,yadisk-' && after.kept, JSON.stringify(after));
-    check('…with Google\'s Picker, the drive opens Google\'s window on a ticket, and what is picked there is shared into My files',
-          api.asked.some(a => /^\/cloud\/gdrive\/picker-ticket /.test(a)) && api.asked.includes('picker ptk') &&
-          api.asked.some(a => /^\/cloud\/gdrive\/pick \{"id":"pic2"\}/.test(a)) && viaPicker.name === 'Bumblebee' && !viaPicker.folders,
-          JSON.stringify({asked: api.asked, viaPicker}));
+    check('…a picture picked is in My files once, at the service\'s address, with the drive\'s mark and its format, waiting for Save',
+          picked.n === 1 && picked.src === SITE_API + '/cloud/gdrive/file/pic1?mark=m&fmt=png' && picked.kind === 'image' && picked.name === 'Optimus' &&
+          picked.mark && picked.format === 'png' && picked.open && !picked.modal && picked.dirty && /already/.test(picked.status), JSON.stringify(picked));
+    check('…a drive signed out of is offered to connect again, with no mark, and what came from it stays; the drives are kept for the next sign-in',
+          after.row === 'gdrive-,yadisk-,mega-' && after.kept && after.keep === 'sealed-keep', JSON.stringify(after));
+    check('…with Google\'s Picker, the drive opens Google\'s window over the chart on a ticket, and what is picked there is shared into My files',
+          api.asked.some(a => /^\/cloud\/gdrive\/picker-ticket /.test(a)) && api.asked.includes('picker ptk') && /\/cloud\/gdrive\/picker\?ticket=ptk$/.test(framed.src) &&
+          api.asked.some(a => /^\/cloud\/gdrive\/pick \{"id":"pic2"\}/.test(a)) && viaPicker.name === 'Bumblebee' && !viaPicker.modal,
+          JSON.stringify({asked: api.asked, framed, viaPicker}));
+    check('…MEGA\'s logo opens its own picker over the chart, and what is picked there comes in by its link (5.12)',
+          /\/cloud\/mega\/picker\?ticket=mtk$/.test(megaFramed.src) && !megaFramed.field && api.asked.includes('mega picker mtk') && megaPicked === 'Megatron',
+          JSON.stringify({megaFramed, megaPicked}));
+    check('…a MEGA file is put in by its public link, at the service\'s address, with its format',
+          mega.name === 'Megatron' && mega.cloud === 'mega' && /&fmt=jpg$/.test(mega.src), JSON.stringify(mega));
     check('…and a reader is offered no drive', reader.hidden, JSON.stringify(reader));
+    check('signing in again brings the drives last connected back without a window, and marks the one that would not come',
+          restored.asked && restored.row === 'gdrive+,yadiskx,mega-', JSON.stringify(restored));
     check('nothing the cloud drives do is refused by the site\'s own policy, or throws', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
     await c.close();
@@ -2719,8 +2793,10 @@
       const lv = addEntryOfStyle('switch', {x: 0, y: 300});
       out.leverNoEditor = !nodeEditorTarget && !nodeTakesInlineEditor(nodes.get(lv));
       applyEdit(()=>{ const w = workingEntry(lv); const o = entryOpts(w.entry); o.switch = {look: 'dial', count: 3, inks: ['#cc2222', '#2266cc']}; putEntry(w.index, w.entry, o); });
-      out.leverDrawn = !!document.querySelector(`.node[data-id="${lv}"] .lever-face.look-dial`) &&
-                       document.querySelectorAll(`.node[data-id="${lv}"] .lever-stop`).length === 3;
+      /* One look since the owner's list of 4.12, whatever was chosen: the
+         slider and the dial are put away for later. */
+      out.leverDrawn = !!document.querySelector(`.node[data-id="${lv}"] .lever-face .lever-knob`) &&
+                       !document.querySelector(`.node[data-id="${lv}"] .lever-face.look-dial, .node[data-id="${lv}"] .lever-stop`);
       out.leverInk0 = nodes.get(lv).color;
       flipLever(lv);
       out.leverMoved = workingEntry(lv).entry[6].switch.at === 1 && nodes.get(lv).color === '#2266cc';
@@ -2872,7 +2948,7 @@
       await wait(80);
       const g = ()=> document.querySelector(`.node[data-id="${lv}"]`);
       /* Picked, it glows; no frame (1.12, evening). */
-      out.leverPicked = /drop-shadow/.test(getComputedStyle(g().querySelector('.lever-face > :not(.lever-hit)')).filter) &&
+      out.leverPicked = /drop-shadow/.test(getComputedStyle(g().querySelector('.lever-face')).filter) &&
         getComputedStyle(g().querySelector(':scope > rect:not(.node-hover-pad)')).strokeDasharray === 'none';
       deselect();
       const box = g().querySelector(':scope > rect:not(.node-hover-pad)');
@@ -3081,13 +3157,15 @@
       const name = mk.querySelector('.maker-name');
       name.value = 'Splitter'; name.dispatchEvent(new Event('input'));
       const num = (sel, v)=>{ const b = mk.querySelector(sel); b.value = String(v); b.dispatchEvent(new Event('input')); };
+      /* Ports are behind their switch since the owner's list of 4.12. */
+      { const on = mk.querySelector('input.maker-ports-switch'); on.checked = true; on.dispatchEvent(new Event('change')); }
       num('.ports-count[data-side="left"]', 1);
       num('.ports-count[data-side="right"]', 4);
       out.livePorts = mk.querySelectorAll('.maker-stage .node .port-mark, .maker-stage .node circle').length >= 5;
       mk.querySelector('.maker-save').click(); await wait(40);
       const t = (SETTINGS.nodeTemplates || [])[0];
       out.saved = !mk.classList.contains('open') && !!t && t.name === 'Splitter' &&
-                  t.opts.ports && t.opts.ports.left === 1 && t.opts.ports.right === 4 && Array.isArray(t.opts.size);
+                  t.opts.ports && t.opts.ports.left === 1 && t.opts.ports.right === 4 && !t.opts.size;
       const pick = document.querySelector('#specialsOverlay .special-pick.tpl');
       out.drawnButton = !!pick && !!pick.querySelector('svg.entry-preview .node') && pick.classList.contains('on');
       openSpecialsMenu(false);
@@ -3151,7 +3229,7 @@
         const faint = getComputedStyle(probe).color; probe.remove();
         /* The morning's frame gave way to the glow by the evening's list. */
         out.frame = [cs.strokeDasharray, cs.stroke, faint];
-        out.leverFrame = cs.strokeDasharray === 'none' && cs.stroke === 'rgba(0, 0, 0, 0)' && /drop-shadow/.test(getComputedStyle(g().querySelector('.lever-face > :not(.lever-hit)')).filter); }
+        out.leverFrame = cs.strokeDasharray === 'none' && cs.stroke === 'rgba(0, 0, 0, 0)' && /drop-shadow/.test(getComputedStyle(g().querySelector('.lever-face')).filter); }
       /* …and its menu has a range and a step: from 0 by 0.5 to 2 is five
          positions, and the block writes the value. */
       buildLeverMenu(lv);
@@ -3167,7 +3245,7 @@
          look and one way back (the owner's comments on the preview). */
       { const grid = document.querySelector('#switchMenu .lever-inks');
         out.inks = !!grid && [...grid.querySelectorAll('.lever-ink-value')].map(v=> v.textContent).join(' ') === '0 0.5 1 1.5 2' &&
-                   grid.querySelectorAll('.lever-ink').length === 5 && !!grid.querySelector('.lever-look-btn') &&
+                   grid.querySelectorAll('.lever-ink').length === 5 && !grid.querySelector('.lever-look-btn') &&
                    grid.querySelectorAll('.hex-reset').length === 1; }
       out.blockShows = g().querySelector('.lever-num').textContent;
       g().querySelector('.lever-hit').dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
@@ -3376,4 +3454,188 @@
     check('in a scenario AND binds before OR, and NOT turns a condition round (1.12, evening)',
           JSON.stringify(r.logic) === '[true,false,true,true,false]', JSON.stringify(r.logic));
     check('two ports facing across a narrow gap leave the head its whole stretch (1.12, evening)', r.headWhole, JSON.stringify(r.runs));
+  });
+
+  await scenario("the owner's list of 4.12: a switch set up from its bar and travelling left to right, an operator on every joint of a sum, a note kept to its side round a bend, a connector kept picked when its end lands, the corner grip over the strips, the sun and the moon, the studio under its key and a number set, one port lit at a time, a custom entry from the preset, its size in cells, a border's weight, a template of several pieces", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+
+      /* 1: a switch is set up from its own bar, not a right click; it
+         travels from left to right, first position leaning left (5.12);
+         it has one look, whatever was chosen. */
+      applyEdit(()=>{
+        workingNodes.push(['lv1', '', null, null, null, null, {pos: [7000, 7000], size: [64, 64], switch: {look: 'dial', at: 1}}]);
+        workingNodes.push(['lv2', '', null, null, null, null, {pos: [7200, 7000], size: [64, 64], switch: {look: 'lever', count: 3, side: 'left'}}]);
+      });
+      await wait(60);
+      const tipOf = id=>{ const g = document.querySelector(`.node[data-id="${id}"]`); const n = nodes.get(id);
+        return +g.querySelector('.lever-knob').getAttribute('cx') - (n.x + n.w / 2); };
+      /* lv1 stands at the last of two: right. lv2 at the first of three,
+         with a lean of its own from 4.12 that no longer counts: left. */
+      out.lean = [tipOf('lv1') > 1, tipOf('lv2') < -1,
+                  !document.querySelector('.lever-face.look-dial, .lever-stop')];
+      flipLever('lv2'); await wait(40);
+      out.lean.push(Math.abs(tipOf('lv2')) < 0.5);
+      selectNode('lv1'); await wait(60);
+      openTouchMenu(10, 10, true);
+      out.noRightClick = !document.querySelector('#touchMenu [data-act="switch"]:not([hidden])');
+      closeTouchMenu();
+      openStyleBar({kind: 'node', id: 'lv1'}); await wait(30);
+      const lvRow = styleBar.querySelector('.style-bar-group[data-group="lever"]');
+      out.onBar = !!lvRow && !lvRow.hidden;
+      if(out.onBar){ applyStyleBar('lever', 'settings'); await wait(40); }
+      out.menuOpen = !document.getElementById('switchMenu').hidden && !!document.querySelector('#switchMenu .lever-inks');
+      /* No choice of which way it leans (5.12). */
+      out.leftKept = !document.querySelector('#switchMenu .lever-lean');
+      out.rightDropped = true;
+      out.noLooks = !document.querySelector('#switchMenu .lever-look-btn');
+      closeSwitchMenu();
+      /* …and lit as one drawing: the glow is the whole face's. */
+      selectNode('lv1'); await wait(40);
+      out.oneGlow = /drop-shadow/.test(getComputedStyle(document.querySelector('.node[data-id="lv1"] .lever-face')).filter) &&
+                    getComputedStyle(document.querySelector('.node[data-id="lv1"] .lever-knob')).filter === 'none';
+      deselect();
+
+      /* 2: a sum of three has an operator on each of its joints, not
+         every one on the same. */
+      applyEdit(()=>{
+        workingNodes.push(['m4a', '1', null, null, null, null, {pos: [8000, 8000], math: 'number'}]);
+        workingNodes.push(['m4b', '2', null, null, null, null, {pos: [8160, 8000], math: 'number'}]);
+        workingNodes.push(['m4c', '3', null, null, null, null, {pos: [8320, 8000], math: 'number'}]);
+        workingNodes.push(['m4s', '', ['m4a', 'm4b', 'm4c'], null, null, null, {pos: [8160, 7840], math: 'result', merge: true}]);
+        ['m4a', 'm4b', 'm4c'].forEach(f=> EDGE_STYLES.push({from: f, to: 'm4s', note: '+'}));
+      });
+      await wait(80);
+      const plates = [...document.querySelectorAll('.edge-note[data-to="m4s"] .edge-note-plate')].map(p=>{ const b = p.getBoundingClientRect(); return Math.round(b.x + b.width / 2); });
+      out.plates = plates;
+      /* The middle number lands right under the joint, which both
+         stretches meeting there used to take. */
+      out.ownJoints = plates.length === 2 && Math.abs(plates[0] - plates[1]) > 8;
+
+      /* 3: a note carried round a bend keeps to its side of the line. */
+      const L = [{x: 0, y: 0}, {x: 100, y: 0}, {x: 100, y: 100}], U = [{x: 0, y: 100}, {x: 100, y: 100}, {x: 100, y: 0}];
+      out.turns = [noteSideTurn(L, 0.25, 0.75), noteSideTurn(U, 0.25, 0.75), noteSideTurn(L, 0.1, 0.4)];
+
+      /* 5: a picked connector whose end lands on another port is still
+         picked, with its menu. */
+      applyEdit(()=>{
+        workingNodes.push(['pa', 'Alpha', null, null, null, null, {pos: [9500, 7000]}]);
+        workingNodes.push(['pb', 'Beta', 'pa', null, null, null, {pos: [9800, 7150], ports: {top: 2, right: 2, left: 1}, size: [120, 60]}]);
+      });
+      await wait(60);
+      edgeSelection.set(calloutEdgeKey('pa', 'pb'), {from: 'pa', to: 'pb'});
+      paintEdgePick();
+      portMove = {from: 'pa', to: 'pb', end: 'to', id: 'pb', hit: {side: 'right', port: 1}, picked: true};
+      window.dispatchEvent(new MouseEvent('mouseup'));
+      await wait(60);
+      out.keptPicked = edgeSelection.has(calloutEdgeKey('pa', 'pb')) && edgePopover.classList.contains('open') &&
+                       edgeStyleFor('pa', 'pb').toSide === 'right';
+      edgePopover.classList.remove('open');
+      edgeSelection.clear(); paintEdgePick();
+
+      /* 6: the corner grips lie over the side strips, and the style bar's
+         bridge stops short of them. */
+      selectNode('pa'); nodeControlsOn('pa'); await wait(60);
+      { const ctl = document.querySelector('.node[data-id="pa"] .node-controls');
+        const kids = [...ctl.children];
+        const lastStrip = kids.map(c=> c.classList.contains('node-handle')).lastIndexOf(true);
+        const firstGrip = kids.findIndex(c=> c.classList.contains('node-resize'));
+        out.gripsOver = firstGrip > lastStrip;
+        openStyleBar({kind: 'node', id: 'pa'}); await wait(30);
+        out.bridge = parseFloat(styleBar.style.getPropertyValue('--bridge-l')) > 0; }
+      deselect();
+
+      /* 7: the light theme shows a sun, the dark one the moon. */
+      const shown = sel=> getComputedStyle(document.querySelector('#themeToggle ' + sel)).display !== 'none';
+      const wasDark = themeIsDark();
+      setTheme(false); await wait(20);
+      out.sun = shown('.theme-sun') && !shown('.theme-moon');
+      setTheme(true); await wait(20);
+      out.moon = shown('.theme-moon') && !shown('.theme-sun');
+      setTheme(wasDark);
+
+      /* 8: the studio opens under its key; set number puts a number into
+         a number entry, and the sum it feeds counts with it. */
+      document.getElementById('studioToggle').click(); await wait(80);
+      { const p = document.getElementById('studioPanel').getBoundingClientRect(), b = document.getElementById('studioToggle').getBoundingClientRect();
+        out.underKey = p.top >= b.bottom - 1 && p.right < window.innerWidth - 4; }
+      document.getElementById('studioToggle').click(); await wait(40);
+      out.sumBefore = nodes.get('m4s').label;
+      scenarioSteps([{do: 'set', node: 'm4a', value: 10}], 0);
+      await wait(40);
+      out.sumAfter = nodes.get('m4s').label;
+      out.notOnWords = (scenarioSteps([{do: 'set', node: 'pa', value: 3}], 0), nodes.get('pa').label === 'Alpha');
+      scenariosReset();
+      out.sumBack = nodes.get('m4s').label === out.sumBefore;
+
+      /* 9: on an entry with ports of its own, the port under the pointer
+         is lit, and no other. */
+      selectNode('pb'); nodeControlsOn('pb'); await wait(60);
+      { const g = document.querySelector('.node[data-id="pb"]');
+        const ports = [...g.querySelectorAll('.fixed-port[data-side="top"]')];
+        const c = ports[1], m = viewport.getScreenCTM(), pt = svg.createSVGPoint();
+        pt.x = +c.getAttribute('cx'); pt.y = +c.getAttribute('cy');
+        const s = pt.matrixTransform(m);
+        litPortNear(g, 'top', {clientX: s.x, clientY: s.y});
+        out.oneLit = ports.length === 2 && g.querySelectorAll('.fixed-port.lit').length === 1 && c.classList.contains('lit');
+        litPortNear(g, null);
+        out.unlit = !g.querySelector('.fixed-port.lit'); }
+      deselect();
+      /* …the preset of an ordinary entry makes a custom one of itself… */
+      openPresetMenu('rect'); await wait(60);
+      out.presetButton = !!document.querySelector('.preset-to-custom');
+      openPresetMenu(null);
+      /* …and the maker's size and ports are each behind a switch, the
+         size counted in cells of the grid. */
+      openMaker(null, {}); await wait(60);
+      { const sw = [...document.querySelectorAll('#makerOverlay .toggle-switch')];
+        out.makerSwitches = sw.length;
+        out.cellsHidden = !document.querySelector('#makerOverlay .maker-cells') || !document.querySelector('#makerOverlay .maker-cells').offsetParent; }
+      closeMaker();
+
+      /* 10: a border's weight is the entry's own, and stock is nothing. */
+      applyEdit(()=>{ workingNodes.push(['bw1', 'Heavy', null, null, null, null, {pos: [7000, 7400], borderW: 3.2}]); });
+      await wait(40);
+      out.weight = getComputedStyle(document.querySelector('.node[data-id="bw1"] > rect:not(.node-hover-pad)')).strokeWidth;
+      selectNode('bw1'); openStyleBar({kind: 'node', id: 'bw1'}); await wait(30);
+      out.weightRow = !styleBar.querySelector('.style-bar-group[data-group="borderW"]').hidden;
+      applyStyleBar('borderW', String(NODE_BORDER_W)); await wait(30);
+      out.stockIsNothing = !('borderW' in workingEntry('bw1').entry[6]);
+      deselect();
+
+      /* 11: a template of several closed pieces draws each piece, and
+         each is the entry's to press, with one glow. */
+      const d = 'M0 0 L100 0 L100 40 L0 40 Z M10 60 L40 60 L40 100 L10 100 L10 60 M60 60 L90 60 L90 100 L60 100 L60 60';
+      applyEdit(()=>{ workingNodes.push(['tp', 'Pieces', null, null, null, null, {pos: [7400, 7400], figure: {name: 'T', d, ar: 1}, size: [120, 120]}]); });
+      await wait(60);
+      selectNode('tp'); flyToNode('tp'); await wait(400);
+      { const g = document.querySelector('.node[data-id="tp"]');
+        const parts = [...g.querySelectorAll(':scope > path.figure-part')];
+        out.pieces = parts.length;
+        out.piecesHit = parts.every(p=>{ const b = p.getBoundingClientRect(); const e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+          return !!e && !!e.closest('.node[data-id="tp"]'); });
+        out.oneHalo = g.querySelectorAll('.node-halo').length === 1; }
+      deselect();
+      return out;
+    });
+    check('a switch travels from left to right, in one look, set up from its bar and not a right click (4.12, 5.12)',
+          r.lean.every(Boolean) && r.noRightClick && r.onBar && r.menuOpen && r.leftKept && r.rightDropped && r.noLooks,
+          JSON.stringify([r.lean, r.noRightClick, r.onBar, r.menuOpen, r.leftKept, r.rightDropped, r.noLooks]));
+    check('a picked switch glows as one drawing, whatever look it was given (4.12)', r.oneGlow);
+    check('each operator of a sum of three stands on a joint of its own (4.12)', r.ownJoints, JSON.stringify(r.plates));
+    check('a note carried round a bend keeps to its side of the line (4.12)', JSON.stringify(r.turns) === '[-1,1,1]', JSON.stringify(r.turns));
+    check('a picked connector stays picked when its end lands on another port (4.12)', r.keptPicked);
+    check('the corner grips lie over the side strips, and the style bar leaves them room (4.12)', r.gripsOver && r.bridge, JSON.stringify([r.gripsOver, r.bridge]));
+    check('the theme button shows a sun in the light and the moon in the dark (4.12)', r.sun && r.moon);
+    check('the studio opens under its key (4.12)', r.underKey);
+    check('set number puts a number into a number entry, and only there, until the scenarios are reset (4.12)',
+          r.sumBefore === '6' && r.sumAfter === '15' && r.notOnWords && r.sumBack, JSON.stringify([r.sumBefore, r.sumAfter, r.notOnWords, r.sumBack]));
+    check('one port is lit at a time (4.12)', r.oneLit && r.unlit);
+    check('the preset makes a custom entry of itself, and the maker keeps size and ports behind switches (4.12)',
+          r.presetButton && r.makerSwitches >= 2 && r.cellsHidden, JSON.stringify([r.presetButton, r.makerSwitches, r.cellsHidden]));
+    check('an entry\'s border has a weight of its own, and the stock one is stored as nothing (4.12)',
+          r.weight === '3.2px' && r.weightRow && r.stockIsNothing, JSON.stringify([r.weight, r.weightRow, r.stockIsNothing]));
+    check('a template of several pieces draws and takes a press on each, with one glow (4.12)',
+          r.pieces === 2 && r.piecesHit && r.oneHalo, JSON.stringify([r.pieces, r.piecesHit, r.oneHalo]));
   });

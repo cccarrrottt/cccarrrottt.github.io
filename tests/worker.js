@@ -739,6 +739,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
         if(!/^Bearer g-at-/.test(auth)) return jsonRes({}, 401);
         if(/\/permissions$/.test(u.pathname)){ drive.shared.add(u.pathname.split('/')[4]); asked.push('share ' + init.body); return jsonRes({id: 'anyone'}); }
         if(u.pathname === '/drive/v3/files'){ asked.push('list ' + u.searchParams.get('q')); return jsonRes({files: drive.root}); }
+        if(u.pathname === '/drive/v3/about') return jsonRes({user: {displayName: 'The Owner', emailAddress: 'owner@gmail.example', photoLink: 'https://lh3.example/me'}});
         const f = drive.root.find(x => x.id === u.pathname.split('/').pop());
         return f ? jsonRes(f) : jsonRes({}, 404);
       }
@@ -747,12 +748,32 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           const key = u.searchParams.get('public_key');
           return [...disk.published.values()].includes(key) ? jsonRes({href: 'https://downloader.disk.yandex.ru/x?k=' + key}) : jsonRes({}, 404);
         }
+        if(u.pathname === '/v1/disk/public/resources'){
+          const key = u.searchParams.get('public_key');
+          const path = [...disk.published.entries()].find(([, k]) => k === key);
+          const f = path && disk.items.find(x => x.path === path[0]);
+          return f ? jsonRes({mime_type: f.mime_type}) : jsonRes({}, 404);
+        }
         if(!/^OAuth y-at-/.test(auth)) return jsonRes({}, 401);
+        if(u.pathname === '/v1/disk/') return jsonRes({user: {login: 'owner', display_name: 'Owner Y'}});
         const path = u.searchParams.get('path');
+        if(path === 'disk:/' && u.searchParams.get('preview_size'))
+          return jsonRes({_embedded: {items: disk.items.map(i => i.type === 'file' ? Object.assign({preview: 'https://downloader.disk.yandex.ru/preview/' + i.name}, i) : i)}});
         if(u.pathname === '/v1/disk/resources/publish'){ disk.published.set(path, 'pk-' + path); return jsonRes({href: 'x'}); }
         if(path === 'disk:/') return jsonRes({_embedded: {items: disk.items}});
         const f = disk.items.find(x => x.path === path);
         return f ? jsonRes(Object.assign({}, f, disk.published.has(path) ? {public_key: disk.published.get(path)} : {})) : jsonRes({}, 404);
+      }
+      /* Yandex's download address answers as a download does, whatever
+         the file is. */
+      if(u.host === 'downloader.disk.yandex.ru' && /^\/preview\//.test(u.pathname)){
+        asked.push('preview ' + auth);
+        return new Response('THUMB', {status: 200, headers: {'Content-Type': 'image/jpeg'}});
+      }
+      if(u.host === 'downloader.disk.yandex.ru'){
+        asked.push('download ' + ((init && init.headers && init.headers.Range) || ''));
+        return new Response('JPGBYTES', {status: 200, headers: {'Content-Type': 'application/octet-stream', 'Content-Length': '8',
+                                                                'Content-Disposition': 'attachment', 'X-Content-Type-Options': 'nosniff'}});
       }
       return ghFetch(input, init);
     };
@@ -801,7 +822,31 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('attached, the grant goes into the owner\'s session, beside GitHub\'s',
           r.status === 200 && !!withDrive && withDrive.gh === 'tok-owner' && /^g-at-/.test(withDrive.clouds.gdrive.at) && withDrive.clouds.gdrive.rt === 'g-rt',
           JSON.stringify(body).slice(0, 200));
-    let tok = body.session;
+    /* Whose drive it is, and the drives kept for the next sign-in (4.12). */
+    check('…with whose drive it is, as the drive says, to show the owner',
+          body.accounts && body.accounts.gdrive && body.accounts.gdrive.email === 'owner@gmail.example' &&
+          body.accounts.gdrive.name === 'The Owner' && body.accounts.gdrive.photo === 'https://lh3.example/me', JSON.stringify(body.accounts));
+    const keep = body.keep;
+    check('…and the drives sealed for the page to keep, with no token readable in them',
+          typeof keep === 'string' && !/g-rt|g-at-/.test(keep) && !!(await w.unseal(ENV, 'cloud-keep', keep)), String(keep).slice(0, 40));
+    r = await ccall('/me', auth(own));
+    body = await r.json();
+    r = await post('/cloud/restore', body.session || own, {keep});
+    body = await r.json();
+    const back = body.session ? await w.unseal(ENV, 'session', body.session) : null;
+    check('a new GitHub session given what was kept has the drives back, renewed, with no window',
+          r.status === 200 && (body.restored || []).join() === 'gdrive' && !!back && /^g-at-\d/.test(back.clouds.gdrive.at) &&
+          back.clouds.gdrive.who && back.clouds.gdrive.who.email === 'owner@gmail.example', JSON.stringify(body).slice(0, 200));
+    r = await post('/cloud/restore', await session('someone'), {keep});
+    check('…which another login is not given', r.status === 403 || r.status === 400, r.status);
+    const deadKeep = await w.seal(ENV, 'cloud-keep', {login: 'TheOwner', clouds: {gdrive: {rt: 'revoked'}}, exp: Date.now() + 86400000});
+    r = await post('/cloud/restore', own, {keep: deadKeep});
+    body = await r.json();
+    check('…and a drive that will not renew is named as lost, not brought back',
+          r.status === 200 && (body.lost || []).join() === 'gdrive' && !(body.connected || []).includes('gdrive'), JSON.stringify(body).slice(0, 160));
+    const gauth = new URL((await connect('gdrive', 'good')).to);
+    check('connecting Google asks which account, every time', /select_account/.test(gauth.searchParams.get('prompt') || ''), gauth.searchParams.get('prompt'));
+    let tok = withDrive ? await w.seal(ENV, 'session', withDrive) : own;
     r = await post('/cloud/gdrive/list', tok, {});
     body = await r.json();
     check('a folder of the drive lists its folders, pictures and clips, and nothing else',
@@ -869,6 +914,17 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     body = await r.json();
     check('a Yandex folder lists its folders first, then its pictures and clips',
           r.status === 200 && body.items.map(i => i.kind + ':' + i.name).join() === 'folder:Folder,image:b.jpg', JSON.stringify(body));
+    /* A Yandex preview needs the owner's token, which an <img> cannot
+       send (4.12): each is an address on the service with the token
+       sealed in it. */
+    const thumb = (body.items.find(i => i.kind === 'image') || {}).thumb || '';
+    check('…each picture with a preview at the service\'s address, the token not readable in it',
+          thumb.indexOf(SVC + '/cloud/yadisk/thumb?t=') === 0 && !/y-at-/.test(thumb), thumb.slice(0, 80));
+    r = await ccall(thumb.slice(SVC.length));
+    check('…which answers with the preview, asked of Yandex with the owner\'s token',
+          r.status === 200 && r.headers.get('Content-Type') === 'image/jpeg' && await r.text() === 'THUMB' && asked.some(a => /^preview OAuth y-at-/.test(a)), r.status);
+    r = await ccall('/cloud/yadisk/thumb?t=forged');
+    check('…and a forged one is nothing', r.status === 404);
     r = await post('/cloud/yadisk/pick', tok, {id: 'disk:/b.jpg'});
     body = await r.json();
     check('a Yandex file picked is published, and named by its public key',
@@ -877,7 +933,14 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     r = await ccall('/cloud/yadisk/file?key=' + encodeURIComponent('pk-disk:/b.jpg'));
     check('…which without its mark is nothing', r.status === 404, r.status);
     r = await ccall(body.src.slice(SVC.length));
-    check('…and its address sends the browser on to Yandex\'s download', r.status === 302 && /^https:\/\/downloader\.disk\.yandex\.ru\//.test(r.headers.get('Location')));
+    /* Passed on, with the file's own type: Yandex's download address says
+       octet-stream, which a browser would not draw (the owner's list of
+       4.12). */
+    check('…and its address answers with the file, as the picture it is', r.status === 200 &&
+          r.headers.get('Content-Type') === 'image/jpeg' && await r.text() === 'JPGBYTES' && !r.headers.get('Location'),
+          r.status + ' ' + r.headers.get('Content-Type'));
+    r = await ccall(body.src.slice(SVC.length), {headers: {Range: 'bytes=0-3'}});
+    check('…passing on the range a video asks for', asked.includes('download bytes=0-3'), asked.filter(a => /^download/.test(a)).join());
     r = await ccall('/cloud/yadisk/file?key=nothing-published&mark=' + await w.fileMark(ENV, 'yadisk', 'nothing-published'));
     check('…while a key Yandex does not know is nothing', r.status === 404);
     r = await post('/cloud/yadisk/forget', tok);
@@ -893,9 +956,9 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const ppost = (p, tok, b, origin) => pcall(p, {method: 'POST', headers: {Authorization: 'Bearer ' + tok, Origin: origin || SITE,
                                                    'Content-Type': 'application/json'}, body: JSON.stringify(b || {})});
     body = await (await ccall('/me', auth(own))).json();
-    check('without the Picker\'s keys the drives offer no Picker', !body.clouds.picker, JSON.stringify(body.clouds));
+    check('without the Picker\'s keys Google Drive offers no Picker (MEGA has its own)', !(body.clouds.picker || []).includes('gdrive'), JSON.stringify(body.clouds));
     body = await (await pcall('/me', auth(own))).json();
-    check('with them, /me says Google Drive is picked in Google\'s window', (body.clouds.picker || []).join() === 'gdrive', JSON.stringify(body.clouds));
+    check('with them, /me says Google Drive is picked in Google\'s window', (body.clouds.picker || []).includes('gdrive'), JSON.stringify(body.clouds));
     r = await post('/cloud/gdrive/picker-ticket', own);
     check('without them there is no Picker to open', r.status === 404);
     const pt = (await (await ppost('/cloud/gdrive/ticket', own)).json()).ticket;
@@ -927,9 +990,14 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const pick = await pcall('/cloud/gdrive/picker?ticket=' + encodeURIComponent(body.ticket));
     const pickHtml = await pick.text();
     const pickPolicy = pick.headers.get('Content-Security-Policy') || '';
-    check('the Picker\'s window lets in Google and nothing else, and no page may frame it',
-          pick.status === 200 && /script-src [^;]*https:\/\/apis\.google\.com/.test(pickPolicy) && /frame-ancestors 'none'/.test(pickPolicy) &&
+    /* Over the chart, in a frame (4.12): the site may frame it, and only
+       the site. */
+    check('the Picker\'s window lets in Google and nothing else, and only the site may frame it',
+          pick.status === 200 && /script-src [^;]*https:\/\/apis\.google\.com/.test(pickPolicy) &&
+          new RegExp('frame-ancestors ' + SITE.replace(/[.]/g, '\\.') + '$').test(pickPolicy) &&
           !/script-src[^;]*\*/.test(pickPolicy), pickPolicy);
+    check('…and in a frame it answers its parent, naming the site\'s origin to Google',
+          /window\.parent/.test(pickHtml) && /setOrigin\(conf\.origin\)/.test(pickHtml) && /closed: true/.test(pickHtml));
     check('…and answers only the site the ticket was asked from, with what was picked',
           pickHtml.includes(`"origin":"${SITE}"`) && pickHtml.includes('"key":"p-key"') && pickHtml.includes('"app":"4242"') &&
           /postMessage\(\{rhizomePicked/.test(pickHtml));
@@ -947,6 +1015,128 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           badPick.status === 400 && !/g-at-|"token"/.test(badHtml));
     r = await ccall('/cloud/gdrive/picker?ticket=' + encodeURIComponent(body.ticket));
     check('…nor is there a Picker\'s window once its keys are gone', r.status === 404);
+
+    /* MEGA, by a file's public link (4.12): MEGA is asked for the file
+       and the service decrypts it with the key the link carries. Made
+       here as MEGA makes it: the name AES-CBC with no padding, the bytes
+       AES-CTR, both with the key folded from the link's 256 bits. */
+    const megaK = crypto.getRandomValues(new Uint8Array(32));
+    const megaAes = megaK.slice(0, 16).map((b, i) => b ^ megaK[i + 16]);
+    const megaCtr = new Uint8Array(16); megaCtr.set(megaK.subarray(16, 24));
+    const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const megaSeal = async name => {
+      const raw = new TextEncoder().encode('MEGA' + JSON.stringify({n: name}));
+      const padded = new Uint8Array(Math.ceil(raw.length / 16) * 16); padded.set(raw);
+      const ck = await crypto.subtle.importKey('raw', megaAes, 'AES-CBC', false, ['encrypt']);
+      return b64u(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CBC', iv: new Uint8Array(16)}, ck, padded)).subarray(0, padded.length));
+    };
+    const ctrKey = await crypto.subtle.importKey('raw', megaAes, 'AES-CTR', false, ['encrypt']);
+    const megaBytes = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CTR', counter: megaCtr, length: 64}, ctrKey, new TextEncoder().encode('MEGA-PNG-BYTES')));
+    const megaFiles = {AbCdEfGh: await megaSeal('Megatron.png'), NoPictur: await megaSeal('notes.txt')};
+    const megaWas = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const u = new URL(typeof input === 'string' ? input : input.url);
+      if(u.host === 'g.api.mega.co.nz'){
+        const [q] = JSON.parse(init.body);
+        return megaFiles[q.p] ? jsonRes([{s: megaBytes.length, at: megaFiles[q.p], g: 'https://gfs.mega.example/dl/' + q.p}]) : jsonRes([-9]);
+      }
+      if(u.host === 'gfs.mega.example') return new Response(megaBytes, {status: 200, headers: {'Content-Type': 'application/octet-stream'}});
+      return megaWas(input, init);
+    };
+    const megaLinkOf = id => `https://mega.nz/file/${id}#${b64u(megaK)}`;
+    r = await post('/cloud/mega/link', own, {link: megaLinkOf('AbCdEfGh')});
+    body = await r.json();
+    check('a MEGA file\'s public link gives its name, and an address on this service carrying the link\'s key under the service\'s mark',
+          r.status === 200 && body.name === 'Megatron.png' && body.kind === 'image' &&
+          body.src.indexOf(SVC + '/cloud/mega/file?id=AbCdEfGh&key=') === 0 && /&mark=/.test(body.src), JSON.stringify(body));
+    const megaSrc = body.src.slice(SVC.length);
+    r = await ccall(megaSrc);
+    check('…which answers anyone with the file, decrypted, as the picture it is',
+          r.status === 200 && r.headers.get('Content-Type') === 'image/png' && await r.text() === 'MEGA-PNG-BYTES', r.status);
+    r = await ccall(megaSrc.replace(/&mark=.*$/, ''));
+    check('…and without its mark is nothing', r.status === 404);
+    r = await post('/cloud/mega/link', own, {link: megaLinkOf('NoPictur')});
+    check('a MEGA file that is no picture or clip is refused', r.status === 400);
+    r = await post('/cloud/mega/link', own, {link: 'https://mega.nz/file/Missing0#' + b64u(megaK)});
+    check('…and one MEGA does not know is said to be unknown', r.status === 404);
+    r = await post('/cloud/mega/link', own, {link: 'https://example.com/x'});
+    check('…and anything that is not a MEGA link is refused', r.status === 400);
+    r = await post('/cloud/mega/link', await session('someone'), {link: megaLinkOf('AbCdEfGh')});
+    check('…and only the owner may put one in', r.status === 403 || r.status === 401, r.status);
+
+    /* MEGA's own folders, in this service's picker (5.12): megajs signs
+       in in the frame; the service seals what MEGA keeps, never the
+       password, and keeps it as the other drives' grants are. */
+    const megaAsked = [];
+    let megaSidAlive = true;
+    const megaWas2 = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const u = new URL(typeof input === 'string' ? input : input.url);
+      if(u.host === 'g.api.mega.co.nz' && u.searchParams.get('sid')){
+        const [q] = JSON.parse(init.body);
+        megaAsked.push(q.a + ' ' + u.searchParams.get('sid'));
+        if(q.a === 'ug') return jsonRes(megaSidAlive ? [{u: 'Uh4ndle0001', name: 'Owner'}] : [-15]);
+        if(q.a === 'sml') return jsonRes([0]);
+      }
+      return megaWas2(input, init);
+    };
+    let mown = await session('TheOwner');
+    r = await ccall('/me', {headers: {Authorization: 'Bearer ' + mown, Origin: SITE}});
+    body = await r.json();
+    check('the service offers MEGA\'s own picker', body.clouds && (body.clouds.picker || []).includes('mega'), JSON.stringify(body.clouds));
+    r = await post('/cloud/mega/picker-ticket', mown, {});
+    body = await r.json();
+    const mticket = body.ticket;
+    check('the owner\'s page gets a ticket for MEGA\'s picker', r.status === 200 && typeof mticket === 'string');
+    r = await post('/cloud/mega/picker-ticket', await session('someone'), {});
+    check('…and nobody else does', r.status === 401 || r.status === 403, r.status);
+    r = await ccall('/cloud/mega/picker?ticket=' + encodeURIComponent(mticket));
+    let csp = r.headers.get('Content-Security-Policy') || '', html = await r.text();
+    check('the picker is framed by the site alone, and runs megajs only as pinned by its hash',
+          r.status === 200 && csp.includes('frame-ancestors ' + SITE) && csp.includes('https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js') &&
+          /integrity="sha384-[A-Za-z0-9+\/=]{64}"/.test(html) && !/<script src="https:\/\/(?!cdn\.jsdelivr\.net\/npm\/megajs@1\.3\.10\/)/.test(html), csp);
+    check('…with no session in it before one is signed in to', /"mg":null/.test(html));
+    r = await ccall('/cloud/mega/picker?ticket=nonsense');
+    check('…and refuses a ticket it did not give', r.status === 400);
+    const mgKey = b64u(crypto.getRandomValues(new Uint8Array(16))), mgSid = 'S' + 'x'.repeat(57);
+    const sealAsk = b => ccall('/cloud/mega/seal', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)});
+    r = await sealAsk({ticket: mticket, session: {key: mgKey, sid: mgSid, name: 'Owner', user: 'Uh4ndle0001', email: 'owner@example.com',
+                                                  options: {password: 'hunter2'}}});
+    body = await r.json();
+    check('the picker\'s session is sealed for the page on its ticket', r.status === 200 && typeof body.grant === 'string');
+    const mgrant = body.grant;
+    r = await sealAsk({ticket: 'nonsense', session: {key: mgKey, sid: mgSid}});
+    check('…and not without one', r.status === 400);
+    r = await sealAsk({ticket: mticket, session: {key: 'short', sid: mgSid}});
+    check('…nor anything that is not a MEGA session', r.status === 400);
+    r = await post('/cloud/mega/attach', mown, {grant: mgrant});
+    body = await r.json();
+    check('the owner\'s page attaches MEGA, and the account is named',
+          r.status === 200 && body.connected.includes('mega') && body.accounts.mega && body.accounts.mega.email === 'owner@example.com' &&
+          typeof body.keep === 'string' && typeof body.session === 'string', JSON.stringify(body));
+    mown = body.session;
+    const mkeep = body.keep;
+    r = await post('/cloud/mega/attach', await session('someone'), {grant: mgrant});
+    check('…and only the owner whose ticket it was', r.status === 401 || r.status === 403, r.status);
+    r = await post('/cloud/mega/picker-ticket', mown, {});
+    body = await r.json();
+    r = await ccall('/cloud/mega/picker?ticket=' + encodeURIComponent(body.ticket));
+    html = await r.text();
+    check('the next picker opens on the kept session, which holds no password',
+          html.includes('"sid":"' + mgSid + '"') && !html.includes('hunter2'));
+    let mfresh = await session('TheOwner');
+    r = await post('/cloud/restore', mfresh, {keep: mkeep});
+    body = await r.json();
+    check('signing in with GitHub brings MEGA back', r.status === 200 && body.restored.includes('mega') && body.connected.includes('mega'),
+          JSON.stringify(body));
+    megaSidAlive = false;
+    r = await post('/cloud/restore', await session('TheOwner'), {keep: mkeep});
+    body = await r.json();
+    check('…unless MEGA has ended the session, which is said', body.lost.includes('mega') && !body.connected.includes('mega'), JSON.stringify(body));
+    r = await post('/cloud/mega/forget', mown, {});
+    body = await r.json();
+    check('signing out of MEGA lets it go and ends the session at MEGA',
+          r.status === 200 && !body.connected.includes('mega') && megaAsked.includes('sml ' + mgSid), JSON.stringify(megaAsked));
     globalThis.fetch = ghFetch;
   }
 

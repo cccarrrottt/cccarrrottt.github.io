@@ -268,6 +268,9 @@ function fileFormatOf(src, name){
   const m = /^data:[a-z]+\/([^;,]+)/i.exec(s);
   if(m){ const t = m[1].toLowerCase(); return FILE_FORMAT_NAMES[t] || t.replace(/^x-/, '').replace(/\+xml$/, ''); }
   const ext = str=>{ const e = /\.([a-z0-9]{2,5})$/i.exec(String(str || '').split(/[?#]/)[0]); return e ? e[1].toLowerCase() : ''; };
+  /* …and a file from a drive carries it in its address since 4.12. */
+  const fmt = cloudOfSrc(s) && /[?&]fmt=([a-z0-9]{2,5})\b/i.exec(s);
+  if(fmt) return fmt[1].toLowerCase();
   return (!/^data:/.test(s) && !cloudOfSrc(s) && ext(s)) || ext(name);
 }
 function fileFormatBadge(src, name){
