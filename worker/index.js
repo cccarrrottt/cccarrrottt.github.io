@@ -899,8 +899,10 @@ async function me(env, request, ctx){
      this session is connected to — the owner's alone, as the drives are. */
   return Object.assign({owner: s.owner, login: s.login, sha: now.sha, media: true},
                        s.editor ? {editor: true} : {},
-                       s.owner ? {clouds: Object.assign({ready: cloudsReady(env), connected: Object.keys(s.clouds || {}).filter(k => CLOUDS[k])},
-                                                       pickerReady(env) && cloudsReady(env).includes('gdrive') ? {picker: ['gdrive']} : {})} : {});
+                       s.owner ? {clouds: Object.assign({ready: cloudsReady(env), connected: Object.keys(s.clouds || {}).filter(k => CLOUDS[k] || k === 'mega'),
+                                                         accounts: cloudAccounts(s.clouds), mega: true},
+                                                       /* MEGA's is always there: it is this service's own (5.12). */
+                                                       {picker: (pickerReady(env) && cloudsReady(env).includes('gdrive') ? ['gdrive'] : []).concat('mega')})} : {});
 }
 
 async function save(env, request, ctx){
@@ -1170,6 +1172,14 @@ export async function report(env, request){
  *   POST /cloud/<p>/forget   (owner) and out of it again
  *   POST /cloud/<p>/list     (owner) one folder: its folders, pictures, clips
  *   POST /cloud/<p>/pick     (owner) share one file by link; its address
+ *   GET  /cloud/yadisk/thumb a folder's preview, the token sealed in its address
+ *   POST /cloud/restore      (owner) the drives kept by the page come back
+ *                            into a new session (cloudKeep, 4.12)
+ *   POST /cloud/mega/link    (owner) a MEGA file by its public link, and
+ *   GET  /cloud/mega/file    what answers readers for it (see MEGA below)
+ *   …/cloud/mega/picker…     MEGA's own folders, signed in with megajs in
+ *                            a frame of this service (see MEGA's own
+ *                            folders, below)
  *
  * A provider whose app is not set up here (no client id or secret) is
  * simply not offered: /me lists the ones that are.
@@ -1199,7 +1209,8 @@ const CLOUDS = {
          would open every picture on the drive. */
       u.searchParams.set('scope', pickerReady(env) ? DRIVE_FILE_SCOPE : 'https://www.googleapis.com/auth/drive');
       u.searchParams.set('access_type', 'offline');
-      u.searchParams.set('prompt', 'consent');
+      // Which account, every time: connecting again is how it is changed.
+      u.searchParams.set('prompt', 'select_account consent');
       u.searchParams.set('state', state);
       return u.toString();
     },
@@ -1249,7 +1260,72 @@ function cloudGrant(got, old){
   // `sc`: what the grant reaches, as the provider said; a renewal may not say.
   const sc = typeof got.scope === 'string' ? got.scope : (old && old.sc) || null;
   return Object.assign({at: got.access_token, atExp: Date.now() + (Number(got.expires_in) || 3600) * 1000,
-          rt: got.refresh_token || (old && old.rt) || null}, sc ? {sc} : {});
+          rt: got.refresh_token || (old && old.rt) || null}, sc ? {sc} : {}, old && old.who ? {who: old.who} : {});
+}
+/* Whose drive it is (the owner's list of 4.12: the account is shown where
+   the drive is picked from, with a way to change it): asked of the drive
+   itself, which needs no more than the drive's own permission. Nothing
+   if the drive will not say. */
+async function cloudWho(name, at){
+  try{
+    if(name === 'gdrive'){
+      const got = await cloudApi('https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress,photoLink)', at);
+      const u = got && got.user;
+      return u ? {name: String(u.displayName || '').slice(0, 120), email: String(u.emailAddress || '').slice(0, 200),
+                  photo: /^https:\/\//.test(u.photoLink || '') ? String(u.photoLink).slice(0, 500) : null} : null;
+    }
+    const got = await cloudApi('https://cloud-api.yandex.net/v1/disk/?fields=user', at, null, 'OAuth');
+    const u = got && got.user;
+    if(!u) return null;
+    const login = String(u.login || '').slice(0, 120);
+    return {name: String(u.display_name || login).slice(0, 120), email: login ? login + '@yandex.ru' : '', photo: null};
+  }catch(e){ return null; }
+}
+/* The drives the owner had, sealed for the owner's page to keep (the
+   owner's list of 4.12): signing in with GitHub again starts a session
+   with no drives in it, and the page hands this back (POST
+   /cloud/restore) so they come back without a window. Sealed, it is
+   nothing to anyone who reads the page's storage, and it is taken only
+   from a session of the same login. */
+const CLOUD_KEEP_DAYS = 180;
+async function cloudKeep(env, s, clouds){
+  const kept = {};
+  for(const k of Object.keys(clouds || {})) if(CLOUDS[k] && clouds[k] && clouds[k].rt) kept[k] = {rt: clouds[k].rt, sc: clouds[k].sc || null, who: clouds[k].who || null};
+  // MEGA's session is kept as it is: it has no refresh token, and lasts until it is ended.
+  if(clouds && clouds.mega && clouds.mega.mg) kept.mega = {mg: clouds.mega.mg, who: clouds.mega.who || null};
+  return seal(env, 'cloud-keep', {login: s.login, clouds: kept, exp: Date.now() + CLOUD_KEEP_DAYS * 86400000});
+}
+function cloudAccounts(clouds){
+  const out = {};
+  for(const k of Object.keys(clouds || {})) if((CLOUDS[k] || k === 'mega') && clouds[k] && clouds[k].who) out[k] = clouds[k].who;
+  return out;
+}
+async function cloudRestore(env, request, ctx){
+  const s = await session(env, request, ctx, 'owner');
+  const body = await readJson(request, MAX_SMALL_BODY, 'the drives');
+  const kept = await unseal(env, 'cloud-keep', body && body.keep || '');
+  if(!kept || kept.login !== s.login) throw httpError(400, 'nothing to bring back.');
+  const clouds = Object.assign({}, s.clouds || {});
+  const back = [], lost = [];
+  for(const k of Object.keys(kept.clouds || {})){
+    if(k === 'mega' && !clouds.mega){
+      const mg = megaSessionOf(kept.clouds.mega && kept.clouds.mega.mg);
+      if(!mg || await megaSessionState(mg) === 'gone'){ lost.push(k); continue; }
+      clouds.mega = {mg, who: kept.clouds.mega.who || megaWho(mg)};
+      back.push(k);
+      continue;
+    }
+    if(!CLOUDS[k] || !CLOUDS[k].ready(env) || clouds[k]) continue;
+    const g = kept.clouds[k];
+    /* The refresh token is tried at once, so the page can say which came
+       back and which want a window again. */
+    const got = g.rt ? await CLOUDS[k].token(env, {grant_type: 'refresh_token', refresh_token: g.rt}) : null;
+    if(!got){ lost.push(k); continue; }
+    clouds[k] = cloudGrant(got, {rt: g.rt, sc: g.sc, who: g.who});
+    back.push(k);
+  }
+  ctx.session = await sealClouds(env, s, clouds);
+  return {connected: Object.keys(clouds), restored: back, lost, accounts: cloudAccounts(clouds), keep: await cloudKeep(env, s, clouds)};
 }
 /* The session sealed again with other drives in it. `owner` and `editor`
    are what session() worked out for this request, never kept: a session
@@ -1303,9 +1379,10 @@ async function cloudBack(env, url, name){
   if(!t || t.cloud !== name || !code) return page(`<p>${esc(c.name)} was not connected. Close this window and try again.</p>`, 400);
   const got = await c.token(env, {grant_type: 'authorization_code', code, redirect_uri: url.origin + '/cloud/' + name + '/back'});
   if(!got) return page(`<p>${esc(c.name)} did not complete the connection. Close this window and try again.</p>`, 502);
+  const who = await cloudWho(name, got.access_token);
   /* Sealed for the session it will join: only the page of the owner
      whose ticket this was can attach it. */
-  const grant = await seal(env, 'cloud-grant', {cloud: name, login: t.login, g: cloudGrant(got), exp: Date.now() + STATE_MINUTES * 60000});
+  const grant = await seal(env, 'cloud-grant', {cloud: name, login: t.login, g: cloudGrant(got, who ? {who} : null), exp: Date.now() + STATE_MINUTES * 60000});
   const payload = JSON.stringify({rhizomeCloud: {cloud: name, grant}}).replace(/</g, '\\u003c');
   const target = JSON.stringify(t.origin).replace(/</g, '\\u003c');
   return page(`<p>${esc(c.name)} is connected. You can close this window.</p><script>
@@ -1313,22 +1390,24 @@ async function cloudBack(env, url, name){
   </script>`);
 }
 async function cloudAttach(env, request, ctx, name){
-  cloudOf(env, name);
+  if(name !== 'mega') cloudOf(env, name);
   const s = await session(env, request, ctx, 'owner');
   const body = await readJson(request, MAX_SMALL_BODY, 'the connection');
   const g = await unseal(env, 'cloud-grant', body && body.grant || '');
   if(!g || g.cloud !== name || g.login !== s.login) throw httpError(400, 'that connection has expired; connect again.');
   const clouds = Object.assign({}, s.clouds || {}, {[name]: g.g});
   ctx.session = await sealClouds(env, s, clouds);
-  return {connected: Object.keys(clouds)};
+  return {connected: Object.keys(clouds), accounts: cloudAccounts(clouds), keep: await cloudKeep(env, s, clouds)};
 }
 async function cloudForget(env, request, ctx, name){
-  if(!CLOUDS[name]) throw httpError(404, 'not found');
+  if(!CLOUDS[name] && name !== 'mega') throw httpError(404, 'not found');
   const s = await session(env, request, ctx, 'owner');
   const clouds = Object.assign({}, s.clouds || {});
+  // Signing out of MEGA ends its session there too: it is the only key to it.
+  if(name === 'mega') await megaForget(clouds.mega && clouds.mega.mg);
   delete clouds[name];
   ctx.session = await sealClouds(env, s, clouds);
-  return {connected: Object.keys(clouds)};
+  return {connected: Object.keys(clouds), accounts: cloudAccounts(clouds), keep: await cloudKeep(env, s, clouds)};
 }
 /* One folder of the drive: its folders, then its pictures and clips, by
    name. Anything else in it is not shown — it could not be picked. */
@@ -1358,12 +1437,23 @@ async function cloudList(env, request, ctx, name){
     u.searchParams.set('path', path);
     u.searchParams.set('limit', String(CLOUD_LIST_MAX));
     u.searchParams.set('sort', 'name');
-    u.searchParams.set('fields', '_embedded.items.name,_embedded.items.path,_embedded.items.type,_embedded.items.mime_type');
+    u.searchParams.set('fields', '_embedded.items.name,_embedded.items.path,_embedded.items.type,_embedded.items.mime_type,_embedded.items.preview');
+    u.searchParams.set('preview_size', 'M');
     const got = await cloudApi(u.toString(), at, null, 'OAuth');
-    const all = ((got && got._embedded && got._embedded.items) || []).map(f => {
+    /* A Yandex preview is answered only with the owner's token, which an
+       <img> cannot send (the owner's list of 4.12: no file had one). Each
+       is named by an address on this service carrying the preview's
+       address and the token sealed together, good for the time the folder
+       is looked at; the token never reaches the page. */
+    const self = new URL(request.url).origin;
+    const exp = Date.now() + STATE_MINUTES * 60000;
+    const all = (await Promise.all(((got && got._embedded && got._embedded.items) || []).map(async f => {
       const kind = f.type === 'dir' ? 'folder' : kindOfMime(f.mime_type);
-      return kind ? {id: f.path, name: String(f.name || ''), kind, mime: f.mime_type || null, thumb: null} : null;
-    }).filter(Boolean);
+      if(!kind) return null;
+      const thumb = kind !== 'folder' && /^https:\/\/[a-z0-9.-]+\.yandex\.(net|ru)\//.test(f.preview || '')
+        ? `${self}/cloud/yadisk/thumb?t=${await seal(env, 'cloud-thumb', {u: f.preview, at, exp})}` : null;
+      return {id: f.path, name: String(f.name || ''), kind, mime: f.mime_type || null, thumb};
+    }))).filter(Boolean);
     items.push(...all.filter(i => i.kind === 'folder'), ...all.filter(i => i.kind !== 'folder'));
   }
   return {items};
@@ -1406,16 +1496,24 @@ async function cloudPickerPage(env, url, name){
   const policy = "default-src 'none'; script-src 'unsafe-inline' https://apis.google.com https://www.gstatic.com; " +
     "frame-src https://docs.google.com https://drive.google.com https://content.googleapis.com; " +
     "connect-src https://*.googleapis.com https://*.google.com; img-src https: data:; style-src 'unsafe-inline' https:; " +
-    "font-src https: data:; frame-ancestors 'none'";
-  return page(`<style>body{font:14px system-ui,sans-serif;margin:24px;color:#333}</style>
+    /* Framed by the site and nothing else (the owner's list of 4.12: the
+       Picker opens over the chart, as it does over Google's own pages,
+       not in a window of its own). The ticket names the site's origin. */
+    "font-src https: data:; frame-ancestors " + (/^https:\/\/[^\s;'"]+$/.test(t.origin || '') ? t.origin : "'none'");
+  return page(`<style>html,body{height:100%;margin:0}body{font:14px system-ui,sans-serif;color:#333;background:transparent}#say{margin:24px}</style>
 <p id="say">Opening Google Drive…</p>
 <script>
   const conf = ${conf};
+  const framed = window.parent !== window;
   const say = t => { document.getElementById('say').textContent = t; };
-  function done(files){
-    if(window.opener) window.opener.postMessage({rhizomePicked: {cloud: 'gdrive', files}}, conf.origin);
-    window.close();
+  /* Over the chart it answers its parent, which closes it; opened as a
+     window of its own (a page from before), its opener. */
+  function tell(msg){
+    const to = framed ? window.parent : window.opener;
+    if(to) to.postMessage({rhizomePicked: Object.assign({cloud: 'gdrive'}, msg)}, conf.origin);
+    if(!framed) window.close();
   }
+  function done(files){ tell({files}); }
   /* Not \`open\`: the script tag's onload below is an inline handler, and
      a bare name there is looked up on the element and the document before
      the window, so \`open\` was document.open, and the Picker's loader
@@ -1423,16 +1521,20 @@ async function cloudPickerPage(env, url, name){
      "Opening Google Drive…". */
   function openPicker(){
     const view = new google.picker.DocsView(google.picker.ViewId.DOCS_IMAGES_AND_VIDEOS).setIncludeFolders(true);
-    new google.picker.PickerBuilder()
+    const b = new google.picker.PickerBuilder()
       .addView(view)
       .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
       .setOAuthToken(conf.token).setDeveloperKey(conf.key).setAppId(conf.app)
       .setCallback(d => {
         if(d.action === google.picker.Action.PICKED)
-          done((d.docs || []).map(f => ({id: String(f.id || ''), name: String(f.name || '')})).filter(f => f.id));
-        else if(d.action === google.picker.Action.CANCEL) window.close();
-      })
-      .build().setVisible(true);
+          done((d.docs || []).map(f => ({id: String(f.id || ''), name: String(f.name || ''),
+                                         mime: String(f.mimeType || '')})).filter(f => f.id));
+        else if(d.action === google.picker.Action.CANCEL) tell({files: [], closed: true});
+      });
+    // In a frame Google wants the address of the page on top.
+    if(framed) b.setOrigin(conf.origin);
+    b.setSize(Math.max(320, window.innerWidth - 8), Math.max(320, window.innerHeight - 8));
+    b.build().setVisible(true);
     say('');
   }
 </script>
@@ -1475,6 +1577,369 @@ async function cloudPick(env, request, ctx, name){
   if(!f || !f.public_key) throw httpError(502, 'Yandex Disk did not share the file.');
   return {src: `${self}/cloud/yadisk/file?key=${encodeURIComponent(f.public_key)}&mark=${await fileMark(env, 'yadisk', f.public_key)}`, name: String(f.name || ''), kind};
 }
+/* ---- MEGA, by a file's public link (the owner's list of 4.12) ----------
+ *
+ * MEGA has no way to let an app into an account the way Google's and
+ * Yandex's sign-in do: an app signs in with the password itself and
+ * holds the account's keys, which this service will not be handed. What
+ * MEGA does have is a file's public link — the file's id and, after the
+ * #, the key it is encrypted with — and that is enough to show it: the
+ * service asks MEGA for the file, decrypts it (AES-128-CTR with the key
+ * from the link) and answers with the picture or the clip, as it answers
+ * for the other drives. The owner pastes the link (POST /cloud/mega/link,
+ * which says what the file is); the address carries the link's id and
+ * key, which a public link gives to whoever has it anyway, with the
+ * service's mark over both. A clip is sent whole: MEGA's cipher runs
+ * from the start of the file. */
+const MEGA_API = 'https://g.api.mega.co.nz/cs';
+const MEGA_MAX = 60 * 1024 * 1024;
+const MEGA_TYPES = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif',
+                    bmp: 'image/bmp', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', ogv: 'video/ogg'};
+export function megaLinkParts(link){
+  const s = String(link || '').trim();
+  const m = /^https:\/\/mega\.(?:nz|io|co\.nz)\/(?:file\/([A-Za-z0-9_-]{8})#([A-Za-z0-9_-]{43})|#!([A-Za-z0-9_-]{8})!([A-Za-z0-9_-]{43}))\/?$/.exec(s);
+  return m ? {id: m[1] || m[3], key: m[2] || m[4]} : null;
+}
+function megaKeys(key){
+  const k = unb64url(key);
+  if(k.length !== 32) return null;
+  const aes = new Uint8Array(16);
+  for(let i = 0; i < 16; i++) aes[i] = k[i] ^ k[i + 16];
+  const ctr = new Uint8Array(16);
+  ctr.set(k.subarray(16, 24));
+  return {aes, ctr};
+}
+/* AES-CBC with no padding, which is how MEGA writes a file's name and
+   WebCrypto does not read: a last block is added that decrypts to a
+   whole block of padding, made by encrypting it chained on the real last
+   block. */
+async function megaUnpaddedCbc(aes, data){
+  if(!data.length || data.length % 16) return null;
+  const iv = new Uint8Array(16);
+  const enck = await crypto.subtle.importKey('raw', aes, 'AES-CBC', false, ['encrypt', 'decrypt']);
+  const last = data.subarray(data.length - 16);
+  const pad = new Uint8Array(16).fill(16);
+  for(let i = 0; i < 16; i++) pad[i] ^= last[i];
+  const extra = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CBC', iv}, enck, pad)).subarray(0, 16);
+  const all = new Uint8Array(data.length + 16);
+  all.set(data); all.set(extra, data.length);
+  return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-CBC', iv}, enck, all));
+}
+async function megaAsk(id){
+  const res = await fetch(MEGA_API + '?id=' + Math.floor(Math.random() * 1e9), {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify([{a: 'g', g: 1, ssl: 2, p: id}])});
+  const got = res.ok ? await res.json().catch(() => null) : null;
+  const f = Array.isArray(got) ? got[0] : null;
+  return f && typeof f === 'object' && typeof f.g === 'string' && /^https:\/\//.test(f.g) ? f : null;
+}
+async function megaName(keys, at){
+  try{
+    const plain = await megaUnpaddedCbc(keys.aes, unb64url(at || ''));
+    const text = dec.decode(plain || new Uint8Array()).replace(/\0+$/, '');
+    if(!/^MEGA\{/.test(text)) return null;
+    const attrs = JSON.parse(text.slice(4, text.lastIndexOf('}') + 1));
+    return typeof attrs.n === 'string' ? attrs.n : null;
+  }catch(e){ return null; }
+}
+const megaTypeOf = name => MEGA_TYPES[(/\.([a-z0-9]{2,5})$/i.exec(name || '') || [])[1]?.toLowerCase()] || null;
+async function megaLink(env, request, ctx){
+  await session(env, request, ctx, 'owner');
+  const body = await readJson(request, MAX_SMALL_BODY, 'the link');
+  const p = megaLinkParts(body && body.link);
+  if(!p) throw httpError(400, 'that is not a link to a MEGA file (https://mega.nz/file/…#…).');
+  const keys = megaKeys(p.key);
+  const f = keys && await megaAsk(p.id);
+  if(!f) throw httpError(404, 'MEGA does not know that file, or it is not shared.');
+  const name = await megaName(keys, f.at);
+  if(name === null) throw httpError(400, 'the key in that link does not open the file.');
+  const type = megaTypeOf(name);
+  if(!type) throw httpError(400, 'only a picture or a clip can be put on the chart.');
+  if(Number(f.s) > MEGA_MAX) throw httpError(400, 'that file is larger than the service passes on from MEGA.');
+  const ref = p.id + '!' + p.key;
+  const self = new URL(request.url).origin;
+  return {src: `${self}/cloud/mega/file?id=${p.id}&key=${p.key}&mark=${await fileMark(env, 'mega', ref)}`,
+          name, kind: kindOfMime(type)};
+}
+async function megaFile(env, request, url){
+  const open = {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff'};
+  const no = new Response('not found', {status: 404, headers: open});
+  const id = url.searchParams.get('id') || '', key = url.searchParams.get('key') || '';
+  if(!/^[A-Za-z0-9_-]{8}$/.test(id) || !/^[A-Za-z0-9_-]{43}$/.test(key)) return no;
+  if(!await fileMarkOk(env, 'mega', id + '!' + key, url.searchParams.get('mark'))) return no;
+  const keys = megaKeys(key);
+  const f = keys && await megaAsk(id);
+  if(!f || Number(f.s) > MEGA_MAX) return no;
+  const type = megaTypeOf(await megaName(keys, f.at));
+  if(!type) return no;
+  const res = await fetch(f.g);
+  if(!res.ok) return no;
+  const k = await crypto.subtle.importKey('raw', keys.aes, 'AES-CTR', false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({name: 'AES-CTR', counter: keys.ctr, length: 64}, k, await res.arrayBuffer());
+  return new Response(plain, {status: 200, headers: Object.assign({}, open, {'Content-Type': type, 'Content-Length': String(plain.byteLength)})});
+}
+
+/* ---- MEGA's own folders, in a picker of this service's (5.12) --------
+ * The owner asked for MEGA to be picked from as the other drives are,
+ * with the account kept. MEGA has no OAuth, but its own client library
+ * (megajs) signs in in the browser with the address and the password,
+ * and the keys are worked out there: the password never leaves the
+ * browser it is typed in, and what MEGA keeps is a session id and the
+ * account's master key. So the picker is a page of this service, framed
+ * over the chart as Google's is (its own policy: megajs from jsdelivr,
+ * pinned by its hash, and nothing else may run), and:
+ *
+ *   POST /cloud/mega/picker-ticket  (owner) the frame's ticket, carrying
+ *                                   the MEGA session the owner has, if any
+ *   GET  /cloud/mega/picker         the frame: sign-in, folders, previews
+ *   POST /cloud/mega/seal           from the frame, on its ticket: the new
+ *                                   session sealed as a grant for the page
+ *   POST /cloud/mega/attach         (owner) as for the other drives
+ *   POST /cloud/mega/forget         (owner) and MEGA's session ended
+ *
+ * The session is kept as the other drives' grants are, inside the owner's
+ * sealed session and in the sealed `keep` (cloudKeep), so it comes back
+ * with GitHub. The site's page only ever holds it sealed. A file picked is
+ * given a public link in the frame (megajs's link()), and goes through
+ * /cloud/mega/link as a pasted link does. */
+const MEGAJS = 'https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js';
+const MEGAJS_SRI = 'sha384-llDu8qfyuqbEdb9RM8PJjPuwpreOeGxBt4X8PlVVI+9lAUXJiMdH7mhTQUHWqU4v';
+/* What of a megajs session is kept: never the password, which megajs
+   leaves among its options. */
+export function megaSessionOf(v){
+  if(!v || typeof v !== 'object') return null;
+  const ok = (x, re) => typeof x === 'string' && re.test(x);
+  if(!ok(v.key, /^[A-Za-z0-9_-]{22}$/) || !ok(v.sid, /^[A-Za-z0-9_-]{20,200}$/)) return null;
+  return {key: v.key, sid: v.sid, user: ok(v.user, /^[A-Za-z0-9_-]{1,40}$/) ? v.user : '',
+          name: typeof v.name === 'string' ? v.name.slice(0, 120) : '',
+          email: typeof v.email === 'string' && /^[^\s@]{1,100}@[^\s@]{1,100}$/.test(v.email) ? v.email : ''};
+}
+const megaWho = mg => ({name: mg.name || mg.email, email: mg.email, photo: null});
+/* Whether MEGA still takes a session: 'ok', 'gone' (it said so), or
+   'unknown' (it could not be asked; the session is kept). */
+async function megaSessionState(mg){
+  try{
+    const res = await fetch(MEGA_API + '?id=' + Math.floor(Math.random() * 1e9) + '&sid=' + encodeURIComponent(mg.sid),
+      {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify([{a: 'ug'}])});
+    const got = res.ok ? await res.json().catch(() => null) : null;
+    if(typeof got === 'number' || Array.isArray(got) && typeof got[0] === 'number') return 'gone';
+    return Array.isArray(got) && got[0] && typeof got[0] === 'object' ? 'ok' : 'unknown';
+  }catch(e){ return 'unknown'; }
+}
+async function megaPickerTicket(env, request, ctx){
+  const s = await session(env, request, ctx, 'owner');
+  const origin = request.headers.get('Origin') || '';
+  if(list(env.ALLOWED_ORIGINS).indexOf(origin) < 0) throw httpError(403, 'only the chart\'s own site may pick from a drive.');
+  const g = s.clouds && s.clouds.mega;
+  return {ticket: await seal(env, 'cloud-picker', {cloud: 'mega', login: s.login, origin, mg: g && g.mg || null,
+                                                   exp: Date.now() + STATE_MINUTES * 60000})};
+}
+async function megaSeal(env, request){
+  const body = await readJson(request, MAX_SMALL_BODY, 'the session');
+  const t = await unseal(env, 'cloud-picker', body && body.ticket || '');
+  if(!t || t.cloud !== 'mega') throw httpError(400, 'this window has expired; close it and press MEGA again.');
+  const mg = megaSessionOf(body.session);
+  if(!mg) throw httpError(400, 'that is not a MEGA session.');
+  return {grant: await seal(env, 'cloud-grant', {cloud: 'mega', login: t.login, g: {mg, who: megaWho(mg)},
+                                                 exp: Date.now() + STATE_MINUTES * 60000})};
+}
+async function megaForget(mg){
+  if(!mg) return;
+  try{
+    await fetch(MEGA_API + '?id=' + Math.floor(Math.random() * 1e9) + '&sid=' + encodeURIComponent(mg.sid),
+      {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify([{a: 'sml'}])});
+  }catch(e){}
+}
+async function megaPickerPage(env, url){
+  const t = await unseal(env, 'cloud-picker', url.searchParams.get('ticket') || '');
+  if(!t || t.cloud !== 'mega') return page('<p>This window has expired. Close it and press MEGA again.</p>', 400);
+  const conf = JSON.stringify({ticket: url.searchParams.get('ticket'), origin: t.origin, mg: t.mg || null})
+    .replace(/</g, '\\u003c');
+  const policy = `default-src 'none'; script-src 'unsafe-inline' ${MEGAJS}; connect-src 'self' https:; ` +
+    "img-src blob: data:; style-src 'unsafe-inline'; frame-ancestors " +
+    (/^https:\/\/[^\s;'"]+$/.test(t.origin || '') ? t.origin : "'none'");
+  return page(`<style>${MEGA_PICKER_CSS}</style>
+<div id="app"><p id="say">Opening MEGA…</p></div>
+<script>const conf = ${conf};</script>
+<script>${MEGA_PICKER_JS}</script>
+<script src="${MEGAJS}" integrity="${MEGAJS_SRI}" crossorigin="anonymous" onload="megaStart()"
+        onerror="megaSay('MEGA\\'s library could not be loaded. Close this window and try again.')"></script>`, 200, policy);
+}
+const MEGA_PICKER_CSS = `html,body{height:100%;margin:0}
+body{font:14px system-ui,sans-serif;color:#222;background:#fff}
+#app{height:100%;display:flex;flex-direction:column}
+#say{margin:16px;color:#555}#say.err{color:#b3261e}form.in #say{margin:0}
+form.in{margin:24px auto;width:min(320px,90%);display:flex;flex-direction:column;gap:8px}
+form.in input{font:inherit;padding:7px 9px;border:1px solid #ccc;border-radius:6px}
+button{font:inherit;padding:6px 12px;border:1px solid #ccc;border-radius:6px;background:#f5f5f5;cursor:pointer}
+button.go{background:#d9272e;border-color:#d9272e;color:#fff}button:disabled{opacity:.5;cursor:default}
+.bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid #eee;flex-wrap:wrap}
+.trail button{border:none;background:none;padding:2px 4px;color:#555}
+.grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:12px;align-content:start}
+.cell{border:1px solid #e3e3e3;border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;cursor:pointer;background:#fff;text-align:left}
+.cell.on{border-color:#d9272e;box-shadow:0 0 0 2px rgba(217,39,46,.25)}
+.pic{height:84px;border-radius:5px;background:#f2f2f2 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#999;font-size:26px}
+.nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foot{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid #eee}
+.foot input{flex:1;font:inherit;padding:6px 8px;border:1px solid #ccc;border-radius:6px;min-width:0}`;
+/* The frame's own program. Plain script: it runs on this service's
+   address, where the policy lets in nothing but itself and megajs. */
+const MEGA_PICKER_JS = String.raw`
+const MEDIA = /\.(jpe?g|png|gif|webp|avif|bmp|mp4|m4v|webm|mov|ogv)$/i;
+const PICS = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
+let storage = null, at = null, trail = [], picked = new Map();
+const fa = {};
+const app = () => document.getElementById('app');
+function megaSay(t, bad){ app().innerHTML = '<p id="say"></p>'; const p = document.getElementById('say'); p.textContent = t; if(bad) p.className = 'err'; }
+function tell(msg){ if(window.parent !== window) window.parent.postMessage(msg, conf.origin); }
+const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+/* The calls megajs makes for the folders carry each file's attributes,
+   its preview's handle among them, which megajs does not keep. */
+function watch(api){
+  const ask = api.request.bind(api);
+  api.request = (json, cb, retry) => ask(json, (err, res) => {
+    if(!err && json && json.a === 'f' && res && Array.isArray(res.f)) res.f.forEach(n => { if(n && n.fa) fa[n.h] = n.fa; });
+    if(cb) cb(err, res);
+  }, retry);
+}
+async function megaStart(){
+  if(!window.mega || !mega.Storage){ megaSay('MEGA\'s library could not be loaded.', true); return; }
+  if(conf.mg){
+    try{
+      storage = mega.Storage.fromJSON({key: conf.mg.key, sid: conf.mg.sid, name: conf.mg.name, user: conf.mg.user,
+                                       options: {email: conf.mg.email, keepalive: false}});
+      storage.email = conf.mg.email;
+      watch(storage.api);
+      megaSay('Opening MEGA…');
+      await storage.reload(true);
+      return show(storage.root);
+    }catch(e){ storage = null; tell({rhizomeMegaLost: true}); }
+  }
+  signIn();
+}
+function signIn(need2fa, why, was){
+  app().innerHTML = '<form class="in"><b>Sign in to MEGA</b><input name="email" type="email" placeholder="Email" autocomplete="username" required>' +
+    '<input name="password" type="password" placeholder="Password" autocomplete="current-password" required>' +
+    '<input name="code" inputmode="numeric" placeholder="Two-factor code" autocomplete="one-time-code"' + (need2fa ? ' required' : ' hidden') + '>' +
+    '<button class="go">Sign in</button><p id="say"></p>' +
+    '<small>Your password is used here, in MEGA\'s own library, and is sent nowhere else; the chart keeps only MEGA\'s session, sealed.</small></form>';
+  const f = app().querySelector('form');
+  if(why){ const p = document.getElementById('say'); p.textContent = why; p.className = 'err'; }
+  // Asked again for a code, what was typed stays where it was.
+  if(was){ f.email.value = was.email; f.password.value = was.password; (need2fa ? f.code : f.password).focus(); }
+  f.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const go = f.querySelector('button'); go.disabled = true;
+    const p = document.getElementById('say'); p.className = ''; p.textContent = 'Signing in…';
+    const email = f.email.value.trim(), password = f.password.value, code = f.code.value.trim();
+    try{
+      storage = new mega.Storage(Object.assign({email, password, keepalive: false, autoload: false}, code ? {secondFactorCode: code} : {}));
+      watch(storage.api);
+      await storage.ready;
+      p.textContent = 'Opening your files…';
+      await storage.reload(true);
+    }catch(e){
+      storage = null;
+      const m = String(e && e.message || e);
+      if(/EMFAREQUIRED|-26/.test(m)) return signIn(true, code ? 'That code was not accepted. Enter the current one.' : 'Enter the code from your authenticator app.', {email, password});
+      return signIn(need2fa, /ENOENT|-9|EACCESS|-11|ESID/.test(m) ? 'That address and password do not open a MEGA account.' : 'MEGA said: ' + m);
+    }
+    const s = storage.toJSON();
+    const res = await fetch('seal', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ticket: conf.ticket, session: {key: s.key, sid: s.sid, name: s.name, user: s.user, email: storage.email || email}})});
+    const got = res.ok ? await res.json().catch(() => null) : null;
+    if(got && got.grant) tell({rhizomeCloud: {cloud: 'mega', grant: got.grant}});
+    show(storage.root);
+  });
+}
+function show(dir){
+  at = dir;
+  const kids = (dir.children || []).filter(k => k.directory || MEDIA.test(k.name || ''))
+    .sort((a, b) => (b.directory - a.directory) || String(a.name).localeCompare(String(b.name)));
+  app().innerHTML = '<div class="bar trail"></div><div class="grid"></div>' +
+    '<div class="foot"><input class="link" type="url" placeholder="…or paste a public link: https://mega.nz/file/…#…">' +
+    '<button class="cancel">Cancel</button><button class="go add" disabled>Add</button></div>';
+  const bar = app().querySelector('.trail');
+  const path = []; for(let d = dir; d; d = d.parent) path.unshift(d);
+  path.forEach((d, i) => {
+    const b = document.createElement('button');
+    b.textContent = (i ? '› ' : '') + (d === storage.root ? 'Cloud drive' : d.name);
+    b.addEventListener('click', () => show(d));
+    bar.appendChild(b);
+  });
+  const grid = app().querySelector('.grid');
+  if(!kids.length){ const p = document.createElement('p'); p.textContent = 'No folders, pictures or clips here.'; grid.appendChild(p); }
+  kids.forEach(k => {
+    const c = document.createElement('button');
+    c.type = 'button'; c.className = 'cell' + (picked.has(k.nodeId) ? ' on' : '');
+    const pic = document.createElement('div'); pic.className = 'pic'; pic.textContent = k.directory ? '📁' : PICS.test(k.name) ? '' : '▶';
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = k.name; c.title = k.name;
+    c.append(pic, nm);
+    c.addEventListener('click', () => {
+      if(k.directory) return show(k);
+      picked.has(k.nodeId) ? picked.delete(k.nodeId) : picked.set(k.nodeId, k);
+      c.classList.toggle('on', picked.has(k.nodeId));
+      app().querySelector('.add').disabled = !picked.size && !app().querySelector('.link').value.trim();
+    });
+    grid.appendChild(c);
+    if(!k.directory) preview(k).then(u => { if(u){ pic.style.backgroundImage = 'url(' + u + ')'; pic.textContent = ''; } });
+  });
+  const link = app().querySelector('.link'), add = app().querySelector('.add');
+  link.addEventListener('input', () => { add.disabled = !picked.size && !link.value.trim(); });
+  app().querySelector('.cancel').addEventListener('click', () => tell({rhizomePicked: {cloud: 'mega', files: [], closed: true}}));
+  add.addEventListener('click', async () => {
+    add.disabled = true; add.textContent = 'Sharing…';
+    const files = [];
+    try{
+      for(const k of picked.values()) files.push({link: await k.link(), name: k.name});
+    }catch(e){ add.textContent = 'Add'; add.disabled = false; return; }
+    if(link.value.trim()) files.push({link: link.value.trim(), name: ''});
+    picked.clear();
+    tell({rhizomePicked: {cloud: 'mega', files}});
+  });
+}
+/* A file's preview: MEGA keeps it beside the file, encrypted with the
+   file's key, as AES-CBC with no padding. */
+async function preview(k){
+  try{
+    const m = /(?:^|\/)\d+:0\*([A-Za-z0-9_-]{11})/.exec(fa[k.nodeId] || '');
+    if(!m || !k.key) return null;
+    const got = await storage.api.request({a: 'ufa', fah: m[1], ssl: 2, r: 1});
+    if(!got || typeof got.p !== 'string') return null;
+    const res = await fetch(got.p + '/0', {method: 'POST', body: b64(m[1])});
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const dv = new DataView(buf.buffer);
+    const data = buf.length >= 12 && dv.getUint32(8, true) === buf.length - 12 ? buf.subarray(12)
+               : buf.length >= 8 && dv.getUint32(4, true) === buf.length - 8 ? buf.subarray(8) : buf;
+    const key = new Uint8Array(16), kk = new Uint8Array(k.key);
+    for(let i = 0; i < 16; i++) key[i] = kk.length >= 32 ? kk[i] ^ kk[i + 16] : kk[i];
+    const plain = await unpaddedCbc(key, data);
+    if(!plain || plain[0] !== 0xFF || plain[1] !== 0xD8) return null;
+    return URL.createObjectURL(new Blob([plain], {type: 'image/jpeg'}));
+  }catch(e){ return null; }
+}
+async function unpaddedCbc(aes, data){
+  if(!data.length || data.length % 16) return null;
+  const iv = new Uint8Array(16);
+  const k = await crypto.subtle.importKey('raw', aes, 'AES-CBC', false, ['encrypt', 'decrypt']);
+  const last = data.subarray(data.length - 16), pad = new Uint8Array(16).fill(16);
+  for(let i = 0; i < 16; i++) pad[i] ^= last[i];
+  const extra = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CBC', iv}, k, pad)).subarray(0, 16);
+  const all = new Uint8Array(data.length + 16); all.set(data); all.set(extra, data.length);
+  return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-CBC', iv}, k, all));
+}
+`;
+
+/* A Yandex preview, for the owner looking through a folder (cloudList). */
+async function cloudThumb(env, url){
+  const no = new Response('not found', {status: 404});
+  const t = await unseal(env, 'cloud-thumb', url.searchParams.get('t') || '');
+  if(!t || !/^https:\/\/[a-z0-9.-]+\.yandex\.(net|ru)\//.test(t.u || '')) return no;
+  const res = await fetch(t.u, {headers: {Authorization: 'OAuth ' + t.at}});
+  const type = res.headers.get('Content-Type') || '';
+  if(!res.ok || !/^image\//.test(type)) return no;
+  return new Response(res.body, {status: 200, headers: {'Content-Type': type, 'Cache-Control': 'private, max-age=600',
+                                                         'X-Content-Type-Options': 'nosniff'}});
+}
 /* What a reader's browser asks for. Anyone may: it reaches only files
    the owner picked, by the mark their address carries (fileMark). The range a video asks for is passed on, and so is
    what the drive answers it with. */
@@ -1504,11 +1969,33 @@ async function cloudFile(env, request, url, name){
   const key = url.searchParams.get('key') || '';
   if(!key || key.length > 500) return new Response('not found', {status: 404});
   if(!await fileMarkOk(env, 'yadisk', key, url.searchParams.get('mark'))) return new Response('not found', {status: 404, headers: open});
-  const res = await fetch('https://cloud-api.yandex.net/v1/disk/public/resources/download?public_key=' + encodeURIComponent(key));
+  const q = encodeURIComponent(key);
+  const [res, info] = await Promise.all([
+    fetch('https://cloud-api.yandex.net/v1/disk/public/resources/download?public_key=' + q),
+    fetch('https://cloud-api.yandex.net/v1/disk/public/resources?fields=mime_type&public_key=' + q)
+  ]);
   const got = res.ok ? await res.json() : null;
+  const meta = info.ok ? await info.json() : null;
   if(!got || typeof got.href !== 'string' || !/^https:\/\//.test(got.href)) return new Response('not found', {status: 404, headers: open});
-  // Yandex's download address is good for a while, not for ever.
-  return new Response(null, {status: 302, headers: Object.assign({}, open, {'Location': got.href, 'Cache-Control': 'public, max-age=600'})});
+  /* The file itself, passed on as Google's is, not a redirect to
+     Yandex's download address (the owner's list of 4.12: every file from
+     Yandex came out broken on the chart). That address answers as a
+     download — application/octet-stream, nosniff — which a browser will
+     not draw as a picture from another site; the type is the file's own,
+     from the published file's description. */
+  const type = String((meta && meta.mime_type) || '');
+  if(!kindOfMime(type)) return new Response('not found', {status: 404, headers: open});
+  const headers = {};
+  const range = request.headers.get('Range');
+  if(range) headers.Range = range;
+  const file = await fetch(got.href, {headers, redirect: 'follow'});
+  if(!file.ok && file.status !== 206) return new Response('not found', {status: file.status === 416 ? 416 : 404, headers: open});
+  const out = Object.assign({}, open, {'Content-Type': type});
+  for(const k of ['Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified']){
+    const v = file.headers.get(k);
+    if(v) out[k] = v;
+  }
+  return new Response(file.body, {status: file.status, headers: out});
 }
 
 const FAULT_DAYS = 90;
@@ -1595,10 +2082,19 @@ export default {
       if(request.method === 'POST' && url.pathname === '/resolve') return json(withSession(await resolve(env, request, ctx)), 200, h);
       if(request.method === 'GET' && url.pathname === '/faults') return json(withSession(await faults(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/faults/clear') return json(withSession(await clearFaults(env, request, ctx)), 200, h);
-      const cl = /^\/cloud\/(gdrive|yadisk)\/(ticket|connect|back|attach|forget|list|pick|file|picker|picker-ticket)(?:\/|$)/.exec(url.pathname);
+      if(request.method === 'POST' && url.pathname === '/cloud/restore') return json(withSession(await cloudRestore(env, request, ctx)), 200, h);
+      if(request.method === 'POST' && url.pathname === '/cloud/mega/link') return json(withSession(await megaLink(env, request, ctx)), 200, h);
+      if(request.method === 'GET' && url.pathname === '/cloud/mega/file') return await megaFile(env, request, url);
+      if(request.method === 'GET' && url.pathname === '/cloud/mega/picker') return await megaPickerPage(env, url);
+      if(request.method === 'POST' && url.pathname === '/cloud/mega/picker-ticket') return json(withSession(await megaPickerTicket(env, request, ctx)), 200, h);
+      if(request.method === 'POST' && url.pathname === '/cloud/mega/seal') return json(await megaSeal(env, request), 200, h);
+      if(request.method === 'POST' && url.pathname === '/cloud/mega/attach') return json(withSession(await cloudAttach(env, request, ctx, 'mega')), 200, h);
+      if(request.method === 'POST' && url.pathname === '/cloud/mega/forget') return json(withSession(await cloudForget(env, request, ctx, 'mega')), 200, h);
+      const cl = /^\/cloud\/(gdrive|yadisk)\/(ticket|connect|back|attach|forget|list|pick|file|picker|picker-ticket|thumb)(?:\/|$)/.exec(url.pathname);
       if(cl){
         const [, name, what] = cl;
         if(request.method === 'GET' && what === 'file') return await cloudFile(env, request, url, name);
+        if(request.method === 'GET' && what === 'thumb' && name === 'yadisk') return await cloudThumb(env, url);
         if(request.method === 'GET' && what === 'connect') return await cloudConnect(env, url, name);
         if(request.method === 'GET' && what === 'back') return await cloudBack(env, url, name);
         if(request.method === 'GET' && what === 'picker') return await cloudPickerPage(env, url, name);

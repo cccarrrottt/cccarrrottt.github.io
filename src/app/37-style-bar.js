@@ -47,6 +47,12 @@ const STYLE_BAR_BORDERS = [
   ['dotted', '┈┈', 'Dotted border'], ['dashdot', '─·', 'Dash-dotted border'],
   ['double', '═', 'Double border'], ['wavy', '∿', 'Wavy border — the old pocket-reality edge']
 ];
+/* How heavy an entry's border is (the owner's list of 4.12), drawn as
+   lines of each weight, the stock one among them. */
+const STYLE_BAR_BORDER_W = [[0.8, 'Hairline'], [1.6, 'Regular'], [2.4, 'Heavy'], [3.2, 'Heavier'], [4.8, 'Heaviest']]
+  .map(([w, title])=> [String(w), '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" ' +
+    `stroke="currentColor" stroke-width="${Math.max(0.8, w * 0.9).toFixed(2)}"><path d="M2 8H14"/></svg>`,
+    title + ' border']);
 /* One button, not two: lit, the corners are rounded; dark, they are
    square. Two buttons for one yes-or-no was one more thing on the bar. */
 const STYLE_BAR_CORNERS = [['round', '╭', 'Rounded corners — press again for square ones']];
@@ -113,7 +119,7 @@ const STYLE_BAR_END_BAR = {none: 'Nothing where it joins the bar',
    bar was a row of every look at once, wider than most entries it stood
    over). A toggle stays a button, since it has nothing to unfold. */
 const STYLE_BAR_MENUS = {
-  align: 'Text alignment', border: 'Border', hatch: 'Hatching', decor: 'Scenery', edgeLine: 'Line',
+  align: 'Text alignment', border: 'Border', borderW: 'Border weight', hatch: 'Hatching', decor: 'Scenery', edgeLine: 'Line',
   leader: 'Leader line', endIn: 'The start', endOut: 'The end'
 };
 /* How an entry's lines stand (the owner's list of 11.11): drawn, as the
@@ -198,6 +204,7 @@ const styleBar = (()=>{
     return row;
   };
   group('border', STYLE_BAR_BORDERS);
+  group('borderW', STYLE_BAR_BORDER_W);
   group('hatch', STYLE_BAR_HATCH);
   group('decor', STYLE_BAR_DECOR);
   group('frame', STYLE_BAR_FRAMES);
@@ -210,6 +217,11 @@ const styleBar = (()=>{
   group('align', STYLE_BAR_ALIGN);
   group('turn', STYLE_BAR_TURN);
   group('stack', STYLE_BAR_STACK);
+  /* A switch's own settings, on its bar (the owner's list of 4.12): they
+     were a right click's, where nothing on the switch said they were. */
+  group('lever', [['settings', '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" ' +
+    'stroke-linecap="round" aria-hidden="true"><path d="M8 12.5 11 5.5"/><circle cx="11.3" cy="4.6" r="1.7" fill="currentColor" stroke="none"/>' +
+    '<rect x="3.5" y="12" width="9" height="2.5" rx="1.25"/></svg>', 'Its positions, their values and colours']]);
   group('leader', STYLE_BAR_LEADER);
   group('leaderForm', STYLE_BAR_LEADER_FORM);
   group('noteSide', STYLE_BAR_NOTE_SIDE);

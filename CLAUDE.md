@@ -124,7 +124,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 178 named scenarios, and they do not depend on one another —
+The suite is 179 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -405,6 +405,16 @@ so the drive's token never reaches the site; what comes back by
 postMessage goes through `/pick` like a file from the folders. A grant
 that reaches the whole drive is never handed to that window: it is let
 go, and the owner connects again.
+
+MEGA has no OAuth, so it has a picker of its own (`/cloud/mega/picker`,
+`megaPickerPage`): the service's page in the same frame, running megajs
+pinned by its hash, where the owner signs in. The password never leaves
+that page; what comes back to the service (`/cloud/mega/seal`) is MEGA's
+session — key and sid — sealed into the owner's session and the keep like
+a drive's grant, and Sign out ends it at MEGA (`sml`). A picked file comes
+back as its public link and goes through `/cloud/mega/link` like a pasted
+one. Nothing of MEGA's own servers can be reached from the suite, so the
+page is tested against megajs with MEGA's answers stood in for.
 
 ## The page in other languages
 

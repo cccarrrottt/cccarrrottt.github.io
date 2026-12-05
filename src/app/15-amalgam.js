@@ -597,7 +597,12 @@ function drawAmalgam(list, ports){
   /* Where the bar's lineages meet, for a sum's operator, which stands over
      that joint and nowhere else (drawEdgeNote; the owner's comment on the
      placements of 30.11). Only while this merge's lines are drawn. */
-  barJointNow = {to: m.b.id, at: m.dimple, ux: m.ux, uy: m.uy};
+  /* …and where each lineage lands, in the bar's order, so that every
+     operator of a sum of three or more has a joint of its own (the
+     owner's list of 4.12): they all stood over the one joint, one over
+     another. */
+  barJointNow = {to: m.b.id, at: m.dimple, ux: m.ux, uy: m.uy, junction: m.junction,
+                 lands: m.allMembers.map((e, i)=> ({from: e.from, off: m.landingsAll[i], at: barPoint(m, m.landingsAll[i])}))};
   try{
     m.members.forEach((e, i)=> drawBarLineage(m, e, i));
     drawBarReach(m);

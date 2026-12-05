@@ -350,7 +350,10 @@ function beginPortMove(ev, target, end){
   ev.preventDefault();
   const id = end === 'from' ? target.from : target.to;
   nodeControlsOn(id);
-  portMove = {from: target.from, to: target.to, end, id, hit: null};
+  /* The connector keeps the focus once the end has landed (the owner's
+     list of 4.12): see the drop below. */
+  portMove = {from: target.from, to: target.to, end, id, hit: null,
+              picked: edgeSelection.has(calloutEdgeKey(target.from, target.to))};
   if(ev.currentTarget && ev.currentTarget.classList) ev.currentTarget.classList.add('carried');
   svg.classList.add('port-moving');
 }
@@ -434,8 +437,23 @@ window.addEventListener('mouseup', ()=>{
   qNodes('.node.connect-target').forEach(g=> g.classList.remove('connect-target'));
   qNodes('.node-handle.drop-target').forEach(h=> h.classList.remove('drop-target'));
   if(!st.hit) return;
+  suppressNodeClick = true;
+  setTimeout(()=>{ suppressNodeClick = false; }, 0);
   if(Number.isInteger(st.hit.port)) moveToOwnPort(st.from, st.to, st.end, st.hit.side, st.hit.port);
   else movePortTo(st.from, st.to, st.end, st.hit.side, st.hit.ring);
+  if(st.picked && !edgeSelection.has(calloutEdgeKey(st.from, st.to))){
+    edgeSelection.set(calloutEdgeKey(st.from, st.to), {from: st.from, to: st.to});
+    paintEdgePick();
+  }
+  /* …and one whose end was carried by its handles alone, with the
+     pointer on it and nothing picked, is picked now: it is what the hand
+     is working on, and its handles stay up for the next end. */
+  if(!(edgePopover.classList.contains('open') && currentEdgeStyleTarget &&
+       currentEdgeStyleTarget.from === st.from && currentEdgeStyleTarget.to === st.to)){
+    openEdgeStylePopover(st.from, st.to);
+  }
+  paintEdgePick();
+  showBendsFor(st.from, st.to);
 });
 /* An end carried to another of its entry's own ports takes it; if a
    connector is already there, the two change places (the owner's list of

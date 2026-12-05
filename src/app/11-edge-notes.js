@@ -708,6 +708,20 @@ function wireNoteEditing(g, from, to, pts){
    gesture and shares its arithmetic.
    ------------------------------------------------------------------ */
 let noteDrag = null;
+/* Which way "above" points on a leg, as the line runs: the left of the
+   way it goes (+1) or the right (-1). A note's side is the same word on
+   every leg — up on a level one, left on an upright one — so it is on
+   the same side of the running line only where this agrees. */
+function noteSideOfLeg(m){
+  let px = -m.dy, py = m.dx;
+  return (Math.abs(py) > Math.abs(px) ? py > 0 : px > 0) ? -1 : 1;
+}
+/* -1 when a note moved from one place on the line to another must turn
+   its word to stay on the same side of it. */
+function noteSideTurn(pts, a, b){
+  if(!pts || pts.length < 2 || !(typeof a === 'number') || !(typeof b === 'number')) return 1;
+  return noteSideOfLeg(pointAtFraction(pts, a)) * noteSideOfLeg(pointAtFraction(pts, b));
+}
 function beginNoteDrag(ev, from, to, pts){
   if(ev.button !== 0 || readOnlyView) return;
   if(!pts || pts.length < 2) return;
@@ -726,11 +740,20 @@ window.addEventListener('mousemove', ev=>{
     st.before = takeSnapshot();
     document.body.classList.add('leader-reaiming');
   }
+  const was = st.at;
   st.at = anchorFractionAt(ev, st);
   /* Live on the drawn style, without a step of undo per frame — the drop
      below is what writes it down. The same shape the bend drag uses. */
   const kept = edgeStyleFor(st.from, st.to);
-  setEdgeStyleOverride(st.from, st.to, Object.assign({}, kept, {noteAt: st.at, noteSnap: st.snap || null}));
+  /* Carried round a bend, it keeps to its side of the line as the line
+     runs (the owner's list of 4.12, with a video): "above" is up on a
+     level leg and left on an upright one, so going round a corner kept
+     the word and jumped to the line's other side. Where the turn would
+     do that, the word turns with it. */
+  const side = noteSideTurn(st.pts, was, st.at);
+  const pos = kept.notePos || 'above';
+  const turned = side < 0 && (pos === 'above' || pos === 'below') ? (pos === 'above' ? 'below' : 'above') : pos;
+  setEdgeStyleOverride(st.from, st.to, Object.assign({}, kept, {noteAt: st.at, noteSnap: st.snap || null, notePos: turned}));
   document.body.classList.toggle('leader-snapping', !!ev.shiftKey);
   while(leaderPickLayer.firstChild) leaderPickLayer.removeChild(leaderPickLayer.firstChild);
   // A note says which place it has taken; see paintConnectorSnaps.
@@ -754,7 +777,8 @@ window.addEventListener('mouseup', ()=>{
   applyEdit(()=>{
     const kept = edgeStyleFor(st.from, st.to);
     setEdgeStyleOverride(st.from, st.to,
-      Object.assign({}, kept, {noteAt: +st.at.toFixed(4), noteSnap: st.snap || null}));
+      Object.assign({}, kept, {noteAt: +st.at.toFixed(4), noteSnap: st.snap || null},
+                    kept.notePos && kept.notePos !== 'above' ? {} : {notePos: undefined}));
   }, st.before);
   refreshSaveUI();
 });
@@ -776,6 +800,21 @@ window.addEventListener('mouseup', ()=>{
  * before the panel's own part has run, and a `let` would be in its dead
  * zone rather than merely undefined. */
 var noteStarting = null;
+/* Where a sum's operator stands: between the number before it on the bar
+   and its own. A sum of two has one operator, and it stands on the joint
+   where the arrow leaves. Of three or more, each stands on the stretch of
+   bar between its two numbers: on the joint when the joint lies inside
+   that stretch, otherwise at the stretch's middle — the joint often sits
+   right on a number's landing, and both stretches that meet there took
+   it, one operator over another (the owner's list of 4.12). */
+function mathJointOf(bj, from){
+  const lands = bj.lands || [];
+  const k = lands.findIndex(l=> l.from === from);
+  if(k <= 0 || lands.length < 3) return bj;
+  const a = lands[k - 1], b = lands[k], lo = Math.min(a.off, b.off), hi = Math.max(a.off, b.off);
+  if(bj.junction > lo + 0.5 && bj.junction < hi - 0.5) return bj;
+  return {to: bj.to, at: {x: (a.at.x + b.at.x) / 2, y: (a.at.y + b.at.y) / 2}, ux: bj.ux, uy: bj.uy};
+}
 function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
   /* An empty note is drawn only while it is being written.
    *
@@ -843,7 +882,7 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
      arrow does not go. Not carried along the line, so it never drifts
      onto one number's own stretch. Where the plate finally stands is
      worked out below, once its size is known. */
-  const joint = sum && barJointNow && barJointNow.to === to ? barJointNow : null;
+  const joint = sum && barJointNow && barJointNow.to === to ? mathJointOf(barJointNow, from) : null;
   if(joint){ x = joint.at.x; y = joint.at.y - EDGE_NOTE_OFFSET; }
   /* The side it was asked for, and nothing else.
    *

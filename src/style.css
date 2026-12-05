@@ -4242,7 +4242,7 @@
      that crossed them over a connector's wide hit line, or a little too
      slowly, lost the bar on the way to it. An unseen strip fills the gap
      and runs a little past either end, on whichever side the thing is. */
-  .style-bar::before{content:'';position:absolute;left:-8px;right:-8px;top:100%;height:7px;}
+  .style-bar::before{content:'';position:absolute;left:var(--bridge-l,-8px);right:var(--bridge-r,-8px);top:100%;height:6px;}
   .style-bar.bar-under::before{top:auto;bottom:100%;}
   .style-bar.dropping{z-index:98;}
   .style-bar-group{display:flex;gap:2px;align-items:center;}
@@ -4626,15 +4626,13 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
   transform-box:fill-box;transform-origin:center;transition:transform 110ms ease;}
 /* An entry with ports of its own (the owner's list of 1.12, evening): no
    strip is lit along its sides, and a side with no port is not taken hold
-   of at all; under the pointer it is the ports themselves that grow, the
-   ones on the side the pointer is at, and the one a carried end would
+   of at all; under the pointer it is the ports themselves that grow: the
+   one nearest the pointer (litPortNear; the owner's list of 4.12), the
+   side a connector is dragged over, and the one a carried end would
    land on. */
 .node.own-ports .node-handle-band{display:none;}
 .node.own-ports .node-handle.no-port{pointer-events:none !important;}
-.node.own-ports:has(.node-handle[data-side="top"]:hover) .fixed-port[data-side="top"],
-.node.own-ports:has(.node-handle[data-side="right"]:hover) .fixed-port[data-side="right"],
-.node.own-ports:has(.node-handle[data-side="bottom"]:hover) .fixed-port[data-side="bottom"],
-.node.own-ports:has(.node-handle[data-side="left"]:hover) .fixed-port[data-side="left"],
+.fixed-port.lit,
 .node.own-ports:has(.node-handle.drop-target[data-side="top"]) .fixed-port[data-side="top"],
 .node.own-ports:has(.node-handle.drop-target[data-side="right"]) .fixed-port[data-side="right"],
 .node.own-ports:has(.node-handle.drop-target[data-side="bottom"]) .fixed-port[data-side="bottom"],
@@ -4698,20 +4696,20 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-face{cursor:pointer;}
 .lever-face:focus{outline:none;}
 .lever-hit{fill:transparent;stroke:none;}
-.lever-track{fill:none;stroke:var(--lever-ink);stroke-linecap:round;opacity:0.35;}
 .lever-handle{stroke:var(--lever-ink);stroke-linecap:round;}
 .lever-knob{fill:var(--lever-ink);stroke:none;}
-.lever-base{fill:var(--panel-2);stroke:var(--lever-ink);stroke-width:1.6;}
-.lever-num{fill:var(--lever-ink);text-anchor:middle;dominant-baseline:central;font-family:Arial, Helvetica, sans-serif;font-weight:600;pointer-events:none;}
+.lever-base{fill:var(--panel);stroke:var(--lever-ink);stroke-width:1.2;}
+.lever-num{fill:var(--lever-ink);text-anchor:middle;dominant-baseline:central;font-family:Arial, Helvetica, sans-serif;font-weight:500;pointer-events:none;}
 .node.node-lever > rect:not(.node-hover-pad){stroke:transparent !important;fill:transparent !important;filter:none !important;}
 /* …and a lever that is picked says so as any entry does, by the glow,
    round what it draws, with no frame at all (the owner's list of 1.12,
    evening: the dashed frame of the morning's list is gone). */
-.node.node-lever.selected .lever-face > :not(.lever-hit){
+/* …on the lever as one drawing: laid on each of its parts, the glow of
+   one ran over the next and the parts lit as separate things (the
+   owner's list of 4.12). */
+.node.node-lever.selected .lever-face{
   filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95)) drop-shadow(0 0 7px rgba(194,59,34,0.5));
 }
-.lever-stop{fill:none;stroke:var(--lever-ink);stroke-width:1;opacity:0.55;}
-.lever-stop.at{fill:var(--lever-ink);opacity:1;}
 .lever-face:focus-visible .lever-knob{stroke:var(--accent);stroke-width:2;}
 /* A lever's range and step (51-switch.js): two numbers and one, small. */
 .lever-num-field{width:56px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;
@@ -4723,11 +4721,57 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-inks{display:grid;column-gap:4px;row-gap:3px;align-items:center;justify-items:center;margin-top:4px;}
 .lever-ink-value{font-size:10px;color:var(--ink-dim);white-space:nowrap;}
 .lever-inks .swatch-chip{margin:0;}
-.lever-look-btn{display:inline-flex;align-items:center;gap:2px;height:22px;padding:0 4px;cursor:pointer;font:inherit;font-size:13px;
-  background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:4px;margin-left:4px;}
-.lever-look-btn svg{width:8px;height:8px;}
-/* One of the bar's menus dropped on its own (openBarDrop): no bar under
    it, only its list, where the thing it was dropped from is. */
 .style-bar.bar-drop{position:fixed;z-index:1200;padding:0;border:0;background:none;box-shadow:none;}
 .style-bar.bar-drop::before{display:none;}
 .style-bar.bar-drop .style-bar-drop-list{position:static;margin:0;}
+
+/* The theme key shows the ground the page is on (the owner's list of 4.12). */
+/* The theme button shows the ground it is on, not the one it would turn
+   to: a sun on light, the moon on dark (the owner's list of 4.12). */
+#themeToggle .theme-moon{display:none;}
+:root[data-theme="dark"] #themeToggle .theme-moon{display:inline;}
+:root[data-theme="dark"] #themeToggle .theme-sun{display:none;}
+/* The maker's switches, as the drawer's multi-language one (4.12). */
+.maker-switch{margin:10px 14px 4px;display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;}
+.maker-size .maker-num{width:56px;}
+.maker-unit{font-size:11px;color:var(--ink-faint);margin-left:6px;}
+.preset-to-custom{margin:8px 10px 4px;align-self:flex-start;font-size:12px;}
+/* The drives in My files (4.12): a logo, and once signed in a mark joined
+   to it as redo is to undo — the suggestions' green tick, or their red
+   cross when the drive could not be signed in. */
+.cloud-pair{display:inline-flex;align-items:stretch;}
+.cloud-pair .cloud-btn{gap:0;padding:4px 6px;}
+.cloud-pair.paired .cloud-btn{border-radius:7px 0 0 7px;}
+.cloud-state{display:inline-flex;align-items:center;justify-content:center;padding:0 5px;border:1px solid var(--line);
+  border-left:0;border-radius:0 7px 7px 0;background:var(--panel-2);cursor:pointer;}
+.cloud-state:hover{border-color:var(--accent);}
+.cloud-state-mark{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;color:#fff;line-height:0;}
+.cloud-state.ok .cloud-state-mark{border-radius:50%;background:#2f9a4a;}
+.cloud-state.bad .cloud-state-mark{border-radius:3px;background:var(--danger,#c23b22);}
+.cloud-link-field{width:240px;font:inherit;font-size:11px;padding:4px 6px;border:1px solid var(--accent);border-radius:7px;
+  background:var(--panel);color:var(--ink);}
+/* …and the card they are picked in, over the chart. */
+.cloud-modal{z-index:120;}
+.cloud-modal-card{width:min(1000px, 94vw);height:min(720px, calc(100% - 24px));max-height:none;}
+.cloud-modal-card[data-cloud="yadisk"]{width:min(640px, 94vw);}
+.cloud-modal-head{display:flex;align-items:center;gap:8px;}
+.cloud-modal-head .cloud-title svg{width:20px;height:20px;}
+.cloud-account{display:inline-flex;align-items:center;gap:8px;min-width:0;margin-left:6px;}
+.cloud-avatar{width:28px;height:28px;border-radius:50%;flex:0 0 auto;overflow:hidden;display:inline-flex;align-items:center;
+  justify-content:center;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:13px;}
+.cloud-avatar img{width:100%;height:100%;object-fit:cover;}
+.cloud-account-words{display:flex;flex-direction:column;min-width:0;line-height:1.25;}
+.cloud-account-name{font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cloud-account-email{font-size:11px;color:var(--ink-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cloud-modal-head .editor-btn{font-size:10px;padding:4px 8px;white-space:nowrap;}
+.cloud-frame-body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;}
+.cloud-frame{flex:1;width:100%;border:0;background:var(--panel);}
+.cloud-frame-say{margin:16px;}
+.cloud-modal-card > .cloud-pop{position:static;display:flex;flex:1;min-height:0;box-shadow:none;border:0;border-radius:0;
+  width:auto;max-width:none;overflow:auto;}
+.cloud-modal-card > .cloud-pop .files-body{overflow:auto;}
+@media (max-width: 720px){
+  .cloud-modal-head{flex-wrap:wrap;}
+  .cloud-modal-card{width:calc(100vw - 16px);height:calc(100% - 16px);}
+}

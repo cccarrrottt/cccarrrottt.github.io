@@ -288,6 +288,7 @@ function figureIcon(fig){
     svg.appendChild(e);
   };
   add(figurePolyD(L.outline, x, y, true), 'nsi-box');
+  L.parts.forEach(m=> add(figurePolyD(m, x, y, true), 'nsi-box'));
   L.marks.forEach(m=> add(figurePolyD(m, x, y, false), 'nsi-line'));
   return svg;
 }
@@ -897,6 +898,23 @@ function buildPresetMenu(){
   }
 
   card.appendChild(bar);
+  /* Default's look, taken from here into the maker as a custom entry of
+     its own (the owner's list of 4.12). */
+  if(kind === 'rect' && typeof openMaker === 'function'){
+    const mk = document.createElement('button');
+    mk.type = 'button';
+    mk.className = 'editor-btn preset-to-custom';
+    mk.textContent = 'Make a custom entry of this';
+    mk.title = 'Open the maker with this look, to save it as a custom entry';
+    mk.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      const look = presetOptsFor('rect');
+      openPresetMenu(null);
+      closeAddFab();
+      openMaker(null, look);
+    });
+    card.appendChild(mk);
+  }
   card.addEventListener('click', ()=> bar.querySelectorAll('.style-bar-drop.open').forEach(r=> r.classList.remove('open')));
   card.addEventListener('mousedown', ev=> ev.stopPropagation());
   seatPresetCard();
