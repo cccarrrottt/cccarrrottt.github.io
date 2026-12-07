@@ -2134,15 +2134,52 @@ function show(dir){
     tell({rhizomePicked: {cloud: 'mega', files}});
   });
 }
-/* A file's preview: MEGA keeps it beside the file, encrypted with the
-   file's key, as AES-CBC with no padding. */
+/* A file's preview: MEGA's own small picture where the file has one,
+   and otherwise the picture itself.
+ *
+   MEGA keeps a preview only for a file whose uploader made one — its own
+   apps do; megajs, rclone and most tools do not — and the owner's drive
+   showed none in the picker while the same files, once added, showed in
+   My files at once, which draws the file itself (7.12). So a picture with
+   no preview, or one MEGA would not give, is fetched whole as megajs
+   fetches anything, up to PREVIEW_WHOLE, a few at a time. Why a cell
+   stays empty is said in the console, as the census is. */
+const PREVIEW_WHOLE = 12 * 1024 * 1024;
+let wholeRunning = 0;
+const wholeQueue = [];
+function wholeTurn(){
+  return new Promise(go => { if(wholeRunning < 3){ wholeRunning++; go(); } else wholeQueue.push(go); });
+}
+function wholeDone(){
+  const next = wholeQueue.shift();
+  if(next) next(); else wholeRunning--;
+}
 async function preview(k){
+  const small = await thumbOf(k);
+  if(small) return small;
+  if(!PICS.test(k.name || '') || !(k.size <= PREVIEW_WHOLE) || typeof k.downloadBuffer !== 'function') return null;
+  await wholeTurn();
+  try{
+    const buf = await k.downloadBuffer({});
+    const ext = (/\.([a-z0-9]+)$/i.exec(k.name) || [])[1].toLowerCase();
+    const type = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+                  avif: 'image/avif', bmp: 'image/bmp'}[ext] || 'application/octet-stream';
+    return URL.createObjectURL(new Blob([buf], {type}));
+  }catch(e){
+    console.log('[rhizome] preview of ' + k.name + ': the file itself could not be read: ' + (e && e.message || e));
+    return null;
+  }finally{ wholeDone(); }
+}
+async function thumbOf(k){
+  const say = why => { console.log('[rhizome] preview of ' + k.name + ': ' + why); return null; };
   try{
     const m = /(?:^|\/)\d+:0\*([A-Za-z0-9_-]{11})/.exec(fa[k.nodeId] || '');
-    if(!m || !k.key) return null;
+    if(!m) return say('MEGA keeps none (' + (fa[k.nodeId] || 'no attributes') + ')');
+    if(!k.key) return say('no key');
     const got = await storage.api.request({a: 'ufa', fah: m[1], ssl: 2, r: 1});
-    if(!got || typeof got.p !== 'string') return null;
+    if(!got || typeof got.p !== 'string') return say('MEGA gave no address for it: ' + JSON.stringify(got));
     const res = await fetch(got.p + '/0', {method: 'POST', body: b64(m[1])});
+    if(!res.ok) return say('its server answered ' + res.status);
     const buf = new Uint8Array(await res.arrayBuffer());
     const dv = new DataView(buf.buffer);
     const data = buf.length >= 12 && dv.getUint32(8, true) === buf.length - 12 ? buf.subarray(12)
@@ -2150,9 +2187,9 @@ async function preview(k){
     const key = new Uint8Array(16), kk = new Uint8Array(k.key);
     for(let i = 0; i < 16; i++) key[i] = kk.length >= 32 ? kk[i] ^ kk[i + 16] : kk[i];
     const plain = await unpaddedCbc(key, data);
-    if(!plain || plain[0] !== 0xFF || plain[1] !== 0xD8) return null;
+    if(!plain || plain[0] !== 0xFF || plain[1] !== 0xD8) return say('it did not open with the file\'s key (' + buf.length + ' bytes)');
     return URL.createObjectURL(new Blob([plain], {type: 'image/jpeg'}));
-  }catch(e){ return null; }
+  }catch(e){ return say(String(e && e.message || e)); }
 }
 async function unpaddedCbc(aes, data){
   if(!data.length || data.length % 16) return null;
