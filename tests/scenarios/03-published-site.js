@@ -1143,6 +1143,16 @@
     const letGo = !(await keptPicture());
     check('a picture is kept while a page names it, and the page before; then it is let go',
           namedStill && sparedOnce && letGo, JSON.stringify({namedStill, sparedOnce, letGo}));
+    /* The editor's file and the version log are named by the program, not
+       the page, so they go by age: the newest two of each are kept, and
+       a release's leaves no third behind (7.12). */
+    const editors = [5, 6, 7].map(n => 'editor.' + String(n).repeat(16) + '.js');
+    editors.forEach(n => { files['/' + n] = Buffer.from('/* ' + n + ' */'); });
+    for(const n of editors){ await p.evaluate(src => fetch(src).then(r => r.text()), n); await wait(150); }
+    const keptEditors = await p.evaluate(async (name) => (await (await caches.open(name)).keys())
+      .map(k => new URL(k.url).pathname.slice(1)).filter(n => /^editor\./.test(n)).sort(), cacheName);
+    check('of the editor\'s files fetched, the newest and the one before are kept, and no more',
+          keptEditors.join() === editors.slice(1).join(), JSON.stringify(keptEditors));
     up = false;
     await p.reload({waitUntil: 'load'}).catch(e => errs.push('reload: ' + e.message));
     const offlineAfter = await p.waitForFunction(() => typeof rebuildChart === 'function', null, {timeout: 8000}).then(() => true, () => false);

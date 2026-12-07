@@ -705,7 +705,8 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
       root: [{id: 'fold1', name: 'Pictures', mimeType: 'application/vnd.google-apps.folder'},
              {id: 'pic1', name: 'Optimus.png', mimeType: 'image/png', thumbnailLink: 'https://lh3.example/t'},
              {id: 'doc1', name: 'Notes.pdf', mimeType: 'application/pdf'},
-             {id: 'vid1', name: 'Clip.mp4', mimeType: 'video/mp4'}],
+             {id: 'vid1', name: 'Clip.mp4', mimeType: 'video/mp4'},
+             {id: 'svg1', name: 'Logo.svg', mimeType: 'image/svg+xml'}],
       shared: new Set()
     };
     const disk = {items: [{type: 'file', name: 'b.jpg', path: 'disk:/b.jpg', mime_type: 'image/jpeg'},
@@ -734,7 +735,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           asked.push('media ' + u.pathname + ' ' + u.searchParams.get('key') + ' ' + ((init && init.headers && init.headers.Range) || ''));
           const id = u.pathname.split('/').pop();
           if(!drive.shared.has(id)) return new Response('no', {status: 404});
-          return new Response('PNGBYTES', {status: 200, headers: {'Content-Type': id === 'pic1' ? 'image/png' : 'text/html', 'Content-Length': '8'}});
+          return new Response('PNGBYTES', {status: 200, headers: {'Content-Type': id === 'pic1' ? 'image/png' : id === 'svg1' ? 'image/svg+xml' : 'text/html', 'Content-Length': '8'}});
         }
         if(!/^Bearer g-at-/.test(auth)) return jsonRes({}, 401);
         if(/\/permissions$/.test(u.pathname)){ drive.shared.add(u.pathname.split('/')[4]); asked.push('share ' + init.body); return jsonRes({id: 'anyone'}); }
@@ -912,6 +913,17 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     drive.shared.add('doc1');
     r = await ccall('/cloud/gdrive/file/doc1?mark=' + await w.fileMark(ENV, 'gdrive', 'doc1'));
     check('…and only a picture or a clip: a page shared by link is not passed on', r.status === 404);
+    /* An SVG is an image to Google, and a page that runs at its own
+       address: from this service's, it would run as the service (7.12). */
+    drive.shared.add('svg1');
+    r = await ccall('/cloud/gdrive/file/svg1?mark=' + await w.fileMark(ENV, 'gdrive', 'svg1'));
+    check('…and never an SVG, which Google calls a picture', r.status === 404, r.status);
+    r = await post('/cloud/gdrive/pick', tok, {id: 'svg1'});
+    check('…nor can one be picked', r.status === 400, r.status);
+    r = await ccall(picSrc);
+    check('…and what is passed on is sandboxed, so nothing in it could run as the service',
+          /(^|;)\s*sandbox\s*(;|$)/.test(r.headers.get('Content-Security-Policy') || '') && /default-src 'none'/.test(r.headers.get('Content-Security-Policy')),
+          r.headers.get('Content-Security-Policy'));
     /* The drive's token runs out within the hour; the session carries what
        renews it. */
     const stale = await w.seal(ENV, 'session', Object.assign({}, withDrive, {clouds: {gdrive: {at: 'g-at-old', atExp: Date.now() - 1000, rt: 'g-rt'}}}));
@@ -1116,15 +1128,28 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     };
     const ctrKey = await crypto.subtle.importKey('raw', megaAes, 'AES-CTR', false, ['encrypt']);
     const megaBytes = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CTR', counter: megaCtr, length: 64}, ctrKey, new TextEncoder().encode('MEGA-PNG-BYTES')));
-    const megaFiles = {AbCdEfGh: await megaSeal('Megatron.png'), NoPictur: await megaSeal('notes.txt')};
+    const clipPlain = new TextEncoder().encode(Array.from({length: 100}, (_, i) => String.fromCharCode(33 + i % 90)).join(''));
+    const clipBytes = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CTR', counter: megaCtr, length: 64}, ctrKey, clipPlain));
+    const megaFiles = {AbCdEfGh: await megaSeal('Megatron.png'), NoPictur: await megaSeal('notes.txt'), ClipClip: await megaSeal('Clip.mp4')};
+    const megaBodies = {AbCdEfGh: megaBytes, ClipClip: clipBytes};
+    const megaParts = [];
     const megaWas = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const u = new URL(typeof input === 'string' ? input : input.url);
       if(u.host === 'g.api.mega.co.nz'){
         const [q] = JSON.parse(init.body);
-        return megaFiles[q.p] ? jsonRes([{s: megaBytes.length, at: megaFiles[q.p], g: 'https://gfs.mega.example/dl/' + q.p}]) : jsonRes([-9]);
+        return megaFiles[q.p] ? jsonRes([{s: (megaBodies[q.p] || megaBytes).length, at: megaFiles[q.p], g: 'https://gfs.mega.example/dl/' + q.p}]) : jsonRes([-9]);
       }
-      if(u.host === 'gfs.mega.example') return new Response(megaBytes, {status: 200, headers: {'Content-Type': 'application/octet-stream'}});
+      if(u.host === 'gfs.mega.example'){
+        // As MEGA does: the bytes wanted as a last segment, both ends in.
+        const [, id, a, b] = /^\/dl\/([^/]+)(?:\/(\d+)-(\d+))?$/.exec(u.pathname) || [];
+        const all = megaBodies[id] || megaBytes;
+        megaParts.push(a === undefined ? 'whole' : a + '-' + b);
+        // Sent in pieces that do not fall on a block's edge, as a network does.
+        const bytes = a === undefined ? all : all.slice(Number(a), Number(b) + 1);
+        const body = new ReadableStream({start(c){ for(let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.slice(i, i + 7)); c.close(); }});
+        return new Response(body, {status: 200, headers: {'Content-Type': 'application/octet-stream'}});
+      }
       return megaWas(input, init);
     };
     const megaLinkOf = id => `https://mega.nz/file/${id}#${b64u(megaK)}`;
@@ -1139,6 +1164,33 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           r.status === 200 && r.headers.get('Content-Type') === 'image/png' && await r.text() === 'MEGA-PNG-BYTES', r.status);
     r = await ccall(megaSrc.replace(/&mark=.*$/, ''));
     check('…and without its mark is nothing', r.status === 404);
+    /* A clip in parts (7.12): CTR decrypts from any block, so a Range is
+       answered with that part alone — Safari plays nothing that will not
+       answer bytes=0-1, and nothing can be sought in a clip sent whole. */
+    r = await post('/cloud/mega/link', own, {link: megaLinkOf('ClipClip')});
+    body = await r.json();
+    const clipSrc = body.src.slice(SVC.length);
+    const clipText = new TextDecoder().decode(clipPlain);
+    r = await ccall(clipSrc);
+    check('a MEGA clip is answered whole, decrypted, and says it can be asked for in parts',
+          r.status === 200 && r.headers.get('Accept-Ranges') === 'bytes' && r.headers.get('Content-Length') === '100' &&
+          await r.text() === clipText, r.status);
+    const ranged = async (h) => { megaParts.length = 0; const x = await ccall(clipSrc, {headers: {Range: h}}); return [x, await x.text()]; };
+    let [rr, rt] = await ranged('bytes=0-1');
+    check('…and Safari\'s first question, bytes=0-1, gets those two bytes as a part',
+          rr.status === 206 && rt === clipText.slice(0, 2) && rr.headers.get('Content-Range') === 'bytes 0-1/100' &&
+          rr.headers.get('Content-Length') === '2', rr.status + ' ' + rt);
+    [rr, rt] = await ranged('bytes=37-70');
+    check('…and a part from inside a block is decrypted from the block it starts in, MEGA being asked for that much alone',
+          rr.status === 206 && rt === clipText.slice(37, 71) && rr.headers.get('Content-Range') === 'bytes 37-70/100' &&
+          megaParts.join() === '32-70', megaParts.join() + ' ' + rt);
+    [rr, rt] = await ranged('bytes=-10');
+    check('…and the last bytes, asked for by count', rr.status === 206 && rt === clipText.slice(90) &&
+          rr.headers.get('Content-Range') === 'bytes 90-99/100', rr.status + ' ' + rt);
+    [rr, rt] = await ranged('bytes=95-');
+    check('…and to the end from a place', rr.status === 206 && rt === clipText.slice(95), rt);
+    [rr] = await ranged('bytes=100-');
+    check('…and a part past the end is refused as such', rr.status === 416 && rr.headers.get('Content-Range') === 'bytes */100', rr.status);
     r = await post('/cloud/mega/link', own, {link: megaLinkOf('NoPictur')});
     check('a MEGA file that is no picture or clip is refused', r.status === 400);
     r = await post('/cloud/mega/link', own, {link: 'https://mega.nz/file/Missing0#' + b64u(megaK)});

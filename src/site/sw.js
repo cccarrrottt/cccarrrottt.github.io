@@ -77,7 +77,10 @@ function aPicture(req, ev){
   return caches.open(CACHE).then(c => c.match(req.url).then(hit => {
     if(hit) return range ? piece(hit, range) : hit;
     return fetch(req).then(res => {
-      if(res.status === 200) c.put(req.url, res.clone());
+      if(res.status === 200){
+        const stored = c.put(req.url, res.clone()).then(() => keepLastTwo(c, req.url)).catch(() => {});
+        if(ev) ev.waitUntil(stored);
+      }
       else if(res.status === 206 && ev) ev.waitUntil(fetch(req.url).then(whole => whole.status === 200 && c.put(req.url, whole)).catch(() => {}));
       return res;
     });
@@ -124,6 +127,21 @@ const VERSIONS = /\/versions\.[0-9a-f]{16}\.js$/;
    (build.py, LAZY_PARTS). Kept the same way once fetched, which is what
    lets the owner edit with no signal after editing once with one. */
 const EDITOR = /\/editor\.[0-9a-f]{16}\.js$/;
+/* No page names those two (the program does), so they are let go by
+   age instead: of each, the one just fetched and the one before it are
+   kept — the newest program's, and the one a page still on screen may
+   ask for. "Releases are few" was said of them, and then there were
+   thirteen in a fortnight: every one left the owner's device another
+   editor of 300 KB, for good (7.12). The cache lists in the order things
+   were put in it, which is the order they were fetched. */
+function keepLastTwo(c, url){
+  const kind = [EDITOR, VERSIONS].find(re => re.test(new URL(url).pathname));
+  if(!kind) return Promise.resolve();
+  return c.keys().then(keys => {
+    const same = keys.filter(k => kind.test(new URL(k.url).pathname) && k.url !== url);
+    return Promise.all(same.slice(0, Math.max(0, same.length - 1)).map(k => c.delete(k)));
+  });
+}
 const HASHED = /\/(?:app|style)\.[0-9a-f]{16}\.(?:js|css)$/;
 const namedIn = text => [...String(text || '').matchAll(/(?:src|href)="((?:app|style)\.[0-9a-f]{16}\.(?:js|css))" data-inline/g)]
   .map(m => new URL(m[1], PAGE).href);

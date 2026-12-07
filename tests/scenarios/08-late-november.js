@@ -1,4 +1,4 @@
-/* tests/scenarios/08-late-november.js — scenarios 152 to 173 of the suite.
+/* tests/scenarios/08-late-november.js — scenarios 151 to 180 of the suite.
  *
  * From 20.11 on: the page in another language, the field, the chart's own
  * fonts, the cloud drives, the field on an entry as the drawing, NSFW, the
@@ -3798,4 +3798,38 @@
           JSON.stringify([r.filesLit, r.filesUnlit, r.aboutLit]));
     check('each port has a round catch of its own (5.12)', r.catches.length === 2 && r.catches.every(x=> x === 6), JSON.stringify(r.catches));
     check('one number of a sum lights the whole sum, and only while picked (5.12)', r.sumLit && r.sumUnlit, JSON.stringify([r.sumLit, r.sumUnlit]));
+  });
+
+  await scenario("the third review (7.12): a lever and a switch from the keyboard", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      applyEdit(()=>{
+        workingNodes.push(['kb1', '', null, null, null, null, {pos: [9000, 9000], size: [64, 64], switch: {look: 'lever', count: 4}}]);
+        workingNodes.push(['kb2', 'On or off', null, null, null, null, {pos: [9300, 9000], switch: {}}]);
+      });
+      await wait(60);
+      readOnlyView = true; rebuildChart(); await wait(40);
+      const key = (sel, k)=>{ const t = document.querySelector(sel); t.focus(); t.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true})); };
+      const at = ()=> nodes.get('kb1').lever.at;
+      const focused = attr=> !!document.activeElement && document.activeElement.getAttribute(attr) === (attr === 'data-lever' ? 'kb1' : 'kb2');
+      key('[data-lever="kb1"]', 'ArrowRight'); await wait(20);
+      out.right = at() === 1 && focused('data-lever');
+      /* Pressed again on what has the focus now, not found afresh. */
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'End', bubbles: true, cancelable: true})); await wait(20);
+      out.end = at() === 3 && focused('data-lever');
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await wait(20);
+      out.stops = at() === 3;
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true, cancelable: true})); await wait(20);
+      out.left = at() === 2;
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Home', bubbles: true, cancelable: true})); await wait(20);
+      out.home = at() === 0 && document.querySelector('[data-lever="kb1"]').getAttribute('aria-valuenow') === '0';
+      key('[data-switch="kb2"]', ' '); await wait(20);
+      out.sw = nodes.get('kb2').switch.on === true && focused('data-switch');
+      readOnlyView = false; switchFlips.clear(); switchSteps.clear(); rebuildChart();
+      return out;
+    });
+    check('a lever answers the arrows, Home and End as the slider it says it is, and keeps the focus (7.12)',
+          r.right && r.end && r.stops && r.left && r.home, JSON.stringify(r));
+    check('a switch pressed from the keyboard keeps the focus (7.12)', r.sw, JSON.stringify(r));
   });
