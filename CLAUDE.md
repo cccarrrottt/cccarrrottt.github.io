@@ -124,7 +124,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 180 named scenarios, and they do not depend on one another —
+The suite is 181 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -396,7 +396,11 @@ for an address carrying the service's mark of what it names (`fileMark`,
 from `SESSION_SECRET`, given out by pick), or the service would pass on
 any file anyone has shared by link. The service still stores nothing. A drive whose Secrets are missing is not offered
 (`/me` says which are ready), and the page shows drives only to the owner
-on the site.
+on the site. Every file it passes on answers a Range with that part
+(MEGA's too: CTR decrypts from any block, `megaDecryptStream`), is never
+an SVG (`kindOfMime`; Google and Yandex call one an image), and carries a
+sandboxing policy (`PASSED_ON`): it is answered from the service's own
+address, where anything that ran would run as the service.
 
 With `GOOGLE_PICKER_KEY` and `GOOGLE_APP_ID` set (`pickerReady`), Google
 Drive is connected for `drive.file` and picked in Google's Picker, in a

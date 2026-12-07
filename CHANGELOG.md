@@ -6,6 +6,13 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.30.8 — "In parts" (2026-12-07)
+
+- A clip from MEGA plays in Safari and can be wound on: the service answers it a part at a time, as it does the other drives' clips, rather than whole — which Safari would not play at all, and which held a large file twice over in the service's memory.
+- A drive's SVG is no longer passed on as a picture: from the service's own address it could run as the service. Every file the service passes on now carries a policy that lets nothing in it run.
+- A lever answers the arrow keys, Home and End, and a switch or a lever pressed from the keyboard keeps the focus, so it can be pressed again.
+- On the owner's device, an editor kept for editing with no signal is let go two releases later, as the program is, instead of every release leaving one behind for good.
+
 ## 0.30.7 — "Seen up close" (2026-12-05)
 
 - In MEGA's picker files show their previews, and every file picked from Google Drive says its format.

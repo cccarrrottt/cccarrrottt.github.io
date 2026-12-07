@@ -1386,7 +1386,16 @@ async function cloudApi(url, token, init, scheme){
   if(!res.ok) throw httpError(502, `the drive answered ${res.status}.`);
   return res.status === 204 || res.status === 201 && !(res.headers.get('Content-Type') || '').includes('json') ? null : res.json();
 }
-const kindOfMime = m => /^image\//.test(m || '') ? 'image' : /^video\//.test(m || '') ? 'video' : null;
+/* What the chart can show of a drive's file. Never an SVG: a file this
+   service passes on is answered from the service's own address, where an
+   SVG opened by itself runs its scripts as the service (the site keeps
+   the same rule for media/*.svg). Google and Yandex call an SVG an image. */
+const kindOfMime = m => /^image\/svg/i.test(m || '') ? null : /^image\//.test(m || '') ? 'image' : /^video\//.test(m || '') ? 'video' : null;
+/* The headers every file passed on from a drive carries: anyone's page
+   may draw it, and — should anything that runs ever get through — the
+   policy's sandbox gives it no origin to run as. */
+const PASSED_ON = {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff',
+                   'Content-Security-Policy': "default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; sandbox"};
 
 async function cloudTicket(env, request, ctx, name){
   cloudOf(env, name);
@@ -1681,7 +1690,7 @@ export function dropboxRawOf(link){
   return u.toString();
 }
 async function dropboxFile(env, request, url){
-  const open = {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff'};
+  const open = Object.assign({}, PASSED_ON);
   const no = new Response('not found', {status: 404, headers: open});
   if(!CLOUDS.dropbox.ready(env)) return no;
   const link = url.searchParams.get('link') || '';
@@ -1715,8 +1724,17 @@ async function dropboxFile(env, request, url){
  * for the other drives. The owner pastes the link (POST /cloud/mega/link,
  * which says what the file is); the address carries the link's id and
  * key, which a public link gives to whoever has it anyway, with the
- * service's mark over both. A clip is sent whole: MEGA's cipher runs
- * from the start of the file. */
+ * service's mark over both.
+ *
+ * A clip is answered in parts, as the other drives answer (Range): it
+ * used to be sent whole, on the belief that MEGA's cipher runs from the
+ * start of the file — but CTR is a counter, and the block at any offset
+ * is decrypted with the counter for that block. Sent whole, Safari would
+ * not play a clip at all (it asks for bytes=0-1 first and wants a 206),
+ * no browser could seek one, and a 60 MB file was held twice in the
+ * service's 128 MB, as it came and as it was decrypted. Now MEGA is asked
+ * for the part alone, from the block it starts in, and it is decrypted
+ * as it streams through (megaDecryptStream). */
 const MEGA_API = 'https://g.api.mega.co.nz/cs';
 const MEGA_MAX = 60 * 1024 * 1024;
 const MEGA_TYPES = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif',
@@ -1787,7 +1805,7 @@ async function megaLink(env, request, ctx){
           name, kind: kindOfMime(type), mime: type};
 }
 async function megaFile(env, request, url){
-  const open = {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff'};
+  const open = Object.assign({}, PASSED_ON);
   const no = new Response('not found', {status: 404, headers: open});
   const id = url.searchParams.get('id') || '', key = url.searchParams.get('key') || '';
   if(!/^[A-Za-z0-9_-]{8}$/.test(id) || !/^[A-Za-z0-9_-]{43}$/.test(key)) return no;
@@ -1797,11 +1815,69 @@ async function megaFile(env, request, url){
   if(!f || Number(f.s) > MEGA_MAX) return no;
   const type = megaTypeOf(await megaName(keys, f.at));
   if(!type) return no;
-  const res = await fetch(f.g);
-  if(!res.ok) return no;
-  const k = await crypto.subtle.importKey('raw', keys.aes, 'AES-CTR', false, ['decrypt']);
-  const plain = await crypto.subtle.decrypt({name: 'AES-CTR', counter: keys.ctr, length: 64}, k, await res.arrayBuffer());
-  return new Response(plain, {status: 200, headers: Object.assign({}, open, {'Content-Type': type, 'Content-Length': String(plain.byteLength)})});
+  const size = Number(f.s);
+  const part = byteRange(request.headers.get('Range'), size);
+  if(part === false){
+    return new Response('', {status: 416, headers: Object.assign({}, open, {'Content-Range': `bytes */${size}`})});
+  }
+  const from = part ? part.from : 0, to = part ? part.to : size - 1;
+  const head = Object.assign({}, open, {'Content-Type': type, 'Accept-Ranges': 'bytes'});
+  if(size === 0) return new Response('', {status: 200, headers: Object.assign(head, {'Content-Length': '0'})});
+  const block = from - from % 16;
+  // MEGA's download address takes the bytes wanted as a last segment, as
+  // megajs asks for them.
+  const res = await fetch(f.g + '/' + block + '-' + to);
+  if(!res.ok || !res.body) return no;
+  head['Content-Length'] = String(to - from + 1);
+  if(part) head['Content-Range'] = `bytes ${from}-${to}/${size}`;
+  return new Response(res.body.pipeThrough(megaDecryptStream(keys, block, from - block, to - from + 1)),
+                      {status: part ? 206 : 200, headers: head});
+}
+/* The one range a Range header asks for, within a file of `size` bytes:
+   null for the whole file (no header, or one this does not read, which
+   HTTP lets a server answer whole), false when it lies past the end. */
+export function byteRange(header, size){
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim());
+  if(!m || (m[1] === '' && m[2] === '')) return null;
+  let from, to;
+  if(m[1] === ''){ from = Math.max(0, size - Number(m[2])); to = size - 1; }
+  else { from = Number(m[1]); to = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1); }
+  if(!(from <= to) || from >= size) return false;
+  return {from, to};
+}
+/* AES-CTR over a stream that starts at byte `at` of the file (a block's
+   start): each piece is decrypted with the counter for the block it
+   starts in, whole blocks at a time, what is left over carried to the
+   next piece; `skip` bytes are dropped from the front and no more than
+   `want` are let through. */
+export function megaDecryptStream(keys, at, skip, want){
+  let carry = new Uint8Array(0), pos = at, k = null;
+  const counterAt = p => {
+    const c = new Uint8Array(16);
+    c.set(keys.ctr.subarray(0, 8));
+    new DataView(c.buffer).setBigUint64(8, BigInt(p / 16));
+    return c;
+  };
+  const run = async (bytes, ctl) => {
+    if(!bytes.length || want <= 0) return;
+    k = k || await crypto.subtle.importKey('raw', keys.aes, 'AES-CTR', false, ['decrypt']);
+    let plain = new Uint8Array(await crypto.subtle.decrypt({name: 'AES-CTR', counter: counterAt(pos), length: 64}, k, bytes));
+    pos += bytes.length;
+    if(skip){ const s = Math.min(skip, plain.length); plain = plain.subarray(s); skip -= s; }
+    if(plain.length > want) plain = plain.subarray(0, want);
+    want -= plain.length;
+    if(plain.length) ctl.enqueue(plain);
+  };
+  return new TransformStream({
+    async transform(chunk, ctl){
+      const all = new Uint8Array(carry.length + chunk.byteLength);
+      all.set(carry); all.set(new Uint8Array(chunk.buffer || chunk, chunk.byteOffset || 0, chunk.byteLength), carry.length);
+      const whole = all.length - all.length % 16;
+      carry = all.slice(whole);
+      await run(all.subarray(0, whole), ctl);
+    },
+    async flush(ctl){ await run(carry, ctl); }
+  });
 }
 
 /* ---- MEGA's own folders, in a picker of this service's (5.12) --------
@@ -2202,7 +2278,7 @@ async function cloudThumb(env, url){
 async function cloudFile(env, request, url, name){
   const c = CLOUDS[name];
   if(!c || !c.ready(env)) return new Response('not found', {status: 404});
-  const open = {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff'};
+  const open = Object.assign({}, PASSED_ON);
   if(name === 'gdrive'){
     const id = url.pathname.slice('/cloud/gdrive/file/'.length);
     if(!/^[A-Za-z0-9_-]{1,200}$/.test(id)) return new Response('not found', {status: 404});

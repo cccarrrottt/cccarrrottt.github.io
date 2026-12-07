@@ -501,7 +501,19 @@ function drawSwitchPill(g, n, liveN){
   pg.addEventListener('dblclick', ev=> ev.stopPropagation());
   const flip = (ev)=>{ ev.stopPropagation(); ev.preventDefault(); flipSwitch(liveN().id); };
   pg.addEventListener('click', flip);
-  pg.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') flip(ev); });
+  pg.addEventListener('keydown', ev=>{
+    if(ev.key !== 'Enter' && ev.key !== ' ') return;
+    flip(ev);
+    keepKeyFocus('data-switch', liveN().id);
+  });
+}
+/* A switch or a lever pressed from the keyboard is drawn again, and the
+   element that had the focus with it: the next key went to the page, so
+   a lever of five positions took a Tab back to it between every press
+   (7.12). The focus goes to its new drawing. */
+function keepKeyFocus(attr, id){
+  const again = document.querySelector(`[${attr}="${cssEscape(id)}"]`);
+  if(again && again !== document.activeElement) again.focus({preventScroll: true});
 }
 const PORT_CATCH_R = 6;
 function litPortNear(g, side, ev){
@@ -612,16 +624,27 @@ function drawLever(g, n, liveN){
     ev.stopPropagation();
     if(!readOnlyView) flipLever(liveN().id);
   });
+  /* The keys a slider answers (its role says it is one): Enter and the
+     space bar move it on as a press does; the arrows a position either
+     way, stopping at the ends; Home and End to the ends. Only Enter and
+     the space bar did, so the arrows a screen reader names did nothing. */
   fg.addEventListener('keydown', ev=>{
-    if(ev.key !== 'Enter' && ev.key !== ' ') return;
+    const L = liveN().lever;
+    if(!L) return;
+    const to = ev.key === 'Enter' || ev.key === ' ' ? (L.at + 1) % L.count
+      : ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? Math.min(L.at + 1, L.count - 1)
+      : ev.key === 'ArrowLeft' || ev.key === 'ArrowDown' ? Math.max(L.at - 1, 0)
+      : ev.key === 'Home' ? 0 : ev.key === 'End' ? L.count - 1 : null;
+    if(to === null) return;
     ev.stopPropagation(); ev.preventDefault();
-    flipLever(liveN().id);
+    if(to !== L.at) flipLever(liveN().id, to);
+    keepKeyFocus('data-lever', liveN().id);
   });
 }
-function flipLever(id){
+function flipLever(id, to){
   const n = nodes.get(id);
   if(!n || !n.lever) return;
-  const next = (n.lever.at + 1) % n.lever.count;
+  const next = to === undefined ? (n.lever.at + 1) % n.lever.count : to;
   if(readOnlyView){
     switchSteps.set(id, next);
     rebuildChart();
