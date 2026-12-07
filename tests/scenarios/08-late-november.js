@@ -1291,12 +1291,19 @@
       const prev = document.querySelector('#addFabFigures .figure-turn[data-step="-1"]');
       const next = document.querySelector('#addFabFigures .figure-turn[data-step="1"]');
       out.firstPage = prev.disabled && !next.disabled && pages[1].inert && !pages[0].inert;
+      const pageW = pages[0].getBoundingClientRect().width;
       next.click();
-      await wait(60);
-      const mid = new DOMMatrix(getComputedStyle(track).transform).m41;
+      /* Read every frame for a place part of the way across, rather than
+         once at 60 ms: on a loaded machine that one frame came before the
+         slide had begun, and a slide read as a cut (7.12). */
+      let mid = 0;
+      for(const t0 = performance.now(); performance.now() - t0 < 500;){
+        await new Promise(ok=> requestAnimationFrame(ok));
+        const x = new DOMMatrix(getComputedStyle(track).transform).m41;
+        if(x < -1 && x > -pageW + 1){ mid = x; break; }
+      }
       await wait(500);
       const end = new DOMMatrix(getComputedStyle(track).transform).m41;
-      const pageW = pages[0].getBoundingClientRect().width;
       out.slides = mid < -1 && mid > -pageW + 1 && Math.abs(end + pageW) < 1 && !prev.disabled && !pages[1].inert && pages[0].inert;
       { const at = document.querySelector('#addFabFigures .figure-page-at').textContent; out.pageAt = at === '2 / ' + pages.length ? 'ok' : at; }
       // The triangle turns towards the card, and both cards rise rather than appear.
