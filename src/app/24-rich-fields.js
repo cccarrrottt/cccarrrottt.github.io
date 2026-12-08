@@ -387,7 +387,20 @@ function richHtmlToMarkup(root, opts){
   /* The browser's own bookkeeping blocks — the empty <div><br></div> a
      contenteditable starts life with, and whatever it leaves at the end —
      should not become blank lines in the saved value. */
-  return out.replace(/^\n+/, '').replace(/\n+$/, '');
+  /* …and that includes the ones inside a run. A face, a colour or a size
+     put on the whole field wraps everything in it, so the line an Enter
+     opened at the end came out as `{{f:plex|words\n}}`: past the trim
+     above, saved with the chart, and drawn as nothing — the box stayed one
+     line while the field had two and the caret went down under the box
+     (the owner's video of 7.12). The breaks at the end come off however
+     many runs close after them, and so does a run left holding nothing
+     on a last line of its own (a rule's title is not such a run). */
+  out = out.replace(/^\n+/, '');
+  for(let was = null; was !== out; ){
+    was = out;
+    out = out.replace(/(?:\n|\{\{(?!hr)[^{}|\n]+\|\}\})+((?:\}\})*)$/, '$1');
+  }
+  return out;
 }
 
 /* Typing inside a reading goes where the caret is.

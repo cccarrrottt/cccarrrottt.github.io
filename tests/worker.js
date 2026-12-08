@@ -1192,6 +1192,25 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
       check('…and keeps the preview of every file that came in that stream (5.12: no previews in the picker)',
             ran && ctx.fa.F1 === '924:0*AAAAAAAAAAA/925:1*BBBBBBBBBBB' && ctx.fa.F2 === '924:0*CCCCCCCCCCC', JSON.stringify(ctx.fa));
     }
+    { /* A picture MEGA keeps no preview of is shown from the file itself
+         (7.12: the picker's cells stayed empty while My files, drawing
+         the file, showed every one). */
+      const src = (/const PREVIEW_WHOLE[\s\S]*?\nasync function unpaddedCbc/.exec(html) || [''])[0].replace(/\nasync function unpaddedCbc$/, '');
+      const said = [];
+      const ctx = {fa: {}, PICS: /\.(jpe?g|png|gif|webp|avif|bmp)$/i, URL: {createObjectURL: b => 'blob:' + b.type + ':' + b.size}, Blob,
+                   console: {log: m => said.push(m)}, out: null};
+      let ran = false;
+      try{
+        require('vm').runInNewContext(src + `
+          (async () => { out = [await preview({nodeId: 'N1', name: 'Optimus.PNG', size: 5, key: [1], downloadBuffer: async () => new Uint8Array(5)}),
+                               await preview({nodeId: 'N2', name: 'Huge.jpg', size: 1e9, key: [1], downloadBuffer: async () => new Uint8Array(5)}),
+                               await preview({nodeId: 'N3', name: 'Clip.mp4', size: 5, key: [1], downloadBuffer: async () => new Uint8Array(5)})]; })()`, ctx);
+        await new Promise(r => setTimeout(r, 30)); ran = !!src;
+      }catch(e){ said.push(String(e)); }
+      check('…and a picture MEGA keeps no preview of is shown from the file itself, a large one or a clip not (7.12)',
+            ran && JSON.stringify(ctx.out) === JSON.stringify(['blob:image/png:5', null, null]) && said.some(m => /Optimus\.PNG: MEGA keeps none/.test(m)),
+            JSON.stringify([ctx.out, said]));
+    }
     check('the picker is framed by the site alone, and runs megajs only as pinned by its hash',
           r.status === 200 && csp.includes('frame-ancestors ' + SITE) && csp.includes('https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js') &&
           /integrity="sha384-[A-Za-z0-9+\/=]{64}"/.test(html) && !/<script src="https:\/\/(?!cdn\.jsdelivr\.net\/npm\/megajs@1\.3\.10\/)/.test(html), csp);
