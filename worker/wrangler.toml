@@ -26,6 +26,15 @@ main = "index.js"
 compatibility_date = "2026-09-01"
 workers_dev = true
 
+# The MEGA picker's program and stylesheet are files of their own, which
+# clouds/mega.js takes in as text to write into the picker's page: so they
+# can be read, linted and diffed as what they are. node.mjs teaches Node the
+# same rule for the tests.
+[[rules]]
+type = "Text"
+globs = ["**/*.frame.js", "**/*.frame.css"]
+fallthrough = false
+
 # Plain settings only. GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and
 # SESSION_SECRET must NOT be written here: this file is public, and a value
 # under [vars] collides with the secret of the same name — the deploy either

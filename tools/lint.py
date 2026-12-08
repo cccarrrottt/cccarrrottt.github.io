@@ -74,7 +74,7 @@ def run_eslint(targets):
 
 def main():
     starts = assemble()
-    targets = [str(ASSEMBLED), 'tests', 'tools']
+    targets = [str(ASSEMBLED), 'tests', 'tools', 'worker']
     r = run_eslint(targets)
     if r is None:
         sys.stderr.write('eslint not found. Run: npm ci\n')

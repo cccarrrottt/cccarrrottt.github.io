@@ -1,0 +1,17 @@
+html,body{height:100%;margin:0}
+body{font:14px system-ui,sans-serif;color:#222;background:#fff}
+#app{height:100%;display:flex;flex-direction:column}
+#say{margin:16px;color:#555}#say.err{color:#b3261e}form.in #say{margin:0}
+form.in{margin:24px auto;width:min(320px,90%);display:flex;flex-direction:column;gap:8px}
+form.in input{font:inherit;padding:7px 9px;border:1px solid #ccc;border-radius:6px}
+button{font:inherit;padding:6px 12px;border:1px solid #ccc;border-radius:6px;background:#f5f5f5;cursor:pointer}
+button.go{background:#d9272e;border-color:#d9272e;color:#fff}button:disabled{opacity:.5;cursor:default}
+.bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid #eee;flex-wrap:wrap}
+.trail button{border:none;background:none;padding:2px 4px;color:#555}
+.grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:12px;align-content:start}
+.cell{border:1px solid #e3e3e3;border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;cursor:pointer;background:#fff;text-align:left}
+.cell.on{border-color:#d9272e;box-shadow:0 0 0 2px rgba(217,39,46,.25)}
+.pic{height:84px;border-radius:5px;background:#f2f2f2 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#999;font-size:26px}
+.nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foot{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid #eee}
+.foot input{flex:1;font:inherit;padding:6px 8px;border:1px solid #ccc;border-radius:6px;min-width:0}

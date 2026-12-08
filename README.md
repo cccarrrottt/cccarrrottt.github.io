@@ -771,7 +771,7 @@ That needs a sign-in that outlives a day without signal. GitHub expires the
 token inside a session after eight hours, so the session also carries
 GitHub's refresh token, and the write service trades it for a new pair when
 the token has run out, handing the page a new session with its answer. A
-session not used for 30 days runs out (`SESSION_DAYS` in `worker/index.js`);
+session not used for 30 days runs out (`SESSION_DAYS` in `worker/config.js`);
 changing `SESSION_SECRET` ends every session at once. This is why the app's
 *Expire user authorization tokens* must stay on — without it GitHub hands no
 refresh token.

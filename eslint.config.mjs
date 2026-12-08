@@ -100,6 +100,30 @@ export default [
     rules: {'no-unused-vars': RULES['no-unused-vars'], 'no-redeclare': 'error'}
   },
   {
+    /* The write service: ES modules in a Worker (8.12: one file became
+       fifteen, and an import left out or one too many is exactly what
+       no-undef and no-unused-vars find; before, nothing linted it). */
+    files: ['worker/**/*.js', 'worker/**/*.mjs'],
+    ignores: ['worker/**/*.frame.js'],
+    languageOptions: {
+      ecmaVersion: 2024, sourceType: 'module',
+      globals: {console: 'readonly', fetch: 'readonly', crypto: 'readonly', Request: 'readonly', Response: 'readonly',
+                Headers: 'readonly', URL: 'readonly', URLSearchParams: 'readonly', TextEncoder: 'readonly', TextDecoder: 'readonly',
+                TransformStream: 'readonly', btoa: 'readonly', atob: 'readonly', setTimeout: 'readonly'}
+    },
+    rules: RULES
+  },
+  {
+    /* MEGA's picker: a plain script in the service's own page, beside the
+       `conf` the page writes and the megajs it loads (worker/clouds/mega.js). */
+    files: ['worker/**/*.frame.js'],
+    languageOptions: {
+      ecmaVersion: 2024, sourceType: 'script',
+      globals: {...BROWSER, conf: 'readonly', mega: 'readonly', HTMLElement: 'readonly', URLSearchParams: 'readonly'}
+    },
+    rules: {...RULES, 'no-unused-vars': ['error', {args: 'none', caughtErrors: 'none', varsIgnorePattern: '^(_|megaStart|megaSay)$'}]}
+  },
+  {
     /* A scenario file is the body of an async function — tests/regression.js
        runs it by eval inside its main() — so it starts with `await`, which a
        script may not. Read as a module, where it may; nothing else about a
