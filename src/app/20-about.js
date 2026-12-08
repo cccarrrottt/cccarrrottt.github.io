@@ -11,14 +11,19 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.30.8';
+const APP_VERSION = '0.31.0';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
-  {v:'0.30.8', date:'2026-12-07', title:'In parts', notes:[
+  {v:'0.31.0', date:'2026-12-08', title:'In parts', notes:[
 'A clip from MEGA plays in Safari and can be wound on: the service answers it a part at a time, as it does the other drives\' clips, rather than whole — which Safari would not play at all, and which held a large file twice over in the service\'s memory.',
 'A drive\'s SVG is no longer passed on as a picture: from the service\'s own address it could run as the service. Every file the service passes on now carries a policy that lets nothing in it run.',
 'A lever answers the arrow keys, Home and End, and a switch or a lever pressed from the keyboard keeps the focus, so it can be pressed again.',
 'On the owner\'s device, an editor kept for editing with no signal is let go two releases later, as the program is, instead of every release leaving one behind for good.',
+]},
+  {v:'0.30.8', date:'2026-12-07', title:'In its own face', notes:[
+'Writing in an entry set in another face, the box grows with every new line, the caret stays on it, and the box does not shrink back after a pause in the typing. A face, a size or a colour given to the whole text is put inside each line rather than round all of them, and an empty last line is no longer saved with the words.',
+'The in-entry toolbar keeps one width whatever face it names, so picking a face with a long name no longer folds it into two rows over the words.',
+'In MEGA\'s picker a picture MEGA keeps no small preview of — one uploaded by a tool that makes none — shows the picture itself.',
 ]},
   {v:'0.30.7', date:'2026-12-05', title:'Seen up close', notes:[
 'In MEGA\'s picker files show their previews, and every file picked from Google Drive says its format.',
