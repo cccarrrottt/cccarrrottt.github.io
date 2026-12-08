@@ -397,7 +397,8 @@ from `SESSION_SECRET`, given out by pick), or the service would pass on
 any file anyone has shared by link. The service still stores nothing. A drive whose Secrets are missing is not offered
 (`/me` says which are ready), and the page shows drives only to the owner
 on the site. Every file it passes on answers a Range with that part
-(MEGA's too: CTR decrypts from any block, `megaDecryptStream`), is never
+(MEGA's too: CTR decrypts from any block, `megaDecryptStream`, at most
+`MEGA_PART` an answer, so a free plan's 10 ms of CPU holds), is never
 an SVG (`kindOfMime`; Google and Yandex call one an image), and carries a
 sandboxing policy (`PASSED_ON`): it is answered from the service's own
 address, where anything that ran would run as the service.

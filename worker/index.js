@@ -1737,6 +1737,14 @@ async function dropboxFile(env, request, url){
  * as it streams through (megaDecryptStream). */
 const MEGA_API = 'https://g.api.mega.co.nz/cs';
 const MEGA_MAX = 60 * 1024 * 1024;
+/* Decrypting is work the service's CPU does, and a free Workers plan
+   gives a request 10 ms of it (a paid one 30 s): AES-CTR runs at a
+   gigabyte or two a second, so 60 MB in one answer was 30–60 ms, and
+   the request was ended part-way. A clip is answered at most MEGA_PART
+   at a time, about a millisecond of work, and a player asks on for the
+   rest; a picture is sent whole up to MEGA_WHOLE (8.12). */
+const MEGA_PART = 2 * 1024 * 1024;
+const MEGA_WHOLE = 4 * 1024 * 1024;
 const MEGA_TYPES = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif',
                     bmp: 'image/bmp', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', ogv: 'video/ogg'};
 export function megaLinkParts(link){
@@ -1799,6 +1807,7 @@ async function megaLink(env, request, ctx){
   const type = megaTypeOf(name);
   if(!type) throw httpError(400, 'only a picture or a clip can be put on the chart.');
   if(Number(f.s) > MEGA_MAX) throw httpError(400, 'that file is larger than the service passes on from MEGA.');
+  if(kindOfMime(type) === 'image' && Number(f.s) > MEGA_WHOLE) throw httpError(400, 'that picture is larger than the service passes on from MEGA (4 MB).');
   const ref = p.id + '!' + p.key;
   const self = new URL(request.url).origin;
   return {src: `${self}/cloud/mega/file?id=${p.id}&key=${p.key}&mark=${await fileMark(env, 'mega', ref)}`,
@@ -1820,9 +1829,14 @@ async function megaFile(env, request, url){
   if(part === false){
     return new Response('', {status: 416, headers: Object.assign({}, open, {'Content-Range': `bytes */${size}`})});
   }
-  const from = part ? part.from : 0, to = part ? part.to : size - 1;
   const head = Object.assign({}, open, {'Content-Type': type, 'Accept-Ranges': 'bytes'});
   if(size === 0) return new Response('', {status: 200, headers: Object.assign(head, {'Content-Length': '0'})});
+  /* What one request may decrypt. A part asked for is cut to
+     it, which HTTP allows and every player asks on from; a whole file
+     past it, which only a picture is asked for, is refused rather than
+     left to be cut off half-sent when the CPU runs out (MEGA_PART). */
+  if(!part && size > MEGA_WHOLE) return no;
+  const from = part ? part.from : 0, to = part ? Math.min(part.to, part.from + MEGA_PART - 1) : size - 1;
   const block = from - from % 16;
   // MEGA's download address takes the bytes wanted as a last segment, as
   // megajs asks for them.
