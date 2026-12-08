@@ -169,9 +169,9 @@ function fakeGitHub(){
   return gh;
 }
 
-/* The chart as the page sends it: the file, with an edit made to it. The
-   text is written as the service writes it, which is what the page writes
-   too (chartJsonText); the suite holds the page's to the service's. */
+/* The chart as the page sends it: the file, with an edit made to it,
+   written by the chart's core (src/core/chart.js), which the page and the
+   service both write it with. */
 let chartText = null;
 const edit = (text, fn) => { const c = JSON.parse(text); fn(c); return chartText(c); };
 const chartWith = fn => edit(DATA, fn);

@@ -2,8 +2,8 @@ import {enc} from './config.js';
 
 /* ---- the file -------------------------------------------------------- */
 
-/* src/chart.json: the chart as JSON, the file the page's own chartJsonText
-   writes. A save sends that text whole; it is read here with JSON.parse,
+/* src/chart.json: the chart as JSON, the file the page writes with the
+   core's chartText. A save sends that text whole; it is read here with JSON.parse,
    checked to be a chart, and written back by chartText, so what is
    committed is always one item to a line whatever the page sent.
 
@@ -14,10 +14,14 @@ import {enc} from './config.js';
    page reads it with JSON.parse from an element a browser does not run;
    there is nothing left here to be sure of but the shape. */
 
-/* The parts of a chart, in the order the file is written. Every list is
-   one of records, and each record is named by what CHART_LISTS says; that
-   name is what a merge goes by. */
-export const CHART_KEYS = ['$schema', 'format', 'nodes', 'edgeStyles', 'stickers', 'media', 'comments', 'tagCats', 'refs', 'settings'];
+/* What a chart is as a file — its parts in their order, the file's text,
+   an entry as a record — is the chart's core, shared with the
+   page (src/core/chart.js). What is the service's alone is below. */
+import {CHART_KEYS} from '../src/core/chart.js';
+export {CHART_KEYS, chartText} from '../src/core/chart.js';
+
+/* Every list of a chart is one of records, and each record is named by
+   what CHART_LISTS says; that name is what a merge goes by. */
 export const CHART_LISTS = {
   nodes: e => e.id,
   edgeStyles: e => (typeof e.from === 'string' && typeof e.to === 'string') ? e.from + '\u0000' + e.to : null,
@@ -56,20 +60,6 @@ export function readChart(text){
   if(c.format !== undefined && !(Number.isInteger(c.format) && c.format >= 1)) throw new Error('its form is not a whole number');
   if(c.$schema !== undefined && typeof c.$schema !== 'string') throw new Error('its $schema is not text');
   return c;
-}
-
-/* The file's text: the parts in their order, a list one record to a line.
-   The same text as chartJsonText in the page (22-file-comments.js), which
-   the suite holds it to, so a save of an unchanged chart is the same bytes
-   and a save of one edit is a commit of one line. */
-export function chartText(c){
-  const keys = CHART_KEYS.filter(k => c[k] !== undefined);
-  return '{\n' + keys.map((k, i) => {
-    const v = c[k], end = i < keys.length - 1 ? ',' : '';
-    return Array.isArray(v) && v.length
-      ? `  ${JSON.stringify(k)}: [\n${v.map(x => '    ' + JSON.stringify(x)).join(',\n')}\n  ]${end}`
-      : `  ${JSON.stringify(k)}: ${JSON.stringify(v)}${end}`;
-  }).join('\n') + '\n}\n';
 }
 
 // What git calls a file's contents, so it can be compared with the id the

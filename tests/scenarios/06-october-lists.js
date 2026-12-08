@@ -1612,7 +1612,7 @@
     const beforeStyles = EDGE_STYLES.map(x=> JSON.parse(JSON.stringify(x)));
     const out = {};
     try{
-      out.owners = chartJsonText(chartJsonOf(chartDataOnly()));
+      out.owners = chartText(chartJsonOf(chartDataOnly()));
       applyEdit(()=>{
         workingNodes.push(['js_a', 'A {{u:solid|thing}}', null, 'from', 'A note', null,
           {pos:[4000, 3000], tags:['x'], colors:['#cc2222'], bg:['#ffffff'], border:'dashed', square:true,
@@ -1629,7 +1629,7 @@
                           note:'on it', notePos:'on', noteAt:0.3, bends:[[4100, 2950]], bendSides:['right', 'left'],
                           color:'#123456', fromSide:'right', toSide:'left', fromRing:1, square:false});
       });
-      const text = chartJsonText(chartJsonOf(chartDataOnly()));
+      const text = chartText(chartJsonOf(chartDataOnly()));
       out.full = text;
       out.oneToALine = text.split('\n').filter(l=> /^    \{"id":/.test(l)).length === workingNodes.length;
       // As the page would write it: the same chart is the same file.

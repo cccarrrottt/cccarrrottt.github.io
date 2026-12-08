@@ -873,6 +873,8 @@
  */
 (function(){
   var PARTS = [
+    '../core/chart.js',
+    '../core/reckon.js',
     '00-config.js',
     '01-store.js',
     '02-model.js',
@@ -942,7 +944,13 @@
   /* The chart is fetched with the parts and put where the build puts it,
      in a JSON script element a browser does not run, so the program reads
      it the one way it reads it in the built page (CHART_IN, 01-store.js). */
-  Promise.all([get('chart.json'), get('i18n/ru.json')].concat(PARTS.map(function(p){ return get('app/' + p); }))).then(function(got){
+  Promise.all([get('chart.json'), get('i18n/ru.json')].concat(PARTS.map(function(p){
+    /* The chart's core is a module the write service imports; in the page
+       its `export`s are taken off, as build.py takes them off. */
+    return get('app/' + p).then(function(t){
+      return p.indexOf('../core/') === 0 ? t.replace(/^export (?=(?:async )?function[ *]|const |let |class )/gm, '') : t;
+    });
+  }))).then(function(got){
     var chart = document.createElement('script');
     chart.type = 'application/json';
     chart.id = 'chart-data';

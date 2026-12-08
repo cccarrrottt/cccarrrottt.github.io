@@ -244,11 +244,28 @@ def main():
     r = run(tmp)
     check('with all of it in place the build runs again', r.returncode == 0,
           r.stdout + r.stderr)
-    joined = ''.join((tmp / 'src' / 'app' / n).read_text(encoding='utf-8')
-                     for n in parts)
+    sys.path.insert(0, str(tmp)); import build as sandboxed  # noqa: E402
+    joined = ''.join(sandboxed.part_text(n) for n in parts)
+    sys.path.pop(0)
     built = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8')
     check('and the built page contains the parts concatenated verbatim',
           joined in built, f'{len(joined)} chars of parts, {len(built)} of page')
+
+    # 10a. The chart's core is a module the service imports and a part of the
+    #      page: the page gets it with its `export`s taken off and nothing
+    #      else, and it may not import, since the page has nothing to give.
+    core_src = (tmp / 'src' / 'core' / 'chart.js').read_text(encoding='utf-8')
+    check("the chart's core is the first part, and the service imports it",
+          parts[0] == '../core/chart.js'
+          and "from '../src/core/chart.js'" in (ROOT / 'worker' / 'chart.js').read_text(encoding='utf-8'), parts[0])
+    check('and it is in the page without its exports, every other byte the same',
+          re.sub(r'^export ', '', core_src, flags=re.M) in built and not re.search(r'^export ', built, re.M)
+          and core_src.count('\nexport ') >= 4, '')
+    (tmp / 'src' / 'core' / 'chart.js').write_text("import {x} from './y.js';\n" + core_src, encoding='utf-8')
+    r = run(tmp)
+    check('a core that imports stops the build', r.returncode != 0 and 'core/chart.js' in (r.stdout + r.stderr),
+          r.stdout + r.stderr)
+    (tmp / 'src' / 'core' / 'chart.js').write_text(core_src, encoding='utf-8')
 
     # 10b. The parts are joined with nothing between them, which is only safe
     #      while each of them ends in a newline. One that does not would have

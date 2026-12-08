@@ -35,9 +35,9 @@
   const dataRaw = FIXTURE_RAW;
   const dataSha = require('crypto').createHash('sha1')
     .update(Buffer.concat([Buffer.from(`blob ${dataRaw.length}\0`), dataRaw])).digest('hex');
-  /* The service's own writer, so what the page sends can be held to what
-     the service would commit (chartText, worker/index.js). */
-  const {chartText} = await import(require('url').pathToFileURL(path.join(ROOT, 'worker', 'index.js')).href);
+  /* The chart's core, which the service writes what it commits with, so
+     what the page sends can be held to that (chartText, src/core/chart.js). */
+  const {chartText} = await import(require('url').pathToFileURL(path.join(ROOT, 'src', 'core', 'chart.js')).href);
   const chartEdited = (text, fn) => { const ch = JSON.parse(text); fn(ch); return chartText(ch); };
 
   /* The write service, as the page sees it. */

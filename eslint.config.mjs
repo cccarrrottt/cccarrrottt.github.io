@@ -103,7 +103,7 @@ export default [
     /* The write service: ES modules in a Worker (8.12: one file became
        fifteen, and an import left out or one too many is exactly what
        no-undef and no-unused-vars find; before, nothing linted it). */
-    files: ['worker/**/*.js', 'worker/**/*.mjs'],
+    files: ['worker/**/*.js', 'worker/**/*.mjs', 'src/core/**/*.js'],
     ignores: ['worker/**/*.frame.js'],
     languageOptions: {
       ecmaVersion: 2024, sourceType: 'module',

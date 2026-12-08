@@ -1880,13 +1880,13 @@
       out.cleared = SETTINGS.title === undefined && document.title === APP_NAME;
       /* A chart brought in from a file brings its words, and one that has
          none does not keep the words of the chart it replaced. */
-      const file = chartJsonText({format: DATA_FORMAT, nodes: [{id: 'w1', label: 'One'}],
+      const file = chartText({format: DATA_FORMAT, nodes: [{id: 'w1', label: 'One'}],
         settings: {title: 'Imported', about: 'From a file.'}});
       const keep = workingNodes.map(x=> x.slice());
       importChartFromText(file); await wait(50);
       out.imported = SETTINGS.title === 'Imported' && SETTINGS.about === 'From a file.' && SETTINGS.description === undefined
         && document.title === 'Imported' && document.getElementById('chartTitleField').value === 'Imported';
-      importChartFromText(chartJsonText({format: DATA_FORMAT, nodes: [{id: 'w2', label: 'Two'}], settings: {}})); await wait(50);
+      importChartFromText(chartText({format: DATA_FORMAT, nodes: [{id: 'w2', label: 'Two'}], settings: {}})); await wait(50);
       out.importedNone = SETTINGS.title === undefined && SETTINGS.about === undefined && document.title === APP_NAME;
       applyEdit(()=>{ workingNodes = keep; });
       /* A reader reads the words and has no fields to change them. */
@@ -3899,8 +3899,8 @@
   });
 
   /* A clip from a drive, played through the write service as a reader's
-     browser meets it (8.12). The service is the real one (worker/index.js,
-     run here in Node), answering for a MEGA file that is made here as
+     browser meets it (8.12). The service is the real one (worker/, run
+     here in Node), answering for a MEGA file that is made here as
      MEGA makes one: the bytes AES-CTR with the link's key. Only MEGA is
      stood in for. Safari asks for bytes=0-1 first and plays nothing that
      is not answered as a part, which is why CI runs this in WebKit too. */
@@ -3963,4 +3963,63 @@
     } finally {
       globalThis.fetch = nodeFetch;
     }
+  });
+
+  /* A reader's press, worked out by the reckoner and drawn in place
+     (readerTurned, the third review's item 3, 8.12): only what it changed
+     is drawn again, and what it draws is what a whole redraw would. */
+  await scenario("a reader's press draws only what it changes, as a whole redraw would", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      applyEdit(()=>{
+        workingNodes.push(['rt1', 'Lamp', null, null, null, null, {pos: [9000, 9000], switch: {onColor: '#cc2222'}}]);
+        workingNodes.push(['rt2', '', null, null, null, null, {pos: [9300, 9000], size: [64, 64], switch: {look: 'lever', count: 3, inks: ['#2222cc', '#22cc22', '#cc22cc']}}]);
+        workingNodes.push(['rt3', '3', null, null, null, null, {pos: [9000, 9300], math: 'number'}]);
+        workingNodes.push(['rt4', '4', null, null, null, null, {pos: [9200, 9300], math: 'number'}]);
+        workingNodes.push(['rt5', '', ['rt3', 'rt4'], null, null, null, {pos: [9100, 9500], math: 'result'}]);
+        workingNodes.push(['rt6', 'Fed by the lamp', 'rt1', null, null, null, {pos: [9000, 9200]}]);
+        EDGE_STYLES.push({from: 'rt4', to: 'rt5', note: '×'});
+      });
+      await wait(60);
+      readOnlyView = true; rebuildChart(); await wait(40);
+      /* What is drawn, as markup, and which drawings are still the same
+         elements: a whole redraw would make them all anew. */
+      const drawn = ()=> [nodeLayer, edgeLayer].map(L=> L.innerHTML).join('\n');
+      const els = ()=> new Map([...nodeLayer.querySelectorAll('.node[data-id]')].map(g=> [g.dataset.id, g]));
+      const same = (a, b, but)=> [...a].filter(([id, g])=> !but.includes(id) && b.get(id) === g).length;
+      let before = els();
+      const spent = [];
+      const timed = fn=>{ const t0 = performance.now(); fn(); spent.push(performance.now() - t0); };
+      timed(()=> flipSwitch('rt1'));
+      out.on = nodes.get('rt1').switch.on === true && nodes.get('rt1').color === '#cc2222';
+      out.edgeInk = structEdges.find(e=> e.from === 'rt1' && e.to === 'rt6').color === nodes.get('rt6').color;
+      const others = before.size - 1;
+      out.kept = same(before, els(), ['rt1']) === others;
+      const pressed = drawn();
+      rebuildChart(); await wait(20);
+      out.asWhole = drawn() === pressed;
+      before = els();
+      timed(()=> flipLever('rt2'));
+      out.lever = nodes.get('rt2').lever.at === 1 && nodes.get('rt2').color === '#22cc22';
+      out.leverKept = same(before, els(), ['rt2']) === before.size - 1;
+      const moved = drawn();
+      rebuildChart(); await wait(20);
+      out.leverAsWhole = drawn() === moved;
+      before = els();
+      scnShown = scnShown || new Set();
+      timed(()=> scenarioSteps([{do: 'set', node: 'rt4', value: 5}], 0));
+      out.sum = nodes.get('rt5').mathValue === 15 && nodes.get('rt5').label === '15';
+      const counted = drawn();
+      rebuildChart(); await wait(20);
+      out.sumAsWhole = drawn() === counted;
+      out.spent = spent.map(t=> Math.round(t));
+      readOnlyView = false; switchFlips.clear(); switchSteps.clear(); mathSets.clear(); rebuildChart();
+      return out;
+    });
+    check('a switch pressed by a reader is drawn on, in its own colour, and what runs from it as before', r.on && r.edgeInk, JSON.stringify(r));
+    check('…with every other entry\'s drawing left as it was', r.kept, JSON.stringify(r));
+    check('…and the chart is what a whole redraw draws', r.asWhole, JSON.stringify(r));
+    check('a lever moved by a reader the same: its colour, the rest untouched, as a whole redraw', r.lever && r.leverKept && r.leverAsWhole, JSON.stringify(r));
+    check('a number a scenario sets is counted into its sum, as a whole redraw counts it', r.sum && r.sumAsWhole, JSON.stringify(r));
   });
