@@ -1226,7 +1226,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('the owner\'s page gets a ticket for MEGA\'s picker', r.status === 200 && typeof mticket === 'string');
     r = await post('/cloud/mega/picker-ticket', await session('someone'), {});
     check('…and nobody else does', r.status === 401 || r.status === 403, r.status);
-    r = await ccall('/cloud/mega/picker?ticket=' + encodeURIComponent(mticket));
+    r = await ccall('/cloud/mega/picker?origin=' + encodeURIComponent(SITE));
     let csp = r.headers.get('Content-Security-Policy') || '', html = await r.text();
     check('the picker hangs every node MEGA lists under its parent, in whatever order MEGA lists them (5.12)',
           /function linkAll\(\)/.test(html) && (html.match(/linkAll\(\);/g) || []).length === 2);
@@ -1266,16 +1266,32 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('the picker is framed by the site alone, and runs megajs only as pinned by its hash',
           r.status === 200 && csp.includes('frame-ancestors ' + SITE) && csp.includes('https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js') &&
           /integrity="sha384-[A-Za-z0-9+\/=]{64}"/.test(html) && !/<script src="https:\/\/(?!cdn\.jsdelivr\.net\/npm\/megajs@1\.3\.10\/)/.test(html), csp);
-    check('…with no session in it before one is signed in to', /"mg":null/.test(html));
-    r = await ccall('/cloud/mega/picker?ticket=nonsense');
-    check('…and refuses a ticket it did not give', r.status === 400);
+    check('…and its address and page carry no ticket and no session, which come by postMessage and a POST (8.12)',
+          !/"mg"|ticket=/.test(html) && /rhizomeMegaTicket/.test(html) && /fetch\('open'/.test(html));
+    const openAsk = (b, origin) => ccall('/cloud/mega/open', {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'},
+                                                                origin === null ? {} : {Origin: origin || SVC}), body: JSON.stringify(b)});
+    r = await openAsk({ticket: mticket});
+    body = await r.json();
+    check('…the frame opens with its ticket, and there is no session before one is signed in to', r.status === 200 && body.mg === null, JSON.stringify(body));
+    r = await openAsk({ticket: mticket}, SITE);
+    check('…and only the frame itself may ask, not the site nor anything with no origin',
+          r.status === 403 && (await openAsk({ticket: mticket}, null)).status === 403, r.status);
+    check('an empty folder tells the owner so, and what MEGA sent goes to the console, not the page (8.12)',
+          /No folders, pictures or clips here\./.test(html) && /console\.log\('\[rhizome\] here: .{0,120}megaCensus\(\)\)/.test(html) &&
+          !/textContent = [^;]*megaCensus\(\)/.test(html));
+    r = await openAsk({ticket: 'nonsense'});
+    check('…and a ticket it did not give is refused', r.status === 400);
+    r = await ccall('/cloud/mega/picker?origin=' + encodeURIComponent('https://elsewhere.example'));
+    check('…and the frame is not made for a site that is not the chart\'s', r.status === 400);
     const mgKey = b64u(crypto.getRandomValues(new Uint8Array(16))), mgSid = 'S' + 'x'.repeat(57);
-    const sealAsk = b => ccall('/cloud/mega/seal', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)});
+    const sealAsk = (b, origin) => ccall('/cloud/mega/seal', {method: 'POST', headers: {'Content-Type': 'application/json', Origin: origin || SVC}, body: JSON.stringify(b)});
     r = await sealAsk({ticket: mticket, session: {key: mgKey, sid: mgSid, name: 'Owner', user: 'Uh4ndle0001', email: 'owner@example.com',
                                                   options: {password: 'hunter2'}}});
     body = await r.json();
     check('the picker\'s session is sealed for the page on its ticket', r.status === 200 && typeof body.grant === 'string');
     const mgrant = body.grant;
+    r = await sealAsk({ticket: mticket, session: {key: mgKey, sid: mgSid}}, SITE);
+    check('…by the frame alone (8.12)', r.status === 403, r.status);
     r = await sealAsk({ticket: 'nonsense', session: {key: mgKey, sid: mgSid}});
     check('…and not without one', r.status === 400);
     r = await sealAsk({ticket: mticket, session: {key: 'short', sid: mgSid}});
@@ -1291,7 +1307,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('…and only the owner whose ticket it was', r.status === 401 || r.status === 403, r.status);
     r = await post('/cloud/mega/picker-ticket', mown, {});
     body = await r.json();
-    r = await ccall('/cloud/mega/picker?ticket=' + encodeURIComponent(body.ticket));
+    r = await openAsk({ticket: body.ticket});
     html = await r.text();
     check('the next picker opens on the kept session, which holds no password',
           html.includes('"sid":"' + mgSid + '"') && !html.includes('hunter2'));

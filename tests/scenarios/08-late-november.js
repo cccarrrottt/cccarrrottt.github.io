@@ -391,10 +391,19 @@
        it answers its parent. */
     /* MEGA's own picker (5.12) is the service's page too, signed in there
        with megajs; what it hands back is each file's public link. */
+    /* …and it is handed its ticket by postMessage once it says it is
+       ready, never in its address (8.12). */
     if(u.pathname === '/cloud/mega/picker'){
-      api.asked.push('mega picker ' + u.searchParams.get('ticket'));
+      api.asked.push('mega picker ' + (u.searchParams.get('ticket') || 'for ' + u.searchParams.get('origin')));
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>setTimeout(() => parent.postMessage({rhizomePicked:{cloud:'mega', files:[{link:'https://mega.nz/file/AbCdEfGh#${'k'.repeat(43)}', name:'Megatron.jpg'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300);</script>`});
+        `<script>addEventListener('message', ev => { if(ev.origin !== ${JSON.stringify(SITE_ORIGIN)} || !ev.data.rhizomeMegaTicket) return;
+           fetch('open', {method: 'POST', body: JSON.stringify({ticket: ev.data.rhizomeMegaTicket})}).catch(() => {}).then(() =>
+           setTimeout(() => parent.postMessage({rhizomePicked:{cloud:'mega', files:[{link:'https://mega.nz/file/AbCdEfGh#${'k'.repeat(43)}', name:'Megatron.jpg'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300)); });
+         parent.postMessage({rhizomeMegaReady: true}, ${JSON.stringify(SITE_ORIGIN)});</script>`});
+    }
+    if(u.pathname === '/cloud/mega/open'){
+      api.asked.push('mega open ' + JSON.parse(q.postData() || '{}').ticket);
+      return r.fulfill({status: 200, contentType: 'application/json', body: '{"mg":null}'});
     }
     if(u.pathname === '/cloud/gdrive/picker'){
       api.asked.push('picker ' + u.searchParams.get('ticket'));
@@ -568,8 +577,9 @@
           api.asked.some(a => /^\/cloud\/gdrive\/picker-ticket /.test(a)) && api.asked.includes('picker ptk') && /\/cloud\/gdrive\/picker\?ticket=ptk$/.test(framed.src) &&
           api.asked.some(a => /^\/cloud\/gdrive\/pick \{"id":"pic2"\}/.test(a)) && viaPicker.name === 'Bumblebee' && !viaPicker.modal,
           JSON.stringify({asked: api.asked, framed, viaPicker}));
-    check('…MEGA\'s logo opens its own picker over the chart, and what is picked there comes in by its link (5.12)',
-          /\/cloud\/mega\/picker\?ticket=mtk$/.test(megaFramed.src) && !megaFramed.field && api.asked.includes('mega picker mtk') && megaPicked === 'Megatron',
+    check('…MEGA\'s logo opens its own picker over the chart, handed its ticket by postMessage rather than in its address, and what is picked there comes in by its link (5.12, 8.12)',
+          /\/cloud\/mega\/picker\?origin=/.test(megaFramed.src) && !/mtk/.test(megaFramed.src) && !megaFramed.field &&
+          api.asked.includes('mega picker for ' + SITE_ORIGIN) && api.asked.includes('mega open mtk') && megaPicked === 'Megatron',
           JSON.stringify({megaFramed, megaPicked}));
     check('…a MEGA file is put in by its public link, at the service\'s address, with its format',
           mega.name === 'Megatron' && mega.cloud === 'mega' && /&fmt=jpg$/.test(mega.src), JSON.stringify(mega));

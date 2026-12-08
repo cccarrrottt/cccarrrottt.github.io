@@ -1892,7 +1892,10 @@ export function megaDecryptStream(keys, at, skip, want){
  *
  *   POST /cloud/mega/picker-ticket  (owner) the frame's ticket, carrying
  *                                   the MEGA session the owner has, if any
- *   GET  /cloud/mega/picker         the frame: sign-in, folders, previews
+ *   GET  /cloud/mega/picker?origin  the frame: sign-in, folders, previews;
+ *                                   it asks its parent for the ticket
+ *   POST /cloud/mega/open           from the frame, on its ticket: the
+ *                                   session it carries, to open the drive
  *   POST /cloud/mega/seal           from the frame, on its ticket: the new
  *                                   session sealed as a grant for the page
  *   POST /cloud/mega/attach         (owner) as for the other drives
@@ -1935,7 +1938,22 @@ async function megaPickerTicket(env, request, ctx){
   return {ticket: await seal(env, 'cloud-picker', {cloud: 'mega', login: s.login, origin, mg: g && g.mg || null,
                                                    exp: Date.now() + STATE_MINUTES * 60000})};
 }
+/* The frame's own requests (open, seal) come from the frame, on this
+   service's origin; nothing else has the ticket, which never travels in
+   an address (8.12): the site's page hands it to the frame by
+   postMessage once the frame says it is ready. */
+function fromOwnFrame(request){
+  if(request.headers.get('Origin') !== new URL(request.url).origin) throw httpError(403, 'only MEGA\'s own window may ask that.');
+}
+async function megaOpen(env, request){
+  fromOwnFrame(request);
+  const body = await readJson(request, MAX_SMALL_BODY, 'the ticket');
+  const t = await unseal(env, 'cloud-picker', body && body.ticket || '');
+  if(!t || t.cloud !== 'mega') throw httpError(400, 'this window has expired; close it and press MEGA again.');
+  return {mg: t.mg || null};
+}
 async function megaSeal(env, request){
+  fromOwnFrame(request);
   const body = await readJson(request, MAX_SMALL_BODY, 'the session');
   const t = await unseal(env, 'cloud-picker', body && body.ticket || '');
   if(!t || t.cloud !== 'mega') throw httpError(400, 'this window has expired; close it and press MEGA again.');
@@ -1951,14 +1969,17 @@ async function megaForget(mg){
       {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify([{a: 'sml'}])});
   }catch(e){}
 }
+/* The frame itself. Its address carries only the site it is framed by,
+   which grants nothing: the owner's MEGA session used to be written into
+   this page, and the ticket that carries it into its address, where it
+   lay in the service's logs and the browser's history for ten minutes. */
 async function megaPickerPage(env, url){
-  const t = await unseal(env, 'cloud-picker', url.searchParams.get('ticket') || '');
-  if(!t || t.cloud !== 'mega') return page('<p>This window has expired. Close it and press MEGA again.</p>', 400);
-  const conf = JSON.stringify({ticket: url.searchParams.get('ticket'), origin: t.origin, mg: t.mg || null})
-    .replace(/</g, '\\u003c');
+  const origin = url.searchParams.get('origin') || '';
+  if(list(env.ALLOWED_ORIGINS).indexOf(origin) < 0 || !/^https?:\/\/[^\s;'"]+$/.test(origin))
+    return page('<p>This window can only be opened from the chart\'s own site.</p>', 400);
+  const conf = JSON.stringify({origin}).replace(/</g, '\\u003c');
   const policy = `default-src 'none'; script-src 'unsafe-inline' ${MEGAJS}; connect-src 'self' https:; ` +
-    "img-src blob: data:; style-src 'unsafe-inline'; frame-ancestors " +
-    (/^https:\/\/[^\s;'"]+$/.test(t.origin || '') ? t.origin : "'none'");
+    "img-src blob: data:; style-src 'unsafe-inline'; frame-ancestors " + origin;
   return page(`<style>${MEGA_PICKER_CSS}</style>
 <div id="app"><p id="say">Opening MEGA…</p></div>
 <script>const conf = ${conf};</script>
@@ -1981,7 +2002,6 @@ button.go{background:#d9272e;border-color:#d9272e;color:#fff}button:disabled{opa
 .cell.on{border-color:#d9272e;box-shadow:0 0 0 2px rgba(217,39,46,.25)}
 .pic{height:84px;border-radius:5px;background:#f2f2f2 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#999;font-size:26px}
 .nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.census{grid-column:1/-1;font-size:12px;color:#555;user-select:text;word-break:break-word}
 .foot{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid #eee}
 .foot input{flex:1;font:inherit;padding:6px 8px;border:1px solid #ccc;border-radius:6px;min-width:0}`;
 /* The frame's own program. Plain script: it runs on this service's
@@ -1994,6 +2014,16 @@ const fa = {};
 const app = () => document.getElementById('app');
 function megaSay(t, bad){ app().innerHTML = '<p id="say"></p>'; const p = document.getElementById('say'); p.textContent = t; if(bad) p.className = 'err'; }
 function tell(msg){ if(window.parent !== window) window.parent.postMessage(msg, conf.origin); }
+/* The ticket, from the page that framed this one and from it alone. */
+let ticket = null;
+const ticketCame = new Promise(got => {
+  window.addEventListener('message', ev => {
+    if(ev.origin !== conf.origin || ev.source !== window.parent || !ev.data || typeof ev.data.rhizomeMegaTicket !== 'string') return;
+    ticket = ev.data.rhizomeMegaTicket;
+    got();
+  });
+});
+tell({rhizomeMegaReady: true});
 const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 /* The calls megajs makes for the folders carry each file's attributes,
    its preview's handle among them, which megajs does not keep. */
@@ -2088,8 +2118,8 @@ function linkAll(){
     if(!root.children.includes(f)) root.children.push(f);
   }
 }
-/* What MEGA sent, said plainly, for a drive that opens empty when it
-   should not (5.12): every number that tells where the files went. */
+/* What MEGA sent, every number that tells where the files went, for
+   the console when a drive opens empty that should not. */
 function megaCensus(){
   const files = storage.files || {}, root = storage.root;
   const kinds = {};
@@ -2103,11 +2133,16 @@ function megaCensus(){
 }
 async function megaStart(){
   if(!window.mega || !mega.Storage){ megaSay('MEGA\'s library could not be loaded.', true); return; }
-  if(conf.mg){
+  await ticketCame;
+  const opened = await fetch('open', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ticket})})
+    .then(r => r.ok ? r.json() : null).catch(() => null);
+  if(!opened){ megaSay('This window has expired. Close it and press MEGA again.', true); return; }
+  const mg = opened.mg;
+  if(mg){
     try{
-      storage = mega.Storage.fromJSON({key: conf.mg.key, sid: conf.mg.sid, name: conf.mg.name, user: conf.mg.user,
-                                       options: {email: conf.mg.email, keepalive: false}});
-      storage.email = conf.mg.email;
+      storage = mega.Storage.fromJSON({key: mg.key, sid: mg.sid, name: mg.name, user: mg.user,
+                                       options: {email: mg.email, keepalive: false}});
+      storage.email = mg.email;
       watch(storage.api);
       megaSay('Opening MEGA…');
       await storage.reload(true);
@@ -2151,7 +2186,7 @@ function signIn(need2fa, why, was){
     }
     const s = storage.toJSON();
     const res = await fetch('seal', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ticket: conf.ticket, session: {key: s.key, sid: s.sid, name: s.name, user: s.user, email: storage.email || email}})});
+      body: JSON.stringify({ticket, session: {key: s.key, sid: s.sid, name: s.name, user: s.user, email: storage.email || email}})});
     const got = res.ok ? await res.json().catch(() => null) : null;
     if(got && got.grant) tell({rhizomeCloud: {cloud: 'mega', grant: got.grant}});
     show(storage.root);
@@ -2175,11 +2210,9 @@ function show(dir){
   const grid = app().querySelector('.grid');
   if(!kids.length){
     const p = document.createElement('p'); p.textContent = 'No folders, pictures or clips here.'; grid.appendChild(p);
-    // What MEGA sent, so an empty drive that should not be can be told apart.
-    const q = document.createElement('p'); q.className = 'census';
-    q.textContent = 'Here: ' + (dir.children || []).length + ' item(s) of other kinds. ' + megaCensus();
-    console.log('[rhizome] ' + q.textContent);
-    grid.appendChild(q);
+    /* What MEGA sent, for whoever opens the console to ask why a folder
+       is empty; the owner sees only the line above. */
+    console.log('[rhizome] here: ' + (dir.children || []).length + ' item(s) of other kinds. ' + megaCensus());
   }
   kids.forEach(k => {
     const c = document.createElement('button');
@@ -2219,7 +2252,7 @@ function show(dir){
    My files at once, which draws the file itself (7.12). So a picture with
    no preview, or one MEGA would not give, is fetched whole as megajs
    fetches anything, up to PREVIEW_WHOLE, a few at a time. Why a cell
-   stays empty is said in the console, as the census is. */
+   stays empty is said in the console, as an empty folder's count is. */
 const PREVIEW_WHOLE = 12 * 1024 * 1024;
 let wholeRunning = 0;
 const wholeQueue = [];
@@ -2457,6 +2490,7 @@ export default {
       if(request.method === 'GET' && url.pathname === '/cloud/mega/picker') return await megaPickerPage(env, url);
       if(request.method === 'POST' && url.pathname === '/cloud/mega/picker-ticket') return json(withSession(await megaPickerTicket(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/cloud/mega/seal') return json(await megaSeal(env, request), 200, h);
+      if(request.method === 'POST' && url.pathname === '/cloud/mega/open') return json(await megaOpen(env, request), 200, h);
       if(request.method === 'POST' && url.pathname === '/cloud/mega/attach') return json(withSession(await cloudAttach(env, request, ctx, 'mega')), 200, h);
       if(request.method === 'POST' && url.pathname === '/cloud/mega/forget') return json(withSession(await cloudForget(env, request, ctx, 'mega')), 200, h);
       const cl = /^\/cloud\/(gdrive|yadisk|dropbox)\/(ticket|connect|back|attach|forget|list|pick|file|picker|picker-ticket|thumb)(?:\/|$)/.exec(url.pathname);
