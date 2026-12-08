@@ -1130,8 +1130,11 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const megaBytes = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CTR', counter: megaCtr, length: 64}, ctrKey, new TextEncoder().encode('MEGA-PNG-BYTES')));
     const clipPlain = new TextEncoder().encode(Array.from({length: 100}, (_, i) => String.fromCharCode(33 + i % 90)).join(''));
     const clipBytes = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CTR', counter: megaCtr, length: 64}, ctrKey, clipPlain));
-    const megaFiles = {AbCdEfGh: await megaSeal('Megatron.png'), NoPictur: await megaSeal('notes.txt'), ClipClip: await megaSeal('Clip.mp4')};
-    const megaBodies = {AbCdEfGh: megaBytes, ClipClip: clipBytes};
+    // Past what one answer may decrypt (MEGA_PART, MEGA_WHOLE): 5 MB of clip and of picture.
+    const bigClip = new Uint8Array(5 * 1024 * 1024), bigPic = bigClip;
+    const megaFiles = {AbCdEfGh: await megaSeal('Megatron.png'), NoPictur: await megaSeal('notes.txt'), ClipClip: await megaSeal('Clip.mp4'),
+                       BigClip0: await megaSeal('Long.mp4'), BigPic00: await megaSeal('Huge.png')};
+    const megaBodies = {AbCdEfGh: megaBytes, ClipClip: clipBytes, BigClip0: bigClip, BigPic00: bigPic};
     const megaParts = [];
     const megaWas = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
@@ -1147,7 +1150,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
         megaParts.push(a === undefined ? 'whole' : a + '-' + b);
         // Sent in pieces that do not fall on a block's edge, as a network does.
         const bytes = a === undefined ? all : all.slice(Number(a), Number(b) + 1);
-        const body = new ReadableStream({start(c){ for(let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.slice(i, i + 7)); c.close(); }});
+        const body = new ReadableStream({start(c){ const step = bytes.length > 4096 ? 65539 : 7; for(let i = 0; i < bytes.length; i += step) c.enqueue(bytes.slice(i, i + step)); c.close(); }});
         return new Response(body, {status: 200, headers: {'Content-Type': 'application/octet-stream'}});
       }
       return megaWas(input, init);
@@ -1191,6 +1194,20 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('…and to the end from a place', rr.status === 206 && rt === clipText.slice(95), rt);
     [rr] = await ranged('bytes=100-');
     check('…and a part past the end is refused as such', rr.status === 416 && rr.headers.get('Content-Range') === 'bytes */100', rr.status);
+    /* What one answer decrypts is bounded, for a free plan's 10 ms of
+       CPU (8.12): a long clip is answered 2 MB at a time. */
+    r = await post('/cloud/mega/link', own, {link: megaLinkOf('BigClip0')});
+    const longSrc = (await r.json()).src.slice(SVC.length);
+    megaParts.length = 0;
+    r = await ccall(longSrc, {headers: {Range: 'bytes=0-'}});
+    const longLen = (await r.arrayBuffer()).byteLength;
+    check('a long MEGA clip asked for to its end is answered 2 MB at a time, as a part a player asks on from',
+          r.status === 206 && r.headers.get('Content-Range') === 'bytes 0-2097151/5242880' && longLen === 2097152 &&
+          megaParts.join() === '0-2097151', r.headers.get('Content-Range') + ' ' + megaParts.join());
+    r = await ccall(longSrc);
+    check('…and asked for whole, it is not decrypted whole', r.status === 404, r.status);
+    r = await post('/cloud/mega/link', own, {link: megaLinkOf('BigPic00')});
+    check('…and a picture past 4 MB is refused when its link is put in, not left to fail on the chart', r.status === 400, r.status);
     r = await post('/cloud/mega/link', own, {link: megaLinkOf('NoPictur')});
     check('a MEGA file that is no picture or clip is refused', r.status === 400);
     r = await post('/cloud/mega/link', own, {link: 'https://mega.nz/file/Missing0#' + b64u(megaK)});
