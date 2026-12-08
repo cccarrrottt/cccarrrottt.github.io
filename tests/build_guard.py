@@ -358,6 +358,10 @@ def main():
     # like, every link that leads to a link shown about it, a character's
     # language tabs on its card, and lines and borders drawn by weight —
     # all of which a reader opens or draws.
+    # 217 → 219 in 0.30.9: the owner's list of 8.12 gave the reader the
+    # language tabs' animation, lines cut clean under their heads when
+    # faded, splits read from a list of their own, and a switch always
+    # square — all of which a reader sees.
     import gzip
     # The page is measured without the chart it carries: the chart is the
     # owner's to grow, and every Save on the site does (5.12: one entry
@@ -370,7 +374,7 @@ def main():
         return raw
     gz = lambda name: len(gzip.compress(bytes_of(name), 9))
     app_name = next((n for n in files if n.startswith('app.')), None)
-    CEILINGS = {'the reader\'s program': (app_name, 217_000), 'the page, but for its chart': ('index.html', 21_500)}
+    CEILINGS = {'the reader\'s program': (app_name, 219_000), 'the page, but for its chart': ('index.html', 21_500)}
     for what, (name, most) in CEILINGS.items():
         size = gz(name) if name else None
         check(f'{what} is at most {most // 1000} KB gzipped', size is not None and size <= most, f'{name}: {size}')

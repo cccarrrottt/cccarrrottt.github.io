@@ -257,10 +257,13 @@ function chartJsonOf(text){
   const c = chartOfText(text);
   const settings = Object.assign({}, c.settings || {});
   delete settings.format;
+  const records = (c.nodes || []).map(it=> recordOfEntry(entryOfRecord(it)));
   return {
     $schema: SITE_BASE + '/chart.schema.json',
     format: DATA_FORMAT,
-    nodes: (c.nodes || []).map(it=> recordOfEntry(entryOfRecord(it))),
+    nodes: records.filter(r=> r.shape !== 'split'),
+    // A split is a point on a line, kept apart from the entries (see chartOfJson).
+    splits: records.filter(r=> r.shape === 'split').map(splitRecordOf),
     edgeStyles: c.edgeStyles || [], stickers: c.stickers || [], media: c.media || [],
     comments: c.comments || [], tagCats: c.tagCats || [], refs: c.refs || [], settings
   };

@@ -11,9 +11,21 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.30.8';
+const APP_VERSION = '0.30.9';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.30.9', date:'2026-12-08', title:'A point on the line', notes:[
+'A split is a point on its connector, not an entry: the chart\'s file keeps splits in a list of their own (form 6, older files open as before), and a split no longer wears an entry\'s style bar, opens no entry panel and has nothing to cut, copy or paste — held, it offers a new line out of it and Delete, which joins its line again.',
+'A space typed at the end of an entry\'s words is drawn, so the box grows with it.',
+'On the style bar the border\'s line, weight and corners stand side by side, as do a connector\'s line and weight and its two ends. Weights go up to ×3 by halves, ×2.5 among them, and stay inside their buttons. The corners\' button is a drawing: a sharp corner, and a round one while it is pressed. The quarter turn is a drawing too.',
+'A faded connector, and a merge\'s beads while one is carried, no longer show the line through the arrowhead or the bead.',
+'A double click in an entry puts the caret where it was clicked; a reading over the words is written in only when that is what was clicked.',
+'Changing an entry\'s language tab is animated: the tabs swell and settle and the words come in.',
+'A character\'s card grows to a long word in it, and an empty language tab makes a small card. A portrait is taken a little wider than the part chosen, so a thin border leaves no gap round it.',
+'With a thing in focus, a double click on the ground of its style bar holds the bar open — its frame turns orange — until it is double-clicked again or the focus moves.',
+'A switch\'s bar is the range in one field, with its dash put in by itself, the step, and a square for each position with its value on it. A step of nought, or one that runs past the range, is put to the nearest that fits, and a switch is always square.',
+'The custom node maker has a Multi-connecting switch: off, an entry of that kind takes one connector and no more.',
+]},
   {v:'0.30.8', date:'2026-12-07', title:'In its own face', notes:[
 'Writing in an entry set in another face, the box grows with every new line, the caret stays on it, and the box does not shrink back after a pause in the typing. A face, a size or a colour given to the whole text is put inside each line rather than round all of them, and an empty last line is no longer saved with the words.',
 'The in-entry toolbar keeps one width whatever face it names, so picking a face with a long name no longer folds it into two rows over the words.',

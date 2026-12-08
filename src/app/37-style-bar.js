@@ -535,8 +535,10 @@ let styleBarTimer = null;
    box wears the outlines and the turn, furniture the one stack button.
    Furniture has a menu of its own as well (see openFreeMenu), for the
    things a form is the right place for. */
+/* …but a split, which is a point on its line and wears the line's
+   colour: nothing of an entry's look is its own (the owner's list of 8.12). */
 function styleBarWants(n){
-  return !!n;
+  return !!n && !isSplitNode(n);
 }
 /* The bar follows what it stands on while that is carried, resized or
    turned (the owner's report, 22.10): it stayed where it had come up, over

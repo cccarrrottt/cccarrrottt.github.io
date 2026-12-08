@@ -319,7 +319,7 @@ function selectNode(id, opts){
   if(isArrayNode(n)) opts = Object.assign({}, opts, {quiet: true});
   /* …and so is a link node, whose colour and destination are on its bar
      and which has no words, notes or lineage of its own to show. */
-  if(isLinkNode(n) || isBareSpecial(n)) opts = Object.assign({}, opts, {quiet: true});
+  if(isLinkNode(n) || isBareSpecial(n) || isSplitNode(n)) opts = Object.assign({}, opts, {quiet: true});
   // A picture or a loose block of text has no lineage, no tags and no note
   // — the entry panel would be almost entirely empty for it — so it is
   // selected (draggable, resizable, deletable) without opening one.

@@ -2763,7 +2763,9 @@ const drawOne = (n)=>{
       paintMultiSelection();
       return;
     }
-    if(isCallout || isArray){
+    /* A split is picked up as a point on its line, with no entry's panel
+       (the owner's list of 8.12: it is not an entry). */
+    if(isCallout || isArray || isSplit){
       selectNode(n.id, {quiet:true});
       paintMultiSelection();
       /* No card on a click. All it held was a Delete, which the Delete key
@@ -2870,9 +2872,9 @@ const drawOne = (n)=>{
     /* A link node has no words either: where it goes is on its bar. */
     // One that goes nowhere yet is asked where it goes.
     if(isLinkNode){ selectNode(n.id); paintMultiSelection(); askWhereLinkGoes(n.id); return; }
-    /* A split has nothing to write and nothing to set but its colour,
-       which is on its bar; a double click picks it up, as one click does. */
-    if(isSplit){ selectNode(n.id); paintMultiSelection(); return; }
+    /* A split has nothing to write and nothing to set: it wears its
+       line's colour. A double click picks it up, as one click does. */
+    if(isSplit){ selectNode(n.id, {quiet: true}); paintMultiSelection(); return; }
     /* Everywhere else: on the entry itself, where the words are. The
        settings are the fallback for the one archetype that has no words to
        write — a picture — and for a reader who cannot write at all. */
