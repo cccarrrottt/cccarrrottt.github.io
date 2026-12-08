@@ -412,7 +412,11 @@ go, and the owner connects again.
 
 MEGA has no OAuth, so it has a picker of its own (`/cloud/mega/picker`,
 `megaPickerPage`): the service's page in the same frame, running megajs
-pinned by its hash, where the owner signs in. The password never leaves
+pinned by its hash, where the owner signs in. Its address carries only
+the site that frames it; the ticket, which carries the owner's MEGA
+session, comes to it by postMessage from that site, and the session by a
+POST only the frame's own origin may make (`/cloud/mega/open`), so
+neither is in an address or the page. The password never leaves
 that page; what comes back to the service (`/cloud/mega/seal`) is MEGA's
 session — key and sid — sealed into the owner's session and the keep like
 a drive's grant, and Sign out ends it at MEGA (`sml`). A picked file comes
