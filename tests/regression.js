@@ -367,6 +367,7 @@ async function main(){
     '06-october-lists.js',
     '07-november-lists.js',
     '08-late-november.js',
+    '09-by-hand.js',
   ];
   {
     const dir = path.join(__dirname, 'scenarios');

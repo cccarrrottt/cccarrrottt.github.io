@@ -1,6 +1,6 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 207369,
+  "reader": 209182,
   "page": 21054,
   "ledger": [
     {
@@ -58,6 +58,13 @@
       "reader": 207369,
       "page": 21054,
       "why": "the third review, item 8: an entry in the page is an Entry with its fields named, read through accessors (idOf, optsOf, setField…); +0.8 KB for the class and the calls"
+    },
+    {
+      "date": "2026-12-08",
+      "version": "0.31.0",
+      "reader": 209182,
+      "page": 21054,
+      "why": "the third review, item 14: a save from the history drawn as it stood, with the difference since marked (openLookBack, 48-history.js) — a reader's feature, so in the reader's program; +1.8 KB"
     }
   ]
 }

@@ -863,7 +863,7 @@ Both cost real bugs in this codebase, and both look fine in the source:
     node tests/regression.js          # against dist/nexus.html
     node tests/regression.js src      # against the split sources
 
-The browser suite is 183 named scenarios, and they are independent of one
+The browser suite is 205 named scenarios, and they are independent of one
 another — checked rather than assumed, by running it in shards and confirming
 the shards print exactly the checks one whole run prints. So it need not be
 waited through:
@@ -877,7 +877,7 @@ An `--only` that matches nothing exits 2, not 0: a mistyped scenario name
 used to look exactly like a run that passed.
 
 `tests/regression.js` is the harness; the scenarios themselves are in
-`tests/scenarios/`, eight files in the order they run, each by the stretch
+`tests/scenarios/`, nine files in the order they run, each by the stretch
 of the project's history its checks come from.
 
     node tests/snapshots.js              the look, compared by the pixel
