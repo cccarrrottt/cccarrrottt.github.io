@@ -131,6 +131,16 @@ def main():
         errors += 1
         print(f'src/app/{where}:{line}:{f["column"]}  error  {f["name"]} (src/app/{f["part"]}) {what}  lazy')
 
+    # A name a comment cites that the code no longer has: see
+    # tools/comments.js. An error — a comment is to say what is true now.
+    k = subprocess.run(['node', 'tools/comments.js'], cwd=ROOT, capture_output=True, text=True)
+    if k.returncode != 0:
+        sys.stderr.write(k.stderr)
+        return 2
+    for f in json.loads(k.stdout):
+        errors += 1
+        print(f'{f["file"]}:{f["line"]}:1  error  the comment cites {f["name"]}, which the code no longer has  comments')
+
     total = errors + warnings
     print(f'\n{total} problem{"" if total == 1 else "s"} '
           f'({errors} error{"" if errors == 1 else "s"}, {warnings} warning'

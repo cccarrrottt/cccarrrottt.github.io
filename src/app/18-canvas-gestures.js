@@ -798,7 +798,7 @@ const DRAG_THRESHOLD = 4; // px of pointer travel before a click becomes a drag
    because Shift is now "put it back on the grid" — the two are opposites
    and wanted to be different keys. */
 function dragIsFree(e){ return !!(e.ctrlKey || e.metaKey); }
-/* How far a NEW amalgam is placed from its lineages — see bringAmalgamHome.
+/* How far a NEW merge is placed from its lineages — see bringAmalgamToItsLineages.
  *
  * It used to be a leash as well, and a leash of two kinds. One held the
  * entry within a fixed DISTANCE of its furthest lineage, by pulling it

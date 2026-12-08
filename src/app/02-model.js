@@ -1135,7 +1135,7 @@ function mergePainted(n){ return isMergeNode(n) && !(n.ownColors && n.ownColors.
 
 /* The model of one entry, from the entry as the chart keeps it: what
    buildModel files under its id, and what a custom entry being made is
-   drawn from (drawEntryPreview, 52-templates.js) without being on the
+   drawn from (entryPreviewSvg, 52-templates.js) without being on the
    chart. Placed, sized and joined to the others by buildModel. */
 function entryModelOf(item){
   let id = idOf(item), label = labelOf(item), parent = parentOf(item), edgeLabel = entryField(item, 'edgeLabel'),

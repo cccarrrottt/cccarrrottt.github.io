@@ -6,7 +6,7 @@ been had.
 
 ## The one rule that everything else follows from
 
-`src/app/` holds 58 files. **They are not modules.** The page is a single
+`src/app/` holds 70 files. **They are not modules.** The page is a single
 scope, and `build.py` assembles it by writing those files out one after
 another in the order `APP_PARTS` declares. Nothing imports anything. A name
 defined in part 32 is visible in part 07.
@@ -625,6 +625,12 @@ and one scenario is twenty seconds.
 
 - Comments explain **why**, in prose, and are expected to be worth reading.
   Match the existing voice rather than adding `// set x to 1`.
+- **A comment says what is true now.** One that tells how a thing came to
+  be is welcome, but in the past tense, beside what holds today; a change
+  that makes a comment untrue changes the comment in the same commit. A
+  name a comment cites — `(drawOrKeep)`, "see refill", `` `CHART_KEYS` `` —
+  must be one the code still has: `tools/comments.js`, run by `lint.py`,
+  refuses one it does not.
 - Review work is not delegated to subagents.
 - A message containing **"код 1"** means: run a full review → critique →
   optimise cycle over the codebase.
