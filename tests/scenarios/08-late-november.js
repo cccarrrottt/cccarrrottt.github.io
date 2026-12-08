@@ -1,4 +1,4 @@
-/* tests/scenarios/08-late-november.js — scenarios 151 to 181 of the suite.
+/* tests/scenarios/08-late-november.js — scenarios 151 to 182 of the suite.
  *
  * From 20.11 on: the page in another language, the field, the chart's own
  * fonts, the cloud drives, the field on an entry as the drawing, NSFW, the
@@ -3896,4 +3896,71 @@
     check('a lever answers the arrows, Home and End as the slider it says it is, and keeps the focus (7.12)',
           r.right && r.end && r.stops && r.left && r.home, JSON.stringify(r));
     check('a switch pressed from the keyboard keeps the focus (7.12)', r.sw, JSON.stringify(r));
+  });
+
+  /* A clip from a drive, played through the write service as a reader's
+     browser meets it (8.12). The service is the real one (worker/index.js,
+     run here in Node), answering for a MEGA file that is made here as
+     MEGA makes one: the bytes AES-CTR with the link's key. Only MEGA is
+     stood in for. Safari asks for bytes=0-1 first and plays nothing that
+     is not answered as a part, which is why CI runs this in WebKit too. */
+  await scenario("a clip from a drive plays through the service, a part at a time", async () => {
+    const w = await import(path.join(ROOT, 'worker', 'index.js'));
+    const ENV = {GITHUB_CLIENT_ID: 'Iv1.test', GITHUB_CLIENT_SECRET: 'secret', SESSION_SECRET: 'a-test-secret-that-is-long-enough-to-count',
+                 REPO: 'owner/site', BRANCH: 'main', OWNERS: 'TheOwner', ALLOWED_ORIGINS: 'https://owner.example'};
+    const clip = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', 'daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm'));
+    const k = crypto.getRandomValues(new Uint8Array(32));
+    const aes = k.slice(0, 16).map((b, i) => b ^ k[i + 16]);
+    const ctr = new Uint8Array(16); ctr.set(k.subarray(16, 24));
+    const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const raw = new TextEncoder().encode('MEGA' + JSON.stringify({n: 'Clip.webm'}));
+    const padded = new Uint8Array(Math.ceil(raw.length / 16) * 16); padded.set(raw);
+    const cbc = await crypto.subtle.importKey('raw', aes, 'AES-CBC', false, ['encrypt']);
+    const at = b64u(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CBC', iv: new Uint8Array(16)}, cbc, padded)).subarray(0, padded.length));
+    const ck = await crypto.subtle.importKey('raw', aes, 'AES-CTR', false, ['encrypt']);
+    const sealed = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CTR', counter: ctr, length: 64}, ck, clip));
+    const id = 'ClipWebm', key = b64u(k);
+    const src = 'https://drive-service.test/cloud/mega/file?id=' + id + '&key=' + key + '&mark=' + await w.fileMark(ENV, 'mega', id + '!' + key);
+    const asked = [];
+    const nodeFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const u = new URL(typeof input === 'string' ? input : input.url);
+      if(u.host === 'g.api.mega.co.nz') return new Response(JSON.stringify([{s: sealed.length, at, g: 'https://gfs.mega.test/dl/' + id}]));
+      if(u.host === 'gfs.mega.test'){
+        const m = /\/(\d+)-(\d+)$/.exec(u.pathname);
+        return new Response(m ? sealed.slice(Number(m[1]), Number(m[2]) + 1) : sealed);
+      }
+      return nodeFetch(input, init);
+    };
+    try{
+      await page.route('https://drive-service.test/**', async r => {
+        const range = r.request().headers()['range'] || '';
+        const res = await w.default.fetch(new Request(r.request().url(), {headers: range ? {Range: range} : {}}), ENV);
+        asked.push((range || 'whole') + ' ' + res.status);
+        const headers = {};
+        res.headers.forEach((v, n) => { headers[n] = v; });
+        await r.fulfill({status: res.status, headers, body: Buffer.from(await res.arrayBuffer())});
+      });
+      const r = await page.evaluate(async src => {
+        const v = document.createElement('video');
+        v.muted = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+        document.body.appendChild(v);
+        const ready = new Promise(ok => {
+          v.addEventListener('loadeddata', () => ok('loaded'));
+          v.addEventListener('error', () => ok('error ' + (v.error && v.error.code)));
+          setTimeout(() => ok('timeout'), 8000);
+        });
+        v.src = src;
+        const how = await ready;
+        const out = {how, state: v.readyState, w: v.videoWidth};
+        v.remove();
+        return out;
+      }, src);
+      check('a clip on a drive is drawn by the reader\'s browser from the service\'s answers',
+            r.how === 'loaded' && r.state >= 2 && r.w === 640, JSON.stringify({r, asked}));
+      check('…which it asked for by parts, and was answered as parts', asked.length > 0 && asked.every(a => /^bytes=\d*-\d* 206$/.test(a)),
+            JSON.stringify(asked));
+    } finally {
+      globalThis.fetch = nodeFetch;
+    }
   });
