@@ -391,6 +391,7 @@
     "Light background": "",
     "That entry could not be found.": "",
     "Those entries are already connected.": "",
+    "That entry takes one connector only.": "",
     "An entry in an array is not connected to the array.": "",
     "An array is not connected to what it holds.": "",
     "Entries given the tag: {0}": "",
@@ -1602,10 +1603,7 @@
     "Pick what the frame catches": "",
     "Add what the frame catches to what is picked (Shift)": "",
     "Take what the frame catches away from what is picked (Alt)": "",
-    "Range": "",
-    "The value of the first position": "",
-    "The value of the last position": "",
-    "Step": "",
+    "The values of the first and the last position": "",
     "How far apart the positions' values are": "",
     "The colour it wears at {0}; empty to give back its own": "",
     "The colour it wears at {0}; its own colour, press to set one": "",
@@ -1639,6 +1637,7 @@
     "Height": "",
     "In cells of the grid": "",
     "cells of the grid": "",
+    "Multi-connecting": "",
     "Ports of its own": ""
   }
 }

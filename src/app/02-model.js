@@ -521,7 +521,7 @@ const MATH_OPS = new Map([['+', '+'], ['-', '−'], ['−', '−'], ['×', '×']
 /* The value a lever's position stands for, rounded as a person writes
    it: a step of 0.1 does not come out 0.30000000000000004. */
 function leverValue(L, k){
-  return Math.round((L.from + k * L.step) * 1e9) / 1e9;
+  return Math.round((L.from + k * L.step) * 1e6) / 1e6;
 }
 function mathKindOf(opts, shape){
   const m = opts && opts.math;

@@ -32,6 +32,10 @@ function openStyleBar(target){
                       target.kind === 'note' ? target : null)) return;
   if(typeof nodeDragState !== 'undefined' && nodeDragState && nodeDragState.moved) return;
   clearTimeout(styleBarTimer);
+  /* A pinned bar is not taken by whatever the pointer passes over. */
+  const held = styleBarTarget;
+  if(held && styleBarHeld() && [target.kind, target.id, target.from, target.to].join('\u0001') !==
+     [held.kind, held.id, held.from, held.to].join('\u0001')) return;
   /* On a line the bar stays where it first came up while the pointer runs
      along the same line: following it would move the buttons out from
      under the hand that is going for them. */
