@@ -55,6 +55,56 @@ function setLever(id, change){
     putEntry(w.index, w.entry, opts);
   });
 }
+// `var`: the style bar's sync reaches it while start-up runs scenarios.
+var LEVER_DASH = '\u2013';
+/* A number as a person types it: a comma for the point, a long minus. */
+function leverNumber(t){
+  const v = parseFloat(String(t == null ? '' : t).trim().replace(',', '.').replace(/−/g, '-'));
+  return Number.isFinite(v) ? v : NaN;
+}
+function leverRangeText(from, to){ return String(from) + LEVER_DASH + String(to); }
+/* The two numbers of a range field, however its dash was typed: the
+   dash is the first one after a digit, so a minus in front of either
+   number is a minus. Anything but digits, a point and a leading minus is
+   dropped. */
+function leverRangeParts(text){
+  const t = String(text || '').replace(/[−—]/g, '-');
+  let cut = t.indexOf(LEVER_DASH);
+  if(cut < 0){
+    const m = /[\d.,]\s*-/.exec(t);
+    cut = m ? m.index + m[0].length - 1 : -1;
+  }
+  const clean = (u)=>{
+    u = u.replace(/\s+/g, '');
+    const neg = u.startsWith('-');
+    return (neg ? '-' : '') + u.replace(/[^\d.,]/g, '');
+  };
+  return cut < 0 ? [clean(t), ''] : [clean(t.slice(0, cut)), clean(t.slice(cut + 1))];
+}
+/* The range and step laid out as positions (the owner's list of 8.12):
+   the step is never nought and never one that runs past the range's end,
+   so it divides the range into two to LEVER_MAX positions exactly; a
+   step that does not is put to the nearest one that does. A range
+   written backwards is turned round; an empty one is opened by the step. */
+function leverLaid(from, to, step){
+  if(to < from) [from, to] = [to, from];
+  if(!(step > 0)) step = 1;
+  if(to === from) to = from + step;
+  const span = to - from;
+  let best = null;
+  for(let c = 2; c <= LEVER_MAX; c++){
+    const s = Math.round(span / (c - 1) * 1e6) / 1e6;
+    if(!best || Math.abs(s - step) < Math.abs(best.step - step)) best = {step: s, count: c};
+  }
+  return {from, step: best.step, count: best.count};
+}
+// Black or white, whichever reads on the colour.
+function leverInkOn(hex){
+  const m = /^#?([0-9a-f]{6})/i.exec(String(hex || ''));
+  if(!m) return '#ffffff';
+  const v = parseInt(m[1], 16), r = v >> 16 & 255, g = v >> 8 & 255, b = v & 255;
+  return (0.299*r + 0.587*g + 0.114*b) > 150 ? '#1a1a1a' : '#ffffff';
+}
 function buildLeverMenu(id, host){
   host = host || switchMenu;
   const n = nodes.get(id);
@@ -70,55 +120,74 @@ function buildLeverMenu(id, host){
     head.textContent = 'Switch';
     host.appendChild(head);
   }
-  const row = (label)=>{
-    const r = document.createElement('div');
-    r.className = 'bg-menu-row';
-    const l = document.createElement('span');
-    l.className = 'bg-menu-label';
-    l.textContent = label;
-    r.appendChild(l);
-    host.appendChild(r);
-    return r;
-  };
 
-  /* What the positions stand for (the owner's list of 1.12): the range,
-     first to last, and the step between them. How many positions there
-     are is not asked: the range and the step say it, at most LEVER_MAX
-     (the owner's comment on the preview). */
-  const numBox = (cls, value, title, put)=>{
-    const box = document.createElement('input');
-    box.type = 'number'; box.step = 'any'; box.className = 'lever-num-field ' + cls;
-    box.value = String(value); box.title = title;
-    box.addEventListener('change', ()=>{
-      const v = parseFloat(String(box.value).replace(',', '.'));
-      if(Number.isFinite(v)) put(v);
-      buildLeverMenu(id, host);
-    });
-    box.addEventListener('keydown', ev=>{ if(ev.key === 'Enter') box.blur(); ev.stopPropagation(); });
-    return box;
-  };
+  /* As the owner drew it (the owner's list of 8.12): the range in one
+     field, the step beside it, then a square for every position with
+     its value written on it, and one way back for all the colours — no
+     words before any of them; each says what it is when pointed at. */
   const last = leverValue(L, L.count - 1);
-  const countFor = (from, to, step)=> Math.max(2, Math.min(LEVER_MAX, Math.round((to - from) / step) + 1));
-  const rr = row('Range');
-  rr.appendChild(numBox('lever-from', L.from, 'The value of the first position', v=>{
-    const c = countFor(v, last, L.step);
-    setLever(id, {from: v, count: c, at: Math.min(L.start, c - 1), inks: inks.slice(0, c)});
-  }));
-  const dash = document.createElement('span'); dash.className = 'lever-range-dash'; dash.textContent = '–'; rr.appendChild(dash);
-  rr.appendChild(numBox('lever-to', last, 'The value of the last position', v=>{
-    const c = countFor(L.from, v, L.step);
-    setLever(id, {count: c, at: Math.min(L.start, c - 1), inks: inks.slice(0, c)});
-  }));
-  row('Step').appendChild(numBox('lever-step', L.step, 'How far apart the positions\' values are', v=>{
-    if(!(v > 0)) return;
-    const c = countFor(L.from, last, v);
-    setLever(id, {step: v, count: c, at: Math.min(L.start, c - 1), inks: inks.slice(0, c)});
-  }));
-  /* Its colours, put close (the owner's comment on the preview): the
-     values along the top, as the range and the step make them, and
-     under each its square, pressed to change it and emptied to give it
-     back; after them the button for its look and one way back for all
-     the colours. The look has no row of its own. */
+  const put = (from, to, step)=>{
+    const lv = leverLaid(from, to, step);
+    setLever(id, {from: lv.from, step: lv.step, count: lv.count,
+                  at: Math.min(L.start, lv.count - 1), inks: inks.slice(0, lv.count)});
+    buildLeverMenu(id, host);
+  };
+  /* The range: two numbers and the dash between them, which is always
+     there and never typed. A dash (or a space) typed where the dash is
+     steps over it, so a minus can still begin either number. */
+  const range = document.createElement('input');
+  range.type = 'text'; range.className = 'lever-num-field lever-range';
+  range.inputMode = 'decimal'; range.spellcheck = false;
+  range.title = 'The values of the first and the last position';
+  range.value = leverRangeText(L.from, last);
+  const dashAt = ()=> range.value.indexOf(LEVER_DASH);
+  range.addEventListener('keydown', ev=>{
+    ev.stopPropagation();
+    if(ev.key === 'Enter'){ range.blur(); return; }
+    const d = dashAt(), at = range.selectionStart;
+    if((ev.key === '-' || ev.key === ' ' || ev.key === LEVER_DASH) && d >= 0 && at === d &&
+       range.selectionEnd === at && at > 0){
+      ev.preventDefault();
+      range.setSelectionRange(d + 1, d + 1);
+    }
+    /* Taking the dash out takes nothing: the caret steps over it. */
+    if(ev.key === 'Backspace' && d >= 0 && at === d + 1 && range.selectionEnd === at){
+      ev.preventDefault(); range.setSelectionRange(d, d);
+    }
+    if(ev.key === 'Delete' && d >= 0 && at === d && range.selectionEnd === at){
+      ev.preventDefault(); range.setSelectionRange(d + 1, d + 1);
+    }
+  });
+  range.addEventListener('input', ()=>{
+    const at = range.selectionStart, before = range.value;
+    const [a, b] = leverRangeParts(before);
+    const next = a + LEVER_DASH + b;
+    if(next === before) return;
+    range.value = next;
+    // The caret stays with the characters it was among.
+    const d = before.indexOf(LEVER_DASH);
+    const pos = d >= 0 && at > d ? next.length - (before.length - at) : Math.min(at, a.length);
+    range.setSelectionRange(pos, pos);
+  });
+  range.addEventListener('change', ()=>{
+    const [a, b] = leverRangeParts(range.value).map(leverNumber);
+    if(Number.isFinite(a) && Number.isFinite(b)) put(a, b, L.step);
+    else buildLeverMenu(id, host);
+  });
+  host.appendChild(range);
+  /* The step: never nought, never one that runs past the range's end;
+     such a step is put to the nearest one that fits (leverLaid). */
+  const step = document.createElement('input');
+  step.type = 'number'; step.step = 'any'; step.min = '0';
+  step.className = 'lever-num-field lever-step';
+  step.title = 'How far apart the positions\' values are';
+  step.value = String(L.step);
+  step.addEventListener('change', ()=>{
+    const v = leverNumber(step.value);
+    put(L.from, last, Number.isFinite(v) ? v : L.step);
+  });
+  step.addEventListener('keydown', ev=>{ if(ev.key === 'Enter') step.blur(); ev.stopPropagation(); });
+  host.appendChild(step);
   /* A position with no colour of its own wears the entry's: the one it
      was given, not the one it has on now, which is the position's. */
   const fallback = ()=>{
@@ -127,15 +196,6 @@ function buildLeverMenu(id, host){
   };
   const grid = document.createElement('div');
   grid.className = 'lever-inks';
-  grid.style.gridTemplateColumns = `repeat(${L.count}, 22px) auto auto`;
-  for(let k = 0; k < L.count; k++){
-    const v = document.createElement('span');
-    v.className = 'lever-ink-value';
-    v.textContent = String(leverValue(L, k));
-    grid.appendChild(v);
-  }
-  grid.appendChild(document.createElement('span'));
-  grid.appendChild(document.createElement('span'));
   const putInk = (k, c)=>{
     const next = inks.slice();
     while(next.length < k) next.push(null);
@@ -145,9 +205,14 @@ function buildLeverMenu(id, host){
   };
   for(let k = 0; k < L.count; k++){
     const chip = document.createElement('span');
+    const ink = inks[k] || fallback();
     chip.className = 'swatch-chip swatch-pick lever-ink' + (inks[k] ? '' : ' inherited');
     chip.dataset.at = String(k);
-    chip.style.background = inks[k] || fallback();
+    chip.style.background = ink;
+    // Its value on it, in whichever of black and white reads on the colour.
+    chip.style.color = leverInkOn(ink);
+    chip.textContent = String(leverValue(L, k));
+    chip.setAttribute('translate', 'no');
     chip.title = 'The colour it wears at ' + leverValue(L, k) + (inks[k] ? '; empty to give back its own' : '; its own colour, press to set one');
     chip.addEventListener('click', ev=>{
       ev.stopPropagation();
@@ -156,7 +221,6 @@ function buildLeverMenu(id, host){
     });
     grid.appendChild(chip);
   }
-  grid.appendChild(document.createElement('span'));
   const reset = document.createElement('button');
   reset.type = 'button'; reset.className = 'hex-reset lever-inks-reset'; reset.textContent = '⟲';
   reset.title = 'Its own colour at every position';

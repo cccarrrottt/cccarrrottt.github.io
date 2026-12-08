@@ -1435,11 +1435,22 @@ function connectRefusal(fromId, toId){
   if(!from || !to) return 'That entry could not be found.';
   if(fromId === toId) return 'itself';
   if((to.parents || []).includes(fromId)) return 'Those entries are already connected.';
+  /* An entry of a kind made with Multi-connecting off takes one connector
+     and no more (the owner's list of 8.12; opts.single). */
+  if(takesOneConnector(fromId) || takesOneConnector(toId)) return 'That entry takes one connector only.';
   if(isArrayNode(to) && arrayMembersDeep(to).has(fromId)) return 'An entry in an array is not connected to the array.';
   if(isArrayNode(from) && arrayMembersDeep(from).has(toId)) return 'An array is not connected to what it holds.';
   return null;
 }
 
+function takesOneConnector(id){
+  const w = typeof workingEntry === 'function' ? workingEntry(id) : null;
+  if(!(w && w.entry[6] && w.entry[6].single === true)) return false;
+  const n = nodes.get(id);
+  if(n && (n.parents || []).length) return true;
+  for(const o of nodes.values()) if((o.parents || []).includes(id)) return true;
+  return false;
+}
 // Pointer position in world (pre-transform) coordinates.
 function clientToWorld(clientX, clientY){
   const rect = svg.getBoundingClientRect();
@@ -1494,11 +1505,17 @@ window.addEventListener('mousemove', e=>{
       snapToGrid(st.originW + Math.max(dx*c.sx, dy*c.sy)));
     w = h = side;
   }
+  /* A switch is square, whichever way its corner is pulled (the owner's
+     list of 8.12): the same rule, its own floor. */
+  else if(st.node.lever){
+    w = h = Math.max(GRID, snapToGrid(st.originW + Math.max(dx*c.sx, dy*c.sy)));
+  }
   /* Never smaller than the entry closes to by itself (see n.minSize):
      the words stay a pixel inside the border however far in the corner
      is pulled. */
   const floor = st.node.minSize;
   if(floor){ w = Math.max(w, floor.w); h = Math.max(h, floor.h); }
+  if(st.node.lever) w = h = Math.max(w, h);
   const place = (w, h)=>{
     st.node.size = {w, h};
     /* Pulling a top or left corner holds the opposite one still, which

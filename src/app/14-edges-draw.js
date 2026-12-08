@@ -577,6 +577,7 @@ function redrawEdges(){
   hideTakenOwnPorts(ports);
   endRoutePass();
   keepEdgeDrawings(pass);
+  clipLinesUnderHeads();
   flushPendingCallouts();
   // The bend handles stand on the route that has just been drawn.
   drawBendHandles();
@@ -889,4 +890,45 @@ function hopsFollowVisibility(){
     });
   };
   hoppedLines.forEach(rec=> showHops(rec, rec.list.filter(h=> !hidden(h.overFrom, h.overTo))));
+}
+
+/* A line faded with the chart is not seen through its own arrowhead.
+ *
+ * A line runs on a hair under its head, so the two meet with no seam, and
+ * in solid ink nobody can tell. Faded — a picked entry stepping the rest
+ * back, a tag hiding it — the line and its head are each laid at a tenth
+ * of their ink, one over the other, and where they overlap the ink is
+ * doubled: a dark notch at the head's base (the owner's list of 8.12).
+ * So a faded line is clipped round its filled heads and T's, and only a
+ * faded one: in full ink the clip's edge and the head's would both be
+ * smoothed, and the ground would show through the seam between them.
+ *
+ * One clip per connector, made fresh each pass with the heads it has, and
+ * matched to its line by a stylesheet rather than written on the line —
+ * a line kept from the last pass (keepEdgeDrawings) keeps its attributes
+ * exactly as they were, and one written on would never be kept again. */
+function clipLinesUnderHeads(){
+  const heads = new Map();
+  // A head stands in the arrow layer or, under an entry, in the lines' own.
+  [edgeLayer, arrowLayer].flatMap(L=> [...L.querySelectorAll('.edge-arrow:not(.edge-open)')]).forEach(g=>{
+    const key = (g.getAttribute('data-from') || '') + '\u0000' + (g.getAttribute('data-to') || '');
+    const d = [...g.querySelectorAll('path')].map(p=> p.getAttribute('d') || '').join(' ');
+    if(!d.trim()) return;
+    heads.set(key, (heads.get(key) || '') + ' ' + d);
+  });
+  if(!heads.size) return;
+  const q = v=> '"' + String(v).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\a ') + '"';
+  const rules = [];
+  let i = 0;
+  heads.forEach((d, key)=>{
+    const [from, to] = key.split('\u0000');
+    const id = 'headclip-' + (i++);
+    const clip = el('clipPath', {id, clipPathUnits: 'userSpaceOnUse'}, edgeDefs);
+    el('path', {d: 'M-1e5 -1e5H1e5V1e5H-1e5Z ' + d, 'clip-rule': 'evenodd'}, clip);
+    const at = `[data-from=${q(from)}][data-to=${q(to)}]`;
+    rules.push(`.edge.dim${at}, .edge.tag-hidden${at}{clip-path:url(#${id});}`);
+  });
+  const sheet = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  sheet.textContent = rules.join('\n');
+  edgeDefs.appendChild(sheet);
 }

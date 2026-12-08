@@ -1428,11 +1428,12 @@ function drawBarBeads(m, colors){
       {x: jp.x - ux*r, y: jp.y - uy*r},
       {x: jp.x + ux*r, y: jp.y + uy*r}
     ]);
-    beadGround(jp, r);
     const lands = landsAt(jAt);
-    el('circle', {class:'amalgam-bead amalgam-joint' + (lands && carriedHere && carriedHere.has(lands) ? ' bead-carried' : ''),
+    const jointCarried = !!(lands && carriedHere && carriedHere.has(lands));
+    beadGround(jp, r, jointCarried);
+    el('circle', {class:'amalgam-bead amalgam-joint' + (jointCarried ? ' bead-carried' : ''),
                   cx:jp.x.toFixed(2), cy:jp.y.toFixed(2),
-                  r, fill:jointPaint, 'data-from':'', 'data-to':b.id, 'data-lands':lands,
+                  r, fill:solidInk(jointPaint), 'data-from':'', 'data-to':b.id, 'data-lands':lands,
                   'data-pair': members[i].from + '\u0000' + members[i+1].from,
                   'data-via': viaOf(jAt).join('\u0000')}, edgeLayer);
   });
@@ -1444,10 +1445,11 @@ function drawBarBeads(m, colors){
     if(Math.hypot(at.x - dimple.x, at.y - dimple.y) < AMALGAM_BEAD_CLEAR) return;
     const r = AMALGAM_JOINT_R;
     const paint = makeEdgeGradient(pair, [{x: at.x - ux*r, y: at.y - uy*r}, {x: at.x + ux*r, y: at.y + uy*r}]);
-    beadGround(at, r);
-    el('circle', {class:'amalgam-bead amalgam-joint' + (carriedHere && carriedHere.has(from) ? ' bead-carried' : ''),
+    const endCarried = !!(carriedHere && carriedHere.has(from));
+    beadGround(at, r, endCarried);
+    el('circle', {class:'amalgam-bead amalgam-joint' + (endCarried ? ' bead-carried' : ''),
                   cx:at.x.toFixed(2), cy:at.y.toFixed(2),
-                  r, fill:paint, 'data-from':'', 'data-to':b.id, 'data-lands':from, 'data-pair': from + '\u0000' + to}, edgeLayer);
+                  r, fill:solidInk(paint), 'data-from':'', 'data-to':b.id, 'data-lands':from, 'data-pair': from + '\u0000' + to}, edgeLayer);
   });
 
   drawJunctionGrip(b.id, dimple, ux);
@@ -1459,10 +1461,10 @@ function drawBarBeads(m, colors){
     {x: dimple.x - ux*beadR, y: dimple.y - uy*beadR},
     {x: dimple.x + ux*beadR, y: dimple.y + uy*beadR}
   ]);
-  beadGround(dimple, beadR);
-  const carried = nodeDragState && nodeDragState.moved && nodeDragState.alongBar && nodeDragState.node.id === b.id;
+  const carried = !!(nodeDragState && nodeDragState.moved && nodeDragState.alongBar && nodeDragState.node.id === b.id);
+  beadGround(dimple, beadR, carried);
   el('circle', {class:'amalgam-bead amalgam-junction' + (carried ? ' bead-carried' : ''), cx:dimple.x.toFixed(2), cy:dimple.y.toFixed(2),
-                r:beadR, fill:beadPaint, 'data-from':'', 'data-to':b.id}, edgeLayer);
+                r:beadR, fill:solidInk(beadPaint), 'data-from':'', 'data-to':b.id}, edgeLayer);
 }
 /* How much of a lineage's start its own end gives up: an arrowhead's or a
    T's worth, as on any connector (see redrawEdges), or nothing. */
@@ -1645,8 +1647,12 @@ function drawMergedArrow(b, stem, colors, ring, side){
  * merged arrow underneath showed straight through it, and a dot read as a
  * ring with lines crossing it. The ground is never dimmed: whatever the
  * bead is doing, nothing beneath it is seen through it. */
-function beadGround(at, r){
-  el('circle', {class:'amalgam-bead-ground', cx:at.x.toFixed(2), cy:at.y.toFixed(2), r}, edgeLayer);
+/* …and as big as the bead is drawn: a bead grows while it is carried,
+   and its ground stayed at rest size, so the bar showed through the
+   grown rim (the owner's list of 8.12). The bead is painted in solid ink
+   for the same reason: a colour with alpha let the line under it through. */
+function beadGround(at, r, carried){
+  el('circle', {class:'amalgam-bead-ground' + (carried ? ' bead-carried' : ''), cx:at.x.toFixed(2), cy:at.y.toFixed(2), r}, edgeLayer);
 }
 redrawEdges();
 
