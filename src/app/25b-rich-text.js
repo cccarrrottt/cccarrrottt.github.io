@@ -969,7 +969,7 @@ function commitDetailNote(){
   commitEntry(()=>{
     const found = workingEntry(id);
     if(!found) return;
-    found.entry[4] = text || undefined;
+    setField(found.entry, 'note', text || undefined);
     putEntry(found.index, found.entry, entryOpts(found.entry));
   });
 }

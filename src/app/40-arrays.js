@@ -268,8 +268,8 @@ function makeArrayOfSelection(){
     setTimeout(refreshSaveUI, 1600);
     return null;
   }
-  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
-  applyEdit(()=> workingNodes.push([id, '', null, null, null, 'array', {members: ids}]));
+  const id = newEntryId(new Set(workingNodes.map(it=> idOf(it))));
+  applyEdit(()=> workingNodes.push(newEntry({id, label: '', shape: 'array'}, {members: ids})));
   selectNode(id);
   paintMultiSelection();
   return id;
@@ -298,25 +298,25 @@ function pruneArrayMembers(doomed){
     changed = false;
     for(let i = workingNodes.length - 1; i >= 0; i--){
       const it = workingNodes[i];
-      if(!it || it[5] !== 'array' || gone.has(it[0])) continue;
-      const opts = it[6] && typeof it[6] === 'object' ? it[6] : {};
+      if(!it || shapeOf(it) !== 'array' || gone.has(idOf(it))) continue;
+      const opts = (optsOf(it) || {});
       const before = arrayMembersOf(opts);
       const kept = before.filter(id=> !gone.has(id));
       if(kept.length === before.length) continue;
       if(!kept.length){
-        gone.add(it[0]);
+        gone.add(idOf(it));
         workingNodes.splice(i, 1);
         for(let k = EDGE_STYLES.length - 1; k >= 0; k--){
-          if(EDGE_STYLES[k].from === it[0] || EDGE_STYLES[k].to === it[0]) EDGE_STYLES.splice(k, 1);
+          if(EDGE_STYLES[k].from === idOf(it) || EDGE_STYLES[k].to === idOf(it)) EDGE_STYLES.splice(k, 1);
         }
         workingNodes.forEach(o=>{
           const ps = resolveExplicitParents(o);
-          if(!ps.includes(it[0])) return;
-          const rest = ps.filter(p=> p !== it[0]);
+          if(!ps.includes(idOf(it))) return;
+          const rest = ps.filter(p=> p !== idOf(it));
           o[2] = rest.length === 0 ? undefined : rest.length === 1 ? rest[0] : rest;
         });
       } else {
-        it[6] = Object.assign({}, opts, {members: kept});
+        setField(it, 'opts', Object.assign({}, opts, {members: kept}));
       }
       changed = true;
     }

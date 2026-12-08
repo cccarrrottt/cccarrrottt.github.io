@@ -268,8 +268,8 @@
       out.lines = text.split('\n').slice(1, -1);
       out.records = out.lines.every(l=> /^  \{id:'/.test(l));
       const norm = it=> { const a = Array.from({length: 6}, (_, i)=> it[i] === undefined ? null : it[i]); if(it[6] && Object.keys(it[6]).length) a.push(it[6]); return JSON.stringify(a); };
-      out.roundTrip = workingNodes.every(it=> norm(entryOfRecord(recordOfEntry(it))) === norm(it));
-      out.trips = workingNodes.filter(it=> norm(entryOfRecord(recordOfEntry(it))) !== norm(it)).map(it=> [norm(it), norm(entryOfRecord(recordOfEntry(it)))]);
+      out.roundTrip = workingNodes.every(it=> norm(entryInMemory(recordOfEntry(it))) === norm(it));
+      out.trips = workingNodes.filter(it=> norm(entryInMemory(recordOfEntry(it))) !== norm(it)).map(it=> [norm(it), norm(entryInMemory(recordOfEntry(it)))]);
       out.named = out.lines[1] === "  {id:'fb', label:'Second', parent:'fa', edgeLabel:'via', shape:'callout', pos:[200, 0], leader:{from:'fa', to:'fc', at:0.5}},";
       const file = chartDataOnly();
       out.settingsSay = file.includes('const SETTINGS = {format: ' + DATA_FORMAT + ',');

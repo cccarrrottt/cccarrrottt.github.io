@@ -41,21 +41,82 @@ export function chartText(c){
   }).join('\n') + '\n}\n';
 }
 
-/* An entry inside the page is the list [id, label, parent, edgeLabel,
-   note, shape, opts], which is how every part reads it; in the file it is
-   a record with those fields named and every option beside them. These two
-   are the only places that know both. A list found in a file is taken as
-   it is, so a chart written before records reads as it did. */
+/* An entry, in the file and in the page alike, has its fields named.
+
+   In the file it is a record, {id, label, parent, edgeLabel, note, shape,
+   …}, every option beside them. In the page it was until 0.31.0 the list
+   [id, label, parent, edgeLabel, note, shape, opts], and what the fifth
+   place meant was known only to whoever read it; now it is an Entry, the
+   same fields by name and its options in `opts`, read and written through
+   the functions below (idOf, labelOf, optsOf, setField…), which is how the
+   parts ask.
+
+   A list is still an entry wherever one comes from — a chart written
+   before records, an outbox or a draft kept from before 0.31.0, or a test
+   that writes one — and the functions take either; entryInMemory makes an
+   Entry of anything, which every way into the chart does. An Entry still
+   answers to its places, [0] to [6], for code that asks that way, and
+   written out (JSON.stringify, a snapshot, a save) it is the file's record,
+   so nothing that compares or keeps entries can tell the two apart. */
 export const ENTRY_FIELDS = ['id', 'label', 'parent', 'edgeLabel', 'note', 'shape'];
-export function entryOfRecord(rec){
-  if(Array.isArray(rec)) return rec.slice();
-  if(!rec || typeof rec !== 'object') return rec;
-  const it = ENTRY_FIELDS.map(k=> k === 'id' || k === 'label' ? rec[k] : (rec[k] === undefined ? null : rec[k]));
-  const opts = {};
-  Object.keys(rec).forEach(k=>{ if(ENTRY_FIELDS.indexOf(k) < 0) opts[k] = rec[k]; });
-  if(Object.keys(opts).length) it.push(opts);
-  return it;
+const PLACES = ENTRY_FIELDS.concat(['opts']);
+export class Entry {
+  constructor(id, label, parent, edgeLabel, note, shape, opts){
+    this.id = id; this.label = label;
+    this.parent = parent === undefined ? null : parent;
+    this.edgeLabel = edgeLabel === undefined ? null : edgeLabel;
+    this.note = note === undefined ? null : note;
+    this.shape = shape === undefined ? null : shape;
+    this.opts = (opts && typeof opts === 'object') ? opts : undefined;
+  }
+  get length(){ return 7; }
+  slice(a, b){ return PLACES.map(k => this[k]).slice(a, b); }
+  [Symbol.iterator](){ return PLACES.map(k => this[k])[Symbol.iterator](); }
+  toJSON(){ return recordOfEntry(this); }
 }
+PLACES.forEach((k, i) => Object.defineProperty(Entry.prototype, i, {
+  get(){ return this[k]; }, set(v){ this[k] = v; }
+}));
+const isList = e => Array.isArray(e);
+/* Whether a value is an entry in either form. */
+export const isEntry = e => isList(e) || e instanceof Entry;
+const at = k => PLACES.indexOf(k);
+export function entryField(e, k){ return e ? (isList(e) ? e[at(k)] : e[k]) : undefined; }
+export const idOf = e => entryField(e, 'id');
+export const labelOf = e => entryField(e, 'label');
+export const parentOf = e => entryField(e, 'parent');
+export const noteOf = e => entryField(e, 'note');
+export const shapeOf = e => entryField(e, 'shape');
+/* Its options as they stand, or null: the object itself, so a change
+   made to it is made to the entry. */
+export function optsOf(e){
+  const o = entryField(e, 'opts');
+  return (o && typeof o === 'object') ? o : null;
+}
+export function setField(e, k, v){
+  if(isList(e)) e[at(k)] = v; else e[k] = v;
+}
+/* Its options, made if it has none, to be written to. */
+export function ownOpts(e){
+  let o = optsOf(e);
+  if(!o){ o = {}; setField(e, 'opts', o); }
+  return o;
+}
+/* Anything an entry may be, as the Entry the page keeps: a list, a file's
+   record, or an Entry, which is copied — its options shared, as a list's
+   copy shared them. */
+export function entryInMemory(x){
+  if(x instanceof Entry || isList(x)) return new Entry(x[0], x[1], x[2], x[3], x[4], x[5], x[6]);
+  if(!x || typeof x !== 'object') return x;
+  const opts = {};
+  Object.keys(x).forEach(k => { if(ENTRY_FIELDS.indexOf(k) < 0) opts[k] = x[k]; });
+  return new Entry(x.id, x.label, x.parent, x.edgeLabel, x.note, x.shape, Object.keys(opts).length ? opts : undefined);
+}
+/* A new entry, from its fields by name and its options. */
+export function newEntry(f, opts){
+  return new Entry(f.id, f.label, f.parent, f.edgeLabel, f.note, f.shape, opts);
+}
+/* The file's record of an entry in either form. */
 export function recordOfEntry(it){
   const rec = {id: it[0], label: it[1]};
   for(let i = 2; i < ENTRY_FIELDS.length; i++) if(it[i] !== null && it[i] !== undefined) rec[ENTRY_FIELDS[i]] = it[i];
