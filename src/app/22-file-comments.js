@@ -1091,7 +1091,9 @@ refreshSaveUI();
 // Leaving with unsaved work should ask first - everything lives in this
 // tab until Save, so a stray refresh would otherwise take it all.
 window.addEventListener('beforeunload', e=>{
-  if(!isDirty()) return;
+  /* A look at an older version differs from the chart by being one, and
+     there is nothing in it to lose. */
+  if(!isDirty() || lookBackSha()) return;
   e.preventDefault();
   e.returnValue = '';
 });
@@ -1185,7 +1187,7 @@ function hideDraftBar(){
    reader. A reader never has a draft to be offered. */
 async function lookForDraft(){
   if(draftLooked) return;
-  if(readOnlyView) return;
+  if(readOnlyView || lookBackSha()) return;
   draftLooked = true;
   try{ draftBase = chartPrint(chartData()); }catch(e){}
   const draft = await readDraft();
@@ -1246,6 +1248,8 @@ function putChartData(data){
    it draws, so lifting the flag and drawing again is the whole of it. */
 function markEditable(){
   if(!readOnlyView) return;
+  // A tab looking back at an older version stays a look (48-history.js).
+  if(lookBackSha()) return;
   /* On the site the editing parts come in a file of their own; a page
      asked to become an editor before it has them gets them first. */
   if(window.RHIZOME_EDITOR){ loadEditorParts().then(ok=>{ if(ok) markEditable(); }); return; }

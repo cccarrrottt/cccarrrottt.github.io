@@ -253,6 +253,9 @@ function loadEditorParts(){
    page a reader — an unreachable service included, since the only thing
    an editor could do without it is lose work at Save. */
 async function checkSiteOwner(){
+  /* A tab looking back at an older version is nobody's editor, and the
+     owner's page beside it is the one with the session's business. */
+  if(lookBackSha()) return false;
   if(!ON_SITE || !SITE_API || !siteSession()) return false;
   const kept = await readOutbox();
   if(kept && kept.data && keptChart(kept)) takeOutbox(kept);

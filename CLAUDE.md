@@ -154,7 +154,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 183 named scenarios, and they do not depend on one another —
+The suite is 205 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -192,15 +192,19 @@ takes about six minutes; the shards are for when you want the answer now. CI
 runs the shards.
 
 `tests/regression.js` is the harness — the server, the browser, `check`,
-the flags — and the scenarios are in `tests/scenarios/`, eight files by
+the flags — and the scenarios are in `tests/scenarios/`, nine files by
 the stretch of the suite's history they come from, run in the order
 `SCENARIO_FILES` gives (the order they always ran in). Each is run by a
 direct `eval` inside the harness's `main()`, so it sees the one scope the
 scenarios were written against; they were moved there without a byte of
 a body changed (24.11.2026), and a file the list does not name stops the
 suite. Adding behaviour means adding a named check inside the scenario it
-belongs to, in its file, or a new scenario at the end of the newest
-file. When a claim turns out to be wrong — including
+belongs to, in its file, or a new scenario at the end of
+`08-late-november.js`. The ninth, `09-by-hand.js`, is of another kind:
+its scenarios (`--only=hands-on`) work the page only as a person does —
+locators, clicks, the wheel, a drag, the keyboard — on the main paths of
+a reader and the owner, and CI runs them in WebKit too. A control or a
+key on such a path that is new or moved belongs there as well. When a claim turns out to be wrong — including
 one this file makes — the fix is a check that would have caught it, not a
 note.
 
@@ -394,7 +398,12 @@ field's pages and a double line's gap (`--field`), the picture lies on
 the field, filling it or repeated (`syncBackdrop`, `10-decor.js`); it is
 set from Background in the menu over open paper (`49-background.js`).
 About's "History of edits" lists the commits of `src/chart.json` from
-GitHub's API (`48-history.js`), with links to each change on GitHub.
+GitHub's API (`48-history.js`), with links to each change on GitHub,
+and "look" opens a save as the chart it was (`openLookBack`): the page
+with `#at=<commit>`, in a tab of its own so the owner's page is never the
+one looking back, read-only for everybody (`lookBackSha` stops
+`checkSiteOwner`, `markEditable` and `lookForDraft`), with what has
+changed since marked over the drawing.
 
 ## Notes in the margin
 

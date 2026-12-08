@@ -4833,3 +4833,30 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .file-cell .file-embed-play{position:absolute;left:50%;top:38px;transform:translate(-50%,-50%);
   width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,0.6);color:#fff;font-size:11px;
   display:flex;align-items:center;justify-content:center;pointer-events:none;}
+
+/* A look at an older version of the chart (48-history.js, openLookBack):
+   its bar, and the marks of what has changed since, which are the same
+   red, green, amber and blue in either theme so the key reads the same. */
+.look-back-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:60;
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;max-width:calc(100vw - 32px);
+  padding:8px 14px;border-radius:10px;background:var(--panel);color:var(--ink);
+  border:1px solid var(--line);box-shadow:var(--shadow);font-size:12.5px;}
+.look-back-bar.failed .look-back-flip, .look-back-bar.failed .look-back-key{display:none;}
+.look-back-say code{color:var(--ink-dim);}
+.look-back-flip{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;}
+.look-back-flip button{font:inherit;padding:3px 10px;border:0;background:transparent;color:var(--ink);cursor:pointer;}
+.look-back-flip button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);}
+.look-back-key{display:inline-flex;flex-wrap:wrap;gap:4px 10px;}
+.look-back-item::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;
+  border:2px solid currentColor;border-radius:3px;vertical-align:-1px;}
+.look-back-item.gone{color:#d92d20;} .look-back-item.added{color:#16a34a;}
+.look-back-item.changed{color:#d97706;} .look-back-item.moved{color:#2563eb;}
+.look-back-item b{font-weight:600;}
+.look-back-out{color:var(--accent);text-decoration:none;}
+.look-back-out:hover{text-decoration:underline;}
+#lookBackLayer{pointer-events:none;}
+.look-back-mark{fill:none;stroke-width:3;vector-effect:non-scaling-stroke;}
+.look-back-mark.gone{stroke:#d92d20;} .look-back-mark.added{stroke:#16a34a;}
+.look-back-mark.changed{stroke:#d97706;} .look-back-mark.moved{stroke:#2563eb;stroke-dasharray:2 4;}
+.look-back-mark.ghost{stroke-dasharray:8 5;fill:rgba(22,163,74,.06);}
+.look-back-mark.ghost.gone{fill:rgba(217,45,32,.06);}

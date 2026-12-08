@@ -12,6 +12,12 @@ Releases before 0.9.0 were not numbered.
 - A drive's SVG is no longer passed on as a picture: from the service's own address it could run as the service. Every file the service passes on now carries a policy that lets nothing in it run.
 - A lever answers the arrow keys, Home and End, and a switch or a lever pressed from the keyboard keeps the focus, so it can be pressed again.
 - On the owner's device, an editor kept for editing with no signal is let go two releases later, as the program is, instead of every release leaving one behind for good.
+- Each save in About's history of edits can be looked at as the chart it was: “look” opens it in a tab of its own, read-only, with what has changed since marked on it — gone since in red, added since as a dashed green box, changed in amber, only moved in blue — and Then and Now to flip between the two.
+- A reader's press on a switch, a lever or a scenario's step with a number draws only the entries it changed, rather than the whole chart again: at 600 entries, 6 ms in place of 126.
+- The reader's page is lighter again (207 KB to download rather than 217): more of the editing waits until the owner or an editor signs in.
+- An empty folder in MEGA's picker says it is empty, rather than showing the owner what MEGA sent.
+- Behind the page: the chart's file and what a chart that counts comes to are one piece of code shared by the page and the write service; inside the page an entry has its fields named; the write service is in files by what they do; every comment that names something in the code is checked against it; and twenty checks press the page as a person does, in Safari's engine too.
+
 ## 0.30.8 — "In its own face" (2026-12-07)
 
 - Writing in an entry set in another face, the box grows with every new line, the caret stays on it, and the box does not shrink back after a pause in the typing. A face, a size or a colour given to the whole text is put inside each line rather than round all of them, and an empty last line is no longer saved with the words.

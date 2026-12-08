@@ -294,7 +294,7 @@ jobs:
       - name: Run the scenarios
         run: >-
           node tests/regression.js --browser=webkit
-          "--only=boot|undo / redo|panels open|search|node creation, every archetype|export / import round-trip|the amalgam junction bead|the field: whole pages|a clip from a drive plays through the service"
+          "--only=boot|undo / redo|panels open|search|node creation, every archetype|export / import round-trip|the amalgam junction bead|the field: whole pages|a clip from a drive plays through the service|hands-on"
 
   pages:
     name: Publish to Pages
