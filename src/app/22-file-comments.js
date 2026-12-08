@@ -265,19 +265,6 @@ function chartJsonOf(text){
     comments: c.comments || [], tagCats: c.tagCats || [], refs: c.refs || [], settings
   };
 }
-/* One item to a line, so two charts compare line by line and a commit of
-   one edit is a diff of one line. The write service writes src/chart.json
-   the same way (chartText in worker/index.js), and the suite holds the two
-   to each other. */
-function chartJsonText(d){
-  const keys = Object.keys(d);
-  return '{\n' + keys.map((k, i)=>{
-    const v = d[k], end = i < keys.length - 1 ? ',' : '';
-    return Array.isArray(v) && v.length
-      ? `  ${JSON.stringify(k)}: [\n${v.map(x=> '    ' + JSON.stringify(x)).join(',\n')}\n  ]${end}`
-      : `  ${JSON.stringify(k)}: ${JSON.stringify(v)}${end}`;
-  }).join('\n') + '\n}\n';
-}
 function importChartFromText(text){
   const c = chartOfText(text);
   const listed = c.nodes;

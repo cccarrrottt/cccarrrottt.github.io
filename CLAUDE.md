@@ -30,6 +30,24 @@ So:
   separate scripts, start-up reaches for hundreds of names whose part has not
   run yet. It therefore needs an HTTP server; for double-click use, build
   `dist/nexus.html`.
+- One part is not in `src/app/`: the chart's core, `src/core/chart.js`,
+  first in `APP_PARTS` as `'../core/chart.js'`. It is what a chart is as a
+  file — `CHART_KEYS`, `chartText`, `ENTRY_FIELDS`, `entryOfRecord`,
+  `recordOfEntry` — and the write service imports it as an ES module
+  (`worker/chart.js`), so the page and the service write the file with one
+  function rather than two the suite held together. In the page its
+  `export`s are taken off (`part_text`, `build.py`, and the loader in
+  `src/index.html`) and nothing else; it may not `import`, and nothing in
+  it may need a page or a service. Something both sides need about the
+  file belongs there; what only one needs does not, since the reader
+  downloads all of it.
+- Beside it is the reckoner, `src/core/reckon.js`, under the same rules:
+  what a chart that counts comes to — a switch, a lever, a sum, a
+  scenario's question — from the chart and what a reader has done to it
+  (`switchFlips`, `switchSteps`, `mathSets`). The page draws what it says;
+  `tests/reckon.js` asks it in Node in milliseconds. A reader's press is
+  `readerTurned` (`19-selection-search.js`), which draws only the entries
+  the reckoning changed, not `rebuildChart`.
 
 ## How an entry is written
 
@@ -38,7 +56,8 @@ In `src/chart.json` an entry is a record with its fields named —
 and the file's `format` says so (inside the page, `SETTINGS.format`; `DATA_FORMAT`, `02-model.js`). Inside the page
 it is still the list it always was, `[id, label, parent, edgeLabel, note,
 shape, opts]`, because every part reads it that way; `entryOfRecord` and
-`recordOfEntry` are the only two places that know both. A list found in a
+`recordOfEntry` (the chart's core, `src/core/chart.js`) are the only two
+places that know both. A list found in a
 file is still read, so older saves, exports and pulls open as before; a
 file whose `format` is higher than the page's is refused at import.
 
@@ -91,7 +110,7 @@ bring a second home for the chart back without bringing all of that back too.
 
 ## Before you say anything is done
 
-Six checks, and all six have to be green:
+Seven checks, and all seven have to be green:
 
 ```bash
 python3 build.py
@@ -99,6 +118,7 @@ node tools/chart_check.js        # ~instant: the chart reads, and fits its schem
 python3 tests/build_guard.py     # ~seconds
 python3 tools/lint.py            # ~seconds, and tools/tdz.js with it
 node tests/worker.js             # ~instant, the write service
+node tests/reckon.js             # ~instant, the reckoner
 node tests/regression.js         # ~6 minutes, against dist
 node tests/regression.js src     # ~6 minutes, against src
 node tests/snapshots.js          # ~10s, the look, by the pixel
@@ -301,8 +321,7 @@ site") and `build_guard`:
   base after a save is what lets two saves in a row work before the site
   has rebuilt.
 - **What the page sends is the file, as the service writes it** —
-  `chartJsonText` in the page and `chartText` in the service write the same
-  bytes, one item to a line, and the suite holds them to each other — but
+  both write it with the core's `chartText`, one item to a line — but
   for each embedded picture past 2 KB, which goes as its path,
   `media/<sha256>.<ext>`, with the file beside it (`liftMedia`,
   `04-assets.js`). The service writes what it commits itself, so a commit

@@ -35,7 +35,7 @@ def assemble():
     """The parts, in order, plus where each one starts in the result."""
     at, text, starts = 1, [], []
     for name in build.APP_PARTS:
-        part = (ROOT / 'src' / 'app' / name).read_text(encoding='utf-8')
+        part = build.part_text(name)
         starts.append((at, name))
         text.append(part)
         at += part.count('\n')
@@ -74,7 +74,7 @@ def run_eslint(targets):
 
 def main():
     starts = assemble()
-    targets = [str(ASSEMBLED), 'tests', 'tools', 'worker']
+    targets = [str(ASSEMBLED), 'tests', 'tools', 'worker', 'src/core']
     r = run_eslint(targets)
     if r is None:
         sys.stderr.write('eslint not found. Run: npm ci\n')

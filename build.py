@@ -78,6 +78,8 @@ SRC, DIST = ROOT / 'src', ROOT / 'dist'
 # is mechanical: the file this produces is byte for byte the file the single
 # app.js produced.
 APP_PARTS = [
+    '../core/chart.js',
+    '../core/reckon.js',
     '00-config.js',
     '01-store.js',
     '02-model.js',
@@ -192,6 +194,27 @@ def read(p: Path) -> str:
     return p.read_text(encoding='utf-8')
 
 
+# The chart's core (src/core/chart.js) is the one part that is ALSO a module:
+# the write service imports it, so its declarations carry `export`. The page
+# is one script, where `export` is a syntax error, so a core part is written
+# into the program with that word taken off the front of each declaration and
+# not one other byte changed; src/index.html's loader does the same. A core
+# part may not import anything, since the page has nothing to give it.
+CORE_PREFIX = '../core/'
+EXPORTED = re.compile(r'^export (?=(?:async )?function[ *]|const |let |class )', re.M)
+
+
+def part_text(name: str) -> str:
+    """A part as the program holds it."""
+    text = read(SRC / 'app' / name)
+    if not name.startswith(CORE_PREFIX):
+        return text
+    if re.search(r'^\s*(import|export\s*\{|export\s+default|export\s*\*)', text, re.M):
+        sys.exit(f'build: {name} imports, or exports otherwise than by a declaration;\n'
+                 '       a core part is put into the page as it is, where neither means anything')
+    return EXPORTED.sub('', text)
+
+
 def read_app():
     """The whole program, its parts written out in order."""
     missing = [n for n in APP_PARTS if not (SRC / 'app' / n).exists()]
@@ -206,7 +229,7 @@ def read_app():
         # simply not there — so it stops the build instead.
         sys.exit(f'build: src/app/ has {", ".join(stray)}, which APP_PARTS does not list')
 
-    texts = [read(SRC / 'app' / n) for n in APP_PARTS]
+    texts = [part_text(n) for n in APP_PARTS]
     # The parts are written out with NOTHING between them, here and in the
     # loader in src/index.html, and that is only safe while every one of them
     # ends in a newline. They all do. Nothing made them, and the day one does
@@ -403,7 +426,7 @@ def split_site_program(app_js):
     The first is the program with each of LAZY_PARTS replaced by its mark;
     the second is those parts in order, each after a mark of its own. Put
     each back where its mark stands and the program is whole again."""
-    texts = {n: read(SRC / 'app' / n) for n in APP_PARTS}
+    texts = {n: part_text(n) for n in APP_PARTS}
     if ''.join(texts[n] for n in APP_PARTS) != app_js:
         sys.exit('build: the program is not its parts written out in order')
     unknown = [n for n in LAZY_PARTS if n not in APP_PARTS]

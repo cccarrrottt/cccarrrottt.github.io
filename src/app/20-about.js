@@ -1124,7 +1124,7 @@ function writeChartParts(){
     SETTINGS:   serializeSettings(SETTINGS)
   };
 }
-function chartFileText(){ return chartJsonText(chartJsonOf(chartDataOnly())); }
+function chartFileText(){ return chartText(chartJsonOf(chartDataOnly())); }
 /* Where the chart stands in a page: the content of its one JSON script
    element. Written in pieces for the reason PAGE_BEGIN_MARK is — whole, the
    tag would stand in this program too, and on the site's page the program

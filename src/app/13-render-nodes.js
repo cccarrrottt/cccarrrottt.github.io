@@ -533,7 +533,7 @@ function flipSwitch(id){
   const nowOn = !n.switch.on;
   if(readOnlyView){
     if(switchFlips.has(id)) switchFlips.delete(id); else switchFlips.add(id);
-    rebuildChart();
+    readerTurned([id]);
     scenariosFire(nowOn ? 'switchOn' : 'switchOff', id);
     return;
   }
@@ -647,7 +647,7 @@ function flipLever(id, to){
   const next = to === undefined ? (n.lever.at + 1) % n.lever.count : to;
   if(readOnlyView){
     switchSteps.set(id, next);
-    rebuildChart();
+    readerTurned([id]);
     scenariosFire(next ? 'switchOn' : 'switchOff', id);
     scenariosFire('switchAt', id, 0, leverValue(n.lever, next));
     return;
@@ -727,10 +727,19 @@ const arraysOnly = !!(opts && opts.arraysOnly);
    code that draws the chart's, and hands its drawing back out of the
    layers; nothing the chart has drawn is touched. */
 const preview = opts && opts.preview;
+/* `only` draws those entries again and leaves every other drawing as it
+   stands: what a reader's press changes (readerTurned) is one entry's
+   look, and drawing the other six hundred to find them the same was most
+   of what a press cost. Arrays are not among them — nothing a reader
+   turns moves a member, so no frame changes. */
+const only = opts && opts.only;
 if(preview){
   /* Nothing: the passes' bookkeeping below is the chart's. */
 } else if(arraysOnly){
   nodeDefs.querySelectorAll('[data-array-def]').forEach(d=> d.remove());
+} else if(only){
+  wantedBeforePass = new Map(nodeControlsWanted);
+  only.forEach(id=> nodeControlsWanted.delete(id));
 } else {
   dropPrerendered();
   /* What the last pass drew stays where it is until this one has drawn
@@ -738,7 +747,7 @@ if(preview){
   wantedBeforePass = new Map(nodeControlsWanted);
   nodeControlsWanted.clear();
 }
-if(!preview) while(arrayLayer.firstChild) arrayLayer.removeChild(arrayLayer.firstChild);
+if(!preview && !only) while(arrayLayer.firstChild) arrayLayer.removeChild(arrayLayer.firstChild);
 /* Drawn in stacking order rather than in the order the entries happen to be
    listed, so "send to back" and "bring to front" mean something. Anything
    sent behind the connectors is drawn into a layer of its own that sits
@@ -2931,6 +2940,12 @@ if(preview){
   pieces.concat(defs).forEach(e=> e.remove());
   nodeControlsWanted.delete(preview.id);
   return {pieces, defs};
+}
+if(only){
+  only.forEach(id=>{ const n = nodes.get(id); if(n && !isArrayNode(n)) drawOrKeep(n, drawnEntries, drawOne); });
+  settleEntryLayers();
+  nodeControlsOn(nodeUnderPointer);
+  return;
 }
 if(!arraysOnly){
   const kept = drawnEntries;

@@ -358,3 +358,24 @@ listed twice, and that is right — both slots hold the same string object, and
 deduplicating them would mean hashing twenty thousand characters to save a
 pointer. And a long note is lifted too; the rule is about length, not about
 whether something is a picture.
+
+## What a reader's press costs
+
+`tools/bench-reader-click.js`: a switch flipped and a lever moved in the
+reader's view, on a chain of N entries. Medians of five, 8.12.2026.
+
+| at 600 entries | before (rebuildChart) | after (readerTurned) |
+| --- | --- | --- |
+| a switch | 126 ms | 5.7 ms |
+| a switch with a colour of its own when on | — | 36 ms |
+| a lever | 132 ms | 5.2 ms |
+
+Before, a press drew every entry (36 ms), every connector (41) and the
+drawers' lists (39) to find all but one of them the same. Now the
+reckoner (`src/core/reckon.js`) says what the pressed entry and every sum
+now are, those entries alone are drawn (`renderNodes({only})`), and the
+connectors only when one of them changed colour, with the routes reused
+because what a reader turns is outside the router's world
+(`ROUTE_BLIND`). An entry that comes out another size is a whole redraw,
+as before. The suite holds the result to a whole redraw ("a reader's
+press draws only what it changes").

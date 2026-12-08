@@ -133,7 +133,7 @@ function scenariosReset(){
   scnTimers = [];
   scnShown = new Set(); scnHidden = new Set(); scnSeen = new Set(); scnInside = new Map();
   scnMathWas = new Map();
-  if(mathSets.size){ mathSets.clear(); rebuildChart(); }
+  if(mathSets.size){ const set = [...mathSets.keys()]; mathSets.clear(); readerTurned(set); }
 }
 /* Every "holds the number" scenario whose entry has just come to its
    number — at the opening, and after any pass that changed what a sum
@@ -162,27 +162,13 @@ function predicateHolds(p){
     case 'inView': return entryInSight(n) === true;
     case 'shown': return !!n && !nodeHidden(n) && !scenarioHeld(n);
     case 'hidden': return !n || nodeHidden(n) || scenarioHeld(n);
-    case 'switchOn': return !!n && (n.lever ? n.lever.at > 0 : !!(n.switch && n.switch.on));
-    case 'switchOff': return !!n && !(n.lever ? n.lever.at > 0 : !!(n.switch && n.switch.on));
-    case 'switchAt': return !!n && !!n.lever && leverValue(n.lever, n.lever.at) === p.value;
-    case 'mathIs': {
-      const v = !n || !n.math ? NaN : n.math === 'result' ? n.mathValue : mathNumberOf(n.label);
-      return Number.isFinite(v) && Math.abs(v - p.value) < 1e-9;
-    }
-    default: return false;
+    default: return reckonedHolds(p, n) === true;
   }
 }
-/* The whole question, with `fired` the predicate that has just happened:
-   NOT turns one round, AND binds before OR, as it is read. */
+/* The whole question, with `fired` the predicate that has just happened
+   (holdsTogether, the reckoner). */
 function scenarioHolds(s, fired){
-  const preds = [s.when].concat(s.also || []);
-  let any = false, all = true;
-  preds.forEach((p, i)=>{
-    const v = (i === fired ? true : predicateHolds(p)) !== !!p.not;
-    if(i > 0 && p.join === 'or'){ any = any || all; all = true; }
-    all = all && v;
-  });
-  return any || all;
+  return holdsTogether([s.when].concat(s.also || []), fired, p=> predicateHolds(p));
 }
 function predicateIs(p, type, node, value){
   if(p.type !== type || (type !== 'start' && p.node !== node)) return false;
@@ -237,7 +223,7 @@ function scenarioSteps(steps, depth){
   });
   /* A number changed is the chart worked out again: every sum it goes
      into, and the scenarios waiting on what they come to (mathIs). */
-  if(counted) rebuildChart();
+  if(counted) readerTurned(steps.filter(a=> a.do === 'set').map(a=> a.node));
   if(appeared.length || went.length){
     applyVisibility();
     if(typeof textViewChanged === 'function') textViewChanged();
