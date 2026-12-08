@@ -11,9 +11,14 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.30.7';
+const APP_VERSION = '0.30.8';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.30.8', date:'2026-12-07', title:'In its own face', notes:[
+'Writing in an entry set in another face, the box grows with every new line, the caret stays on it, and the box does not shrink back after a pause in the typing. A face, a size or a colour given to the whole text is put inside each line rather than round all of them, and an empty last line is no longer saved with the words.',
+'The in-entry toolbar keeps one width whatever face it names, so picking a face with a long name no longer folds it into two rows over the words.',
+'In MEGA\'s picker a picture MEGA keeps no small preview of — one uploaded by a tool that makes none — shows the picture itself.',
+]},
   {v:'0.30.7', date:'2026-12-05', title:'Seen up close', notes:[
 'In MEGA\'s picker files show their previews, and every file picked from Google Drive says its format.',
 'A double click on a picture or a clip — an entry\'s picture, a card\'s, a figure in a text, a file in My files — opens it over the page to look at: the wheel brings it closer, a drag moves it, Esc puts it away. Stickers stay as they are. A link to a clip on YouTube, Vimeo, Rutube, Dailymotion or VK Video is put in as that site\'s own player.',

@@ -1147,7 +1147,15 @@ function commitNodeEditorText(){
     found.entry[1] = text;
     putEntry(found.index, found.entry, entryOpts(found.entry));
   });
-  if(labelPreview && labelPreview.id === id) labelPreview.original = text;
+  if(labelPreview && labelPreview.id === id){
+    labelPreview.original = text;
+    /* The commit drew the entry from the chart, and the chart has no line
+       opened at the end and not yet written on — only the preview holds
+       that one. Drawn without it the box went back to one line under a
+       field of two, after any pause in the typing on an empty last line
+       (the owner's video of 7.12). */
+    if(openLinesAtEnd(labelPreview.input) > 0) renderLabelPreview();
+  }
 }
 function queueNodeEditorCommit(){
   if(nodeEditorCommitTimer) clearTimeout(nodeEditorCommitTimer);
