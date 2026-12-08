@@ -886,9 +886,10 @@ const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
  * with every save. 1 was the list, 2 is the record, 3 the merge as a
  * property of the entry the lineages join rather than a kind of entry (see
  * migrateAmalgams), 4 a split the size of a callout's point (see
- * migrateSplitDots). A file from a page with a higher number is refused at
- * import rather than half-read. */
-const DATA_FORMAT = 5;
+ * migrateSplitDots), 5 short ids, 6 splits in a list of their own
+ * rather than among the entries. A file from a page with a higher number
+ * is refused at import rather than half-read. */
+const DATA_FORMAT = 6;
 const ENTRY_FIELDS = ['id', 'label', 'parent', 'edgeLabel', 'note', 'shape'];
 function entryOfRecord(rec){
   if(Array.isArray(rec)) return rec.slice();
@@ -1078,7 +1079,13 @@ const MIGRATIONS = [
   // The split dot, made smaller about the same middle.
   {upTo: 3, run(){ return migrateSplitDots(workingNodes); }},
   // Ids made from the words an entry first had, which became n1, n2…
-  {upTo: 4, run(){ return migrateShortIds(workingNodes); }}
+  {upTo: 4, run(){ return migrateShortIds(workingNodes); }},
+  /* Splits, written among the entries, which go to a list of their own
+     (the owner's list of 8.12). Nothing changes inside the page — the
+     file is read and written in its two places, chartOfJson and
+     chartJsonOf — so there is nothing to move here; the number says the
+     file has the list, and a page from before it refuses such a file. */
+  {upTo: 5, run(){ return 0; }}
 ];
 /* An entry's id is what everything that points at it holds — a parent, a
  * connector's two ends, a callout's anchor, a merge's lineages, an array's

@@ -254,9 +254,11 @@ export async function fileMarkOk(env, name, ref, mark){
 /* The parts of a chart, in the order the file is written. Every list is
    one of records, and each record is named by what CHART_LISTS says; that
    name is what a merge goes by. */
-const CHART_KEYS = ['$schema', 'format', 'nodes', 'edgeStyles', 'stickers', 'media', 'comments', 'tagCats', 'refs', 'settings'];
+const CHART_KEYS = ['$schema', 'format', 'nodes', 'splits', 'edgeStyles', 'stickers', 'media', 'comments', 'tagCats', 'refs', 'settings'];
 const CHART_LISTS = {
   nodes: e => e.id,
+  // Points on connectors, apart from the entries since form 6.
+  splits: e => e.id,
   edgeStyles: e => (typeof e.from === 'string' && typeof e.to === 'string') ? e.from + '\u0000' + e.to : null,
   stickers: e => e.key,
   media: e => e.key,
@@ -455,6 +457,11 @@ function namesIn(chart){
     if(Array.isArray(e.members)) e.members.forEach(m => say('nodes', e.id, m));
     if(isRecord(e.leader)){ say('nodes', e.id, e.leader.from); say('nodes', e.id, e.leader.to); }
   }
+  for(const e of chart.splits || []){
+    if(!isRecord(e)) continue;
+    if(typeof e.id === 'string') ids.add(e.id);
+    say('splits', e.id, e.from);
+  }
   for(const s of chart.edgeStyles || []){
     if(!isRecord(s)) continue;
     const item = `${s.from} → ${s.to}`;
@@ -586,7 +593,7 @@ async function readBlob(env, token, sha){
    column of one line, and a commit could only be told from the next by
    opening it. Counted from the two files as values, the way the merge
    reads them; a file that will not read is simply not counted. */
-const SAVE_WORDS = {nodes: ['entry', 'entries'], edgeStyles: ['connector', 'connectors'], stickers: ['sticker', 'stickers'],
+const SAVE_WORDS = {nodes: ['entry', 'entries'], splits: ['split', 'splits'], edgeStyles: ['connector', 'connectors'], stickers: ['sticker', 'stickers'],
                     media: ['picture', 'pictures'], comments: ['comment', 'comments'], tagCats: ['tag group', 'tag groups'],
                     refs: ['reference', 'references']};
 /* What a save did, named (the owner's list of 29.11, evening): «entry

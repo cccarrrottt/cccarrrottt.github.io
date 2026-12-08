@@ -8,13 +8,22 @@
   "properties": {
     "$schema": {"type": "string"},
     "format": {
-      "description": "Which form the records are written in. 2 is records with their fields named; 3 has a merge as an entry's merge field rather than an amalgam shape; 4 a split dot the size of a callout's point. A page migrates an older form when it reads it, and refuses a newer one.",
+      "description": "Which form the records are written in. 2 is records with their fields named; 3 has a merge as an entry's merge field rather than an amalgam shape; 4 a split dot the size of a callout's point; 5 short ids; 6 splits in a list of their own rather than among the entries. A page migrates an older form when it reads it, and refuses a newer one.",
       "type": "integer", "minimum": 1
     },
     "nodes": {
       "description": "The entries, in the order they are drawn and listed.",
       "type": "array", "minItems": 1,
       "items": {"$ref": "#/definitions/entry"}
+    },
+    "splits": {
+      "description": "Points on connectors where a line divides (0.30.9): not entries. Each continues the line from `from`, and the lines out of it are those of the entries that name it as their parent, with their own looks in edgeStyles.",
+      "type": "array",
+      "items": {"type": "object", "required": ["id"],
+                "properties": {"id": {"$ref": "#/definitions/id"},
+                               "from": {"$ref": "#/definitions/id", "description": "The entry or split the line into it comes from."},
+                               "pos": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "description": "Where it stands: the top-left of its dot."},
+                               "colors": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "description": "The line's colour it wears."}}}
     },
     "edgeStyles": {
       "description": "How a connector between two entries is drawn, for the connectors that are not drawn the default way.",
