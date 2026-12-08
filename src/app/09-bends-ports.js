@@ -782,7 +782,7 @@ function resolvePorts(edgesList, sideOverrides){
 }
 
 /* Facing ports used to be brought into line here, by spending each
-   port's slack (see portSlack, which now gives none). The whole block —
+   port's slack, which nothing gives any more. The whole block —
    PORT_ALIGN_CEILING, portAlignMax, alignFacingPorts — is gone rather
    than left switched off: a connector's ends are fastened to their ports,
    and nothing on the chart may slide them along a side. */

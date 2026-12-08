@@ -687,7 +687,7 @@ function amalgamLayout(geo, list, ports){
    *
      The obvious fix — slide the port to meet the landing — is the wrong
      one, because the even share along an edge is itself information and
-     must not be spent (see portSlack). The landing is ours to place and
+     must not be spent (a port is fastened to its side: 06-edge-geometry.js). The landing is ours to place and
      the port is not, so the landing moves. Both properties then hold at
      once: the fan leaves evenly spaced AND every lineage drops straight
      onto the bar. */
@@ -967,7 +967,7 @@ function amalgamSeams(m){
      notes drawn last so they could be judged against the finished shape.
      All of it existed to GUESS a good spot, and guessing is no longer what
      happens — a leader is aimed by hand, and keeps the angle and distance
-     it was given (see noteAimOf). The apparatus had become an elaborate
+     it was given (calloutOffsets, 11-edge-notes.js). The apparatus had become an elaborate
      way of computing an answer nobody reads. */
 
   /* Where the beads will stand — worked out before anything is drawn,

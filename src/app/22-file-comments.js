@@ -856,7 +856,7 @@ async function loadSuggestions(){
    come near, so nothing is kept between visits.
  *
    An issue is taken for a suggestion by the same rule the write service
-   applies (readSuggestion in worker/index.js): the LAST marker in its
+   applies (readSuggestion in worker/suggestions.js): the LAST marker in its
    text, naming a kind it knows. Kept in step by hand — the suite feeds
    both the same issues. */
 const SUGGESTION_MARK = 'rhizome-suggestion:';

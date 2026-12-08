@@ -9,7 +9,7 @@ import {enc} from './config.js';
 
    Until 0.23 the chart was src/data.js, eight `const` statements that the
    page RAN, and a save sent the text of each — so this service carried a
-   parser of its own (parseRegion) to make sure nothing in a save could do
+   parser of its own to make sure nothing in a save could do
    anything when it ran but exist. JSON is data by construction, and the
    page reads it with JSON.parse from an element a browser does not run;
    there is nothing left here to be sure of but the shape. */
