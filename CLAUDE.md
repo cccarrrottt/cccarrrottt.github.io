@@ -57,7 +57,7 @@ contents" writes and Import reads; `src/site/chart.schema.json` (published
 at the site's root) describes it. A field added to an entry or a connector
 belongs in the schema too; `tools/chart_check.js` holds the owner's chart to
 it and the suite a chart of every kind. A new part at the top of the file
-also belongs in `CHART_KEYS` (`worker/index.js`), which refuses a save with
+also belongs in `CHART_KEYS` (`worker/chart.js`), which refuses a save with
 a part it does not know. Import still reads the `@@EDIT@@` regions of a file
 from before 0.23.0 (`chartOfText`), and a page from then still opens.
 
@@ -195,7 +195,7 @@ Things that follow, and are pinned in the suite ("the page on the published
 site") and `build_guard`:
 
 - **The hidden controls are not the security.** Every reader can fetch
-  the editor's code. The write service (`worker/index.js`) is what refuses:
+  the editor's code. The write service (`worker/`, routed in `index.js`) is what refuses:
   session sealed with `SESSION_SECRET`, login in `OWNERS` (or `EDITORS`,
   whose saves keep the repository's settings but for the notes in the
   margin), session handed only to `ALLOWED_ORIGINS`, and the commit made
@@ -283,7 +283,7 @@ site") and `build_guard`:
   parser ends it there. The build refuses it and names the part.
 - **A save made on an older chart is merged, not refused.** The service
   reads the `chart.json` the save was made on (its base, by blob id) and
-  merges the three as values (`mergeCharts`, `worker/index.js`): a list
+  merges the three as values (`mergeCharts`, `worker/merge.js`): a list
   record by record, each named as `CHART_LISTS` says (an entry by its id, a
   connector style by its two ends), and the settings field by field. Only
   what both changed differently is a 409, with the colliding items named,
@@ -387,7 +387,7 @@ the page (`FontFace`) the first time something is set in it.
 ## The owner's cloud drives
 
 Google Drive and Yandex Disk, through the write service (`CLOUDS` in
-`worker/index.js`, `45-clouds.js`). The owner's grant to a drive lives in
+`worker/clouds/`, `45-clouds.js`). The owner's grant to a drive lives in
 the owner's session beside the GitHub token, and a GitHub renewal carries
 it on. A picked file is shared by link and named by the service's address
 (`/cloud/<drive>/file…`), which answers readers without the owner's

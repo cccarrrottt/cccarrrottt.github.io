@@ -3905,7 +3905,7 @@
      stood in for. Safari asks for bytes=0-1 first and plays nothing that
      is not answered as a part, which is why CI runs this in WebKit too. */
   await scenario("a clip from a drive plays through the service, a part at a time", async () => {
-    const w = await import(path.join(ROOT, 'worker', 'index.js'));
+    const w = (await import(path.join(ROOT, 'worker', 'node.mjs'))).default;
     const ENV = {GITHUB_CLIENT_ID: 'Iv1.test', GITHUB_CLIENT_SECRET: 'secret', SESSION_SECRET: 'a-test-secret-that-is-long-enough-to-count',
                  REPO: 'owner/site', BRANCH: 'main', OWNERS: 'TheOwner', ALLOWED_ORIGINS: 'https://owner.example'};
     const clip = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', 'daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm'));

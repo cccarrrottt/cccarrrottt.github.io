@@ -181,7 +181,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   return gone + b.split('\n').filter(l => !have.has(l)).length; };
 
 (async () => {
-  const w = await import(path.join(ROOT, 'worker', 'index.js'));
+  const w = (await import(path.join(ROOT, 'worker', 'node.mjs'))).default;
   chartText = w.chartText;
   const svc = w.default;
   const gh = fakeGitHub();
