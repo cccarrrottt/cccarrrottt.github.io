@@ -3852,6 +3852,7 @@
           atEnter.face === 'IBM Plex Sans' && Math.abs(atEnter.bar - barBefore) < 1, JSON.stringify([atEnter.face, atEnter.bar, barBefore]));
     check('…and an empty last line is not saved, inside a run or out of it (7.12)',
           r.kept === '{{f:plex|Прчоаоaadasd}}' && r.markup === '{{f:plex|X}}', JSON.stringify(r));
+  });
 
   await scenario("the third review (7.12): a lever and a switch from the keyboard", async () => {
     const r = await page.evaluate(async ()=>{
