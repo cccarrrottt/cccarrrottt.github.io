@@ -2872,11 +2872,16 @@
   /* No room above the entry: the toolbar stands under it instead. */
   .node-editor.bar-under{flex-direction:column-reverse;}
   .node-editor .mini-toolbar{
-    align-self:flex-start;width:max-content;max-width:min(500px, calc(100vw - 12px));
+    align-self:flex-start;width:max-content;max-width:min(520px, calc(100vw - 12px));
     background:var(--panel);border:1px solid var(--line);border-radius:7px;
     box-shadow:var(--shadow);
     padding:4px 5px;margin:0 0 4px;
   }
+  /* One width whatever face it names. As wide as its name, the button
+     grew when Arial became IBM Plex Sans, the row no longer fitted, and
+     the toolbar jumped to two rows over the words being typed (the
+     owner's video of 7.12). A long name ends in an ellipsis instead. */
+  .node-editor .mini-toolbar button.tb-face-btn{width:100px;max-width:none;justify-content:space-between;}
   /* The field wears the entry's own face, size and centring — set on the
      element by syncNodeEditorLook, since they are the entry's and not the
      stylesheet's to know. What is fixed here is that it looks like a field

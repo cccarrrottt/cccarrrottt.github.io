@@ -154,6 +154,48 @@ function reselect(sel, first, last){
   back.setStartBefore(first); back.setEndAfter(last);
   sel.removeAllRanges(); sel.addRange(back);
 }
+/* A command run line by line over a selection that crosses lines, the
+   last line first so the earlier ranges stay where they were; the words
+   it covered are picked again as one selection afterwards. True when it
+   did, false when the selection is in one line and the caller goes on.
+ *
+   A face, a size or a colour put round two lines made a span holding the
+   lines' blocks — `<span><div>…</div></span>` — which the browser lays
+   out with empty line boxes about each block, and in which Enter put the
+   new line where the caret did not go: a face picked for the whole field
+   and an Enter at its end left the caret on the first line and the box a
+   line short (the owner's video of 7.12). The rules and small capitals
+   were already put on line by line; these three now are too. */
+function runPerLine(surface, sel, range, again){
+  /* A selection made by picking the whole field starts and ends on the
+     field itself, around its lines rather than in them, and a single line
+     picked that way came out of extractContents as its block, to be
+     wrapped whole. Its ends are taken into the lines they stand beside. */
+  const isLine = (n)=> n && n.nodeType === 1 && /^(DIV|P)$/.test(n.tagName);
+  if(range.startContainer === surface){
+    const line = surface.childNodes[range.startOffset];
+    if(isLine(line)) range.setStart(line, 0);
+  }
+  if(range.endContainer === surface){
+    const line = surface.childNodes[range.endOffset - 1];
+    if(isLine(line)) range.setEnd(line, line.childNodes.length);
+  }
+  const parts = linePartsOf(surface, range);
+  if(!parts) return false;
+  const done = [];
+  for(let k = parts.length - 1; k >= 0; k--){
+    sel.removeAllRanges(); sel.addRange(parts[k]);
+    again();
+    if(sel.rangeCount) done.push(sel.getRangeAt(0).cloneRange());
+  }
+  if(done.length){
+    const all = document.createRange();
+    all.setStart(done[done.length - 1].startContainer, done[done.length - 1].startOffset);
+    all.setEnd(done[0].endContainer, done[0].endOffset);
+    sel.removeAllRanges(); sel.addRange(all);
+  }
+  return true;
+}
 function applyRichCommand(surface, kind, arg, restyle, hadAll){
   surface.focus({preventScroll:true});
   // Ask for tags rather than inline styles, so what comes back out is
@@ -194,6 +236,10 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     if(!sel || !sel.rangeCount) return;
     const range = sel.getRangeAt(0);
     if(range.collapsed || !surface.contains(range.commonAncestorContainer)) return;
+    if(runPerLine(surface, sel, range, ()=> applyRichCommand(surface, kind, arg))){
+      surface.dispatchEvent(new Event('input', {bubbles:true}));
+      return;
+    }
     const frag = range.extractContents();
     const strip = (node)=>{
       Array.from(node.childNodes).forEach(child=>{
@@ -450,6 +496,10 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     const range = sel.getRangeAt(0);
     // Only words in this field: the selection may be anywhere on the page.
     if(range.collapsed || !surface.contains(range.commonAncestorContainer)) return;
+    if(runPerLine(surface, sel, range, ()=> applyRichCommand(surface, kind, arg))){
+      surface.dispatchEvent(new Event('input', {bubbles:true}));
+      return;
+    }
     const frag = range.extractContents();
     // Strip any face already on the selection, then wrap it in the new one.
     const strip = (node)=>{
@@ -583,6 +633,10 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     if(!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
     const range = sel.getRangeAt(0);
     if(!surface.contains(range.commonAncestorContainer)) return;
+    if(runPerLine(surface, sel, range, ()=> applyRichCommand(surface, kind, arg))){
+      surface.dispatchEvent(new Event('input', {bubbles:true}));
+      return;
+    }
     // Wrapped by hand rather than via execCommand('foreColor'), which
     // emits <font> on some engines and CSS spans on others; one span with
     // an inline color maps cleanly onto the {{#hex|…}} markup either way.

@@ -1,4 +1,4 @@
-/* tests/scenarios/08-late-november.js — scenarios 151 to 180 of the suite.
+/* tests/scenarios/08-late-november.js — scenarios 151 to 181 of the suite.
  *
  * From 20.11 on: the page in another language, the field, the chart's own
  * fonts, the cloud drives, the field on an entry as the drawing, NSFW, the
@@ -3806,6 +3806,52 @@
     check('each port has a round catch of its own (5.12)', r.catches.length === 2 && r.catches.every(x=> x === 6), JSON.stringify(r.catches));
     check('one number of a sum lights the whole sum, and only while picked (5.12)', r.sumLit && r.sumUnlit, JSON.stringify([r.sumLit, r.sumUnlit]));
   });
+
+  await scenario("the owner's video of 7.12: a face put on the whole field stays inside its line, an Enter at the end grows the box under the caret and keeps it grown, and the toolbar does not change its width with the face's name", async () => {
+    await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      applyEdit(()=> workingNodes.push(['v7f', 'Прчоаоaadasd', null, null, null, null, {pos: [0, 0]}]));
+      await wait(80);
+      vs = 2; flyToNode('v7f'); await wait(700);
+      openNodeEditor('v7f'); await wait(200);
+    });
+    const barBefore = await page.evaluate(()=> document.getElementById('nodeEditorBar').getBoundingClientRect().height);
+    await page.evaluate(()=>{
+      const s = document.querySelector('#nodeEditorBar .tb-font:not(.tb-size)');
+      s.value = 'plex'; s.dispatchEvent(new Event('change'));
+    });
+    await wait(600);
+    const end = await page.evaluate(()=>{ const r = document.querySelector('#nodeEditor .rich-surface').getBoundingClientRect(); return {x: r.right - 3, y: r.top + r.height/2}; });
+    await page.mouse.click(end.x, end.y); await wait(150);
+    await page.keyboard.press('Enter'); await wait(250);
+    const caret = ()=> page.evaluate(()=>{
+      const s = document.querySelector('#nodeEditor .rich-surface');
+      const sel = getSelection(); const m = document.createElement('span'); m.textContent = '​';
+      sel.getRangeAt(0).cloneRange().insertNode(m); const q = m.getBoundingClientRect(); m.remove();
+      const rect = document.querySelector('.node[data-id="v7f"] > rect:not(.node-hover-pad)').getBoundingClientRect();
+      return {caretMid: q.top + q.height/2, top: rect.top, bottom: rect.bottom, mid: rect.top + rect.height/2,
+              html: s.innerHTML, bar: document.getElementById('nodeEditorBar').getBoundingClientRect().height,
+              face: (document.querySelector('#nodeEditorBar .tb-face-name') || {}).textContent};
+    });
+    const atEnter = await caret();
+    await wait(700);   // past the commit's pause, which drew the entry from the chart
+    const afterPause = await caret();
+    const r = await page.evaluate(()=>{
+      const label = nodes.get('v7f').label;
+      closeNodeEditor(true);
+      return {label, kept: workingEntry('v7f').entry[1], markup: richHtmlToMarkup((()=>{ const d = document.createElement('div');
+        d.innerHTML = '<div><span data-font="plex" style="font-family:\'IBM Plex Sans\'">X</span></div><div><span data-font="plex" style="font-family:\'IBM Plex Sans\'"><br></span></div>'; return d; })())};
+    });
+    check('a face put on the whole field goes inside its line, not round it (7.12)',
+          /^<div><span data-font="plex"/.test(atEnter.html) && !/<span[^>]*><div>/.test(atEnter.html), atEnter.html.slice(0, 160));
+    check('…an Enter at the end puts the caret in the lower half of a box grown to two lines (7.12)',
+          atEnter.caretMid > atEnter.mid && atEnter.caretMid < atEnter.bottom, JSON.stringify(atEnter));
+    check('…and the box stays grown after a pause in the typing (7.12)',
+          afterPause.caretMid > afterPause.mid && afterPause.caretMid < afterPause.bottom, JSON.stringify(afterPause));
+    check('…the face is still named, and the toolbar is one row as it was (7.12)',
+          atEnter.face === 'IBM Plex Sans' && Math.abs(atEnter.bar - barBefore) < 1, JSON.stringify([atEnter.face, atEnter.bar, barBefore]));
+    check('…and an empty last line is not saved, inside a run or out of it (7.12)',
+          r.kept === '{{f:plex|Прчоаоaadasd}}' && r.markup === '{{f:plex|X}}', JSON.stringify(r));
 
   await scenario("the third review (7.12): a lever and a switch from the keyboard", async () => {
     const r = await page.evaluate(async ()=>{
