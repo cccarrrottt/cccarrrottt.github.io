@@ -444,11 +444,11 @@ Each entry in `src/chart.json` is a record with its fields named:
 
 `parent` is one id or a list of them, and the entry's options — position,
 colours, tags, link, picture — stand beside the fields rather than in a
-nested object. `format` is the number of the form (4; the list by
+nested object. `format` is the number of the form (5; the list by
 position that charts were written in before is 1, and is still read). A
 file from a page that writes a higher number is refused at import rather
-than half-read. Inside the page an entry is still the positional list, so
-nothing but reading and writing the file changed.
+than half-read. Inside the page an entry has its fields named too (an
+`Entry`, read through `idOf`, `optsOf` and the rest; see CLAUDE.md).
 
 ## Pictures beside the page
 

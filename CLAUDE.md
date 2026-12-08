@@ -53,12 +53,22 @@ So:
 
 In `src/chart.json` an entry is a record with its fields named —
 `{id, label, parent, edgeLabel, note, shape, …}`, every option beside them —
-and the file's `format` says so (inside the page, `SETTINGS.format`; `DATA_FORMAT`, `02-model.js`). Inside the page
-it is still the list it always was, `[id, label, parent, edgeLabel, note,
-shape, opts]`, because every part reads it that way; `entryOfRecord` and
-`recordOfEntry` (the chart's core, `src/core/chart.js`) are the only two
-places that know both. A list found in a
-file is still read, so older saves, exports and pulls open as before; a
+and the file's `format` says so (inside the page, `SETTINGS.format`;
+`DATA_FORMAT`, `02-model.js`). Inside the page it has its fields named
+too (0.31.0): an `Entry` (the chart's core, `src/core/chart.js`), read
+and written through `idOf`, `labelOf`, `parentOf`, `noteOf`, `shapeOf`,
+`optsOf`, `ownOpts`, `entryField` and `setField`, made by `newEntry` and
+`entryInMemory`, written out by `recordOfEntry` — and `JSON.stringify` of
+one is its record, so a snapshot or a comparison cannot tell. Code reads
+an entry through those, never by place. A list is still an entry
+wherever it comes from — a file from before records, a draft or an
+outbox an older page kept, a test that writes one — and every one of
+those functions takes it; an Entry still answers `[0]`…`[6]` for the
+same reason, so older code and the suite's thousand lists keep working.
+What a page keeps of a chart (`chartData`: a draft, the outbox) holds the
+records, since the browser's own copying would keep an Entry as a plain
+object. A list found in a file is still read, so older saves, exports
+and pulls open as before; a
 file whose `format` is higher than the page's is refused at import.
 
 The number also says which `MIGRATIONS` (`02-model.js`) a chart still
@@ -487,8 +497,14 @@ What they decided, which is what a change has to know:
   measurement, not an argument about the shape of the code.
 - **Snapshots of entries are by content** (`HEAVY_STRING` lifts long
   strings out of what undo and `isDirty` serialize), not by region.
-- **What a reader downloads has a ceiling** in `tests/build_guard.py`, and
-  `tools/bench-reader-code.js` says what a reader runs.
+- **What a reader downloads is a rule, not a ceiling**: `tests/weight.json`
+  records it with a ledger of every change and why, and `build_guard`
+  holds the site to the record both ways (`tools/weight.py`): heavier
+  than it by more than half a kilobyte is red until the change pays for
+  itself (editing code to `LAZY_PARTS`) or records why, and lighter is red
+  until recorded, so what came off stays off. The ceiling it replaced was
+  raised 206 → 217 KB in ten days. `tools/bench-reader-code.js` says what
+  a reader runs, and so what could go lazy.
 
 ### How much of the program a reader runs, and the editor beside it
 

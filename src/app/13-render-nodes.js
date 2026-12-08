@@ -324,29 +324,6 @@ svg.addEventListener('pointerover', ev=>{
   if(g && g.classList.contains('node-split')) aimSplitCursor(g);
   if(was !== nodeUnderPointer) showLinkPreview(nodeUnderPointer);
 });
-/* A split goes only along its line, so the pointer over it is the
-   two-headed arrow of that line's way at the dot, as a merge's junction
-   is (the owner's list of 19.11). Asked when the pointer arrives, since
-   the line is routed after the dot is drawn. */
-function aimSplitCursor(g){
-  const hit = g.querySelector('.split-hit'), n = nodes.get(g.dataset.id);
-  if(!hit || !n || readOnlyView) return;
-  const t = splitTrackOf(n);
-  if(!t){ hit.style.cursor = ''; return; }
-  const cx = n.x + n.w/2, cy = n.y + n.h/2;
-  let best = null, d = Infinity;
-  for(let i = 1; i < t.line.length; i++){
-    const a = t.line[i-1], b = t.line[i], dx = b.x - a.x, dy = b.y - a.y, len2 = dx*dx + dy*dy;
-    if(!len2) continue;
-    const k = Math.max(0, Math.min(1, ((cx - a.x) * dx + (cy - a.y) * dy) / len2));
-    const e = Math.hypot(a.x + dx*k - cx, a.y + dy*k - cy);
-    if(e < d){ d = e; best = {dx, dy}; }
-  }
-  if(!best){ hit.style.cursor = ''; return; }
-  const deg = (Math.atan2(best.dy, best.dx) * 180 / Math.PI + 180) % 180;
-  hit.style.cursor = deg < 22.5 || deg >= 157.5 ? 'ew-resize'
-    : deg < 67.5 ? 'nwse-resize' : deg < 112.5 ? 'ns-resize' : 'nesw-resize';
-}
 svg.addEventListener('pointerleave', ()=>{ nodeUnderPointer = null; showLinkPreview(null); });
 /* The drawing the site was published with (tools/prerender.js), shown
    while the program was still on its way. It goes the moment this draws

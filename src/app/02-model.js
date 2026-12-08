@@ -779,12 +779,12 @@ const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
  * beside the rest rather than in a seventh place: a file anybody can read,
  * or write, without this program to explain it.
  *
- * Inside the page an entry is still the list; every part reads it that way,
- * and changing that would touch every part for nothing a reader can see.
- * So the record is the FILE's form: read into the list here and on import
- * (entryOfRecord), written back out of it by serializeNodes — both in the
- * chart's core (src/core/chart.js), which the write service reads too. A list found
- * in a file is still read, so every chart written before this — a saved
+ * Inside the page an entry has its fields named too since 0.31.0: an Entry,
+ * read and written through idOf, labelOf, optsOf, setField and the rest
+ * (the chart's core, src/core/chart.js, which the write service reads
+ * too), and written out as the record. A list found in a file, or kept
+ * by an older page in a draft or an outbox, is still read, so every chart
+ * written before this — a saved
  * page, an export, a pull from claude.ai — opens as it did.
  *
  * DATA_FORMAT counts the forms, and is written into the chart's settings
@@ -795,7 +795,7 @@ const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
  * steps are MIGRATIONS, below. A file from a page with a higher number is refused at
  * import rather than half-read. */
 const DATA_FORMAT = 5;
-let workingNodes = NODES.map(entryOfRecord);
+let workingNodes = NODES.map(entryInMemory);
 
 /* Charts saved before the hub and the local multiverse became tags.
  *
@@ -822,10 +822,10 @@ let workingNodes = NODES.map(entryOfRecord);
 function migrateArchetypeLooks(list){
   let moved = 0;
   (list || []).forEach(item=>{
-    const shape = item && item[5];
+    const shape = item && shapeOf(item);
     if(shape !== 'mirror' && shape !== 'pocket') return;
-    item[5] = null;
-    const opts = (item[6] && typeof item[6] === 'object') ? item[6] : (item[6] = {});
+    setField(item, 'shape', null);
+    const opts = ownOpts(item);
     if(shape === 'mirror'){
       /* Its fill WAS its border colour, so that is the background it keeps
          — and the label, which a mirror drew in contrasting ink, goes on
@@ -843,10 +843,10 @@ function migrateArchetypeLooks(list){
 function migrateLegacyArchetypes(list){
   let moved = 0;
   (list || []).forEach(item=>{
-    const shape = item && item[5];
+    const shape = item && shapeOf(item);
     if(shape !== 'hub' && shape !== 'local') return;
-    item[5] = null;
-    const opts = (item[6] && typeof item[6] === 'object') ? item[6] : (item[6] = {});
+    setField(item, 'shape', null);
+    const opts = ownOpts(item);
     const tag = shape === 'hub' ? HUB_TAG : LOCAL_TAG;
     const tags = Array.isArray(opts.tags) ? opts.tags : (opts.tags = []);
     if(tags.indexOf(tag) < 0) tags.push(tag);
@@ -881,10 +881,9 @@ function migrateLeaderNotes(){
     const at = (typeof st.noteAt === 'number' && st.noteAt >= 0 && st.noteAt <= 1) ? st.noteAt : 0.5;
     const dir = typeof st.noteDir === 'number' ? st.noteDir : -90;
     const len = (typeof st.noteLen === 'number' && st.noteLen > 0) ? st.noteLen : 68;
-    const ids = new Set(workingNodes.map(it=> it[0]));
+    const ids = new Set(workingNodes.map(it=> idOf(it)));
     const id = newEntryId(ids);
-    workingNodes.push([id, text.trim(), null, null, null, 'callout',
-                       {pos:[0, 0], leader:{from: st.from, to: st.to, at}}]);
+    workingNodes.push(newEntry({id, label: text.trim(), shape: 'callout'}, {pos:[0, 0], leader:{from: st.from, to: st.to, at}}));
     pendingCallouts.set(id, {from: st.from, to: st.to, at, dir, len});
     delete st.note; delete st.notePos;
     delete st.noteAt; delete st.noteDir; delete st.noteLen;
@@ -911,7 +910,7 @@ function migrateTagSpellings(list){
       moved++;
     }
   };
-  (list || []).forEach(item=>{ if(item && item[6]) fix(item[6].tags); });
+  (list || []).forEach(item=>{ if(item && optsOf(item)) fix(optsOf(item).tags); });
   if(typeof TAG_CATS !== 'undefined') TAG_CATS.forEach(c=> fix(c && c.tags));
   return moved;
 }
@@ -924,13 +923,13 @@ function migrateTagSpellings(list){
 function migrateAmalgams(list){
   let moved = 0;
   (list || []).forEach(item=>{
-    if(!Array.isArray(item) || item[5] !== 'amalgam') return;
-    const opts = (item[6] && typeof item[6] === 'object') ? item[6] : {};
-    const parents = Array.isArray(item[2]) ? item[2].filter(Boolean) : (item[2] ? [item[2]] : []);
+    if(!isEntry(item) || shapeOf(item) !== 'amalgam') return;
+    const opts = (optsOf(item) || {});
+    const parents = Array.isArray(parentOf(item)) ? parentOf(item).filter(Boolean) : (parentOf(item) ? [parentOf(item)] : []);
     if(parents.length >= 2) delete opts.colors;
     opts.merge = true;
-    item[5] = null;
-    item[6] = opts;
+    setField(item, 'shape', null);
+    setField(item, 'opts', opts);
     moved++;
   });
   return moved;
@@ -991,11 +990,11 @@ function migrateShortIds(list){
   if(!Array.isArray(list)) return 0;
   const SHORT = /^n([1-9][0-9]*)$/;
   let top = 0;
-  list.forEach(it=>{ const m = Array.isArray(it) && SHORT.exec(String(it[0])); if(m) top = Math.max(top, +m[1]); });
+  list.forEach(it=>{ const m = isEntry(it) && SHORT.exec(String(idOf(it))); if(m) top = Math.max(top, +m[1]); });
   const map = new Map();
   list.forEach(it=>{
-    if(!Array.isArray(it) || typeof it[0] !== 'string' || SHORT.test(it[0]) || map.has(it[0])) return;
-    map.set(it[0], 'n' + (++top));
+    if(!isEntry(it) || typeof idOf(it) !== 'string' || SHORT.test(idOf(it)) || map.has(idOf(it))) return;
+    map.set(idOf(it), 'n' + (++top));
   });
   if(!map.size) return 0;
   const to = id=> (typeof id === 'string' && map.has(id)) ? map.get(id) : id;
@@ -1006,12 +1005,12 @@ function migrateShortIds(list){
         return map.has(id) ? '#entry=' + encodeURIComponent(map.get(id)) : m;
       });
   list.forEach(it=>{
-    if(!Array.isArray(it)) return;
-    it[0] = to(it[0]);
-    if(Array.isArray(it[2])) it[2] = it[2].map(to); else it[2] = to(it[2]);
-    it[1] = addr(it[1]);
-    it[4] = addr(it[4]);
-    const o = it[6];
+    if(!isEntry(it)) return;
+    setField(it, 'id', to(idOf(it)));
+    if(Array.isArray(parentOf(it))) setField(it, 'parent', parentOf(it).map(to)); else setField(it, 'parent', to(parentOf(it)));
+    setField(it, 'label', addr(labelOf(it)));
+    setField(it, 'note', addr(noteOf(it)));
+    const o = optsOf(it);
     if(!o || typeof o !== 'object') return;
     if(o.leader && typeof o.leader === 'object') o.leader = Object.assign({}, o.leader, {from: to(o.leader.from), to: to(o.leader.to)});
     if(Array.isArray(o.merge)) o.merge = o.merge.map(to);
@@ -1045,8 +1044,8 @@ function migrateSplitDots(list){
   let moved = 0;
   const by = (SPLIT_SIZE_WAS - SPLIT_SIZE) / 2;
   (list || []).forEach(item=>{
-    if(!Array.isArray(item) || item[5] !== 'split') return;
-    const opts = item[6];
+    if(!isEntry(item) || shapeOf(item) !== 'split') return;
+    const opts = optsOf(item);
     if(!opts || !Array.isArray(opts.pos) || opts.pos.length < 2) return;
     opts.pos = [round2(opts.pos[0] + by), round2(opts.pos[1] + by)];
     moved++;
@@ -1139,7 +1138,8 @@ function mergePainted(n){ return isMergeNode(n) && !(n.ownColors && n.ownColors.
    drawn from (drawEntryPreview, 52-templates.js) without being on the
    chart. Placed, sized and joined to the others by buildModel. */
 function entryModelOf(item){
-  let [id,label,parent,edgeLabel,note,shape,opts] = item;
+  let id = idOf(item), label = labelOf(item), parent = parentOf(item), edgeLabel = entryField(item, 'edgeLabel'),
+      note = noteOf(item), shape = shapeOf(item), opts = optsOf(item);
   let parents;
   if(parent===undefined || parent===null){
     parents = [];
@@ -1351,7 +1351,7 @@ function buildModel(){
 
 const twice = [];
 workingNodes.forEach(item=>{
-  const id = item[0];
+  const id = idOf(item);
   /* An id is the entry's name to everything that points at it, so a second
      entry under the same one cannot be told apart from the first. It used
      to replace it here, half-way — the first one's place in the chart, the

@@ -506,6 +506,7 @@
     // A draft kept by an older page is put back in its own form, then
     // brought forward.
     const draft = JSON.parse(JSON.stringify(chartData()));
+    draft.nodes = draft.nodes.map(n => [...entryInMemory(n)]);   // an older page kept lists
     delete draft.settings.format;
     draft.nodes.find(n => n[0] === ofId('mg1'))[5] = 'mirror';
     draft.nodes.find(n => n[0] === ofId('mg1'))[6].colors = ['#2f6fb5'];

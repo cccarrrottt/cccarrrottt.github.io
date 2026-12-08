@@ -260,7 +260,7 @@ function chartJsonOf(text){
   return {
     $schema: SITE_BASE + '/chart.schema.json',
     format: DATA_FORMAT,
-    nodes: (c.nodes || []).map(it=> recordOfEntry(entryOfRecord(it))),
+    nodes: (c.nodes || []).map(it=> recordOfEntry(entryInMemory(it))),
     edgeStyles: c.edgeStyles || [], stickers: c.stickers || [], media: c.media || [],
     comments: c.comments || [], tagCats: c.tagCats || [], refs: c.refs || [], settings
   };
@@ -271,7 +271,7 @@ function importChartFromText(text){
   if(!listed || !listed.length){
     throw new Error('that file has no Rhizome Project chart in it.');
   }
-  const nodesIn = listed.map(entryOfRecord);
+  const nodesIn = listed.map(entryInMemory);
   const stylesIn = c.edgeStyles || [];
   const stickersIn = sanitizeStickers(c.stickers || []);
   const mediaIn = sanitizeMedia(c.media || []);
@@ -715,26 +715,6 @@ function markReadOnly(){
    confirmed who they are — see SITE_API in 01-store.js and the sign-in in
    36-site-owner.js. */
 if(ON_SITE) markReadOnly();
-/* The way back, which only the site uses. Everything that hides an editing
-   control does it through `body.read-only` or by asking readOnlyView while
-   it draws, so lifting the flag and drawing again is the whole of it. */
-function markEditable(){
-  if(!readOnlyView) return;
-  /* On the site the editing parts come in a file of their own; a page
-     asked to become an editor before it has them gets them first. */
-  if(window.RHIZOME_EDITOR){ loadEditorParts().then(ok=>{ if(ok) markEditable(); }); return; }
-  readOnlyView = false;
-  document.body.classList.remove('read-only');
-  /* A look as a reader ends here too, if the site's answer comes in
-     during one. */
-  if(readerPreview){
-    readerPreview = false;
-    document.body.classList.remove('reader-preview');
-  }
-  try{ rebuildChart(); }catch(e){}
-  try{ refreshSaveUI(); }catch(e){}
-  try{ lookForDraft(); }catch(e){}
-}
 /* The owner's look at the chart as a reader (the owner's list of 2.11).
  *
  * Exactly what a reader's page does — markReadOnly — and back exactly as
@@ -745,34 +725,6 @@ function markEditable(){
  * is open. The service is not asked anything either way: this is a look,
  * not a sign-out. */
 let readerPreview = false;
-function setReaderPreview(on){
-  on = !!on;
-  if(on === readerPreview) return;
-  if(on){
-    if(readOnlyView) return;
-    readerPreview = true;
-    document.body.classList.add('reader-preview');
-    try{ closeNodeEditor(); }catch(e){}
-    try{ deselect(); }catch(e){}
-    markReadOnly();
-  } else {
-    readerPreview = false;
-    document.body.classList.remove('reader-preview');
-    readOnlyView = false;
-    document.body.classList.remove('read-only');
-    try{ rebuildChart(); }catch(e){}
-    try{ refreshSaveUI(); }catch(e){}
-  }
-  const b = document.getElementById('readerToggle');
-  if(b){
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    /* Lit as every other toolbar button is while it is on (.icon-btn.active):
-       it was the one drawn with only its outline and glyph in the accent
-       (the owner's list of 7.11). */
-    b.classList.toggle('active', !!on);
-    b.title = on ? 'Back to editing' : 'See the chart as a reader sees it';
-  }
-}
 document.getElementById('readerToggle').addEventListener('click', ()=> setReaderPreview(!readerPreview));
 /* The write service's answer when the account signed in is not the
    chart's owner (siteError in 36-site-owner.js). */
@@ -1170,20 +1122,6 @@ const DRAFT_DB_NAME = 'rhizome.drafts', DRAFT_STORE = 'drafts';
    power cut takes no more than the last few keystrokes. */
 const DRAFT_DELAY = 700;
 let draftDbPromise = null;
-function draftDb(){
-  if(draftDbPromise) return draftDbPromise;
-  draftDbPromise = new Promise(resolve=>{
-    try{
-      if(typeof indexedDB === 'undefined') return resolve(null);
-      const req = indexedDB.open(DRAFT_DB_NAME, 1);
-      req.onupgradeneeded = ()=>{ req.result.createObjectStore(DRAFT_STORE); };
-      req.onsuccess = ()=> resolve(req.result);
-      req.onerror = ()=> resolve(null);
-      req.onblocked = ()=> resolve(null);
-    }catch(e){ resolve(null); }
-  });
-  return draftDbPromise;
-}
 async function draftDo(mode, fn){
   const db = await draftDb();
   if(!db) return null;
@@ -1207,15 +1145,6 @@ function chartPrint(data){
   let h = 0x811c9dc5;
   for(let i = 0; i < text.length; i++){ h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(36) + ':' + text.length;
-}
-function writeDraftNow(){
-  clearTimeout(draftTimer);
-  draftTimer = 0;
-  if(!draftLooked) return;
-  if(readOnlyView || !isDirty()){ dropDraft(); return; }
-  /* Handed over as it is: the store takes its own copy at the moment of
-     the put, so a later edit cannot reach into the kept one. */
-  draftDo('readwrite', st=> st.put({at: Date.now(), base: draftBase, data: chartData()}, STORE_KEY));
 }
 function scheduleDraft(){
   if(!draftLooked) return;
@@ -1245,63 +1174,11 @@ function restoreChartData(data){
   applyEdit(()=> putChartData(data));
   try{ buildSideTabs(); }catch(e){}
 }
-/* The putting back itself, with no undo step and no redraw — for the one
-   caller that is not an edit: a Save kept on this device and not yet sent
-   (36-site-owner), which is what the chart IS on this device until it goes. */
-function putChartData(data){
-  if(Array.isArray(data.nodes)) workingNodes = data.nodes.map(it=> Array.isArray(it) ? it.slice() : it);
-  if(Array.isArray(data.edgeStyles)) refill(EDGE_STYLES, data.edgeStyles);
-  if(Array.isArray(data.stickers)) refill(STICKERS, data.stickers);
-  if(Array.isArray(data.media)) refill(MEDIA, data.media);
-  if(Array.isArray(data.comments)) refill(COMMENTS, data.comments);
-  if(Array.isArray(data.tagCats)) refill(TAG_CATS, data.tagCats);
-  if(Array.isArray(data.refs)) refill(REFS, data.refs);
-  if(data.settings && typeof data.settings === 'object'){
-    Object.keys(SETTINGS).forEach(k=> delete SETTINGS[k]);
-    Object.assign(SETTINGS, data.settings);
-  }
-  /* Kept by this page, or by an older one: a draft can outlive an update,
-     and was written in the form of the page that kept it. */
-  migrateChart(chartFormatOf(data.settings));
-  rebuildStickerMap();
-  rebuildMediaMap();
-}
 let draftOffer = null;
 function hideDraftBar(){
   const bar = document.getElementById('draftBar');
   if(bar) bar.remove();
   draftOffer = null;
-}
-function showDraftBar(draft, stale){
-  hideDraftBar();
-  draftOffer = draft;
-  const bar = document.createElement('div');
-  bar.id = 'draftBar';
-  bar.className = 'draft-bar';
-  bar.setAttribute('role', 'alert');
-  let when = '';
-  try{
-    when = new Date(draft.at).toLocaleString(undefined,
-      {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
-  }catch(e){}
-  bar.innerHTML =
-    `<div class="draft-words"><b>Unsaved changes were kept</b>` +
-    `<span>${escapeHtml(when ? 'from ' + when + ', ' : '')}when this page last closed without saving.` +
-    (stale ? ' The chart has been saved since then; restoring will put back the older version.' : '') +
-    `</span></div>` +
-    `<button type="button" class="draft-restore">Restore</button>` +
-    `<button type="button" class="draft-discard">Discard</button>`;
-  bar.querySelector('.draft-restore').addEventListener('click', ()=>{
-    const d = draftOffer;
-    hideDraftBar();
-    if(d && d.data) restoreChartData(d.data);
-    setSaveState('dirty', 'Restored — not saved yet');
-  });
-  bar.querySelector('.draft-discard').addEventListener('click', ()=>{
-    hideDraftBar();
-    if(!isDirty()) dropDraft();
-  });
-  document.body.appendChild(bar);
 }
 /* Looked for once the page can edit: at once where it can from the start,
    and when the owner is confirmed on the site, where it starts as a
@@ -1320,3 +1197,67 @@ async function lookForDraft(){
   showDraftBar(draft, !!draft.base && draft.base !== draftBase);
 }
 lookForDraft();
+function draftDb(){
+  if(draftDbPromise) return draftDbPromise;
+  draftDbPromise = new Promise(resolve=>{
+    try{
+      if(typeof indexedDB === 'undefined') return resolve(null);
+      const req = indexedDB.open(DRAFT_DB_NAME, 1);
+      req.onupgradeneeded = ()=>{ req.result.createObjectStore(DRAFT_STORE); };
+      req.onsuccess = ()=> resolve(req.result);
+      req.onerror = ()=> resolve(null);
+      req.onblocked = ()=> resolve(null);
+    }catch(e){ resolve(null); }
+  });
+  return draftDbPromise;
+}
+function writeDraftNow(){
+  clearTimeout(draftTimer);
+  draftTimer = 0;
+  if(!draftLooked) return;
+  if(readOnlyView || !isDirty()){ dropDraft(); return; }
+  /* Handed over as it is: the store takes its own copy at the moment of
+     the put, so a later edit cannot reach into the kept one. */
+  draftDo('readwrite', st=> st.put({at: Date.now(), base: draftBase, data: chartData()}, STORE_KEY));
+}
+/* The putting back itself, with no undo step and no redraw — for the one
+   caller that is not an edit: a Save kept on this device and not yet sent
+   (36-site-owner), which is what the chart IS on this device until it goes. */
+function putChartData(data){
+  if(Array.isArray(data.nodes)) workingNodes = data.nodes.map(entryInMemory);
+  if(Array.isArray(data.edgeStyles)) refill(EDGE_STYLES, data.edgeStyles);
+  if(Array.isArray(data.stickers)) refill(STICKERS, data.stickers);
+  if(Array.isArray(data.media)) refill(MEDIA, data.media);
+  if(Array.isArray(data.comments)) refill(COMMENTS, data.comments);
+  if(Array.isArray(data.tagCats)) refill(TAG_CATS, data.tagCats);
+  if(Array.isArray(data.refs)) refill(REFS, data.refs);
+  if(data.settings && typeof data.settings === 'object'){
+    Object.keys(SETTINGS).forEach(k=> delete SETTINGS[k]);
+    Object.assign(SETTINGS, data.settings);
+  }
+  /* Kept by this page, or by an older one: a draft can outlive an update,
+     and was written in the form of the page that kept it. */
+  migrateChart(chartFormatOf(data.settings));
+  rebuildStickerMap();
+  rebuildMediaMap();
+}
+/* The way back, which only the site uses. Everything that hides an editing
+   control does it through `body.read-only` or by asking readOnlyView while
+   it draws, so lifting the flag and drawing again is the whole of it. */
+function markEditable(){
+  if(!readOnlyView) return;
+  /* On the site the editing parts come in a file of their own; a page
+     asked to become an editor before it has them gets them first. */
+  if(window.RHIZOME_EDITOR){ loadEditorParts().then(ok=>{ if(ok) markEditable(); }); return; }
+  readOnlyView = false;
+  document.body.classList.remove('read-only');
+  /* A look as a reader ends here too, if the site's answer comes in
+     during one. */
+  if(readerPreview){
+    readerPreview = false;
+    document.body.classList.remove('reader-preview');
+  }
+  try{ rebuildChart(); }catch(e){}
+  try{ refreshSaveUI(); }catch(e){}
+  try{ lookForDraft(); }catch(e){}
+}

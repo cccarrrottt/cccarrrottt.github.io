@@ -1101,8 +1101,12 @@ function extractRegion(src, name){
    JSON of src/chart.json, which Save sends, Export as JSON hands over, and
    chart.schema.json describes. `writeChart` puts that file into a copy of
    this page, where the build put src/chart.json. */
+/* The chart as values, for a draft, the outbox or localStorage to keep:
+   its entries as the file's records, since an Entry kept by the browser's
+   own copying (IndexedDB) would come back a plain object with its options
+   one level down. */
 function chartData(){
-  return {v:1, nodes: workingNodes, edgeStyles: EDGE_STYLES,
+  return {v:1, nodes: workingNodes.map(recordOfEntry), edgeStyles: EDGE_STYLES,
           stickers: STICKERS, media: MEDIA, comments: COMMENTS,
           tagCats: TAG_CATS, refs: REFS, settings: SETTINGS};
 }

@@ -1916,13 +1916,13 @@
     SETTINGS.refColor = '#2f6fb5';
     let text = null;
     try{ text = writeChart(PRISTINE_HTML); }catch(e){ text = null; }
-    const sent = JSON.stringify(workingNodes);
+    const sent = JSON.stringify(workingNodes.map(recordOfEntry));
     const sentRefs = JSON.stringify(REFS), sentCats = JSON.stringify(TAG_CATS);
     applyEdit(()=>{ workingNodes.length = 0; });
     refill(REFS, []); refill(TAG_CATS, []); SETTINGS.refColor = '#000000';
     if(text){
       out.importedCount = importChartFromText(text);
-      out.roundTripExact = JSON.stringify(workingNodes) === sent;
+      out.roundTripExact = JSON.stringify(workingNodes.map(recordOfEntry)) === sent;
       out.refsRoundTrip = JSON.stringify(REFS) === sentRefs;
       out.catsRoundTrip = JSON.stringify(TAG_CATS) === sentCats;
       out.settingsRoundTrip = SETTINGS.refColor === '#2f6fb5';
@@ -8834,12 +8834,13 @@
       ['b', 'Second', 'a', null, null, null, {image: blob, size: [90, 40]}],
       ['c', 'Third', 'a', null, null, null, undefined]
     ];
-    const original = JSON.stringify(workingNodes);
+    // Compared as the file has them: lists go in, the page's entries come out.
+    const original = JSON.stringify(workingNodes.map(recordOfEntry));
 
     const snap = takeSnapshot();
     workingNodes = [['z', 'wiped', null, null, null, null, {}]];
     restoreSnapshot(snap);
-    out.roundTrips = JSON.stringify(workingNodes) === original;
+    out.roundTrips = JSON.stringify(workingNodes.map(recordOfEntry)) === original;
     out.portraitIntact = workingNodes[0][6].image === blob;
     out.longNoteIntact = workingNodes[0][4] === 'x'.repeat(900);
     out.nestedIntact = JSON.stringify(workingNodes[0][6].pos) === '[10,20]';

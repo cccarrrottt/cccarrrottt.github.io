@@ -266,3 +266,15 @@ function setPresetField(kind, key, value){
     if(Object.keys(next).length) SETTINGS.presets = next; else delete SETTINGS.presets;
   });
 }
+function setInkTool(tool){
+  if(readOnlyView) tool = null;
+  inkTool = tool === inkTool ? null : tool;
+  inkHand = null;
+  // One tool in the hand: the eyedropper or the brush is put down (46-hand-tools.js).
+  if(inkTool && typeof handTool !== 'undefined' && handTool) setHandTool(null);
+  document.body.classList.toggle('ink-pen', inkTool === 'pen');
+  document.body.classList.toggle('ink-eraser', inkTool === 'eraser');
+  const pen = document.getElementById('inkPen'), er = document.getElementById('inkEraser');
+  if(pen){ pen.classList.toggle('active', inkTool === 'pen'); pen.setAttribute('aria-pressed', inkTool === 'pen' ? 'true' : 'false'); }
+  if(er){ er.classList.toggle('active', inkTool === 'eraser'); er.setAttribute('aria-pressed', inkTool === 'eraser' ? 'true' : 'false'); }
+}

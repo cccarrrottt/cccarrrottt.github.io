@@ -92,23 +92,32 @@ APP_PARTS = [
     '09-bends-ports.js',
     '10-decor.js',
     '11-edge-notes.js',
+    '11b-note-drag.js',
     '12-ports-draw.js',
     '13-render-nodes.js',
     '14-edges-draw.js',
     '15-amalgam.js',
+    '15b-bar-drag.js',
     '16-tags.js',
+    '16b-legend-edit.js',
     '17-ask-refs.js',
+    '17b-refs-edit.js',
     '18-canvas-gestures.js',
     '18b-carry.js',
+    '18c-gesture-edit.js',
     '19-selection-search.js',
     '20-about.js',
     '21-edit-model.js',
+    '21b-history.js',
     '22-file-comments.js',
+    '22b-drafts.js',
         '23-quick-edit.js',
     '24-rich-fields.js',
+    '24b-rule-panel.js',
     '25-figures.js',
     '25b-rich-text.js',
     '26-bio-crop.js',
+    '26b-cropper.js',
     '27-sticker-ui.js',
     '28-media-ui.js',
     '29-editors.js',
@@ -118,8 +127,10 @@ APP_PARTS = [
     '33-leader.js',
     '34-add-node.js',
     '34b-add-menus.js',
+    '34c-cut-paste.js',
     '35-draw-out.js',
     '36-site-owner.js',
+    '36b-faults.js',
     '37-style-bar.js',
     '37b-style-bar-edit.js',
     '38-touch.js',
@@ -127,6 +138,7 @@ APP_PARTS = [
     '40-arrays.js',
     '41-text-view.js',
     '42-media-types.js',
+    '42b-media-type-form.js',
     '43-i18n.js',
     '44-ink.js',
     '45-clouds.js',
@@ -169,7 +181,7 @@ LAZY_PARTS = [
     '35-draw-out.js',
     '45-clouds.js',
     '18b-carry.js',
-        '25b-rich-text.js',
+    '25b-rich-text.js',
     '34b-add-menus.js',
     '37b-style-bar-edit.js',
     '46-hand-tools.js',
@@ -178,6 +190,18 @@ LAZY_PARTS = [
     '50-select-area.js',
     '51-switch.js',
     '52-templates.js',
+    '16b-legend-edit.js',
+    '21b-history.js',
+    '22b-drafts.js',
+    '24b-rule-panel.js',
+    '34c-cut-paste.js',
+    '15b-bar-drag.js',
+    '18c-gesture-edit.js',
+    '17b-refs-edit.js',
+    '42b-media-type-form.js',
+    '26b-cropper.js',
+    '11b-note-drag.js',
+    '36b-faults.js',
 ]
 # Where a lazy part stood in the site's program, and where it starts in the
 # editor's file. Legal comments, so esbuild keeps them; inlineSiteFiles
@@ -213,6 +237,19 @@ def part_text(name: str) -> str:
         sys.exit(f'build: {name} imports, or exports otherwise than by a declaration;\n'
                  '       a core part is put into the page as it is, where neither means anything')
     return EXPORTED.sub('', text)
+
+
+def site_weights(site_dir: Path) -> dict:
+    """What a reader downloads, gzipped: the program, and the page but for
+    the chart it carries (the chart is the owner's to grow, and every Save
+    does). The numbers tests/weight.json records and build_guard holds the
+    site to; tools/weight.py writes them."""
+    import gzip
+    app = next((x for x in sorted(site_dir.glob('app.*.js'))), None)
+    page = (site_dir / 'index.html').read_bytes()
+    page = re.sub(rb'(<script type="application/json" id="chart-data">).*?(</script>)', rb'\1\2', page, flags=re.S)
+    return {'reader': len(gzip.compress(app.read_bytes(), 9)) if app else None,
+            'page': len(gzip.compress(page, 9))}
 
 
 def read_app():
