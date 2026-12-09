@@ -1,6 +1,6 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 211190,
+  "reader": 212064,
   "page": 21054,
   "ledger": [
     {
@@ -72,6 +72,13 @@
       "reader": 211190,
       "page": 21054,
       "why": "0.31.1, the owner's list of 8.12: a reader draws a switch as the sketch drew it (one square per position with its value), splits read from a list of their own, lines cut under their heads, an entry's language tabs animated, and a connector drawn again between the same two entries (A~~2) found and lit with its entry"
+    },
+    {
+      "date": "2026-12-09",
+      "version": "0.32.0",
+      "reader": 212064,
+      "page": 21054,
+      "why": "0.32.0: a reader opening a drive's picture sees its original, fetched in parts from MEGA (driveFileBytes, showOriginalIn); a clip's poster"
     }
   ]
 }

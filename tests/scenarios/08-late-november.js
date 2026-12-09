@@ -4180,3 +4180,97 @@
     check('a double click on the bar of the thing in focus holds it open, until the focus moves (8.12)', r.pinned && r.held && r.letGo,
           JSON.stringify([r.pinned, r.held, r.letGo]));
   });
+
+  /* The owner's choice of 9.12 ("Копия + оригинал"): a picture from a
+     drive is kept on the chart as a lighter copy, the drive's file beside
+     it as the original the window shows; MEGA's big one is read in parts;
+     a picture that moves is kept as it is; a clip keeps its first frame.
+     The drive is stood in for at the service's address. */
+  await scenario("a picture from a drive is kept lighter, with its original, and a clip with its first frame", async () => {
+    const API = await page.evaluate(() => SITE_API.replace(/\/+$/, ''));
+    const big = Buffer.from(await page.evaluate(async () => {
+      const cv = document.createElement('canvas');
+      cv.width = 3000; cv.height = 1500;
+      const g = cv.getContext('2d');
+      for(let i = 0; i < 60; i++){ g.fillStyle = `hsl(${i * 6} 70% 50%)`; g.fillRect(i * 50, (i * 37) % 1200, 50, 300); }
+      // Some noise, so the file is several of the parts it is answered in.
+      const noise = g.createImageData(300, 300);
+      for(let i = 0; i < noise.data.length; i++) noise.data[i] = (i % 4 === 3) ? 255 : Math.random() * 256;
+      g.putImageData(noise, 100, 100);
+      const b = new Uint8Array(await (await new Promise(ok => cv.toBlob(ok, 'image/png'))).arrayBuffer());
+      let bin = '';
+      for(let i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+      return btoa(bin);
+    }), 'base64');
+    const gif = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', '6e0523cdee2b91dd3614a252a3b474e4473e1359acafa5b6de3daa574299b9ec.gif'));
+    const clip = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', 'daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm'));
+    const asked = [];
+    await page.route(API + '/cloud/**', async r => {
+      const u = new URL(r.request().url());
+      const range = r.request().headers()['range'] || '';
+      const id = u.searchParams.get('id') || u.pathname.split('/').pop();
+      asked.push(id + ' ' + (range || 'whole'));
+      const open = {'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Range, Content-Length', 'Accept-Ranges': 'bytes'};
+      if(id === 'Broken00') return r.fulfill({status: 502, headers: open, body: ''});
+      const body = id === 'BigPic00' ? big : id === 'moves' ? gif : clip;
+      const type = id === 'BigPic00' ? 'image/png' : id === 'moves' ? 'image/gif' : 'video/webm';
+      const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if(!m){
+        // MEGA answers a big file only in parts, as the service does.
+        if(id === 'BigPic00') return r.fulfill({status: 404, headers: open, body: ''});
+        return r.fulfill({status: 200, headers: Object.assign({'Content-Type': type}, open), body});
+      }
+      const from = m[1] === '' ? body.length - Number(m[2]) : Number(m[1]);
+      // An answer shorter than asked, as the service's may be: the page asks on from where it ends.
+      const to = Math.min(body.length - 1, m[2] === '' || m[1] === '' ? body.length - 1 : Number(m[2]), id === 'BigPic00' ? from + 65535 : Infinity);
+      return r.fulfill({status: 206, headers: Object.assign({'Content-Type': type, 'Content-Range': `bytes ${from}-${to}/${body.length}`}, open),
+                        body: body.subarray(from, to + 1)});
+    });
+    const r = await page.evaluate(async API => {
+      const out = {};
+      const megaSrc = API + '/cloud/mega/file?id=BigPic00&key=' + 'k'.repeat(43) + '&mark=m';
+      out.big = await addCloudMedia({src: megaSrc, name: 'Big.png', kind: 'image', size: 5 * 1024 * 1024}, {});
+      const rec = MEDIA.find(m => m.name === 'Big');
+      out.copyType = rec && rec.src.slice(0, 15);
+      out.original = rec && rec.original;
+      out.side = rec && await new Promise(ok => { const i = new Image(); i.onload = () => ok(Math.max(i.naturalWidth, i.naturalHeight)); i.onerror = () => ok(0); i.src = rec.src; });
+      out.again = (await addCloudMedia({src: megaSrc, name: 'Big.png', kind: 'image', size: 5 * 1024 * 1024}, {})).msg;
+      out.broken = await addCloudMedia({src: API + '/cloud/mega/file?id=Broken00&key=' + 'k'.repeat(43) + '&mark=m', name: 'Broken.png', kind: 'image', size: 5 * 1024 * 1024}, {});
+      out.brokenKept = MEDIA.some(m => m.name === 'Broken');
+      await addCloudMedia({src: API + '/cloud/gdrive/file/moves?mark=m', name: 'Moves.gif', kind: 'image'}, {});
+      const moving = MEDIA.find(m => m.name === 'Moves');
+      out.moving = moving && /\/cloud\/gdrive\/file\/moves\?/.test(moving.src) && !moving.original;
+      await addCloudMedia({src: API + '/cloud/gdrive/file/clip?mark=m', name: 'Clip.webm', kind: 'video'}, {});
+      const clipRec = MEDIA.find(m => m.name === 'Clip');
+      out.clip = clipRec && /\/cloud\/gdrive\/file\/clip\?/.test(clipRec.src) && /^data:image\//.test(clipRec.poster || '');
+      out.kept = sanitizeMedia(MEDIA).filter(m => m.original || m.poster).map(m => m.name).join();
+      out.refused = sanitizeMedia([{key: 'a', kind: 'image', src: rec.src, original: 'javascript:alert(1)'},
+                                   {key: 'b', kind: 'video', src: clipRec.src, poster: 'data:video/webm;base64,AAAA'}])
+                      .every(m => !m.original && !m.poster);
+      openStickerLibrary();
+      await new Promise(ok => setTimeout(ok, 100));
+      const cell = [...document.querySelectorAll('#filesGrid .file-cell')].find(c => c.querySelector('img') && c.querySelector('img').src === rec.src);
+      out.mark = !!cell && !!cell.querySelector('.file-cloud[data-cloud="mega"]');
+      openMediaViewer(rec);
+      const shown = document.querySelector('.media-viewer-stage img');
+      out.first = shown.src === rec.src;
+      await new Promise(ok => { const t0 = Date.now(); (function look(){ if(/^blob:/.test(shown.src) || Date.now() - t0 > 8000) ok(); else setTimeout(look, 50); })(); });
+      out.then = shown.src.slice(0, 5);
+      out.full = shown.naturalWidth;
+      closeMediaViewer();
+      return out;
+    }, API);
+    const parts = asked.filter(a => /^BigPic00 bytes=/.test(a)).length;
+    check('a picture from a drive is kept on the chart as a copy no longer than 2048 on its longer side, the drive\'s file beside it as its original (9.12)',
+          r.big.added && /^data:image\/webp/.test(r.copyType) && r.side === 2048 && /\/cloud\/mega\/file\?id=BigPic00.*&fmt=png$/.test(r.original || ''),
+          JSON.stringify([r.big, r.copyType, r.side, r.original]));
+    check('…MEGA\'s, which it gives whole to no one past 4 MB, read from it part by part', parts > 1 && !asked.includes('BigPic00 whole'), asked.join());
+    check('…picked again, it is the one file still', /already/.test(r.again) && r.kept.split(',').filter(n => n === 'Big').length === 1, r.again);
+    check('…one MEGA cannot give, and no copy could be made of, is not put in, and says so', r.broken.kind === 'err' && !r.brokenKept, JSON.stringify(r.broken));
+    check('…a picture that moves is kept as it is', r.moving);
+    check('…a clip keeps its first frame as the picture it shows before it plays', r.clip);
+    check('…both kept through a chart\'s reading, and nothing else in their place', r.kept === 'Big,Clip' && r.refused, JSON.stringify([r.kept, r.refused]));
+    check('…in My files it wears its drive\'s mark', r.mark);
+    check('…and opened, it shows the copy at once and then the original, as big as it is', r.first && r.then === 'blob:' && r.full === 3000,
+          JSON.stringify([r.first, r.then, r.full]));
+  });
