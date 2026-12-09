@@ -1304,11 +1304,17 @@ window.addEventListener('mousemove', e=>{
       snapToGrid(st.originW + Math.max(dx*c.sx, dy*c.sy)));
     w = h = side;
   }
+  /* A switch is square, whichever way its corner is pulled (the owner's
+     list of 8.12): the same rule, its own floor. */
+  else if(st.node.lever){
+    w = h = Math.max(GRID, snapToGrid(st.originW + Math.max(dx*c.sx, dy*c.sy)));
+  }
   /* Never smaller than the entry closes to by itself (see n.minSize):
      the words stay a pixel inside the border however far in the corner
      is pulled. */
   const floor = st.node.minSize;
   if(floor){ w = Math.max(w, floor.w); h = Math.max(h, floor.h); }
+  if(st.node.lever) w = h = Math.max(w, h);
   const place = (w, h)=>{
     st.node.size = {w, h};
     /* Pulling a top or left corner holds the opposite one still, which

@@ -398,7 +398,7 @@ function buildMaker(){
   const cb = document.createElement('button');
   cb.type = 'button';
   cb.dataset.value = cv;
-  cb.textContent = cglyph;
+  cb.innerHTML = cglyph;
   cb.title = ctitle;
   cb.classList.toggle('on', d.opts.square === false);
   cb.addEventListener('click', ev=>{
@@ -462,6 +462,11 @@ function buildMaker(){
     unit.textContent = 'cells of the grid';
     sr.appendChild(unit);
   }
+  /* Whether it may be joined to the same entry more than once (the
+     owner's word of 9.12): off, as every entry is, two entries are joined
+     by one connector; on, by as many as are drawn (joinsAgain). */
+  section('Multi-connecting', d.opts.multi === true, on=> makerSet('multi', on ? true : undefined))
+    .classList.add('maker-multi-switch');
   /* Its ports, side by side, once asked for: a count on any side fixes
      every side, the rest at none. */
   const portsOn = !!cleanPorts(d.opts.ports) || !!d.portsAsked;

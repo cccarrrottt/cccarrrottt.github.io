@@ -45,7 +45,7 @@ export function leverState(sw, moved){
 /* The value a lever's position stands for, rounded as a person writes
    it: a step of 0.1 does not come out 0.30000000000000004. */
 export function leverValue(L, k){
-  return Math.round((L.from + k * L.step) * 1e9) / 1e9;
+  return Math.round((L.from + k * L.step) * 1e6) / 1e6;
 }
 /* A pill switch is on when the chart starts it on and the reader has not
    pressed it, or the other way round. */

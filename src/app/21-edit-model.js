@@ -615,7 +615,7 @@ function cleanBackground(v){
 /* A template is the look of an entry kept under a name (the owner's list
    of 25.11): what it is drawn in and how big, and its fixed ports — never
    its words, its place, its tags or where it goes. */
-const TEMPLATE_KEYS = ['colors', 'bg', 'border', 'decor', 'square', 'font', 'fontSize', 'align', 'size', 'card', 'figure', 'ports', 'switch', 'math'];
+const TEMPLATE_KEYS = ['colors', 'bg', 'border', 'decor', 'square', 'font', 'fontSize', 'align', 'size', 'card', 'figure', 'ports', 'switch', 'math', 'multi'];
 const NODE_TEMPLATES_MAX = 60;
 function templateLookOf(opts){
   const out = {};

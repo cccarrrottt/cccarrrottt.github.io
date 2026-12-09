@@ -497,6 +497,20 @@ function beginLabelPreview(id, input, tab){
     ? (n.langTabs[k].text || '') : n.label;
   labelPreview = { id, original, input: field, tab: k };
 }
+/* What the entry is drawn with while its words are being typed: the
+   field's value, and what the value cannot say yet.
+ *
+   A space typed at the end of a line is not a word, and a line is laid
+   out word by word — so the space went in, the caret moved past it, and
+   the box stood where it was until the next letter came (the owner's
+   list of 8.12). An invisible mark after it makes the space a gap before
+   a word, and the line, and the box, take its width. The same mark holds
+   a line opened at the end. */
+function previewedLabel(input){
+  const open = typeof openLinesAtEnd === 'function' ? openLinesAtEnd(input) : 0;
+  const value = (input.value || '').replace(/[ \u00a0]((?:\}\})*)(?=\n|$)/g, ' $1\u200b');
+  return value + (open ? '\n'.repeat(open) + '\u200b' : '');
+}
 function renderLabelPreview(){
   if(!labelPreview) return;
   const n = nodes.get(labelPreview.id);
@@ -507,8 +521,7 @@ function renderLabelPreview(){
      grow for it, and the field that sits over the entry did not either:
      the caret went down into nothing until a letter was typed (the
      owner's list of 2.11). The preview holds the line open. */
-  const open = typeof openLinesAtEnd === 'function' ? openLinesAtEnd(labelPreview.input) : 0;
-  const shown = labelPreview.input.value + (open ? '\n'.repeat(open) + '\u200b' : '');
+  const shown = previewedLabel(labelPreview.input);
   if(k !== null && k !== undefined && n.langTabs && n.langTabs[k]){
     n.langTabs[k].text = shown;
   } else {

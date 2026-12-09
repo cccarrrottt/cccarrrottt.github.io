@@ -208,7 +208,9 @@ function copySelectedNode(forCut){
   const ids = withArrayMembers((multiSelection.size > 1)
     ? Array.from(multiSelection).filter(id=> nodes.has(id))
     : (selectedId && nodes.has(selectedId) ? [selectedId] : []));
-  if(!ids.length) return false;
+  /* A split alone is a point on a line, not a thing to copy (the owner's
+     list of 8.12); among entries it goes with the line it stands on. */
+  if(!ids.length || ids.every(id=> isSplitNode(nodes.get(id)))) return false;
   const inSet = new Set(ids);
   const items = ids.map(id=> clipOfNode(nodes.get(id)));
   // Only the links whose BOTH ends are being copied travel with them.

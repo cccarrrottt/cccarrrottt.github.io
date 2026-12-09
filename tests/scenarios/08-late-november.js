@@ -3256,9 +3256,10 @@
          positions, and the block writes the value. */
       buildLeverMenu(lv);
       const put = (cls, v)=>{ const b = document.querySelector('#switchMenu .' + cls); b.value = String(v); b.dispatchEvent(new Event('change')); };
-      out.fields = !!document.querySelector('#switchMenu .lever-from') && !!document.querySelector('#switchMenu .lever-to') && !!document.querySelector('#switchMenu .lever-step') &&
+      /* Since 8.12 the range is one field, its dash put in by itself. */
+      out.fields = !!document.querySelector('#switchMenu .lever-range') && !!document.querySelector('#switchMenu .lever-step') &&
                    !document.querySelector('#switchMenu .lever-count, #switchMenu .lever-start, #switchMenu select.lever-look');
-      put('lever-from', 0);
+      put('lever-range', '0-2');
       put('lever-step', 0.5);
       const L = nodes.get(lv).lever;
       out.range = [L.from, L.step, L.count];
@@ -3266,7 +3267,8 @@
       /* The colours put close: the values over their squares, then the
          look and one way back (the owner's comments on the preview). */
       { const grid = document.querySelector('#switchMenu .lever-inks');
-        out.inks = !!grid && [...grid.querySelectorAll('.lever-ink-value')].map(v=> v.textContent).join(' ') === '0 0.5 1 1.5 2' &&
+        // …the values on their squares since 8.12.
+        out.inks = !!grid && [...grid.querySelectorAll('.lever-ink')].map(v=> v.textContent).join(' ') === '0 0.5 1 1.5 2' &&
                    grid.querySelectorAll('.lever-ink').length === 5 && !grid.querySelector('.lever-look-btn') &&
                    grid.querySelectorAll('.hex-reset').length === 1; }
       out.blockShows = g().querySelector('.lever-num').textContent;
@@ -4077,4 +4079,104 @@
     const c = await page.evaluate(() => ({failed: !!document.querySelector('#lookBackBar.failed'), n4: labelOf(workingNodes.find(e => idOf(e) === 'n4')), readOnly: readOnlyView}));
     check('a version that cannot be read leaves the chart as it is, and says so', c.failed && c.n4 === 'asdasd' && c.readOnly, JSON.stringify(c));
     await page.goto(base, {waitUntil: 'load'});
+  });
+
+  await scenario("the owner's list of 8.12: a space grows the box, the bar's menus side by side, a split kept apart from the entries, the switch as drawn, a bar held open by hand, and one entry joined to another more than once", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      // 1: a space at the end of the words is drawn, and widens the box.
+      out.spaced = previewedLabel({value: 'ab '}) !== 'ab ' && /​$/.test(previewedLabel({value: 'ab '}));
+      // 2: two and a half times, and the corner and the turn drawn as pictures.
+      out.weights = WEIGHT_TIMES.join(',');
+      out.cornerSvg = /<svg/.test(STYLE_BAR_CORNER_GLYPH) && /corner-sharp/.test(STYLE_BAR_CORNER_GLYPH) && /corner-round/.test(STYLE_BAR_CORNER_GLYPH);
+      // 5: the caret put at the end of a line that ends in a reading is after it, not in it.
+      const s = document.createElement('div');
+      s.contentEditable = 'true';
+      s.innerHTML = '<div>ab<ruby>c<rt>x</rt></ruby></div>';
+      document.body.appendChild(s);
+      const at = caretAtEndOf(s);
+      const range = at;
+      out.caretOutOfRuby = !(range.startContainer.closest ? range.startContainer : range.startContainer.parentNode).closest('ruby');
+      s.remove();
+      // 7: a portrait's crop is taken a little wider, and kept to the picture.
+      const bled = bledCrop({x: 100, y: 100, s: 200, t: 200}, 1000, 1000);
+      const edge = bledCrop({x: 0, y: 50, s: 200, t: 200}, 1000, 1000);
+      out.bled = bled.x < 100 && bled.s > 200 && Math.abs(bled.s - bled.t) < 1e-9 && edge.x === 0 && edge.s === 200;
+      // 9: a step that does not fit the range is put to the nearest that does.
+      out.laid = [leverLaid(1, 3, 0), leverLaid(1, 3, 1), leverLaid(-7, 2, 4), leverLaid(5, 1, 2)].map(l=> [l.from, l.step, l.count].join('/')).join(' ');
+      out.parts = [leverRangeParts('2-7'), leverRangeParts('-1--2'), leverRangeParts('3–4')].map(p=> p.join('|')).join(' ');
+      applyEdit(()=>{
+        workingNodes.push(['l8a', 'A', null, null, null, null, {pos: [0, 0]}]);
+        workingNodes.push(['l8b', 'B', 'l8a', null, null, null, {pos: [0, 300]}]);
+        workingNodes.push(['l8v', '', null, null, null, null, {pos: [300, 0], switch: {look: 'lever', count: 3}, size: [64, 40]}]);
+        workingNodes.push(['l8s', 'One', null, null, null, null, {pos: [300, 300], multi: true}]);
+        workingNodes.push(['l8t', 'Two', null, null, null, null, {pos: [500, 300]}]);
+        workingNodes.push(['l8u', 'Three', null, null, null, null, {pos: [700, 300]}]);
+      });
+      await wait(150);
+      const lv = nodes.get('l8v');
+      out.leverSquare = Math.abs(lv.w - lv.h) < 0.01;
+      // 4: a split is written in a list of its own, and is no entry.
+      const dot = splitEdgeAt('l8a', 'l8b', 0.5);
+      await wait(150);
+      const file = JSON.parse(chartFileText());
+      out.splitApart = !file.nodes.some(n=> n.id === dot) && (file.splits || []).some(sp=> sp.id === dot && sp.from === 'l8a') && file.format === DATA_FORMAT;
+      const back = chartOfJson(file);
+      out.splitRead = back.nodes.some(n=> n.id === dot && n.shape === 'split' && n.parent === 'l8a');
+      out.splitBar = styleBarWants(nodes.get(dot));
+      selectNode(dot);
+      out.splitCopied = copySelectedNode();
+      // 10 (as the owner put it on 9.12): an entry of a kind with
+      // Multi-connecting on is joined to the same entry again, as a
+      // connector of its own; two plain entries are joined once.
+      connectNodes('l8s', 'l8t');
+      out.again = connectRefusal('l8s', 'l8t');
+      connectNodes('l8s', 'l8t');
+      connectNodes('l8t', 'l8u');
+      out.plainAgain = connectRefusal('l8t', 'l8u');
+      connectNodes('l8t', 'l8u');
+      await wait(150);
+      out.twice = JSON.stringify(parentOf(workingEntry('l8t').entry));
+      out.once = JSON.stringify(parentOf(workingEntry('l8u').entry));
+      const drawn = [...document.querySelectorAll('path.edge.struct[data-to="l8t"]')].map(x=> x.getAttribute('d'));
+      out.apart = drawn.length === 2 && drawn[0] !== drawn[1];
+      out.oneLineage = lineageParentsOf(nodes.get('l8t')).join(',');
+      out.templateKeeps = TEMPLATE_KEYS.includes('multi') && !TEMPLATE_KEYS.includes('single');
+      deleteNodes(['l8s']);
+      out.goneWith = parentOf(workingEntry('l8t').entry);
+      // 8: the bar on the thing in focus is pinned by a double click on its ground.
+      deselect();
+      selectNode('l8a', {quiet: true});
+      openStyleBar({kind: 'node', id: 'l8a'});
+      await wait(50);
+      styleBar.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+      out.pinned = styleBar.classList.contains('pinned');
+      letStyleBarGo();
+      await wait(STYLE_BAR_LINGER + 120);
+      out.held = !styleBar.hidden;
+      deselect();
+      letStyleBarGo();
+      await wait(STYLE_BAR_LINGER + 120);
+      out.letGo = styleBar.hidden && !styleBar.classList.contains('pinned');
+      return out;
+    });
+    check('a space typed at the end of the words is drawn, so the box grows with it (8.12)', r.spaced);
+    check('the weights go up by halves to three, two and a half among them (8.12)', r.weights === '0.5,1,1.5,2,2.5,3', r.weights);
+    check('…and the corners\' button is a drawing of a sharp and a round corner (8.12)', r.cornerSvg);
+    check('the caret put at the end of a line ending in a reading is after it, not in it (8.12)', r.caretOutOfRuby);
+    check('a portrait is taken a little wider than chosen, and no wider than the picture (8.12)', r.bled);
+    check('a switch\'s step is never nought and always fits its range (8.12)', r.laid === '1/1/3 1/1/3 -7/4.5/3 1/2/3', r.laid);
+    check('…its range is two numbers with the dash between, however it was typed (8.12)', r.parts === '2|7 -1|-2 3|4', r.parts);
+    check('…and it is always square (8.12)', r.leverSquare);
+    check('a split is kept in a list of its own in the file, and read back as the point it is (8.12)', r.splitApart && r.splitRead, JSON.stringify([r.splitApart, r.splitRead]));
+    check('…with no bar of an entry\'s, and nothing to copy (8.12)', !r.splitBar && r.splitCopied === false, JSON.stringify([r.splitBar, r.splitCopied]));
+    check('an entry made with Multi-connecting on is joined to the same entry again, by a connector of its own (9.12)',
+          r.again === null && r.twice === '["l8s","l8s~~2"]' && r.apart && r.oneLineage === 'l8s' && r.templateKeeps,
+          JSON.stringify([r.again, r.twice, r.apart, r.oneLineage, r.templateKeeps]));
+    check('…two plain entries are joined once, and both connectors go with the entry (9.12)',
+          typeof r.plainAgain === 'string' && r.once === '"l8t"' && r.goneWith == null,
+          JSON.stringify([r.plainAgain, r.once, r.goneWith]));
+    check('a double click on the bar of the thing in focus holds it open, until the focus moves (8.12)', r.pinned && r.held && r.letGo,
+          JSON.stringify([r.pinned, r.held, r.letGo]));
   });

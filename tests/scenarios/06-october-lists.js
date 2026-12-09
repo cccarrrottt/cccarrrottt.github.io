@@ -780,7 +780,8 @@
     out.ends = {rule: cs.borderLeftWidth, pad: cs.paddingLeft,
                 face: styleBar.querySelector('[data-group="endIn"] .style-bar-drop-face').textContent,
                 none: endOut.querySelector('[data-value="none"]').textContent};
-    const line = styleBar.querySelector('[data-group="corners"]');
+    // The corners stand with the line since the owner's list of 8.12; the ends begin a group of their own.
+    const line = styleBar.querySelector('[data-group="endIn"]');
     out.otherRule = getComputedStyle(line).borderLeftWidth;
     closeStyleBar();
     // A picture's menu: a cross takes the picture off, and no Delete.
@@ -1633,7 +1634,10 @@
       out.full = text;
       out.oneToALine = text.split('\n').filter(l=> /^    \{"id":/.test(l)).length === workingNodes.length;
       // As the page would write it: the same chart is the same file.
-      const norm = ()=> chartDataOnly();
+      /* The file, not the page's own list: since 8.12 a split is kept in a
+         list of its own, so it comes back after the entries, and the file
+         it writes is the same. */
+      const norm = ()=> chartText(chartJsonOf(chartDataOnly()));
       const wanted = norm();
       applyEdit(()=>{ workingNodes.length = 0; workingNodes.push(['zz', 'Empty']); EDGE_STYLES.length = 0; });
       importChartFromText(text);
@@ -1659,7 +1663,7 @@
         JSON.stringify(errsOwners && errsOwners.slice(0, 3).map(e => [e.dataPath, e.message, JSON.stringify(e.dataPath.split(/[.[\]]+/).filter(Boolean).reduce((o, k) => o && o[k], owners))])));
   check('and so is one with every kind of thing a chart holds', okFull, JSON.stringify(errsFull && errsFull.slice(0, 3)));
   check('it names its schema and its form, at the top', full.$schema === 'https://cccarrrottt.github.io/chart.schema.json' &&
-        full.format === 5 && !('format' in full.settings), JSON.stringify({s: full.$schema, f: full.format}));
+        full.format === 6 && !('format' in full.settings), JSON.stringify({s: full.$schema, f: full.format}));
   check('one entry to a line, so two exports compare line by line', r.oneToALine);
   check('Import reads it back to the same chart', r.back, JSON.stringify(r.diff));
   check('a JSON chart from a newer page is refused', /newer version/.test(r.newer), r.newer);

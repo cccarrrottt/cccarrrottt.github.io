@@ -105,7 +105,16 @@ function drawOneBioCard(n, already){
   const maxChars = Math.max(8, Math.round((w - 16) / (fontSize*0.55)));
   const block = measureTextBlock(shownText, maxChars, lineH, fontScale,
                                  {fontSize, family: fontFamily}, fit);
-  if(block.width > 0) w = Math.min(w, round2(block.width + BIO_CARD_INSET*2));
+  /* Closed onto the words — and opened to them where a word is wider
+     than the width it was wrapped to. A word with no space in it cannot be
+     broken, so the line ran out past both sides of a card that had kept
+     to its wrap width (the owner's list of 8.12). */
+  if(block.width > 0) w = round2(block.width + BIO_CARD_INSET*2);
+  /* An empty card — a language tab with nothing written in it yet — is a
+     small one, a line high, not a card as wide as a paragraph with
+     nothing in it (the same list). */
+  const blank = !(block.width > 0);
+  if(blank) w = round2(Math.max(NODE_FIT_MINH * 2, BIO_CARD_INSET * 2 + fontSize * 2));
   /* The same arithmetic the width already uses, and the same an ordinary
      entry uses for both: the ink, plus the entry padding, never below the
      minimum. It used to carry eight extra pixels of floor and twelve of
@@ -115,8 +124,8 @@ function drawOneBioCard(n, already){
      objects. */
   /* …and now the same pixel off the ink every box keeps (see
      textInsetFor), the card's border being a plain one-pixel line. */
-  const h = block.width > 0 ? round2(block.height + BIO_CARD_INSET*2)
-                            : Math.max(NODE_FIT_MINH, NODE_PAD_Y*2);
+  const h = !blank ? round2(block.height + BIO_CARD_INSET*2)
+                   : round2(Math.max(NODE_FIT_MINH * 0.6, lineH + BIO_CARD_INSET*2));
 
   /* Which side the card stands on.
    *
@@ -187,7 +196,7 @@ function drawOneBioCard(n, already){
     ev.stopPropagation(); ev.preventDefault();
     if(document.body.classList.contains('read-only')) return;
     // On the card, which is where a portrait's words are.
-    if(openNodeEditor(n.id)) return;
+    if(openNodeEditor(n.id, {at: ev})) return;
     openEntrySettings(n.id);
   });
   g.addEventListener('click', ev=> ev.stopPropagation());
@@ -572,7 +581,7 @@ bioImageFile.addEventListener('change', async ()=>{
     const crop = await openCropper(file, 'Choose the part of the picture to use',
                                    roundTarget ? 'circle' : 'rect');
     if(crop === 'cancel') return;
-    target.value = await downscaleToDataURI(file, crop, roundTarget ? BIO_IMAGE_MAX : PICTURE_IMAGE_MAX);
+    target.value = await downscaleToDataURI(file, crop, roundTarget ? BIO_IMAGE_MAX : PICTURE_IMAGE_MAX, roundTarget);
     target.dispatchEvent(new Event('input', {bubbles:true}));
   }catch(err){
     setEditStatus('err', 'Portrait: ' + err.message);

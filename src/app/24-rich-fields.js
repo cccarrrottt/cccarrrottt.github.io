@@ -213,6 +213,21 @@ function insertIntoReading(surface, data){
   const r = sel.getRangeAt(0);
   if(!r.collapsed) return false;
   let node = r.startContainer;
+  /* Just AFTER a reading is outside it, and the browser does not think so:
+     a letter typed there went on the end of the annotation. So the
+     letter is given a text of its own after the reading, and the caret
+     follows it (the owner's list of 8.12). */
+  if(node.nodeType === 1 && surface.contains(node)){
+    const before = node.childNodes[r.startOffset - 1];
+    if(before && before.nodeName === 'RUBY'){
+      const t = document.createTextNode(data);
+      node.insertBefore(t, before.nextSibling);
+      const nr = document.createRange();
+      nr.setStart(t, data.length); nr.collapse(true);
+      sel.removeAllRanges(); sel.addRange(nr);
+      return true;
+    }
+  }
   const host = node.nodeType === 1 ? node : node.parentElement;
   if(!host || !host.closest) return false;
   const ruby = host.closest('ruby');

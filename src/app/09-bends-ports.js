@@ -694,7 +694,8 @@ function resolvePorts(edgesList, sideOverrides){
      visibly belongs to the border it was drawn from. */
   const groups = new Map();  // "nodeId|side" -> [end, ...]
   ends.forEach(en=>{
-    const key = en.nodeId + '|' + en.side;
+    // A connector drawn again from an entry ("A~~2") is one more on A's side.
+    const key = baseIdOf(en.nodeId) + '|' + en.side;
     if(!groups.has(key)) groups.set(key, []);
     groups.get(key).push(en);
   });

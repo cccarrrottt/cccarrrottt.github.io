@@ -810,7 +810,7 @@ function buildPresetMenu(){
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.value = v;
-    b.textContent = glyph;
+    b.innerHTML = glyph;
     b.title = title;
     b.classList.toggle('on', p.square === false);
     b.addEventListener('click', ev=>{ ev.stopPropagation(); set('square', p.square === false ? undefined : false); });

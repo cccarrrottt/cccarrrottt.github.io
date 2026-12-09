@@ -10,7 +10,7 @@ import {mergeCharts, mergeLeftLooseEnds, same} from './merge.js';
    column of one line, and a commit could only be told from the next by
    opening it. Counted from the two files as values, the way the merge
    reads them; a file that will not read is simply not counted. */
-export const SAVE_WORDS = {nodes: ['entry', 'entries'], edgeStyles: ['connector', 'connectors'], stickers: ['sticker', 'stickers'],
+export const SAVE_WORDS = {nodes: ['entry', 'entries'], splits: ['split', 'splits'], edgeStyles: ['connector', 'connectors'], stickers: ['sticker', 'stickers'],
                     media: ['picture', 'pictures'], comments: ['comment', 'comments'], tagCats: ['tag group', 'tag groups'],
                     refs: ['reference', 'references']};
 /* What a save did, named (the owner's list of 29.11, evening): «entry

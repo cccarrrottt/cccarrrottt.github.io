@@ -58,8 +58,9 @@ function isRoundShape(n){ const s = n && (n.shape || ''); return s === 'ellipse'
 function lineageParentsOf(n, seen){
   seen = seen || new Set();
   const out = [];
-  (n.parents || []).forEach(p=>{
-    const q = nodes.get(p);
+  (n.parents || []).forEach(end=>{
+    // A connector drawn again from an entry ("A~~2") is the same lineage.
+    const p = baseIdOf(end), q = nodes.get(p);
     if(!q || seen.has(p)) return;
     seen.add(p);
     if(isSplitNode(q)) lineageParentsOf(q, seen).forEach(r=> out.includes(r) || out.push(r));
@@ -756,7 +757,19 @@ function flagForCode(text){
   return String.fromCodePoint(...[...two].map(c=> 0x1F1E6 + c.charCodeAt(0) - 65));
 }
 
-const nodes = new Map();   // id -> node record
+/* id -> node record. A connector drawn again from the same entry names it
+   again, "A~~2" (baseIdOf, the chart's core), and is asked for by that
+   name wherever a connector's end is looked up: here it is A. Only get
+   and has answer it — walking the map gives each entry once. */
+class EntriesByName extends Map {
+  get(k){
+    const v = super.get(k);
+    if(v !== undefined || typeof k !== 'string' || k.indexOf(AGAIN) < 0) return v;
+    return super.get(baseIdOf(k));
+  }
+  has(k){ return super.has(k) || (typeof k === 'string' && k.indexOf(AGAIN) > 0 && super.has(baseIdOf(k))); }
+}
+const nodes = new EntriesByName();
 const structEdges = [];    // {from,to,color,label}
 const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
 
@@ -791,10 +804,11 @@ const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
  * with every save. 1 was the list, 2 is the record, 3 the merge as a
  * property of the entry the lineages join rather than a kind of entry (see
  * migrateAmalgams), 4 a split the size of a callout's point (see
- * migrateSplitDots), 5 ids of the form n1, n2… (see migrateShortIds). The
+ * migrateSplitDots), 5 ids of the form n1, n2… (see migrateShortIds), 6
+ * splits in a list of their own rather than among the entries. The
  * steps are MIGRATIONS, below. A file from a page with a higher number is refused at
  * import rather than half-read. */
-const DATA_FORMAT = 5;
+const DATA_FORMAT = 6;
 let workingNodes = NODES.map(entryInMemory);
 
 /* Charts saved before the hub and the local multiverse became tags.
@@ -964,7 +978,13 @@ const MIGRATIONS = [
   // The split dot, made smaller about the same middle.
   {upTo: 3, run(){ return migrateSplitDots(workingNodes); }},
   // Ids made from the words an entry first had, which became n1, n2…
-  {upTo: 4, run(){ return migrateShortIds(workingNodes); }}
+  {upTo: 4, run(){ return migrateShortIds(workingNodes); }},
+  /* Splits, written among the entries, which go to a list of their own
+     (the owner's list of 8.12). Nothing changes inside the page — the
+     file is read and written in its two places, chartOfJson and
+     chartJsonOf — so there is nothing to move here; the number says the
+     file has the list, and a page from before it refuses such a file. */
+  {upTo: 5, run(){ return 0; }}
 ];
 /* An entry's id is what everything that points at it holds — a parent, a
  * connector's two ends, a callout's anchor, a merge's lineages, an array's
@@ -1387,7 +1407,9 @@ nodes.forEach(n=>{
 // link children arrays
 structEdges.forEach(e=>{
   if(nodes.has(e.from) && nodes.has(e.to)){
-    nodes.get(e.from).children.push(e.to);
+    // A second connector into the same child is not a second child.
+    const kids = nodes.get(e.from).children;
+    if(e.from === baseIdOf(e.from) || kids.indexOf(e.to) < 0) kids.push(e.to);
   }
 });
 
