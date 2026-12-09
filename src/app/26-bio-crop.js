@@ -427,17 +427,6 @@ function paintCropFrame(){
   cropFrame.style.width  = (cropSel.s * v.k) + 'px';
   cropFrame.style.height = (cropSel.t * v.k) + 'px';
 }
-function clampCropSel(){
-  if(cropFree){
-    cropSel.s = Math.max(Math.min(CROP_MIN, cropNat.w), Math.min(cropSel.s, cropNat.w));
-    cropSel.t = Math.max(Math.min(CROP_MIN, cropNat.h), Math.min(cropSel.t, cropNat.h));
-  } else {
-    const maxS = Math.min(cropNat.w, cropNat.h);
-    cropSel.s = cropSel.t = Math.max(Math.min(CROP_MIN, maxS), Math.min(cropSel.s, maxS));
-  }
-  cropSel.x = Math.max(0, Math.min(cropSel.x, cropNat.w - cropSel.s));
-  cropSel.y = Math.max(0, Math.min(cropSel.y, cropNat.h - cropSel.t));
-}
 /* A square starts as the largest centred one; a rectangle as the whole
    picture (the owner's list of 11.11: a card's picture came in cut to a
    square it had not asked for), so pressing the tick at once keeps all
@@ -455,39 +444,6 @@ function closeCropper(result){
   const done = cropResolve; cropResolve = null;
   if(cropImage.src && cropImage.src.startsWith('blob:')) URL.revokeObjectURL(cropImage.src);
   if(done) done(result);
-}
-/* `shape` is 'circle' for a character bio, 'square' for a sticker and
-   'rect' for a card's picture or a picture element, which may be any
-   rectangle.
-   It changes only what the chooser DRAWS. The selection stays a square
-   either way, because a bio's picture is stored square and clipped to a
-   circle when the entry is rendered — so a circular selection would be
-   the same rectangle with the corners thrown away twice. What the round
-   frame buys is honesty: the user sees the part that will actually
-   survive the clip, instead of picking a square and being surprised by
-   which corners vanish. */
-function openCropper(file, title, shape){
-  return new Promise((resolve, reject)=>{
-    const url = URL.createObjectURL(file);
-    const probe = new Image();
-    probe.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error(`"${file.name}" is not an image this browser can read.`)); };
-    probe.onload = ()=>{
-      cropNat = {w: probe.naturalWidth, h: probe.naturalHeight};
-      cropImage.src = url;
-      document.getElementById('cropTitle').textContent = title || 'Choose the part to use';
-      cropFree = shape === 'rect';
-      cropFrame.classList.toggle('circle', shape === 'circle');
-      document.getElementById('cropHint').textContent = shape === 'circle'
-        ? 'Drag inside the circle to move it, or a corner to resize. Only what is inside the circle is kept.'
-        : cropFree ? 'Drag inside the frame to move it, or a corner to resize.'
-        : 'Drag inside the square to move it, or a corner to resize.';
-      cropOverlay.classList.add('open');
-      cropResolve = resolve;
-      // The frame can only be placed once the preview has been laid out.
-      requestAnimationFrame(()=> requestAnimationFrame(resetCropSel));
-    };
-    probe.src = url;
-  });
 }
 
 /* Dragging. One pointer handler for both gestures: inside the frame moves
@@ -588,32 +544,6 @@ const BIO_IMAGE_MAX = 480, PICTURE_IMAGE_MAX = 1600;
 const bioImageFile = document.getElementById('bioImageFile');
 let bioImageTargetInput = null;
 
-// `crop` is a rect in the source image's own pixels, or null for all of it.
-function downscaleToDataURI(file, crop, max){
-  return new Promise((resolve, reject)=>{
-    const reader = new FileReader();
-    reader.onerror = ()=> reject(new Error('could not read that file.'));
-    reader.onload = ()=>{
-      const img = new Image();
-      img.onerror = ()=> reject(new Error('that file is not an image this browser can read.'));
-      img.onload = ()=>{
-        const sx = crop ? crop.x : 0, sy = crop ? crop.y : 0;
-        const sw = crop ? crop.s : img.width, sh = crop ? (crop.t || crop.s) : img.height;
-        const scale = Math.min(1, (max || BIO_IMAGE_MAX)/Math.max(sw, sh));
-        const w = Math.max(1, Math.round(sw*scale));
-        const h = Math.max(1, Math.round(sh*scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
-        // JPEG unless the source had transparency worth keeping.
-        const type = /png|webp|gif/i.test(file.type) ? 'image/png' : 'image/jpeg';
-        resolve(canvas.toDataURL(type, 0.92));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
 bioImageFile.addEventListener('change', async ()=>{
   const file = bioImageFile.files && bioImageFile.files[0];
   bioImageFile.value = '';

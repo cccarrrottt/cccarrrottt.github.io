@@ -8,7 +8,7 @@
 // Resolves an item's parent list to a plain array, regardless of whether
 // it was stored as a single string, an array, or omitted/null (root).
 function resolveExplicitParents(it){
-  const p = it[2];
+  const p = parentOf(it);
   if(p===undefined || p===null) return [];
   if(Array.isArray(p)) return p.slice();
   return [p];
@@ -31,7 +31,7 @@ function resolveExplicitParents(it){
 function bringAmalgamToItsLineages(found, parentIds){
   const kids = parentIds.map(id=> nodes.get(id)).filter(Boolean);
   if(kids.length < 2) return;
-  const n = nodes.get(found.entry[0]);
+  const n = nodes.get(idOf(found.entry));
   if(!n) return;
   const span = (k, len)=> ({lo: Math.min(...kids.map(p=> p[k])),
                             hi: Math.max(...kids.map(p=> p[k] + p[len])),
@@ -96,7 +96,7 @@ function connectNodes(sourceId, targetId, geom){
      once; it is forgotten here instead, so a chart saved like that comes
      right too. */
   const stale = entryOpts(found.entry).merge === true && parents.length < 2;
-  const willMerge = !stale && entryOpts(found.entry).merge === true && mergeShapeOk(found.entry[5]);
+  const willMerge = !stale && entryOpts(found.entry).merge === true && mergeShapeOk(shapeOf(found.entry));
   applyEdit(()=>{
     if(stale){
       const o = entryOpts(found.entry);
@@ -105,7 +105,7 @@ function connectNodes(sourceId, targetId, geom){
     }
     parents.push(sourceId);
     if(willMerge) bringAmalgamToItsLineages(found, parents);
-    found.entry[2] = parents.length===1 ? parents[0] : parents;
+    setField(found.entry, 'parent', parents.length===1 ? parents[0] : parents);
     putEntry(found.index, found.entry, entryOpts(found.entry));
     if(geom && (SIDES.includes(geom.fromSide) || SIDES.includes(geom.toSide))){
       const existing = EDGE_STYLES.find(s=>s.from===sourceId && s.to===targetId);
@@ -162,7 +162,7 @@ function mathJoin(sourceId, targetId){
     applyEdit(()=>{
       const parents = resolveExplicitParents(found.entry);
       parents.push(sourceId);
-      found.entry[2] = parents.length === 1 ? parents[0] : parents;
+      setField(found.entry, 'parent', parents.length === 1 ? parents[0] : parents);
       const opts = entryOpts(found.entry);
       opts.merge = true;
       putEntry(found.index, found.entry, opts);
@@ -172,11 +172,10 @@ function mathJoin(sourceId, targetId){
     return true;
   }
   if(b.math !== 'number') return false;
-  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> idOf(it))));
   const spot = mathResultSpot(a, b, String(mathFormat((mathNumberOf(a.label) || 0) + (mathNumberOf(b.label) || 0))));
   applyEdit(()=>{
-    workingNodes.push([id, '', [sourceId, targetId], undefined, undefined, undefined,
-                       Object.assign({pos: [spot.x, spot.y], merge: true, math: 'result'}, spot.bar ? {bar: spot.bar} : {})]);
+    workingNodes.push(newEntry({id, label: '', parent: [sourceId, targetId]}, Object.assign({pos: [spot.x, spot.y], merge: true, math: 'result'}, spot.bar ? {bar: spot.bar} : {})));
     plus(sourceId, id);
     plus(targetId, id);
   });
@@ -312,7 +311,7 @@ function splitEdgeAt(from, to, f){
   const at = pointAtFraction(pts, f);
   const found = workingEntry(to);
   if(!found || !at) return null;
-  const id = newEntryId(new Set(workingNodes.map(e=> e[0])));
+  const id = newEntryId(new Set(workingNodes.map(e=> idOf(e))));
   /* The dot wears the line's colour, as drawn: a split is a point OF that
      line. A gradient or a colour the line only inherits is read off the
      drawing as the plain colour nearest it, its first. */
@@ -346,16 +345,16 @@ function splitEdgeAt(from, to, f){
   applyEdit(()=>{
     const dot = {pos: [round2(at.x - SPLIT_SIZE / 2), round2(at.y - SPLIT_SIZE / 2)]};
     if(colour) dot.colors = [colour];
-    workingNodes.push([id, '', from, null, null, 'split', dot]);
+    workingNodes.push(newEntry({id, label: '', parent: from, shape: 'split'}, dot));
     const parents = resolveExplicitParents(found.entry).map(p=> p === from ? id : p);
-    found.entry[2] = parents.length === 1 ? parents[0] : parents;
+    setField(found.entry, 'parent', parents.length === 1 ? parents[0] : parents);
     putEntry(found.index, found.entry, entryOpts(found.entry));
     for(let k = EDGE_STYLES.length - 1; k >= 0; k--){
       if(EDGE_STYLES[k].from === from && EDGE_STYLES[k].to === to) EDGE_STYLES.splice(k, 1);
     }
     halves.forEach(h=> EDGE_STYLES.push(h));
     workingNodes.forEach((e, i)=>{
-      const o = e[6];
+      const o = optsOf(e);
       if(!o || !o.leader || o.leader.from !== from || o.leader.to !== to) return;
       const a = typeof o.leader.at === 'number' ? o.leader.at : 0.5;
       const leader = Object.assign({}, o.leader, a < f
@@ -455,8 +454,8 @@ function dropEdgesOnMissingRings(nodeId, rings){
     if(found){
       const parents = resolveExplicitParents(found.entry).filter(p=> p !== e.from);
       recentreAfterLoss(found, parents);
-      found.entry[2] = parents.length === 0 ? undefined
-                     : (parents.length === 1 ? parents[0] : parents);
+      setField(found.entry, 'parent', parents.length === 0 ? undefined
+                     : (parents.length === 1 ? parents[0] : parents));
       putEntry(found.index, found.entry, entryOpts(found.entry));
     }
     const i = EDGE_STYLES.indexOf(e);
@@ -488,7 +487,7 @@ function recentreAfterLoss(found, remaining){
     putEntry(found.index, found.entry, opts);
   }
   const members = opts.merge === true ? remaining : (opts.merge || []);
-  if(opts.merge && mergeShapeOk(found.entry[5]) && members.length >= 2) bringAmalgamToItsLineages(found, members);
+  if(opts.merge && mergeShapeOk(shapeOf(found.entry)) && members.length >= 2) bringAmalgamToItsLineages(found, members);
 }
 /* Merging, from a connector's menu (the owner's rework, 23.10).
  *
@@ -501,7 +500,7 @@ function recentreAfterLoss(found, remaining){
 function mergeOffersFor(from, to){
   const found = workingEntry(to);
   const n = nodes.get(to);
-  if(!found || !n || !mergeShapeOk(found.entry[5])) return {merge: false, unmerge: false};
+  if(!found || !n || !mergeShapeOk(shapeOf(found.entry))) return {merge: false, unmerge: false};
   if(from === '') return {merge: false, unmerge: isMergeNode(n)};
   const parents = resolveExplicitParents(found.entry);
   if(!parents.includes(from)) return {merge: false, unmerge: false};
@@ -578,7 +577,7 @@ function deleteEdges(list){
       if(!found) return;
       const parents = resolveExplicitParents(found.entry).filter(p=>p!==sourceId);
       recentreAfterLoss(found, parents);
-      found.entry[2] = parents.length===0 ? undefined : (parents.length===1 ? parents[0] : parents);
+      setField(found.entry, 'parent', parents.length===0 ? undefined : (parents.length===1 ? parents[0] : parents));
       putEntry(found.index, found.entry, entryOpts(found.entry));
       const idx = EDGE_STYLES.findIndex(s=>s.from===sourceId && s.to===targetId);
       if(idx>=0) EDGE_STYLES.splice(idx,1);
@@ -589,7 +588,7 @@ function deleteEdges(list){
      with whatever still ran into it — in the same step of undo. */
   const spent = [...new Set(list.map(t=> t.to))].filter(id=>{
     const e = workingEntry(id);
-    return e && mathKindOf(entryOpts(e.entry), e.entry[5]) === 'result' && resolveExplicitParents(e.entry).length < 2;
+    return e && mathKindOf(entryOpts(e.entry), shapeOf(e.entry)) === 'result' && resolveExplicitParents(e.entry).length < 2;
   });
   if(spent.length){
     const depth = undoStack.length;
@@ -623,9 +622,9 @@ function deleteNodes(ids){
   for(let grew = true; grew;){
     grew = false;
     workingNodes.forEach(it=>{
-      if(doomed.has(it[0]) || mathKindOf(entryOpts(it), it[5]) !== 'result') return;
+      if(doomed.has(idOf(it)) || mathKindOf(entryOpts(it), shapeOf(it)) !== 'result') return;
       const parents = resolveExplicitParents(it);
-      if(parents.some(p=> doomed.has(p)) && parents.filter(p=> !doomed.has(p)).length < 2){ doomed.add(it[0]); grew = true; }
+      if(parents.some(p=> doomed.has(p)) && parents.filter(p=> !doomed.has(p)).length < 2){ doomed.add(idOf(it)); grew = true; }
     });
   }
   closePopoverIfTouching(doomed);
@@ -634,20 +633,19 @@ function deleteNodes(ids){
      lineage (lineageParentsOf). */
   const handedOn = (id, seen)=>{
     const e = workingNodes[workingIndex(id)];
-    if(!e || (e[5] || '') !== 'split' || seen.has(id)) return [id];
+    if(!e || (shapeOf(e) || '') !== 'split' || seen.has(id)) return [id];
     seen.add(id);
     return resolveExplicitParents(e).flatMap(p=> doomed.has(p) ? handedOn(p, seen) : [p]);
   };
   applyEdit(()=>{
     workingNodes.forEach((it,idx)=>{
-      if(doomed.has(it[0])) return;
+      if(doomed.has(idOf(it))) return;
       const parents = resolveExplicitParents(it);
       const remaining = [...new Set(parents.flatMap(p=> !doomed.has(p) ? [p] : handedOn(p, new Set())
-                                                          .filter(q=> !doomed.has(q) && q !== it[0])))];
+                                                          .filter(q=> !doomed.has(q) && q !== idOf(it))))];
       if(remaining.length === parents.length && remaining.every((p, i)=> p === parents[i])) return;
-      const out = [];
-      for(let k=0;k<7;k++) out[k] = (k<it.length ? it[k] : undefined);
-      out[2] = remaining.length===0 ? undefined : (remaining.length===1 ? remaining[0] : remaining);
+      const out = entryInMemory(it);
+      setField(out, 'parent', remaining.length===0 ? undefined : (remaining.length===1 ? remaining[0] : remaining));
       workingNodes[idx] = out;
       recentreAfterLoss({entry: out, index: idx}, remaining);
     });

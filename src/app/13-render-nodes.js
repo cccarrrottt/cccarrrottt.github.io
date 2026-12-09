@@ -324,29 +324,6 @@ svg.addEventListener('pointerover', ev=>{
   if(g && g.classList.contains('node-split')) aimSplitCursor(g);
   if(was !== nodeUnderPointer) showLinkPreview(nodeUnderPointer);
 });
-/* A split goes only along its line, so the pointer over it is the
-   two-headed arrow of that line's way at the dot, as a merge's junction
-   is (the owner's list of 19.11). Asked when the pointer arrives, since
-   the line is routed after the dot is drawn. */
-function aimSplitCursor(g){
-  const hit = g.querySelector('.split-hit'), n = nodes.get(g.dataset.id);
-  if(!hit || !n || readOnlyView) return;
-  const t = splitTrackOf(n);
-  if(!t){ hit.style.cursor = ''; return; }
-  const cx = n.x + n.w/2, cy = n.y + n.h/2;
-  let best = null, d = Infinity;
-  for(let i = 1; i < t.line.length; i++){
-    const a = t.line[i-1], b = t.line[i], dx = b.x - a.x, dy = b.y - a.y, len2 = dx*dx + dy*dy;
-    if(!len2) continue;
-    const k = Math.max(0, Math.min(1, ((cx - a.x) * dx + (cy - a.y) * dy) / len2));
-    const e = Math.hypot(a.x + dx*k - cx, a.y + dy*k - cy);
-    if(e < d){ d = e; best = {dx, dy}; }
-  }
-  if(!best){ hit.style.cursor = ''; return; }
-  const deg = (Math.atan2(best.dy, best.dx) * 180 / Math.PI + 180) % 180;
-  hit.style.cursor = deg < 22.5 || deg >= 157.5 ? 'ew-resize'
-    : deg < 67.5 ? 'nwse-resize' : deg < 112.5 ? 'ns-resize' : 'nesw-resize';
-}
 svg.addEventListener('pointerleave', ()=>{ nodeUnderPointer = null; showLinkPreview(null); });
 /* The drawing the site was published with (tools/prerender.js), shown
    while the program was still on its way. It goes the moment this draws
@@ -501,7 +478,19 @@ function drawSwitchPill(g, n, liveN){
   pg.addEventListener('dblclick', ev=> ev.stopPropagation());
   const flip = (ev)=>{ ev.stopPropagation(); ev.preventDefault(); flipSwitch(liveN().id); };
   pg.addEventListener('click', flip);
-  pg.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') flip(ev); });
+  pg.addEventListener('keydown', ev=>{
+    if(ev.key !== 'Enter' && ev.key !== ' ') return;
+    flip(ev);
+    keepKeyFocus('data-switch', liveN().id);
+  });
+}
+/* A switch or a lever pressed from the keyboard is drawn again, and the
+   element that had the focus with it: the next key went to the page, so
+   a lever of five positions took a Tab back to it between every press
+   (7.12). The focus goes to its new drawing. */
+function keepKeyFocus(attr, id){
+  const again = document.querySelector(`[${attr}="${cssEscape(id)}"]`);
+  if(again && again !== document.activeElement) again.focus({preventScroll: true});
 }
 const PORT_CATCH_R = 6;
 function litPortNear(g, side, ev){
@@ -521,7 +510,7 @@ function flipSwitch(id){
   const nowOn = !n.switch.on;
   if(readOnlyView){
     if(switchFlips.has(id)) switchFlips.delete(id); else switchFlips.add(id);
-    rebuildChart();
+    readerTurned([id]);
     scenariosFire(nowOn ? 'switchOn' : 'switchOff', id);
     return;
   }
@@ -612,19 +601,30 @@ function drawLever(g, n, liveN){
     ev.stopPropagation();
     if(!readOnlyView) flipLever(liveN().id);
   });
+  /* The keys a slider answers (its role says it is one): Enter and the
+     space bar move it on as a press does; the arrows a position either
+     way, stopping at the ends; Home and End to the ends. Only Enter and
+     the space bar did, so the arrows a screen reader names did nothing. */
   fg.addEventListener('keydown', ev=>{
-    if(ev.key !== 'Enter' && ev.key !== ' ') return;
+    const L = liveN().lever;
+    if(!L) return;
+    const to = ev.key === 'Enter' || ev.key === ' ' ? (L.at + 1) % L.count
+      : ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? Math.min(L.at + 1, L.count - 1)
+      : ev.key === 'ArrowLeft' || ev.key === 'ArrowDown' ? Math.max(L.at - 1, 0)
+      : ev.key === 'Home' ? 0 : ev.key === 'End' ? L.count - 1 : null;
+    if(to === null) return;
     ev.stopPropagation(); ev.preventDefault();
-    flipLever(liveN().id);
+    if(to !== L.at) flipLever(liveN().id, to);
+    keepKeyFocus('data-lever', liveN().id);
   });
 }
-function flipLever(id){
+function flipLever(id, to){
   const n = nodes.get(id);
   if(!n || !n.lever) return;
-  const next = (n.lever.at + 1) % n.lever.count;
+  const next = to === undefined ? (n.lever.at + 1) % n.lever.count : to;
   if(readOnlyView){
     switchSteps.set(id, next);
-    rebuildChart();
+    readerTurned([id]);
     scenariosFire(next ? 'switchOn' : 'switchOff', id);
     scenariosFire('switchAt', id, 0, leverValue(n.lever, next));
     return;
@@ -704,10 +704,19 @@ const arraysOnly = !!(opts && opts.arraysOnly);
    code that draws the chart's, and hands its drawing back out of the
    layers; nothing the chart has drawn is touched. */
 const preview = opts && opts.preview;
+/* `only` draws those entries again and leaves every other drawing as it
+   stands: what a reader's press changes (readerTurned) is one entry's
+   look, and drawing the other six hundred to find them the same was most
+   of what a press cost. Arrays are not among them — nothing a reader
+   turns moves a member, so no frame changes. */
+const only = opts && opts.only;
 if(preview){
   /* Nothing: the passes' bookkeeping below is the chart's. */
 } else if(arraysOnly){
   nodeDefs.querySelectorAll('[data-array-def]').forEach(d=> d.remove());
+} else if(only){
+  wantedBeforePass = new Map(nodeControlsWanted);
+  only.forEach(id=> nodeControlsWanted.delete(id));
 } else {
   dropPrerendered();
   /* What the last pass drew stays where it is until this one has drawn
@@ -715,7 +724,7 @@ if(preview){
   wantedBeforePass = new Map(nodeControlsWanted);
   nodeControlsWanted.clear();
 }
-if(!preview) while(arrayLayer.firstChild) arrayLayer.removeChild(arrayLayer.firstChild);
+if(!preview && !only) while(arrayLayer.firstChild) arrayLayer.removeChild(arrayLayer.firstChild);
 /* Drawn in stacking order rather than in the order the entries happen to be
    listed, so "send to back" and "bring to front" mean something. Anything
    sent behind the connectors is drawn into a layer of its own that sits
@@ -2908,6 +2917,12 @@ if(preview){
   pieces.concat(defs).forEach(e=> e.remove());
   nodeControlsWanted.delete(preview.id);
   return {pieces, defs};
+}
+if(only){
+  only.forEach(id=>{ const n = nodes.get(id); if(n && !isArrayNode(n)) drawOrKeep(n, drawnEntries, drawOne); });
+  settleEntryLayers();
+  nodeControlsOn(nodeUnderPointer);
+  return;
 }
 if(!arraysOnly){
   const kept = drawnEntries;

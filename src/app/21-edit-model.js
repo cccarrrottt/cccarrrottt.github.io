@@ -66,7 +66,7 @@ let savedParts = null;
  * One list, used by the snapshot, the comparison and the restore, so the
  * three cannot drift apart again. */
 const SAVED_REGIONS = [
-  {k:'n', get: ()=> workingNodes,  set: v=>{ workingNodes = v; }},
+  {k:'n', get: ()=> workingNodes,  set: v=>{ workingNodes = v.map(entryInMemory); }},
   {k:'e', get: ()=> EDGE_STYLES,   set: v=> refill(EDGE_STYLES, v)},
   {k:'c', get: ()=> COMMENTS,      set: v=> refill(COMMENTS, v)},
   {k:'t', get: ()=> TAG_CATS,      set: v=> refill(TAG_CATS, v)},
@@ -269,24 +269,6 @@ function flashStatus(msg){
   setSaveState('ok', msg);
   setTimeout(refreshSaveUI, 1600);
 }
-function undoLastEdit(){
-  if(!undoStack.length){ setSaveState('ok', 'Nothing to undo'); setTimeout(refreshSaveUI, 1200); return; }
-  redoStack.push(takeSnapshot());
-  while(redoStack.length > LOCAL_UNDO_LIMIT) redoStack.shift();
-  restoreSnapshot(undoStack.pop());
-  rebuildChart();
-  repaintOpenPanels();
-  refreshSaveUI();
-}
-function redoLastEdit(){
-  if(!redoStack.length){ setSaveState('ok', 'Nothing to redo'); setTimeout(refreshSaveUI, 1200); return; }
-  undoStack.push(takeSnapshot());
-  while(undoStack.length > LOCAL_UNDO_LIMIT) undoStack.shift();
-  restoreSnapshot(redoStack.pop());
-  rebuildChart();
-  repaintOpenPanels();
-  refreshSaveUI();
-}
 /* An undo restores the DATA; anything showing that data has to be told.
    rebuildChart redraws the chart and the side tabs, but the sticker
    library is its own overlay — so undoing a sticker's deletion put the
@@ -298,73 +280,25 @@ function repaintOpenPanels(){
   }
 }
 
-function workingIndex(id){ return workingNodes.findIndex(it=>it[0]===id); }
-// Node entries are fixed-length tuples; this hands back a padded, mutable
-// copy so callers can assign to any slot without worrying about length.
+function workingIndex(id){ return workingNodes.findIndex(it=>idOf(it)===id); }
+/* An entry and where it stands, as a copy to change and put back
+   (putEntry): changed in place, an edit would be in the chart before
+   applyEdit has taken its snapshot. */
 function workingEntry(id){
   const i = workingIndex(id);
   if(i === -1) return null;
-  const it = workingNodes[i];
-  const out = [];
-  for(let k=0;k<7;k++) out[k] = (k < it.length ? it[k] : undefined);
-  return {index:i, entry:out};
+  return {index:i, entry: entryInMemory(workingNodes[i])};
 }
 function entryOpts(entry){
-  return (entry[6] && typeof entry[6]==='object') ? Object.assign({}, entry[6]) : {};
+  const o = optsOf(entry);
+  return o ? Object.assign({}, o) : {};
 }
 function putEntry(index, entry, opts){
-  entry[6] = (opts && Object.keys(opts).length) ? opts : undefined;
+  setField(entry, 'opts', (opts && Object.keys(opts).length) ? opts : undefined);
   workingNodes[index] = entry;
 }
 
-/* What is making this chart big, in one sentence.
- *
- * Almost always the answer is one embedded picture or clip: everything
- * else on this chart is text, and text does not reach a megabyte. Naming
- * the heaviest thing turns "too large" from a dead end into an
- * instruction. */
-function heaviestPartOfChart(){
-  const items = [];
-  (typeof MEDIA !== 'undefined' ? MEDIA : []).forEach(m=>{
-    if(m && typeof m.src === 'string') items.push({what:`the figure “${m.name || m.key}”`, n:m.src.length});
-  });
-  (typeof STICKERS !== 'undefined' ? STICKERS : []).forEach(x=>{
-    if(x && typeof x.src === 'string') items.push({what:`the sticker “${x.name || x.key}”`, n:x.src.length});
-  });
-  workingNodes.forEach(it=>{
-    const img = it && it[6] && it[6].image;
-    if(typeof img === 'string') items.push({what:`the picture on “${stripMarkup(it[1] || it[0])}”`, n:img.length});
-  });
-  if(!items.length) return 'the chart itself has grown past what can be saved.';
-  items.sort((a,b)=> b.n - a.n);
-  const mb = (items[0].n / 1048576).toFixed(1);
-  return `${items[0].what} alone is about ${mb} MB. Remove or shrink it, then save again;`;
-}
 
-/* Saving off the site: the chart goes into this browser's storage
-   for this document. No reload, because nothing about the page changed —
-   only what it will find next time it opens.
-
-   Browser storage is a convenience, not an archive: it belongs to one
-   browser on one machine and a cleared cache takes it with it. Export is
-   the real save, and the failure message says so rather than pretending
-   the work is safe. */
-function saveToBrowser(){
-  if(!STORAGE_OK) throw new Error('this browser will not let the page store anything. Use Export to keep your work.');
-  try{
-    localStorage.setItem(STORE_KEY, JSON.stringify(chartData()));
-  }catch(e){
-    const full = e && (e.name === 'QuotaExceededError' || e.code === 22);
-    throw new Error(full
-      ? 'the chart is larger than this browser will store (embedded pictures are the usual reason). Use Export to keep it as a file.'
-      : 'could not write to this browser\u2019s storage.');
-  }
-  savedParts = snapshotParts();
-  saveBtn.textContent = 'Saved';
-  setSaveState('ok', 'Saved in this browser');
-  clearTimeout(saveStateTimer);
-  saveStateTimer = setTimeout(refreshSaveUI, 2600);
-}
 
 async function saveNow(){
   if(!isDirty()) return;
@@ -444,10 +378,10 @@ function validateNodes(val){
   if(!Array.isArray(val) || val.length===0) throw new Error('must be a non-empty array of node entries.');
   const ids = new Set();
   val.forEach((it,j)=>{
-    if(!Array.isArray(it) || it.length<2 || typeof it[0]!=='string' || typeof it[1]!=='string'){
+    if(!isEntry(it) || typeof idOf(it)!=='string' || typeof labelOf(it)!=='string'){
       throw new Error(`node #${j+1} needs at least [id, label] (both strings).`);
     }
-    if(ids.has(it[0])) throw new Error(`duplicate node id "${it[0]}".`);
+    if(ids.has(idOf(it))) throw new Error(`duplicate node id "${idOf(it)}".`);
     /* An id may be written in any script anybody writes in. What it may not
        contain is a control character or a line break: those survive neither
        an attribute nor the serialized form the chart is saved as, and they
@@ -458,37 +392,37 @@ function validateNodes(val){
        be guarding against. Everything that makes an id awkward to put in a
        selector or an SVG id is handled where it is put there: see cssEscape
        and defId. */
-    if(/[\u0000-\u001f\u007f]/.test(it[0])){
+    if(/[\u0000-\u001f\u007f]/.test(idOf(it))){
       throw new Error(`node #${j+1}: the id contains a control character.`);
     }
-    if(!it[0].trim()) throw new Error(`node #${j+1}: the id is blank.`);
-    ids.add(it[0]);
-    const parent = it[2];
+    if(!idOf(it).trim()) throw new Error(`node #${j+1}: the id is blank.`);
+    ids.add(idOf(it));
+    const parent = parentOf(it);
     if(parent!==undefined && parent!==null && typeof parent!=='string' &&
        !(Array.isArray(parent) && parent.every(p=>typeof p==='string'))){
-      throw new Error(`node "${it[0]}": parent must be a string, an array of strings, or omitted.`);
+      throw new Error(`node "${idOf(it)}": parent must be a string, an array of strings, or omitted.`);
     }
-    const opts = it[6];
+    const opts = optsOf(it);
     if(opts!==undefined && opts!==null){
-      if(typeof opts!=='object') throw new Error(`node "${it[0]}": opts must be an object.`);
-      if(opts.link!==undefined && typeof opts.link!=='string') throw new Error(`node "${it[0]}": opts.link must be a string.`);
-      if(opts.colors!==undefined && !(Array.isArray(opts.colors) && opts.colors.every(c=>typeof c==='string'))) throw new Error(`node "${it[0]}": opts.colors must be an array of strings.`);
-      if(opts.bg!==undefined && !(Array.isArray(opts.bg) && opts.bg.every(c=>typeof c==='string'))) throw new Error(`node "${it[0]}": opts.bg must be an array of strings.`);
-      if(opts.border!==undefined && !(typeof opts.border==='string' && BORDER_STYLES[opts.border])) throw new Error(`node "${it[0]}": opts.border must be one of ${Object.keys(BORDER_STYLES).join(', ')}.`);
-      if(opts.tags!==undefined && !(Array.isArray(opts.tags) && opts.tags.every(t=>typeof t==='string'))) throw new Error(`node "${it[0]}": opts.tags must be an array of strings.`);
-      if(opts.font!==undefined && typeof opts.font!=='string') throw new Error(`node "${it[0]}": opts.font must be a string.`);
-      if(opts.fontSize!==undefined && typeof opts.fontSize!=='number') throw new Error(`node "${it[0]}": opts.fontSize must be a number.`);
-      if(opts.image!==undefined && typeof opts.image!=='string') throw new Error(`node "${it[0]}": opts.image must be a string.`);
+      if(typeof opts!=='object') throw new Error(`node "${idOf(it)}": opts must be an object.`);
+      if(opts.link!==undefined && typeof opts.link!=='string') throw new Error(`node "${idOf(it)}": opts.link must be a string.`);
+      if(opts.colors!==undefined && !(Array.isArray(opts.colors) && opts.colors.every(c=>typeof c==='string'))) throw new Error(`node "${idOf(it)}": opts.colors must be an array of strings.`);
+      if(opts.bg!==undefined && !(Array.isArray(opts.bg) && opts.bg.every(c=>typeof c==='string'))) throw new Error(`node "${idOf(it)}": opts.bg must be an array of strings.`);
+      if(opts.border!==undefined && !(typeof opts.border==='string' && BORDER_STYLES[opts.border])) throw new Error(`node "${idOf(it)}": opts.border must be one of ${Object.keys(BORDER_STYLES).join(', ')}.`);
+      if(opts.tags!==undefined && !(Array.isArray(opts.tags) && opts.tags.every(t=>typeof t==='string'))) throw new Error(`node "${idOf(it)}": opts.tags must be an array of strings.`);
+      if(opts.font!==undefined && typeof opts.font!=='string') throw new Error(`node "${idOf(it)}": opts.font must be a string.`);
+      if(opts.fontSize!==undefined && typeof opts.fontSize!=='number') throw new Error(`node "${idOf(it)}": opts.fontSize must be a number.`);
+      if(opts.image!==undefined && typeof opts.image!=='string') throw new Error(`node "${idOf(it)}": opts.image must be a string.`);
       if(opts.size!==undefined && !(Array.isArray(opts.size) && opts.size.length===2 && opts.size.every(v=>typeof v==='number' && Number.isFinite(v)))){
-        throw new Error(`node "${it[0]}": opts.size must be a [w, h] pair of numbers.`);
+        throw new Error(`node "${idOf(it)}": opts.size must be a [w, h] pair of numbers.`);
       }
-      if(opts.multiLang!==undefined && typeof opts.multiLang!=='boolean') throw new Error(`node "${it[0]}": opts.multiLang must be a boolean.`);
+      if(opts.multiLang!==undefined && typeof opts.multiLang!=='boolean') throw new Error(`node "${idOf(it)}": opts.multiLang must be a boolean.`);
       if(opts.pos!==undefined && !(Array.isArray(opts.pos) && opts.pos.length===2 && opts.pos.every(v=>typeof v==='number' && Number.isFinite(v)))){
-        throw new Error(`node "${it[0]}": opts.pos must be a [x, y] pair of numbers.`);
+        throw new Error(`node "${idOf(it)}": opts.pos must be a [x, y] pair of numbers.`);
       }
       if(opts.langTabs!==undefined){
         if(!Array.isArray(opts.langTabs) || !opts.langTabs.every(t=>t && typeof t==='object' && typeof t.tag==='string' && typeof t.text==='string')){
-          throw new Error(`node "${it[0]}": opts.langTabs must be an array of {tag, text} string pairs.`);
+          throw new Error(`node "${idOf(it)}": opts.langTabs must be an array of {tag, text} string pairs.`);
         }
       }
     }
@@ -577,7 +511,7 @@ function jsVal(v){
   return JSON.stringify(v);
 }
 /* The region, one entry to a line, each as a record with its fields named
-   — see entryOfRecord for why the file and the page differ in form. */
+   (recordOfEntry, the chart's core). */
 function serializeNodes(nodesVal){
   let out = 'const NODES = [\n';
   nodesVal.forEach(it=>{ out += '  ' + jsVal(recordOfEntry(it)) + ',\n'; });

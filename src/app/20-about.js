@@ -11,9 +11,20 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.30.8';
+const APP_VERSION = '0.31.0';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.31.0', date:'2026-12-08', title:'In parts', notes:[
+'A clip from MEGA plays in Safari and can be wound on: the service answers it a part at a time, as it does the other drives\' clips, rather than whole — which Safari would not play at all, and which held a large file twice over in the service\'s memory.',
+'A drive\'s SVG is no longer passed on as a picture: from the service\'s own address it could run as the service. Every file the service passes on now carries a policy that lets nothing in it run.',
+'A lever answers the arrow keys, Home and End, and a switch or a lever pressed from the keyboard keeps the focus, so it can be pressed again.',
+'On the owner\'s device, an editor kept for editing with no signal is let go two releases later, as the program is, instead of every release leaving one behind for good.',
+'Each save in About\'s history of edits can be looked at as the chart it was: “look” opens it in a tab of its own, read-only, with what has changed since marked on it — gone since in red, added since as a dashed green box, changed in amber, only moved in blue — and Then and Now to flip between the two.',
+'A reader\'s press on a switch, a lever or a scenario\'s step with a number draws only the entries it changed, rather than the whole chart again: at 600 entries, 6 ms in place of 126.',
+'The reader\'s page is lighter again (207 KB to download rather than 217): more of the editing waits until the owner or an editor signs in.',
+'An empty folder in MEGA\'s picker says it is empty, rather than showing the owner what MEGA sent.',
+'Behind the page: the chart\'s file and what a chart that counts comes to are one piece of code shared by the page and the write service; inside the page an entry has its fields named; the write service is in files by what they do; every comment that names something in the code is checked against it; and twenty checks press the page as a person does, in Safari\'s engine too.',
+]},
   {v:'0.30.8', date:'2026-12-07', title:'In its own face', notes:[
 'Writing in an entry set in another face, the box grows with every new line, the caret stays on it, and the box does not shrink back after a pause in the typing. A face, a size or a colour given to the whole text is put inside each line rather than round all of them, and an empty last line is no longer saved with the words.',
 'The in-entry toolbar keeps one width whatever face it names, so picking a face with a long name no longer folds it into two rows over the words.',
@@ -1095,8 +1106,12 @@ function extractRegion(src, name){
    JSON of src/chart.json, which Save sends, Export as JSON hands over, and
    chart.schema.json describes. `writeChart` puts that file into a copy of
    this page, where the build put src/chart.json. */
+/* The chart as values, for a draft, the outbox or localStorage to keep:
+   its entries as the file's records, since an Entry kept by the browser's
+   own copying (IndexedDB) would come back a plain object with its options
+   one level down. */
 function chartData(){
-  return {v:1, nodes: workingNodes, edgeStyles: EDGE_STYLES,
+  return {v:1, nodes: workingNodes.map(recordOfEntry), edgeStyles: EDGE_STYLES,
           stickers: STICKERS, media: MEDIA, comments: COMMENTS,
           tagCats: TAG_CATS, refs: REFS, settings: SETTINGS};
 }
@@ -1118,7 +1133,7 @@ function writeChartParts(){
     SETTINGS:   serializeSettings(SETTINGS)
   };
 }
-function chartFileText(){ return chartJsonText(chartJsonOf(chartDataOnly())); }
+function chartFileText(){ return chartText(chartJsonOf(chartDataOnly())); }
 /* Where the chart stands in a page: the content of its one JSON script
    element. Written in pieces for the reason PAGE_BEGIN_MARK is — whole, the
    tag would stand in this program too, and on the site's page the program

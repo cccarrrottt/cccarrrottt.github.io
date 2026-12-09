@@ -373,7 +373,19 @@ function openCloudPicker(name){
     const frame = document.createElement('iframe');
     frame.className = 'cloud-frame';
     frame.title = CLOUD_NAMES[name];
-    frame.src = SITE_API + `/cloud/${name}/picker?ticket=` + encodeURIComponent(got.ticket);
+    if(name === 'mega'){
+      /* MEGA's ticket carries the owner's MEGA session, so it is never in
+         the frame's address (which the service's logs and the history
+         keep): the frame says it is ready, and is handed the ticket by
+         postMessage, to its own origin alone. */
+      frame.src = SITE_API + '/cloud/mega/picker?origin=' + encodeURIComponent(location.origin);
+      const hand = ev=>{
+        if(!frame.isConnected){ window.removeEventListener('message', hand); return; }
+        if(ev.source !== frame.contentWindow || ev.origin !== siteApiOrigin() || !ev.data || !ev.data.rhizomeMegaReady) return;
+        frame.contentWindow.postMessage({rhizomeMegaTicket: got.ticket}, siteApiOrigin());
+      };
+      window.addEventListener('message', hand);
+    } else frame.src = SITE_API + `/cloud/${name}/picker?ticket=` + encodeURIComponent(got.ticket);
     frame.addEventListener('load', ()=> say.remove());
     body.appendChild(frame);
   }).catch(()=>{

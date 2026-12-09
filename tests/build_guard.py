@@ -244,11 +244,28 @@ def main():
     r = run(tmp)
     check('with all of it in place the build runs again', r.returncode == 0,
           r.stdout + r.stderr)
-    joined = ''.join((tmp / 'src' / 'app' / n).read_text(encoding='utf-8')
-                     for n in parts)
+    sys.path.insert(0, str(tmp)); import build as sandboxed  # noqa: E402
+    joined = ''.join(sandboxed.part_text(n) for n in parts)
+    sys.path.pop(0)
     built = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8')
     check('and the built page contains the parts concatenated verbatim',
           joined in built, f'{len(joined)} chars of parts, {len(built)} of page')
+
+    # 10a. The chart's core is a module the service imports and a part of the
+    #      page: the page gets it with its `export`s taken off and nothing
+    #      else, and it may not import, since the page has nothing to give.
+    core_src = (tmp / 'src' / 'core' / 'chart.js').read_text(encoding='utf-8')
+    check("the chart's core is the first part, and the service imports it",
+          parts[0] == '../core/chart.js'
+          and "from '../src/core/chart.js'" in (ROOT / 'worker' / 'chart.js').read_text(encoding='utf-8'), parts[0])
+    check('and it is in the page without its exports, every other byte the same',
+          re.sub(r'^export ', '', core_src, flags=re.M) in built and not re.search(r'^export ', built, re.M)
+          and core_src.count('\nexport ') >= 4, '')
+    (tmp / 'src' / 'core' / 'chart.js').write_text("import {x} from './y.js';\n" + core_src, encoding='utf-8')
+    r = run(tmp)
+    check('a core that imports stops the build', r.returncode != 0 and 'core/chart.js' in (r.stdout + r.stderr),
+          r.stdout + r.stderr)
+    (tmp / 'src' / 'core' / 'chart.js').write_text(core_src, encoding='utf-8')
 
     # 10b. The parts are joined with nothing between them, which is only safe
     #      while each of them ends in a newline. One that does not would have
@@ -333,47 +350,22 @@ def main():
           len(files) == 2 and all(
               hashlib.sha256((tmp / 'dist' / 'site' / n).read_bytes()).hexdigest()[:16] == n.split('.')[1]
               for n in files), str(files))
-    # What a reader downloads has a ceiling (the page as built, before
-    # tools/prerender.js adds its drawing), so that growing is a decision
-    # written here rather than something nobody saw. The editor split took
-    # the reader's program to 194 KB gzipped on 21.11; by 0.27.0 it was 210,
-    # heavier than the whole program of 0.23.2. Raise a number only on
-    # purpose, with the reason in the commit; tools/bench-reader-code.js
-    # says what a reader runs, and so what could go to LAZY_PARTS instead.
-    # 206 → 208 in 0.29.0: the owner's list of 28.11 gave the reader the
-    # history as a wiki's list, a phone without hover rules and the
-    # router's room for a head, all of which a reader runs.
-    # 208 → 211 in 0.30.0: the owner's evening list of 29.11 gave the
-    # reader a lever to draw and press, numbers to count up, and small
-    # capitals to draw; the "..." card, which only the editor opens, went
-    # to 34b-add-menus.js. 211 → 212 in the same version: a reader runs
-    # the calculator's precedence and the step that gives an older chart
-    # short ids as it opens, until the owner's next Save commits them.
-    # 212 → 213 in 0.30.1: the owner's list of 30.11 gave the reader a
-    # lever drawn as the sketch drew it, a result placed by what is free
-    # round it, small capitals measured as drawn, and an area kept whole
-    # when the chart is far away.
-    # 213 → 217 in 0.30.7: the owner's list of 5.12 gave the reader a
-    # window to look at a picture or a clip in, clips from YouTube and the
-    # like, every link that leads to a link shown about it, a character's
-    # language tabs on its card, and lines and borders drawn by weight —
-    # all of which a reader opens or draws.
-    import gzip
-    # The page is measured without the chart it carries: the chart is the
-    # owner's to grow, and every Save on the site does (5.12: one entry
-    # added took the page past its ceiling, and the next code push red).
-    # What the ceiling is about is what the program puts round it.
-    def bytes_of(name):
-        raw = (tmp / 'dist' / 'site' / name).read_bytes()
-        if name == 'index.html':
-            raw = re.sub(rb'(<script type="application/json" id="chart-data">).*?(</script>)', rb'\1\2', raw, flags=re.S)
-        return raw
-    gz = lambda name: len(gzip.compress(bytes_of(name), 9))
-    app_name = next((n for n in files if n.startswith('app.')), None)
-    CEILINGS = {'the reader\'s program': (app_name, 217_000), 'the page, but for its chart': ('index.html', 21_500)}
-    for what, (name, most) in CEILINGS.items():
-        size = gz(name) if name else None
-        check(f'{what} is at most {most // 1000} KB gzipped', size is not None and size <= most, f'{name}: {size}')
+    # What a reader downloads is held to what tests/weight.json records,
+    # both ways: heavier is a change that has to say why or pay for it,
+    # lighter has to be recorded so it stays (tools/weight.py says why it
+    # is a rule rather than the ceiling it was, raised 206 → 217 in ten
+    # days). Measured as built, before tools/prerender.js adds a drawing.
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(tmp))
+    import weight
+    import build as weighed_by
+    del sys.path[:2]
+    rec = weight.recorded()
+    for what, ok, words in weight.verdicts(weighed_by.site_weights(tmp / 'dist' / 'site'), rec):
+        check(f'{what} weighs what tests/weight.json records', ok, words)
+    last = rec['ledger'][-1] if rec.get('ledger') else {}
+    check('and the record is the last line of its ledger, which says why',
+          last.get('reader') == rec['reader'] and last.get('page') == rec['page'] and bool(last.get('why')), last)
     # What the files hold is the program and the stylesheet minified, and
     # nothing else: esbuild's output for the same sources, byte for byte,
     # and the line that names the program's source map.

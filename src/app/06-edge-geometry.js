@@ -952,7 +952,7 @@ const POCKET_WAVELEN = 10;
  * row of scallops stuck to a box, and at a connector's 5.3 the crests were
  * tall enough to be shapes in their own right. At 1.6 they were barely
  * there. This sits between the two, and is only possible because the rings
- * share one phase grid (see wavySideCommands) and so stay exactly the ring
+ * share one phase grid (wavyRectPath, wavySideOpenPath) and so stay exactly the ring
  * spacing apart however deep the ripple is. */
 /* How far the ripple swings either side of the border it is drawn along.
    Enough to read as an edge that ripples, and shallow enough that two

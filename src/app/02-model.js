@@ -491,121 +491,30 @@ var mathSets = new Map();
    (a lever, leverOf), and the owner's templates are the Custom part of
    the "..." menu. Making one true takes its offers away again. */
 const SHELVED = {switch: false, template: false};
-/* A lever (the owner's list of 29.11, evening): an object of its own,
-   with no words, a number of positions and a look, which a press moves
-   on by one. opts.switch with a `look` is one; the pill switch of 25.11,
-   without, is still drawn as it was. */
-const LEVER_LOOKS = ['lever', 'slider', 'dial'];
-const LEVER_MAX = 8, LEVER_SIZE = 64;
+const LEVER_SIZE = 64;
+/* A lever's state (leverState, the reckoner, src/core/reckon.js), for an
+   entry whose shape may be one, as a reader has left it. */
 function leverOf(id, opts, shape){
-  const sw = opts && opts.switch;
-  if(!sw || typeof sw !== 'object' || !LEVER_LOOKS.includes(sw.look) || isFreeShape(shape) ||
-     ['split', 'link', 'array', 'callout', 'ellipse'].includes(shape || '')) return null;
-  const count = Math.max(2, Math.min(LEVER_MAX, Math.round(+sw.count) || 2));
-  const clampAt = v=> Math.max(0, Math.min(count - 1, Math.round(+v) || 0));
-  const start = clampAt(sw.at);
-  const at = (typeof switchSteps !== 'undefined' && switchSteps && switchSteps.has(id)) ? clampAt(switchSteps.get(id)) : start;
-  const inks = Array.isArray(sw.inks) ? sw.inks.slice(0, count).map(c=> (typeof c === 'string' && HEX_RE.test(c)) ? c.toLowerCase() : null) : [];
-  /* What its positions stand for (the owner's list of 1.12): a range of
-     values a step apart, from `from`, the first at the first position.
-     One, two, three… unless given, which is how they were counted. */
-  const from = Number.isFinite(+sw.from) && sw.from !== null && sw.from !== '' ? +sw.from : 1;
-  const step = Number.isFinite(+sw.step) && +sw.step > 0 ? +sw.step : 1;
-  return {look: sw.look, count, at, start, inks, from, step};
-}
-/* A number to count with (the owner's list of 29.11, evening): an entry
-   whose words are one number, or the result of the numbers drawn into
-   it. What it holds is worked out every pass from the chart, never
-   written into it, as a merge's colours are. */
-const MATH_OPS = new Map([['+', '+'], ['-', '−'], ['−', '−'], ['×', '×'], ['*', '×'], ['x', '×'], ['÷', '÷'], ['/', '÷'], [':', '÷'], ['^', '^'], ['%', '%']]);
-/* The value a lever's position stands for, rounded as a person writes
-   it: a step of 0.1 does not come out 0.30000000000000004. */
-function leverValue(L, k){
-  return Math.round((L.from + k * L.step) * 1e9) / 1e9;
+  if(isFreeShape(shape) || ['split', 'link', 'array', 'callout', 'ellipse'].includes(shape || '')) return null;
+  return leverState(opts && opts.switch, switchSteps.has(id) ? switchSteps.get(id) : undefined);
 }
 function mathKindOf(opts, shape){
   const m = opts && opts.math;
   return (m === 'number' || m === 'result') && !shape ? m : null;
 }
-/* The number an entry's words are, or null: one decimal number, with a
-   comma allowed for the point and a minus in front. */
-/* The words without their bold, colour and size marks. Not stripMarkup,
-   which is not ready yet when the first chart is built. */
-function mathPlain(text){
-  return String(text || '').replace(/\{\{[^|{}]*\|/g, '').replace(/\}\}/g, '').replace(/\*+/g, '');
-}
-function mathNumberOf(text){
-  const t = mathPlain(text).replace(/\s+/g, '').replace(/−/g, '-').replace(',', '.');
-  if(!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)) return null;
-  const v = Number(t);
-  return Number.isFinite(v) ? v : null;
-}
-/* The operator a connector's note names, or null. */
-function mathOpOf(note){
-  const raw = String(note || '').trim();
-  if(MATH_OPS.has(raw)) return MATH_OPS.get(raw);
-  const t = mathPlain(raw).trim();
-  return MATH_OPS.get(t) || null;
-}
-/* Every result's number, worked out from what is drawn into it, and
-   written as its words for this pass only. The numbers are taken in
-   reading order — left to right, and top to bottom where two stand level
-   — and each is put to what came before by the operator on its own
-   connector, as a calculator reads a sum written out: powers first, then
-   × ÷ %, then + − (the owner's word of 29.11, evening; it first went one
-   after another). The first is taken as it is: the operator between two
-   numbers is one, on the second's connector, and the first's draws none
-   (the owner's list of 30.11; mathFirst says which that is). A result
-   drawn into another result counts as the number it shows. */
+/* Every result's number (reckonSums, the reckoner), written as its words
+   for this pass only. */
 function settleMath(){
-  const memo = new Map();
-  const mathValueOf = (id, seen)=>{
-    if(memo.has(id)) return memo.get(id);
-    const n = nodes.get(id);
-    if(!n || !n.math) return NaN;
-    if(n.math === 'number'){ const v = mathNumberOf(n.label); memo.set(id, v === null ? NaN : v); return memo.get(id); }
-    if(seen.has(id)) return NaN;
-    seen.add(id);
-    const ins = n.parents.map(p=> nodes.get(p)).filter(p=> p && p.math);
-    const at = p=> p.pos || {x: 0, y: 0};
-    ins.sort((a, b)=> (at(a).x - at(b).x) || (at(a).y - at(b).y));
-    const vals = [], ops = [];
-    n.mathFirst = ins.length ? ins[0].id : null;
-    ins.forEach((p, k)=>{
-      const st = EDGE_STYLES.find(s=> s.from === p.id && s.to === id);
-      const op = mathOpOf(st && st.note) || '+';
-      const x = mathValueOf(p.id, seen);
-      if(k === 0) vals.push(x);
-      else { ops.push(op); vals.push(x); }
-    });
-    const v = vals.length ? mathReckon(vals, ops) : NaN;
-    seen.delete(id);
-    memo.set(id, v);
-    return v;
-  };
-  nodes.forEach(n=>{
-    if(n.math !== 'result') return;
-    n.mathValue = mathValueOf(n.id, new Set());
-    n.label = mathFormat(n.mathValue);
+  const sums = reckonSums(nodes, (from, to)=>{
+    const st = EDGE_STYLES.find(s=> s.from === from && s.to === to);
+    return st && st.note;
   });
-}
-/* A written-out sum, worked as a calculator does: ^ first, from the
-   right; then ×, ÷ and %, then + and −, each from the left. vals has one
-   more number than ops. */
-function mathReckon(vals, ops){
-  const v = vals.slice(), o = ops.slice();
-  const fold = (which, apply, fromRight)=>{
-    for(let k = fromRight ? o.length - 1 : 0; fromRight ? k >= 0 : k < o.length; ){
-      if(!which.includes(o[k])){ k += fromRight ? -1 : 1; continue; }
-      v.splice(k, 2, apply(o[k], v[k], v[k + 1]));
-      o.splice(k, 1);
-      if(fromRight) k--;
-    }
-  };
-  fold(['^'], (op, a, b)=> Math.pow(a, b), true);
-  fold(['×', '÷', '%'], (op, a, b)=> op === '×' ? a * b : b === 0 ? NaN : op === '÷' ? a / b : a % b, false);
-  fold(['+', '−'], (op, a, b)=> op === '+' ? a + b : a - b, false);
-  return v[0];
+  sums.forEach((r, id)=>{
+    const n = nodes.get(id);
+    n.mathValue = r.value;
+    n.mathFirst = r.first;
+    n.label = mathFormat(r.value);
+  });
 }
 /* A connector of a sum: from a number (or a result) into a result. It
    carries an operator for its note and nothing else — no callout, no
@@ -613,11 +522,6 @@ function mathReckon(vals, ops){
 function isMathEdge(from, to){
   const a = nodes.get(from), b = nodes.get(to);
   return !!(a && b && a.math && b.math === 'result');
-}
-function mathFormat(v){
-  if(!Number.isFinite(v)) return '?';
-  const s = String(+v.toPrecision(12));
-  return s.replace('-', '−');
 }
 const NODE_MINW = 84, NODE_MAXW = 178, NODE_MINH = 40;
 /* How wide a one-line entry may grow before its text is clipped instead.
@@ -875,40 +779,23 @@ const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
  * beside the rest rather than in a seventh place: a file anybody can read,
  * or write, without this program to explain it.
  *
- * Inside the page an entry is still the list; every part reads it that way,
- * and changing that would touch every part for nothing a reader can see.
- * So the record is the FILE's form: read into the list here and on import
- * (entryOfRecord), written back out of it by serializeNodes. A list found
- * in a file is still read, so every chart written before this — a saved
+ * Inside the page an entry has its fields named too since 0.31.0: an Entry,
+ * read and written through idOf, labelOf, optsOf, setField and the rest
+ * (the chart's core, src/core/chart.js, which the write service reads
+ * too), and written out as the record. A list found in a file, or kept
+ * by an older page in a draft or an outbox, is still read, so every chart
+ * written before this — a saved
  * page, an export, a pull from claude.ai — opens as it did.
  *
  * DATA_FORMAT counts the forms, and is written into the chart's settings
  * with every save. 1 was the list, 2 is the record, 3 the merge as a
  * property of the entry the lineages join rather than a kind of entry (see
  * migrateAmalgams), 4 a split the size of a callout's point (see
- * migrateSplitDots). A file from a page with a higher number is refused at
+ * migrateSplitDots), 5 ids of the form n1, n2… (see migrateShortIds). The
+ * steps are MIGRATIONS, below. A file from a page with a higher number is refused at
  * import rather than half-read. */
 const DATA_FORMAT = 5;
-const ENTRY_FIELDS = ['id', 'label', 'parent', 'edgeLabel', 'note', 'shape'];
-function entryOfRecord(rec){
-  if(Array.isArray(rec)) return rec.slice();
-  if(!rec || typeof rec !== 'object') return rec;
-  const it = ENTRY_FIELDS.map(k=> k === 'id' || k === 'label' ? rec[k] : (rec[k] === undefined ? null : rec[k]));
-  const opts = {};
-  Object.keys(rec).forEach(k=>{ if(ENTRY_FIELDS.indexOf(k) < 0) opts[k] = rec[k]; });
-  if(Object.keys(opts).length) it.push(opts);
-  return it;
-}
-function recordOfEntry(it){
-  const rec = {id: it[0], label: it[1]};
-  for(let i = 2; i < ENTRY_FIELDS.length; i++) if(it[i] !== null && it[i] !== undefined) rec[ENTRY_FIELDS[i]] = it[i];
-  const opts = it[6];
-  if(opts && typeof opts === 'object'){
-    Object.keys(opts).forEach(k=>{ if(opts[k] !== undefined && ENTRY_FIELDS.indexOf(k) < 0) rec[k] = opts[k]; });
-  }
-  return rec;
-}
-let workingNodes = NODES.map(entryOfRecord);
+let workingNodes = NODES.map(entryInMemory);
 
 /* Charts saved before the hub and the local multiverse became tags.
  *
@@ -935,10 +822,10 @@ let workingNodes = NODES.map(entryOfRecord);
 function migrateArchetypeLooks(list){
   let moved = 0;
   (list || []).forEach(item=>{
-    const shape = item && item[5];
+    const shape = item && shapeOf(item);
     if(shape !== 'mirror' && shape !== 'pocket') return;
-    item[5] = null;
-    const opts = (item[6] && typeof item[6] === 'object') ? item[6] : (item[6] = {});
+    setField(item, 'shape', null);
+    const opts = ownOpts(item);
     if(shape === 'mirror'){
       /* Its fill WAS its border colour, so that is the background it keeps
          — and the label, which a mirror drew in contrasting ink, goes on
@@ -956,10 +843,10 @@ function migrateArchetypeLooks(list){
 function migrateLegacyArchetypes(list){
   let moved = 0;
   (list || []).forEach(item=>{
-    const shape = item && item[5];
+    const shape = item && shapeOf(item);
     if(shape !== 'hub' && shape !== 'local') return;
-    item[5] = null;
-    const opts = (item[6] && typeof item[6] === 'object') ? item[6] : (item[6] = {});
+    setField(item, 'shape', null);
+    const opts = ownOpts(item);
     const tag = shape === 'hub' ? HUB_TAG : LOCAL_TAG;
     const tags = Array.isArray(opts.tags) ? opts.tags : (opts.tags = []);
     if(tags.indexOf(tag) < 0) tags.push(tag);
@@ -994,10 +881,9 @@ function migrateLeaderNotes(){
     const at = (typeof st.noteAt === 'number' && st.noteAt >= 0 && st.noteAt <= 1) ? st.noteAt : 0.5;
     const dir = typeof st.noteDir === 'number' ? st.noteDir : -90;
     const len = (typeof st.noteLen === 'number' && st.noteLen > 0) ? st.noteLen : 68;
-    const ids = new Set(workingNodes.map(it=> it[0]));
+    const ids = new Set(workingNodes.map(it=> idOf(it)));
     const id = newEntryId(ids);
-    workingNodes.push([id, text.trim(), null, null, null, 'callout',
-                       {pos:[0, 0], leader:{from: st.from, to: st.to, at}}]);
+    workingNodes.push(newEntry({id, label: text.trim(), shape: 'callout'}, {pos:[0, 0], leader:{from: st.from, to: st.to, at}}));
     pendingCallouts.set(id, {from: st.from, to: st.to, at, dir, len});
     delete st.note; delete st.notePos;
     delete st.noteAt; delete st.noteDir; delete st.noteLen;
@@ -1024,7 +910,7 @@ function migrateTagSpellings(list){
       moved++;
     }
   };
-  (list || []).forEach(item=>{ if(item && item[6]) fix(item[6].tags); });
+  (list || []).forEach(item=>{ if(item && optsOf(item)) fix(optsOf(item).tags); });
   if(typeof TAG_CATS !== 'undefined') TAG_CATS.forEach(c=> fix(c && c.tags));
   return moved;
 }
@@ -1037,13 +923,13 @@ function migrateTagSpellings(list){
 function migrateAmalgams(list){
   let moved = 0;
   (list || []).forEach(item=>{
-    if(!Array.isArray(item) || item[5] !== 'amalgam') return;
-    const opts = (item[6] && typeof item[6] === 'object') ? item[6] : {};
-    const parents = Array.isArray(item[2]) ? item[2].filter(Boolean) : (item[2] ? [item[2]] : []);
+    if(!isEntry(item) || shapeOf(item) !== 'amalgam') return;
+    const opts = (optsOf(item) || {});
+    const parents = Array.isArray(parentOf(item)) ? parentOf(item).filter(Boolean) : (parentOf(item) ? [parentOf(item)] : []);
     if(parents.length >= 2) delete opts.colors;
     opts.merge = true;
-    item[5] = null;
-    item[6] = opts;
+    setField(item, 'shape', null);
+    setField(item, 'opts', opts);
     moved++;
   });
   return moved;
@@ -1104,11 +990,11 @@ function migrateShortIds(list){
   if(!Array.isArray(list)) return 0;
   const SHORT = /^n([1-9][0-9]*)$/;
   let top = 0;
-  list.forEach(it=>{ const m = Array.isArray(it) && SHORT.exec(String(it[0])); if(m) top = Math.max(top, +m[1]); });
+  list.forEach(it=>{ const m = isEntry(it) && SHORT.exec(String(idOf(it))); if(m) top = Math.max(top, +m[1]); });
   const map = new Map();
   list.forEach(it=>{
-    if(!Array.isArray(it) || typeof it[0] !== 'string' || SHORT.test(it[0]) || map.has(it[0])) return;
-    map.set(it[0], 'n' + (++top));
+    if(!isEntry(it) || typeof idOf(it) !== 'string' || SHORT.test(idOf(it)) || map.has(idOf(it))) return;
+    map.set(idOf(it), 'n' + (++top));
   });
   if(!map.size) return 0;
   const to = id=> (typeof id === 'string' && map.has(id)) ? map.get(id) : id;
@@ -1119,12 +1005,12 @@ function migrateShortIds(list){
         return map.has(id) ? '#entry=' + encodeURIComponent(map.get(id)) : m;
       });
   list.forEach(it=>{
-    if(!Array.isArray(it)) return;
-    it[0] = to(it[0]);
-    if(Array.isArray(it[2])) it[2] = it[2].map(to); else it[2] = to(it[2]);
-    it[1] = addr(it[1]);
-    it[4] = addr(it[4]);
-    const o = it[6];
+    if(!isEntry(it)) return;
+    setField(it, 'id', to(idOf(it)));
+    if(Array.isArray(parentOf(it))) setField(it, 'parent', parentOf(it).map(to)); else setField(it, 'parent', to(parentOf(it)));
+    setField(it, 'label', addr(labelOf(it)));
+    setField(it, 'note', addr(noteOf(it)));
+    const o = optsOf(it);
     if(!o || typeof o !== 'object') return;
     if(o.leader && typeof o.leader === 'object') o.leader = Object.assign({}, o.leader, {from: to(o.leader.from), to: to(o.leader.to)});
     if(Array.isArray(o.merge)) o.merge = o.merge.map(to);
@@ -1158,8 +1044,8 @@ function migrateSplitDots(list){
   let moved = 0;
   const by = (SPLIT_SIZE_WAS - SPLIT_SIZE) / 2;
   (list || []).forEach(item=>{
-    if(!Array.isArray(item) || item[5] !== 'split') return;
-    const opts = item[6];
+    if(!isEntry(item) || shapeOf(item) !== 'split') return;
+    const opts = optsOf(item);
     if(!opts || !Array.isArray(opts.pos) || opts.pos.length < 2) return;
     opts.pos = [round2(opts.pos[0] + by), round2(opts.pos[1] + by)];
     moved++;
@@ -1249,10 +1135,11 @@ function mergePainted(n){ return isMergeNode(n) && !(n.ownColors && n.ownColors.
 
 /* The model of one entry, from the entry as the chart keeps it: what
    buildModel files under its id, and what a custom entry being made is
-   drawn from (drawEntryPreview, 52-templates.js) without being on the
+   drawn from (entryPreviewSvg, 52-templates.js) without being on the
    chart. Placed, sized and joined to the others by buildModel. */
 function entryModelOf(item){
-  let [id,label,parent,edgeLabel,note,shape,opts] = item;
+  let id = idOf(item), label = labelOf(item), parent = parentOf(item), edgeLabel = entryField(item, 'edgeLabel'),
+      note = noteOf(item), shape = shapeOf(item), opts = optsOf(item);
   let parents;
   if(parent===undefined || parent===null){
     parents = [];
@@ -1287,14 +1174,14 @@ function entryModelOf(item){
      its words for each state are the pill's, so the entry's own label is
      never swapped for them and the editor goes on editing the one it has. */
   const sw = (!isArray && shape !== 'split' && shape !== 'link' && opts && opts.switch && typeof opts.switch === 'object') ? opts.switch : null;
-  const swOn = !!sw && (!!sw.on !== !!(typeof switchFlips !== 'undefined' && switchFlips && switchFlips.has(id)));
+  const swOn = switchOn(sw, switchFlips.has(id));
   const swInk = sw && swOn && hexColors([sw.onColor]);
   if(swInk) colors = swInk;
   const lever = leverOf(id, opts, shape);
   if(lever && lever.inks[lever.at]) colors = [lever.inks[lever.at]];
   return {
     id, note:note||null,
-    label: (mathKindOf(opts, shape) === 'number' && typeof mathSets !== 'undefined' && mathSets && mathSets.has(id))
+    label: (mathKindOf(opts, shape) === 'number' && mathSets.has(id))
       ? String(mathSets.get(id)) : label,
     // A character bio is a small circle rather than a box: it carries a
     // portrait, not a paragraph, so it is sized by BIO_SIZE and its text
@@ -1464,7 +1351,7 @@ function buildModel(){
 
 const twice = [];
 workingNodes.forEach(item=>{
-  const id = item[0];
+  const id = idOf(item);
   /* An id is the entry's name to everything that points at it, so a second
      entry under the same one cannot be told apart from the first. It used
      to replace it here, half-way — the first one's place in the chart, the

@@ -551,22 +551,6 @@ function syncStyleBar(){
    again over the new box, moved out from under the pointer, which it
    then took for the hand leaving, and went. */
 let styleBarPlacedFor = '';
-/* A menu that floats over the chart stands clear of the entry's own
-   panel (the owner's list of 3.11): on a phone the panel is a sheet from
-   the bottom, with its handle, and a bar or a menu placed under an entry
-   low on the screen came down over it — the sheet could not be taken
-   hold of, nor its fields reached. Moved up off a sheet, or left off a
-   drawer at the side, by as much as it overlaps; positions are in the
-   same frame before and after, so a difference is all it needs. */
-function keepClearOfEntryPanel(elm){
-  const d = document.getElementById('detail');
-  if(!elm || !d || !d.classList.contains('open') || elm.hidden) return;
-  const r = elm.getBoundingClientRect(), p = d.getBoundingClientRect();
-  if(!r.width || !(r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom)) return;
-  const sheet = p.left <= 1 && p.right >= window.innerWidth - 1;
-  if(sheet) elm.style.top = Math.max(4, (parseFloat(elm.style.top) || 0) - (r.bottom - p.top + 6)) + 'px';
-  else elm.style.left = Math.max(4, (parseFloat(elm.style.left) || 0) - (r.right - p.left + 6)) + 'px';
-}
 /* Everything floating over the chart, placed again clear of the panel
    once the panel has arrived: it slides in, so where it is when a bar is
    first placed is where it is coming from, not where it stops. */

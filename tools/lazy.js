@@ -43,12 +43,31 @@ const KNOWN = {
   splitEdgeAt: 'the touch menu\'s Split, as mergeOffersFor',
   ignoredBendRoutes: 'applyEdit, which returns for readOnlyView before it',
   stickerDataFromFile: EDITING, surfaceForToolbar: EDITING, lineStateOf: EDITING, edgeGroupFor: EDITING,
-  routeRuns: EDITING, alignGuides: EDITING, resolveExplicitParents: EDITING, deleteNodes: EDITING
+  routeRuns: EDITING, alignGuides: EDITING, resolveExplicitParents: EDITING, deleteNodes: EDITING,
+  buildNewTagRow: 'only while pendingNewTag, which only the legend\'s editing sets',
+  buildNewCategoryBlock: 'only while pendingNewCat, which only the legend\'s editing sets',
+  buildKeyAddMenu: 'only while keyAddMenuOpen and not readOnlyView',
+  keyIconFromFile: 'a picture chosen for a key, from an input only the editor shows',
+  heaviestPartOfChart: 'saveNow, which only an editor reaches',
+  buildNewRefRow: 'only while pendingNewRef, which only the references\' editing sets',
+  barGuide: 'a merge bar carried, which beginBarDrag (lazy) alone begins',
+  barLeashFor: 'beginNodeDrag, which returns for readOnlyView', applyBarLeash: 'an entry carried, which beginNodeDrag alone begins',
+  amalgamBarClamp: 'an entry carried, as applyBarLeash', bendSlides: 'beginNodeDrag, as barLeashFor',
+  carrySplitAlong: 'an entry carried, as applyBarLeash',
+  connectorDropTarget: 'a connector drawn out, which only the editor\'s handles begin (connectorDragState)',
+  connectRefusal: 'a connector drawn out, as connectorDropTarget',
+  nudgePicked: 'returns false for readOnlyView, and undefined is that',
+  openCropper: EDITING, downscaleToDataURI: EDITING,
+  carriedRoute: 'heldRoute, which answers null unless dragRouteHold, which only carrying an entry sets',
+  siteConflictWords: 'a Save refused for a conflict, which only an editor makes',
+  anchorFractionAt: 'a callout\'s anchor carried, which beginAnchorDrag (lazy) alone begins'
 };
 
 /* Functions of a lazy part named as a value elsewhere, and why the
    stand-in held there is never the one called. Empty, and best kept so. */
-const HELD = {};
+const HELD = {
+  dragPiece: 'held by beginNodeDrag, which returns for readOnlyView before it'
+};
 
 function lazyParts(){
   const build = fs.readFileSync(path.join(__dirname, '..', 'build.py'), 'utf8');

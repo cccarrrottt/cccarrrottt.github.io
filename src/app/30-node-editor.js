@@ -1144,7 +1144,7 @@ function commitNodeEditorText(){
        typing and an Enter both threw the hand-set size away, and the box
        jumped to the size and the place an unsized box takes (the owner's
        list of 7.11). */
-    found.entry[1] = text;
+    setField(found.entry, 'label', text);
     putEntry(found.index, found.entry, entryOpts(found.entry));
   });
   if(labelPreview && labelPreview.id === id){

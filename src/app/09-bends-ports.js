@@ -417,11 +417,16 @@ function bentRoute(p1, p2, handBendsList){
  *
  * "The chart around" is every entry as the router could see it: its box,
  * its shape and border, how many rings it wears — everything but what is
- * only words or paint (routeWorldKey). Dragging keeps its own memo
+ * only words or paint, or where a reader has turned something
+ * (routeWorldKey). Dragging keeps its own memo
  * (heldRoute), so a pass made while something is carried does not take
  * part. */
 const ROUTE_BLIND = new Set(['label', 'note', 'tags', 'align', 'link', 'langTabs', 'multiLang', 'medium', 'image',
-                             'font', 'fontSize', 'color', 'colors', 'ownColors', 'bg', 'labelInk']);
+                             'font', 'fontSize', 'color', 'colors', 'ownColors', 'bg', 'labelInk',
+                             /* What a reader turns: where a switch or a lever
+                                stands, what a sum comes to. Its box is in
+                                the key already if that moved it. */
+                             'switch', 'lever', 'mathValue']);
 let routePass = null, routeLast = null;
 function routeWorldKey(){
   const parts = [];
@@ -777,7 +782,7 @@ function resolvePorts(edgesList, sideOverrides){
 }
 
 /* Facing ports used to be brought into line here, by spending each
-   port's slack (see portSlack, which now gives none). The whole block —
+   port's slack, which nothing gives any more. The whole block —
    PORT_ALIGN_CEILING, portAlignMax, alignFacingPorts — is gone rather
    than left switched off: a connector's ends are fastened to their ports,
    and nothing on the chart may slide them along a side. */
