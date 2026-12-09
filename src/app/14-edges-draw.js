@@ -893,8 +893,21 @@ function clipLinesUnderHeads(){
   heads.forEach((d, key)=>{
     const [from, to] = key.split('\u0000');
     const id = 'headclip-' + (i++);
+    /* The kept part is the line's own box, not the whole plane: a clip as
+       wide as the plane cost a frame of some 60 ms every time a pick
+       faded the chart, on 22 connectors. */
+    const drawn = drawnRoutes.get(calloutEdgeKey(from, to));
+    const pts = drawn && (drawn.line || drawn.pts);
+    let box = 'M-1e5 -1e5H1e5V1e5H-1e5Z';
+    if(pts && pts.length){
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      pts.forEach(p=>{ x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); });
+      // Room for the widest line, a wave either side, and the head itself.
+      const m = 40;
+      box = ['M', x0 - m, y0 - m, 'H', x1 + m, 'V', y1 + m, 'H', x0 - m, 'Z'].join(' ');
+    }
     const clip = el('clipPath', {id, clipPathUnits: 'userSpaceOnUse'}, edgeDefs);
-    el('path', {d: 'M-1e5 -1e5H1e5V1e5H-1e5Z ' + d, 'clip-rule': 'evenodd'}, clip);
+    el('path', {d: box + ' ' + d, 'clip-rule': 'evenodd'}, clip);
     const at = `[data-from=${q(from)}][data-to=${q(to)}]`;
     rules.push(`.edge.dim${at}, .edge.tag-hidden${at}{clip-path:url(#${id});}`);
   });
