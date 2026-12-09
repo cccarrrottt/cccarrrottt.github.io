@@ -78,11 +78,38 @@ function colourAtTarget(t){
   if(from && to){ const st = edgeStyleFor(from, to); if(st && HEX_RE.test(st.color || '')) return st.color.toLowerCase(); }
   return null;
 }
+/* A colour taken: to the clipboard, into the button's corner, and into
+   the pencil, which writes in it until the ↺ beside the dropper gives it
+   back its own ink (the owner's list of 1.12, evening). */
 function takeColour(c){
   const sw = document.getElementById('pipetteSwatch');
   if(sw){ sw.hidden = false; sw.style.background = c; }
+  const back = document.getElementById('pipetteReset');
+  if(back) back.hidden = false;
+  inkColour = c;
   try{ if(navigator.clipboard) navigator.clipboard.writeText(c).catch(()=>{}); }catch(e){}
-  flashStatus(`Copied ${c}`);
+  flashStatus(`Colour copied: ${c} — the pencil writes in it`);
+}
+function forgetTakenColour(){
+  inkColour = null;
+  const sw = document.getElementById('pipetteSwatch');
+  if(sw){ sw.hidden = true; sw.style.background = ''; }
+  const back = document.getElementById('pipetteReset');
+  if(back) back.hidden = true;
+  flashStatus('The pencil writes in its own ink again');
+}
+/* The colour of the very pixel pressed, anywhere on the screen, where the
+   browser can give it (EyeDropper: Chromium); elsewhere the dropper reads
+   what the chart draws under the press, as it always did. */
+function pickScreenColour(){
+  if(typeof window.EyeDropper !== 'function') return false;
+  let d;
+  try{ d = new window.EyeDropper(); }catch(e){ return false; }
+  d.open().then(r=>{
+    const c = hexOfPaint(r && r.sRGBHex || '');
+    if(c) takeColour(c);
+  }).catch(()=>{});
+  return true;
 }
 
 /* ---- The style brush ---- */
@@ -208,42 +235,27 @@ document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && handTool) s
   const b = document.getElementById(id);
   if(b){
     b.addEventListener('mousedown', ev=> ev.stopPropagation());
-    b.addEventListener('click', ev=>{ ev.stopPropagation(); setHandTool(t); });
+    b.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      if(t === 'pipette' && handTool !== 'pipette' && !readOnlyView){
+        if(inkTool) setInkTool(null);
+        if(handTool) setHandTool(null);
+        if(pickScreenColour()) return;
+      }
+      setHandTool(t);
+    });
   }
 });
 
+{
+  const back = document.getElementById('pipetteReset');
+  if(back){
+    back.addEventListener('mousedown', ev=> ev.stopPropagation());
+    back.addEventListener('click', ev=>{ ev.stopPropagation(); forgetTakenColour(); });
+  }
+}
+
 /* ---- Presets ---- */
-const PRESET_KINDS = {
-  rect:    ['colors', 'bg', 'border', 'square', 'font', 'fontSize', 'align'],
-  ellipse: ['colors', 'border', 'font', 'fontSize'],
-  link:    ['colors']
-};
-const PRESET_BORDERS = ['solid', 'dashed', 'dotted', 'dashdot', 'double', 'wavy'];
-function cleanPresets(v){
-  const out = {};
-  if(!v || typeof v !== 'object') return out;
-  Object.keys(PRESET_KINDS).forEach(kind=>{
-    const p = v[kind];
-    if(!p || typeof p !== 'object') return;
-    const q = {};
-    PRESET_KINDS[kind].forEach(k=>{
-      const x = p[k];
-      if((k === 'colors' || k === 'bg') && Array.isArray(x) && x.length && x.every(c=> HEX_RE.test(c))) q[k] = x.slice(0, 4);
-      else if(k === 'border' && PRESET_BORDERS.includes(x) && x !== 'solid') q[k] = x;
-      else if(k === 'square' && x === false) q[k] = false;
-      else if(k === 'font' && typeof x === 'string' && x) q[k] = x;
-      else if(k === 'fontSize' && Number.isFinite(x) && x >= 6 && x <= 96) q[k] = x;
-      else if(k === 'align' && (x === 'left' || x === 'right')) q[k] = x;
-    });
-    if(Object.keys(q).length) out[kind] = q;
-  });
-  return out;
-}
-/* What an entry of this kind is put down with, a copy each time. */
-function presetOptsFor(kind){
-  const p = cleanPresets(SETTINGS.presets)[kind];
-  return p ? JSON.parse(JSON.stringify(p)) : {};
-}
 function setPresetField(kind, key, value){
   applyEdit(()=>{
     const all = cleanPresets(SETTINGS.presets);
@@ -253,4 +265,16 @@ function setPresetField(kind, key, value){
     const next = cleanPresets(all);
     if(Object.keys(next).length) SETTINGS.presets = next; else delete SETTINGS.presets;
   });
+}
+function setInkTool(tool){
+  if(readOnlyView) tool = null;
+  inkTool = tool === inkTool ? null : tool;
+  inkHand = null;
+  // One tool in the hand: the eyedropper or the brush is put down (46-hand-tools.js).
+  if(inkTool && typeof handTool !== 'undefined' && handTool) setHandTool(null);
+  document.body.classList.toggle('ink-pen', inkTool === 'pen');
+  document.body.classList.toggle('ink-eraser', inkTool === 'eraser');
+  const pen = document.getElementById('inkPen'), er = document.getElementById('inkEraser');
+  if(pen){ pen.classList.toggle('active', inkTool === 'pen'); pen.setAttribute('aria-pressed', inkTool === 'pen' ? 'true' : 'false'); }
+  if(er){ er.classList.toggle('active', inkTool === 'eraser'); er.setAttribute('aria-pressed', inkTool === 'eraser' ? 'true' : 'false'); }
 }

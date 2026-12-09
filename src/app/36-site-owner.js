@@ -53,7 +53,7 @@ const siteSavedOver = new Set();
    and the chart would name pictures nobody has. */
 let siteTakesMedia = false;
 /* Whether the owner has said where a chart with no home yet is to be kept
-   (36b-place.js). Asked once, at the first Save of a fork's empty chart. */
+   (36c-place.js). Asked once, at the first Save of a fork's empty chart. */
 let sitePlaceChosen = false;
 let siteOwner = null;
 /* Whether whoever signed in edits as one of EDITORS rather than as the
@@ -138,18 +138,6 @@ function siteError(code, message, body){
 const SITE_REGION_WORDS = {nodes: 'entries', edgeStyles: 'connector styles', stickers: 'stickers', media: 'pictures',
                            comments: 'comments', tagCats: 'tag categories', refs: 'references', settings: 'the chart\u2019s settings',
                            format: 'the chart\u2019s form'};
-function siteConflictWords(conflicts){
-  if(!Array.isArray(conflicts) || !conflicts.length) return '';
-  const names = conflicts.slice(0, 4).map(c=>{
-    if(!c.item) return SITE_REGION_WORDS[c.region] || c.region;
-    if(c.region === 'nodes'){
-      const n = nodes.get(c.item);
-      return '\u201c' + (n ? stripMarkup(n.label) : c.item).slice(0, 40) + '\u201d';
-    }
-    return '\u201c' + c.item + '\u201d';
-  });
-  return names.join(', ') + (conflicts.length > 4 ? ' and ' + (conflicts.length - 4) + ' more' : '');
-}
 /* The chart as the service merged it. Through applyEdit, as an import is:
    one step of undo, and undoing it is an edit like any other. The paths
    the save lifted its own pictures to are given their bytes back, because
@@ -168,7 +156,7 @@ function keptChart(kept){
   if(typeof kept.chart === 'string') return kept.chart;
   if(kept.parts && typeof kept.parts === 'object'){
     try{
-      return chartJsonText(chartJsonOf(REGION_NAMES.map(name=>
+      return chartText(chartJsonOf(REGION_NAMES.map(name=>
         `/* @@EDIT:${name}:START@@ */\n${kept.parts[name] || ''}\n/* @@EDIT:${name}:END@@ */`).join('\n')));
     }catch(e){ return null; }
   }
@@ -186,7 +174,25 @@ const SIGN_OUT_DOOR_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-
   '<path d="M13 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21H13"/><path d="M13 3l5 1.6v14.8L13 21z" fill="currentColor" fill-opacity="0.18"/>' +
   '<circle cx="15.2" cy="12.4" r="0.9" fill="currentColor" stroke="none"/></svg>';
 const ownerAvatar = document.getElementById('ownerAvatar');
-if(ownerAvatar) ownerAvatar.addEventListener('error', ()=>{ ownerAvatar.hidden = true; });
+const ownerFace = document.getElementById('ownerFace');
+if(ownerAvatar) ownerAvatar.addEventListener('error', ()=>{ ownerAvatar.hidden = true; placeOwnerBtn(); });
+/* Signed in with a face to show, the way out is a small square over the
+   face's lower right corner (the owner's list of 28.11) rather than a
+   button of its own under the language; with no face, or signed out, it
+   is back under the language as the way in. */
+/* Signed out, the way in stands where the face will: as big, in the same
+   place, a rounded square where the face is round (the owner's list of
+   1.12, evening). */
+function placeOwnerBtn(){
+  if(!ownerFace || !ownerAvatar || !ownerBtn) return;
+  const onFace = !ownerAvatar.hidden;
+  const wayIn = !onFace && !ownerBtn.hidden && !ownerBtn.classList.contains('signed-in');
+  ownerFace.hidden = !(onFace || wayIn);
+  ownerBtn.classList.toggle('as-face', wayIn);
+  const home = document.querySelector('.tb-account');
+  if((onFace || wayIn) && ownerBtn.parentNode !== ownerFace) ownerFace.appendChild(ownerBtn);
+  else if(!onFace && !wayIn && home && ownerBtn.parentNode !== home) home.appendChild(ownerBtn);
+}
 function updateOwnerBtn(){
   if(!ownerBtn) return;
   ownerBtn.hidden = !(ON_SITE && SITE_API);
@@ -200,6 +206,7 @@ function updateOwnerBtn(){
     ownerAvatar.hidden = ownerBtn.hidden || !src;
     ownerAvatar.title = who ? `Signed in as ${who}` : '';
   }
+  placeOwnerBtn();
   ownerBtn.title = siteOwner && siteEditor
     ? `Signed in as ${siteOwner}, who edits the chart with its owner. Sign out to see the chart as readers do.`
     : siteOwner
@@ -249,6 +256,9 @@ function loadEditorParts(){
    page a reader — an unreachable service included, since the only thing
    an editor could do without it is lose work at Save. */
 async function checkSiteOwner(){
+  /* A tab looking back at an older version is nobody's editor, and the
+     owner's page beside it is the one with the session's business. */
+  if(lookBackSha()) return false;
   if(!ON_SITE || !SITE_API || !siteSession()) return false;
   const kept = await readOutbox();
   if(kept && kept.data && keptChart(kept)) takeOutbox(kept);
@@ -352,7 +362,7 @@ async function saveToSite(){
   if(!siteSession()) throw siteError('signed_out', 'you are not signed in.');
   /* A chart with no home yet — a fork's, before its first Save — is
      given one first: the place it would go is said, and another may be
-     chosen (36b-place.js). Asked of the owner once; an editor's save goes
+     chosen (36c-place.js). Asked of the owner once; an editor's save goes
      where the owner keeps it. */
   if(siteBase === NO_CHART && !siteEditor && !sitePlaceChosen && !siteOffline()){
     openPlaceChooser(true);
@@ -597,62 +607,6 @@ async function loadFaults(){
   try{ answer = await siteRequest('/faults'); }catch(e){}
   if(!answer || !answer.res.ok || !answer.body || answer.body.kept !== true) return hide();
   paintFaults(Array.isArray(answer.body.faults) ? answer.body.faults : []);
-}
-/* The browser and the system, from what the browser says it is: enough to
-   tell "only on iPhones" from "everywhere", which is the question. */
-function browserOfUa(ua){
-  ua = String(ua || '');
-  const b = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
-    : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'a browser';
-  const o = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows'
-    : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
-  return o ? `${b} on ${o}` : b;
-}
-function paintFaults(list){
-  aboutFaults.hidden = false;
-  aboutFaults.textContent = '';
-  const head = document.createElement('h3');
-  head.textContent = list.length ? 'What broke in readers’ browsers' : 'Nothing has broken in readers’ browsers';
-  if(list.length > 1){
-    const all = document.createElement('button');
-    all.type = 'button'; all.className = 'editor-btn';
-    all.textContent = 'Clear all';
-    all.title = 'Take every fault off the list';
-    all.onclick = ()=> dropFaults({all: true});
-    head.appendChild(all);
-  }
-  aboutFaults.appendChild(head);
-  for(const f of list){
-    const item = document.createElement('div');
-    item.className = 'fault-item';
-    const msg = document.createElement('div');
-    msg.className = 'fault-msg';
-    msg.textContent = f.message || f.kind || 'A fault with no message';
-    const drop = document.createElement('button');
-    drop.type = 'button'; drop.className = 'fault-drop';
-    drop.textContent = '✕';
-    drop.title = 'Dealt with: take it off the list';
-    drop.setAttribute('aria-label', 'Take it off the list');
-    drop.onclick = ()=> dropFaults({key: f.key});
-    const meta = document.createElement('div');
-    meta.className = 'fault-meta';
-    const times = Number(f.count) || 1;
-    const where = f.file ? `${String(f.file).split('/').pop()}:${f.line || 0}:${f.col || 0}` : '';
-    meta.textContent = [times === 1 ? 'once' : `${times} times`,
-      'last ' + String(f.last || '').slice(0, 10), browserOfUa(f.ua),
-      f.version ? 'version ' + f.version : '', where].filter(Boolean).join(' · ');
-    item.append(msg, drop, meta);
-    if(f.stack){
-      const more = document.createElement('details');
-      const sum = document.createElement('summary');
-      sum.textContent = 'Where it was thrown';
-      const pre = document.createElement('pre');
-      pre.textContent = f.stack;
-      more.append(sum, pre);
-      item.appendChild(more);
-    }
-    aboutFaults.appendChild(item);
-  }
 }
 async function dropFaults(what){
   try{

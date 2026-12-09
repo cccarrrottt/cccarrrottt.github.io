@@ -33,13 +33,47 @@ function autoSides(a,b){
   const gapX = Math.max(bx0-ax1, ax0-bx1);   // >0 only when separated horizontally
   const gapY = Math.max(by0-ay1, ay0-by1);   // >0 only when separated vertically
 
+  const acx = a.x + a.w/2, acy = a.y + a.h/2, bcx = b.x + b.w/2, bcy = b.y + b.h/2;
   // Facing sides, when the two boxes are far enough apart on that axis for
-  // a connector to live in between.
-  if(gapX > gapY && gapX >= MIN_SIDE_GAP){
+  // a connector to live in between. In line, that is a straight run and
+  // MIN_SIDE_GAP holds it. Out of line it is a step, which needs a run-out
+  // from the source AND a head's stretch into the target (Z_GAP); a gap
+  // that holds the one but not the other drew the head over all of the
+  // last stretch (the owner's list of 28.11), so such a pair is joined by
+  // an L instead where it can be.
+  if(gapX > gapY && gapX >= MIN_SIDE_GAP && (Math.abs(acy - bcy) <= 2 || gapX >= Z_GAP)){
     return bx0 >= ax1 ? {from:'right', to:'left'} : {from:'left', to:'right'};
   }
-  if(gapY >= MIN_SIDE_GAP){
-    return (b.y+b.h/2) >= (a.y+a.h/2) ? {from:'bottom', to:'top'} : {from:'top', to:'bottom'};
+  if(gapY >= MIN_SIDE_GAP && (Math.abs(acx - bcx) <= 2 || gapY >= Z_GAP)){
+    return bcy >= acy ? {from:'bottom', to:'top'} : {from:'top', to:'bottom'};
+  }
+  /* An L: out of one side of the source and into the side of the target
+     that faces it across the other axis, with a run-out's worth before
+     the turn and a head's stretch after it. The one that arrives along
+     the axis the boxes are mostly apart on is tried first, so a child
+     below its parent is still entered from the top. */
+  const lead = STUB + EDGE_CORNER_R;
+  const outSideways = ()=>{
+    const from = bcx >= ax1 + lead ? 'right' : bcx <= ax0 - lead ? 'left' : null;
+    const to = by0 - acy >= ARROW_LEG ? 'top' : acy - by1 >= ARROW_LEG ? 'bottom' : null;
+    return from && to ? {from, to} : null;
+  };
+  const outUpright = ()=>{
+    const from = bcy >= ay1 + lead ? 'bottom' : bcy <= ay0 - lead ? 'top' : null;
+    const to = bx0 - acx >= ARROW_LEG ? 'left' : acx - bx1 >= ARROW_LEG ? 'right' : null;
+    return from && to ? {from, to} : null;
+  };
+  if(Math.max(gapX, gapY) >= MIN_SIDE_GAP){
+    const ell = gapY >= gapX ? (outSideways() || outUpright()) : (outUpright() || outSideways());
+    if(ell) return ell;
+    /* No room for an L either: the step stays where it can hold the
+       head's stretch and the least of a run-out, the router serving the
+       head first (orthPointsAvoiding). Shallower than that, the head
+       could not be given its stretch, and the line goes round instead. */
+  }
+  if(Math.max(gapX, gapY) >= STUB_MIN + ARROW_LEG){
+    if(gapX > gapY) return bx0 >= ax1 ? {from:'right', to:'left'} : {from:'left', to:'right'};
+    return bcy >= acy ? {from:'bottom', to:'top'} : {from:'top', to:'bottom'};
   }
 
   // Neither gap can hold a connector — the boxes are side by side almost
@@ -259,12 +293,14 @@ function borderProfileOf(n, ring){
     const grow = (ring || 0) * ringStepFor(n);
     return figureProfile(fig, {x: n.x - grow, y: n.y - grow, w: n.w + grow*2, h: n.h + grow*2});
   }
-  /* A card cut to its picture is met where its frame is, as a figure is:
-     the frame steps in round the picture (cardCutRun, drawn by
-     renderNodes). */
-  if(n.card && n.cardCutRun){
+  /* A card cut to its picture is met at its words: the top of the bands
+     under the picture (cardBodyRun, worked out by renderNodes), as though
+     the picture were not there (the owner's list of 25.11). It was met
+     where the frame steps round the picture, which put every line from
+     above on the picture's top edge. */
+  if(n.card && n.cardBodyRun){
     const grow = (ring || 0) * ringStepFor(n);
-    return figureProfile({runs: [n.cardCutRun]}, {x: n.x - grow, y: n.y - grow, w: n.w + grow*2, h: n.h + grow*2});
+    return figureProfile({runs: [n.cardBodyRun]}, {x: n.x - grow, y: n.y - grow, w: n.w + grow*2, h: n.h + grow*2});
   }
   if(isWavyBorder(n)){
     const o = pocketOutlineOfRing(n, ring || 0);
@@ -346,7 +382,12 @@ function portOnSide(n, side, i, count, ring){
      away. A band inside an entry is not a second entry; adding one changes
      the entry's size, and its size is the whole of what a connector has to
      know. */
-  const sideY = y + h * t;
+  /* …but a card cut to its picture has no frame beside the picture, and
+     there its upright sides are the body's alone: a line meeting the left
+     or right side meets the words, spread over them, not the air beside
+     the picture (the owner's sketch of 26.11). */
+  const bodyTop = n.card && n.cardBodyRun ? n.y + n.cardBodyRun[0].y * n.h + inset : y;
+  const sideY = bodyTop + (y + h - bodyTop) * t;
   /* Carried on the port so a cap and a run-out both know how much of the
      entry's own border still stands OUTSIDE this ring. */
   const rings = ringCountOf(n);
@@ -385,7 +426,7 @@ function portOnSide(n, side, i, count, ring){
           // How far the border can swing either side of the box — what a
           // line with no head has to get under to be sure of touching.
           band: prof ? (prof.amp || 0) : 0,
-          owner: n.id, span: sideIsVertical(side) ? w : h,
+          owner: n.id, span: sideIsVertical(side) ? w : y + h - bodyTop,
           slot: i, slots: count};
 }
 /* A port does not travel along its side at all, and the three helpers
@@ -911,7 +952,7 @@ const POCKET_WAVELEN = 10;
  * row of scallops stuck to a box, and at a connector's 5.3 the crests were
  * tall enough to be shapes in their own right. At 1.6 they were barely
  * there. This sits between the two, and is only possible because the rings
- * share one phase grid (see wavySideCommands) and so stay exactly the ring
+ * share one phase grid (wavyRectPath, wavySideOpenPath) and so stay exactly the ring
  * spacing apart however deep the ripple is. */
 /* How far the ripple swings either side of the border it is drawn along.
    Enough to read as an edge that ripples, and shallow enough that two
@@ -1117,4 +1158,128 @@ function buildObstacleRects(){
     rects.push({id, x0:n.x-6, y0:n.y-6, x1:n.x+n.w+6, y1:n.y+n.h+6});
   });
   return rects;
+}
+
+/* =========================================================================
+   DASHES LAID SIDE BY SIDE
+   -------------------------------------------------------------------------
+   A dash pattern is measured from a path's start and runs on round every
+   corner, so where it happens to be when it reaches one is chance: half a
+   dash on one side, a gap swallowing the corner, a dot just short of it.
+   Each side of a border and each leg of a connector is given its own
+   pattern instead (the owner's list of 25.11), stretched or squeezed a
+   little to start and end on a whole dash, so every corner is one dash
+   turning it — the way a draughtsman dashes a box.
+ *
+   Worked out from the path's own commands: a straight run is a side, a
+   curve (a rounded corner, a hop) is a turn whose middle is where one
+   side gives way to the next, and two straight runs meeting at an angle
+   meet at a corner. The answer is a dasharray that sums to the path's
+   length, and the offset that puts its start where the path starts. */
+function pathRuns(d){
+  const tok = String(d || '').match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi);
+  if(!tok) return null;
+  const segs = [];
+  let i = 0, cmd = '', x = 0, y = 0, sx = 0, sy = 0, closed = false;
+  const num = ()=> +tok[i++];
+  const line = (nx, ny)=>{
+    const len = Math.hypot(nx - x, ny - y);
+    if(len > 1e-6) segs.push({len, curve: false, dx: (nx - x) / len, dy: (ny - y) / len});
+    x = nx; y = ny;
+  };
+  const bez = (pts)=>{
+    let len = 0, px = x, py = y;
+    const n = pts.length - 1;
+    for(let k = 1; k <= 8; k++){
+      const t = k / 8;
+      /* de Casteljau on [here, …pts] */
+      let q = [{x, y}].concat(pts);
+      while(q.length > 1){ const r = []; for(let m = 0; m + 1 < q.length; m++) r.push({x: q[m].x + (q[m+1].x - q[m].x) * t, y: q[m].y + (q[m+1].y - q[m].y) * t}); q = r; }
+      len += Math.hypot(q[0].x - px, q[0].y - py); px = q[0].x; py = q[0].y;
+    }
+    if(len > 1e-6) segs.push({len, curve: true});
+    x = pts[n].x; y = pts[n].y;
+  };
+  while(i < tok.length){
+    if(/[A-Za-z]/.test(tok[i])) cmd = tok[i++];
+    if(cmd === 'M'){ x = sx = num(); y = sy = num(); if(segs.length) return null; cmd = 'L'; }
+    else if(cmd === 'L') line(num(), num());
+    else if(cmd === 'H') line(num(), y);
+    else if(cmd === 'V') line(x, num());
+    else if(cmd === 'Q'){ const a = {x: num(), y: num()}, b = {x: num(), y: num()}; bez([a, b]); }
+    else if(cmd === 'C'){ const a = {x: num(), y: num()}, b = {x: num(), y: num()}, c = {x: num(), y: num()}; bez([a, b, c]); }
+    else if(cmd === 'Z' || cmd === 'z'){ line(sx, sy); closed = true; if(i < tok.length) return null; }
+    else return null;
+    if(!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  }
+  return segs.length ? {segs, closed} : null;
+}
+/* The lengths of the sides, from one corner's middle to the next. For a
+   closed outline the piece that runs over the seam is put first, with
+   how far into it the path starts. */
+function runPieces(runs){
+  const pieces = [];
+  let acc = 0, prev = null;
+  runs.segs.forEach(s=>{
+    if(s.curve){
+      acc += s.len / 2; pieces.push(acc); acc = s.len / 2; prev = null; return;
+    }
+    if(prev && prev.dx * s.dx + prev.dy * s.dy < 0.86){ pieces.push(acc); acc = 0; }
+    acc += s.len; prev = s;
+  });
+  if(!runs.closed){ pieces.push(acc); return {pieces, offset: 0}; }
+  /* The tail runs on into the first side: one piece over the seam. If
+     the seam is itself a corner (two straight sides meeting there), the
+     tail is a side of its own. */
+  const first = runs.segs[0], last = runs.segs[runs.segs.length - 1];
+  const seamIsCorner = !first.curve && !last.curve && (first.dx * last.dx + first.dy * last.dy < 0.86);
+  if(seamIsCorner){ pieces.push(acc); return {pieces, offset: 0}; }
+  if(!pieces.length) return {pieces: [acc], offset: 0};
+  pieces[0] += acc;
+  return {pieces, offset: acc};
+}
+function fittedDash(d, dash){
+  const pat = String(dash || '').trim().split(/[\s,]+/).map(Number).filter(v=> v >= 0);
+  if(pat.length < 2 || pat.length % 2) return null;
+  const runs = pathRuns(d);
+  if(!runs) return null;
+  const {pieces, offset} = runPieces(runs);
+  const P = pat.reduce((a, b)=> a + b, 0), d0 = pat[0];
+  const out = [];
+  const push = (v, isDash)=>{
+    /* A dash ending a side and the one starting the next are one dash. */
+    if(isDash && out.length % 2 === 1){ out[out.length - 1] += v; return; }
+    if(!isDash && out.length % 2 === 0){ out.push(0); }
+    out.push(v);
+  };
+  pieces.forEach(L=>{
+    if(!(L > 0)) return;
+    const n = Math.max(0, Math.round((L - d0) / P));
+    const k = L / (n * P + d0);
+    for(let r = 0; r < n; r++) pat.forEach((v, j)=> push(v * k, j % 2 === 0));
+    push(d0 * k, true);
+  });
+  if(out.length % 2) out.push(0);
+  return {array: out.map(v=> v.toFixed(2)).join(' '), offset};
+}
+/* Puts the fitted pattern on a drawn path, or the plain one where the
+   path is not one this can read. */
+function fitDashOn(elm, dash){
+  if(!elm || !dash) return;
+  const f = fittedDash(elm.getAttribute('d'), dash);
+  if(!f){ elm.setAttribute('stroke-dasharray', dash); return; }
+  elm.setAttribute('stroke-dasharray', f.array);
+  if(f.offset) elm.setAttribute('stroke-dashoffset', f.offset.toFixed(2));
+  else elm.removeAttribute('stroke-dashoffset');
+  elm.dataset.fitDash = dash;
+}
+/* …and the same for a rect, whose outline is worked out from its box. */
+function rectOutlineD(x, y, w, h, rx){
+  const r = Math.max(0, Math.min(rx || 0, w / 2, h / 2));
+  const f = v=> (+v).toFixed(2);
+  if(!r) return `M${f(x)},${f(y)} L${f(x + w)},${f(y)} L${f(x + w)},${f(y + h)} L${f(x)},${f(y + h)} Z`;
+  return `M${f(x + r)},${f(y)} L${f(x + w - r)},${f(y)} Q${f(x + w)},${f(y)} ${f(x + w)},${f(y + r)}` +
+         ` L${f(x + w)},${f(y + h - r)} Q${f(x + w)},${f(y + h)} ${f(x + w - r)},${f(y + h)}` +
+         ` L${f(x + r)},${f(y + h)} Q${f(x)},${f(y + h)} ${f(x)},${f(y + h - r)}` +
+         ` L${f(x)},${f(y + r)} Q${f(x)},${f(y)} ${f(x + r)},${f(y)} Z`;
 }

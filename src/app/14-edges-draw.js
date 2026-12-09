@@ -15,8 +15,18 @@ const DASH_PATTERNS = { solid: null, dashed: '7 5', dotted: '1.5 4', dashdot: '9
    colour in the stylesheet, which is what lets a double line follow the
    page's theme instead of being frozen to whatever white it was born on. */
 function isDoubleDash(style){ return !!style && style.dash === 'double'; }
+/* A line is solid too, in the shade its colour shows on the paper (see
+   solidInk, and borderRing in renderNodes): see-through, it was a darker
+   patch wherever it crossed another line, a border or an array's frame
+   (the owner's list of 29.11). */
 function edgePath(attrs, style, layer){
   const target = layer || edgeLayer;
+  if(attrs.stroke) attrs = Object.assign({}, attrs, {stroke: solidInk(attrs.stroke)});
+  /* A connector's own weight, as times the stock one (the owner's list
+     of 5.12): the stylesheet's widths are multiplied by --ew, a double
+     line's band and gutter together, a ripple's line too. */
+  if(style && style.weight && style.weight !== 1)
+    attrs = Object.assign({}, attrs, {style: ((attrs.style || '') + `--ew:${style.weight};`)});
   if(!isDoubleDash(style)) return el('path', attrs, target);
   const cls = attrs.class || 'edge';
   const outer = el('path', Object.assign({}, attrs, {class: cls + ' dbl-outer'}), target);
@@ -40,6 +50,16 @@ function curveHeads(pts, headIn, headOut){
   const cut = cutAlong(c, ARROW_TRIM, ARROW_TRIM);
   const deg = (a, b)=> Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
   return {out: deg(cut[cut.length - 1], c[c.length - 1]), in: deg(cut[0], c[0])};
+}
+/* How far short of its port a headless end stops: half the border, when
+   the border it meets is see-through and is its only ring. */
+function bareEndCut(style, port, id){
+  if(style.sinusoid || style.routing === 'curve') return 0;
+  const n = nodes.get(id);
+  if(!n || (port && port.ring) || (n.colors && n.colors.length > 1) || isFreeShape(n.shape || '')) return 0;
+  const ink = portRingColor(n, 0);
+  if(typeof ink !== 'string' || rgbaOf(ink).a >= 1) return 0;
+  return borderStyleOf(n) === 'double' ? dblBandOf(n) / 2 : isWavyBorder(n) ? 0 : borderWOf(n) / 2;
 }
 function edgeHit(d, from, to){
   const hit = el('path', {class:'edge-hit', d, 'data-from':from, 'data-to':to}, edgeLayer);
@@ -151,36 +171,6 @@ function heldRoute(e, a, b, style, rec){
   const before = routedSegments.length;
   const result = routeEdge(a, b, style, rec);
   hold.memo.set(key, {sig, result, pts: result.pts, registered: routedSegments.length > before});
-  return result;
-}
-/* …and a connector with BOTH its entries carried is carried with them.
- *
- * Its two ends move by the same step, so the route it had is still its
- * route, moved by that step — and routing it again, against every other
- * line on the chart, is by far the dearest thing a drag does: with a
- * hundred and fifty entries picked up together the drag was re-routing a
- * hundred and fifty connectors per frame, at a quarter of a second a
- * frame. It is moved instead, as long as both ports moved by one and the
- * same step and nothing about its look but its carried bends has changed;
- * otherwise it is routed afresh. The drop redraws everything from nothing,
- * so whatever a moved route steps over is settled there. */
-function carriedRoute(e, a, b, style, rec, hold){
-  const key = edgePairKey(e.from, e.to) + '|carried';
-  const look = JSON.stringify(Object.assign({}, style, {bends: undefined}));
-  const kept = hold.memo.get(key);
-  if(kept && kept.look === look && (rec.lane || 0) === kept.lane){
-    const dx = rec.p1.x - kept.p1.x, dy = rec.p1.y - kept.p1.y;
-    if(Math.abs(rec.p2.x - kept.p2.x - dx) < 0.01 && Math.abs(rec.p2.y - kept.p2.y - dy) < 0.01){
-      const pts = kept.pts.map(q=> ({x: q.x + dx, y: q.y + dy}));
-      if(kept.registered) registerRoutedSegments(pts);
-      const d = style.sinusoid ? wavyPath(pts, 0, 0, false, edgeCornerR(style)) : roundedPath(pts, edgeCornerR(style));
-      return {d, angleDeg: kept.result.angleDeg, pts};
-    }
-  }
-  const before = routedSegments.length;
-  const result = routeEdge(a, b, style, rec);
-  hold.memo.set(key, {look, lane: rec.lane || 0, p1: {x: rec.p1.x, y: rec.p1.y}, p2: {x: rec.p2.x, y: rec.p2.y},
-                      result, pts: result.pts.map(q=> ({x: q.x, y: q.y})), registered: routedSegments.length > before});
   return result;
 }
 /* A connector drawn as it was keeps the drawing it had.
@@ -425,10 +415,20 @@ function redrawEdges(){
        ripple is laid out on the full geometry and stays put; see wavyPath. */
     const rec = ports.get(e) || {};
     const teeIn = headIn && style.teeIn, teeOut = headOut && style.teeOut;
-    const cutIn = !headIn ? 0 : endCutFor(teeIn, style.openIn, rec.p1, e.from);
-    const cutOut = !headOut ? 0 : endCutFor(teeOut, style.openOut, rec.p2, e.to);
+    /* An end with no head stops at the border's OUTER edge when the border
+       is see-through (the owner's screenshot 7 of 24.11). It used to run on
+       to the middle of the border, where the border drawn over it is
+       painted on the line instead of on the page: a see-through colour
+       laid on its own colour came out as a dark spot across the border's
+       outer half. An opaque border hides that stretch, so it is left as it
+       was; and a wave or a curve, whose shape is laid out from its ends,
+       is left as it was too. */
+    const bareIn = !headIn ? bareEndCut(style, rec.p1, e.from) : 0;
+    const bareOut = !headOut ? bareEndCut(style, rec.p2, e.to) : 0;
+    const cutIn = !headIn ? bareIn : endCutFor(teeIn, style.openIn, rec.p1, e.from);
+    const cutOut = !headOut ? bareOut : endCutFor(teeOut, style.openOut, rec.p2, e.to);
     const drawPts = style.sinusoid ? pts
-      : trimForHeads(pts, headIn, headOut, rec.p1, rec.p2, cutIn, cutOut);
+      : trimForHeads(pts, headIn || bareIn > 0, headOut || bareOut > 0, rec.p1, rec.p2, cutIn, cutOut);
     const drawD = style.sinusoid ? wavyPath(pts, cutIn, cutOut, false, edgeCornerR(style))
       : drawPts === pts ? d
       /* A curve is cut where its heads begin by measuring along the CURVE,
@@ -449,6 +449,10 @@ function redrawEdges(){
       if(cutIn) attrs['stroke-dashoffset'] = cutIn.toFixed(2);
     }
     const drawnLine = edgePath(attrs, style, edgeLayer);
+    /* Leg by leg, each starting and ending on a whole dash (see
+       fittedDash), so a corner is one dash turning it. A curve has no
+       legs, and a ripple's own pattern is its wave. */
+    if(dash && !style.sinusoid && style.routing !== 'curve') fitDashOn(drawnLine, dash);
     /* A candidate to hop over the lines it crosses: a line drawn along its
        route, not a curve, whose straight stretches are what a hop is cut
        into. A ripple hops too, and is handed its own points, which are
@@ -540,8 +544,10 @@ function redrawEdges(){
      them off for everyone who reads it (SETTINGS.hops). */
   drawHops(SETTINGS.hops === false ? [] : hopLines);
   syncHopsToggle();
+  hideTakenOwnPorts(ports);
   endRoutePass();
   keepEdgeDrawings(pass);
+  clipLinesUnderHeads();
   flushPendingCallouts();
   // The bend handles stand on the route that has just been drawn.
   drawBendHandles();
@@ -646,6 +652,35 @@ function segCross(a, b, c, d){
   const u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / den;
   if(t <= 0 || t >= 1 || u <= 0 || u >= 1) return null;
   return {t, u, x: a.x + rx * t, y: a.y + ry * t};
+}
+/* An entry's own port that a connector meets is not marked: the line's
+   end is the mark, and the ring drawn under its head read as a head run
+   into a bead (the owner's list of 1.12, evening — "не так же ровно и
+   чисто"). Said in a style sheet of its own rather than on the dots, so
+   the entries' drawings are not touched after they were drawn and each
+   can still be kept as it is (drawOrKeep). */
+var takenPortsSheet = null;
+function hideTakenOwnPorts(ports){
+  if(!takenPortsSheet){
+    takenPortsSheet = document.createElement('style');
+    takenPortsSheet.id = 'takenPortsSheet';
+    document.head.appendChild(takenPortsSheet);
+  }
+  const rules = [];
+  const mark = (n, p)=>{
+    if(!n || !n.ports || !p) return;
+    PORT_SIDES.forEach(side=>{
+      const k = n.ports[side] || 0;
+      for(let i = 0; i < k; i++){
+        const q = portOnSide(n, side, i, k, 0);
+        if(Math.hypot(q.x - p.x, q.y - p.y) < 1.5)
+          rules.push(`.node[data-id="${cssEscape(n.id)}"] .fixed-port[data-port="${side}-${i}"]`);
+      }
+    });
+  };
+  if(ports) ports.forEach((rec, e)=>{ mark(nodes.get(e.from), rec.p1); mark(nodes.get(e.to), rec.p2); });
+  const text = rules.length ? rules.join(',\n') + '{display:none;}' : '';
+  if(takenPortsSheet.textContent !== text) takenPortsSheet.textContent = text;
 }
 function drawHops(lines){
   hoppedLines = [];
@@ -804,6 +839,7 @@ function showHops(rec, shown){
   const d = rec.build(shown);
   rec.line.el.setAttribute('d', d);
   if(rec.line.inner) rec.line.inner.setAttribute('d', d);
+  if(rec.line.el.dataset.fitDash) fitDashOn(rec.line.el, rec.line.el.dataset.fitDash);
   /* What the hops are over, for whoever asks the line (the suite does). */
   rec.line.el.dataset.hops = shown.length;
   rec.line.el.dataset.hopsOver = shown.map(h=> h.overTo).join('\u0002');
@@ -824,4 +860,58 @@ function hopsFollowVisibility(){
     });
   };
   hoppedLines.forEach(rec=> showHops(rec, rec.list.filter(h=> !hidden(h.overFrom, h.overTo))));
+}
+
+/* A line faded with the chart is not seen through its own arrowhead.
+ *
+ * A line runs on a hair under its head, so the two meet with no seam, and
+ * in solid ink nobody can tell. Faded — a picked entry stepping the rest
+ * back, a tag hiding it — the line and its head are each laid at a tenth
+ * of their ink, one over the other, and where they overlap the ink is
+ * doubled: a dark notch at the head's base (the owner's list of 8.12).
+ * So a faded line is clipped round its filled heads and T's, and only a
+ * faded one: in full ink the clip's edge and the head's would both be
+ * smoothed, and the ground would show through the seam between them.
+ *
+ * One clip per connector, made fresh each pass with the heads it has, and
+ * matched to its line by a stylesheet rather than written on the line —
+ * a line kept from the last pass (keepEdgeDrawings) keeps its attributes
+ * exactly as they were, and one written on would never be kept again. */
+function clipLinesUnderHeads(){
+  const heads = new Map();
+  // A head stands in the arrow layer or, under an entry, in the lines' own.
+  [edgeLayer, arrowLayer].flatMap(L=> [...L.querySelectorAll('.edge-arrow:not(.edge-open)')]).forEach(g=>{
+    const key = (g.getAttribute('data-from') || '') + '\u0000' + (g.getAttribute('data-to') || '');
+    const d = [...g.querySelectorAll('path')].map(p=> p.getAttribute('d') || '').join(' ');
+    if(!d.trim()) return;
+    heads.set(key, (heads.get(key) || '') + ' ' + d);
+  });
+  if(!heads.size) return;
+  const q = v=> '"' + String(v).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\a ') + '"';
+  const rules = [];
+  let i = 0;
+  heads.forEach((d, key)=>{
+    const [from, to] = key.split('\u0000');
+    const id = 'headclip-' + (i++);
+    /* The kept part is the line's own box, not the whole plane: a clip as
+       wide as the plane cost a frame of some 60 ms every time a pick
+       faded the chart, on 22 connectors. */
+    const drawn = drawnRoutes.get(calloutEdgeKey(from, to));
+    const pts = drawn && (drawn.line || drawn.pts);
+    let box = 'M-1e5 -1e5H1e5V1e5H-1e5Z';
+    if(pts && pts.length){
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      pts.forEach(p=>{ x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); });
+      // Room for the widest line, a wave either side, and the head itself.
+      const m = 40;
+      box = ['M', x0 - m, y0 - m, 'H', x1 + m, 'V', y1 + m, 'H', x0 - m, 'Z'].join(' ');
+    }
+    const clip = el('clipPath', {id, clipPathUnits: 'userSpaceOnUse'}, edgeDefs);
+    el('path', {d: box + ' ' + d, 'clip-rule': 'evenodd'}, clip);
+    const at = `[data-from=${q(from)}][data-to=${q(to)}]`;
+    rules.push(`.edge.dim${at}, .edge.tag-hidden${at}{clip-path:url(#${id});}`);
+  });
+  const sheet = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  sheet.textContent = rules.join('\n');
+  edgeDefs.appendChild(sheet);
 }

@@ -59,9 +59,16 @@ async function readAsAReader(page){
 
 }
 
+/* A part as the program holds it: the chart's core and reckoner with
+   their exports taken off, as build.py's part_text takes them. */
+function partText(n){
+  const t = fs.readFileSync(path.join(ROOT, 'src', 'app', n), 'utf8');
+  return n.startsWith('../core/') ? t.replace(/^export (?=(?:async )?function[ *]|const |let |class )/gm, '') : t;
+}
+
 (async () => {
   const html = fs.readFileSync(path.join(ROOT, 'dist', 'nexus.html'), 'utf8');
-  const program = PARTS.map(n => fs.readFileSync(path.join(ROOT, 'src', 'app', n), 'utf8')).join('');
+  const program = PARTS.map(partText).join('');
   const browser = await chromium.launch();
   const ctx = await browser.newContext({viewport: {width: 1500, height: 950}, serviceWorkers: 'block'});
   const quiet = r => r.fulfill({status: 200, contentType: 'text/css', body: ''});
@@ -90,7 +97,7 @@ async function readAsAReader(page){
 
   let off = at, rows = [], all = 0, allRan = 0;
   for(const n of PARTS){
-    const len = fs.readFileSync(path.join(ROOT, 'src', 'app', n), 'utf8').length;
+    const len = partText(n).length;
     let r = 0;
     for(let i = off; i < off + len; i++) r += ran[i];
     rows.push({n, len, r});

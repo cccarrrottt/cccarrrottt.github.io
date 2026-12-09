@@ -69,16 +69,20 @@ function tabBaseOf(n){
      and cut off at the ripple (tabMaskFor): it grows out of the wave the
      way it grows out of a straight border, and its top stays where it was. */
   const sink = isWavyBorder(n) ? 2 * POCKET_AMP + NODE_BORDER_W : 0;
-  return {y: n.y - own - out + sink, sink, left: n.x - own, right: n.x + n.w + own};
+  /* A card cut to its picture has its frame round the words alone, and
+     its tabs stand on that frame, the body's top (the owner's list of
+     26.11), not up in the air over the picture's corners. */
+  const top = n.card && n.cardBodyRun ? n.y + n.cardBodyRun[0].y * n.h : n.y;
+  return {y: top - own - out + sink, sink, left: n.x - own, right: n.x + n.w + own};
 }
 /* How far an entry's outermost border reaches past the line it is drawn
    on: half a stroke, half the band of a double border, or the crest of a
    ripple. What stands off a border (a T, an array's frame) measures from
    here, so the gap a reader sees is the gap that was asked for. */
 function borderHalfOf(n){
-  return isWavyBorder(n) ? POCKET_AMP + NODE_BORDER_W / 2
-       : borderStyleOf(n) === 'double' ? DOUBLE_BAND_W / 2
-       : NODE_BORDER_W / 2;
+  return isWavyBorder(n) ? POCKET_AMP + borderWOf(n) / 2
+       : borderStyleOf(n) === 'double' ? dblBandOf(n) / 2
+       : borderWOf(n) / 2;
 }
 /* How far an entry's tabs stand above its border's outer edge, or 0 when
    it has none: the same conditions the drawing below asks (language chips
@@ -95,6 +99,84 @@ function tabReachOf(n){
 }
 /* The cut for those tabs: everything outside the outermost ripple, its
    stroke included, so a tab stops where the drawn border begins. */
+/* The row of language chips standing on an entry's top border — or, on a
+   portrait, on its card's (the owner's list of 5.12: "Языковые вкладки не
+   работают на нодах character — они не появляются над карточкой"): the
+   card is where a portrait's words are, so it is where they switch.
+   `base` is where the row stands, as tabBaseOf gives it. */
+function drawLangChipRow(n, g, base, o){
+  const CHIP_H = CHIP_TAB_H, CHIP_GAP = 1.2, CHIP_FS = 5.2, CHIP_PAD = 3;
+  const CHIP_IDLE = 0.82;             // how much smaller an unselected chip is
+  const CHIP_R = 2.5;                 // rounded rectangle, not a pill
+  const activeIdxNow = activeLangTab.get(n.id) ?? null;
+  /* The default text's chip is the US flag rather than a filled dot.
+     A dot said nothing about what it switched to, and an orange fill was
+     already doing the job of marking which chip is ACTIVE — so the two
+     collided, and the default chip looked permanently selected. A flag
+     names the language the way every other chip does. */
+  const langTabList = Array.isArray(n.langTabs) ? n.langTabs : [];
+  const chipLabels = [DEFAULT_LANG_CHIP, ...langTabList.map(t=> flagForCode(t.tag) || t.tag)];
+  // A flag is drawn in the emoji face, typed or spelt from a code.
+  const isFlag = (lbl)=> lbl === DEFAULT_LANG_CHIP || /^(\uD83C[\uDDE6-\uDDFF]){2}$/.test(lbl);
+  /* At the top-left corner, on a card as on anything else. They used to
+     sit on the rule above the heading, which put them in a different
+     place on two entries standing side by side — and moved them the
+     moment a picture was added or taken away. An entry's badges belong
+     to the entry, so they are where the entry's corner is. */
+  let cursorX = base.left + 2;
+  // One group, so the whole row can be raised above the edge handles.
+  const chipGroup = el('g', {class:'lang-chips'}, g);
+  if(o.mask) chipGroup.setAttribute('mask', o.mask);
+  if(o.ink) chipGroup.style.setProperty('--tab-ink', o.ink);
+  chipLabels.forEach((lbl, idx)=>{
+    const tabIdx = idx===0 ? null : idx-1;
+    const isActive = tabIdx === activeIdxNow;
+    const k = isActive ? 1 : CHIP_IDLE;
+    const fs = CHIP_FS * k, hh = CHIP_H * k;
+    const textW = measureText(lbl, {fontSize:fs, family: isFlag(lbl) ? EMOJI_FAMILY : undefined});
+    const chipW = Math.max(hh, textW + CHIP_PAD*k*2);
+    const cx = cursorX + chipW/2;
+    // Standing on the border: every tab's foot on the same line, in it.
+    const th = hh + base.sink;
+    const cy = base.y + TAB_SINK - th/2;
+    const chipG = el('g', {class:'lang-chip' + (isActive ? ' active' : ''),
+                           transform:`translate(${cx},${cy})`}, chipGroup);
+    if(o.holes) n.tabHoles.push({x: cx - chipW/2, y: cy - th/2, w: chipW, h: th, r: CHIP_R});
+    el('path', {d: tabOutline(chipW, th, CHIP_R), class:'lang-chip-bg',
+                'data-w': +chipW.toFixed(2), 'data-h': +th.toFixed(2), 'data-r': CHIP_R}, chipG);
+    const chipLabelEl = el('text', {x:0, y:2.1*k - base.sink/2, 'text-anchor':'middle', 'font-size':fs,
+                                    class:'lang-chip-label' + (isFlag(lbl) ? ' emoji' : '')}, chipG);
+    chipLabelEl.textContent = lbl;
+    el('title',{},chipG).textContent = idx===0 ? 'Show the default text' : `Show the "${lbl}" text`;
+    chipG.addEventListener('click', ev=>{
+      /* Another entry's chips are out of play while one is open — see
+         the link badge below and liveRefMark. The press is left alone
+         rather than swallowed, so it reaches the box underneath and
+         does what a press on that box does: opens it. */
+      if(selectedId && selectedId !== n.id) return;
+      ev.stopPropagation();
+      if(activeLangTab.get(n.id) === tabIdx || (activeLangTab.get(n.id) == null && tabIdx == null)) return;
+      const was = langChipsNow(n.id);
+      activeLangTab.set(n.id, tabIdx);
+      /* The chips change SIZE with the selection, so switching has to
+         re-lay them out — toggling a class is no longer enough. */
+      renderNodes();
+      // A portrait's words are on its card, which is drawn by itself.
+      if((n.shape || '') === 'ellipse') drawBioCard();
+      /* …and a full re-render builds every entry's group from scratch,
+         which loses the wash that says which one is being looked at.
+         Switching a language tab therefore lit the whole chart back up
+         behind the panel that was still open in front of it. */
+      if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId);
+      paintMultiSelection();
+      applyVisibility();
+      animateLangSwitch(n.id, was);
+    });
+    cursorX += chipW + CHIP_GAP;
+  });
+  chipGroup.chipRight = cursorX;
+  return chipGroup;
+}
 function tabMaskFor(n, h){
   if(!isWavyBorder(n)) return null;
   const grow = (ringCountOf(n) - 1) * ringStepFor(n);
@@ -236,6 +318,8 @@ function nodeControlsOn(id){
    touchstart and mousedown that might need what it builds. */
 let nodeUnderPointer = null;
 svg.addEventListener('pointerover', ev=>{
+  // A link's previews to pick from are not entries (showLinkPreview).
+  if(ev.target && ev.target.closest && ev.target.closest('.link-preview.pickable')) return;
   const g = ev.target && ev.target.closest && ev.target.closest('.node');
   const was = nodeUnderPointer;
   nodeUnderPointer = g ? g.dataset.id : null;
@@ -243,29 +327,6 @@ svg.addEventListener('pointerover', ev=>{
   if(g && g.classList.contains('node-split')) aimSplitCursor(g);
   if(was !== nodeUnderPointer) showLinkPreview(nodeUnderPointer);
 });
-/* A split goes only along its line, so the pointer over it is the
-   two-headed arrow of that line's way at the dot, as a merge's junction
-   is (the owner's list of 19.11). Asked when the pointer arrives, since
-   the line is routed after the dot is drawn. */
-function aimSplitCursor(g){
-  const hit = g.querySelector('.split-hit'), n = nodes.get(g.dataset.id);
-  if(!hit || !n || readOnlyView) return;
-  const t = splitTrackOf(n);
-  if(!t){ hit.style.cursor = ''; return; }
-  const cx = n.x + n.w/2, cy = n.y + n.h/2;
-  let best = null, d = Infinity;
-  for(let i = 1; i < t.line.length; i++){
-    const a = t.line[i-1], b = t.line[i], dx = b.x - a.x, dy = b.y - a.y, len2 = dx*dx + dy*dy;
-    if(!len2) continue;
-    const k = Math.max(0, Math.min(1, ((cx - a.x) * dx + (cy - a.y) * dy) / len2));
-    const e = Math.hypot(a.x + dx*k - cx, a.y + dy*k - cy);
-    if(e < d){ d = e; best = {dx, dy}; }
-  }
-  if(!best){ hit.style.cursor = ''; return; }
-  const deg = (Math.atan2(best.dy, best.dx) * 180 / Math.PI + 180) % 180;
-  hit.style.cursor = deg < 22.5 || deg >= 157.5 ? 'ew-resize'
-    : deg < 67.5 ? 'nwse-resize' : deg < 112.5 ? 'ns-resize' : 'nesw-resize';
-}
 svg.addEventListener('pointerleave', ()=>{ nodeUnderPointer = null; showLinkPreview(null); });
 /* The drawing the site was published with (tools/prerender.js), shown
    while the program was still on its way. It goes the moment this draws
@@ -314,6 +375,271 @@ function drawingSig(pieces){
   ids.sort((a, b)=> b.length - a.length)
      .forEach((id, i)=>{ text = text.split(id).join('\u0001' + i + '\u0001'); });
   return text;
+}
+/* The trace an entry with tabs glows by when picked: its outline's pieces
+   and its tabs' grounds, stroked only, behind everything else it draws. */
+const HALO_SKIP = /(^|\s)(local-sheet|hub-echo|array-hit|array-hatch|card-rule|card-outline|figure-mark|link-node-arrow|border-inner|node-hover-pad|node-halo)(\s|$)/;
+function drawSelectionHalo(g, isBio){
+  const halo = document.createElementNS(NS, 'g');
+  halo.setAttribute('class', 'node-halo');
+  halo.setAttribute('aria-hidden', 'true');
+  const bare = (c)=>{
+    c.removeAttribute('id'); c.removeAttribute('class'); c.removeAttribute('style');
+    c.removeAttribute('filter');
+    return c;
+  };
+  [...g.children].forEach(p=>{
+    const tag = p.tagName.toLowerCase();
+    if(/^(rect|polygon|ellipse|path)$/.test(tag) || (isBio && tag === 'circle')){
+      if(!HALO_SKIP.test(p.getAttribute('class') || '')) halo.appendChild(bare(p.cloneNode(false)));
+      return;
+    }
+    if(p.classList.contains('bio-ring')){ halo.appendChild(bare(p.cloneNode(true))); return; }
+    const tabs = p.classList.contains('lang-chips') ? p : tag === 'a' ? p : null;
+    if(!tabs) return;
+    const copy = document.createElementNS(NS, 'g');
+    ['mask', 'transform'].forEach(a=>{ if(tabs.hasAttribute(a)) copy.setAttribute(a, tabs.getAttribute(a)); });
+    tabs.querySelectorAll('.lang-chip-bg, .node-link-bg').forEach(bg=>{
+      /* Each ground with the turns and moves of the groups it stands in. */
+      let at = bg, chain = [];
+      while(at && at !== tabs){ if(at.getAttribute('transform')) chain.unshift(at.getAttribute('transform')); at = at.parentNode; }
+      const c = bare(bg.cloneNode(false));
+      if(chain.length) c.setAttribute('transform', chain.join(' '));
+      copy.appendChild(c);
+    });
+    if(copy.firstChild) halo.appendChild(copy);
+  });
+  if(halo.firstChild) g.insertBefore(halo, g.firstChild);
+}
+/* The outline of any shape an entry draws, as a path, for fittedDash. */
+function outlineDOf(elm){
+  const tag = elm.tagName.toLowerCase(), A = (k)=> +elm.getAttribute(k) || 0;
+  if(tag === 'path') return elm.getAttribute('d');
+  if(tag === 'rect') return rectOutlineD(A('x'), A('y'), A('width'), A('height'), A('rx'));
+  if(tag === 'line') return `M${A('x1')},${A('y1')} L${A('x2')},${A('y2')}`;
+  if(tag === 'polygon' || tag === 'polyline'){
+    const v = String(elm.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number);
+    if(v.length < 4) return null;
+    let d = `M${v[0]},${v[1]}`;
+    for(let i = 2; i + 1 < v.length; i += 2) d += ` L${v[i]},${v[i+1]}`;
+    return tag === 'polygon' ? d + ' Z' : d;
+  }
+  return null;
+}
+/* A round outline has no sides: it is given a whole number of repeats
+   round it, so the dash it starts on is the dash it ends on. */
+function roundDash(elm, dash){
+  const tag = elm.tagName.toLowerCase(), A = (k)=> +elm.getAttribute(k) || 0;
+  const rx = tag === 'circle' ? A('r') : A('rx'), ry = tag === 'circle' ? A('r') : A('ry');
+  if(!(rx > 0 && ry > 0)) return null;
+  const L = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+  const pat = String(dash).trim().split(/[\s,]+/).map(Number);
+  const P = pat.reduce((a, b)=> a + b, 0);
+  if(!(P > 0)) return null;
+  const k = L / (Math.max(1, Math.round(L / P)) * P);
+  return pat.map(v=> (v * k).toFixed(2)).join(' ');
+}
+function fitDashesIn(g, dash){
+  g.querySelectorAll('[stroke-dasharray]').forEach(elm=>{
+    if(elm.getAttribute('stroke-dasharray') !== dash || elm.closest('.node-halo')) return;
+    const tag = elm.tagName.toLowerCase();
+    if(tag === 'circle' || tag === 'ellipse'){
+      const a = roundDash(elm, dash);
+      if(a) elm.setAttribute('stroke-dasharray', a);
+      return;
+    }
+    const f = fittedDash(outlineDOf(elm), dash);
+    if(!f) return;
+    elm.setAttribute('stroke-dasharray', f.array);
+    if(f.offset) elm.setAttribute('stroke-dashoffset', f.offset.toFixed(2));
+  });
+}
+/* A switch's pill, standing just left of the entry: 0 or 1, with
+   its knob at that end and the state's own words beside it. Pressing it
+   flips the switch — for anybody: a reader's press is theirs alone and
+   sets off the scenarios that wait on it; the editor's is the state the
+   chart starts at. */
+const SWITCH_H = 14, SWITCH_GAP = 5;
+const SWITCH_FACE = "'IBM Plex Mono',monospace";
+function drawSwitchPill(g, n, liveN){
+  const on = n.switch.on, words = n.switch.words[on ? 1 : 0] || (on ? '1' : '0');
+  const tw = Math.max(8, measureText(words, {fontSize: 10, family: SWITCH_FACE}));
+  const w = SWITCH_H * 1.7 + tw + 8, x = n.x - w - SWITCH_GAP, y = n.y + n.h / 2 - SWITCH_H / 2;
+  const pg = el('g', {class: 'switch-pill' + (on ? ' on' : ''), 'data-switch': n.id, role: 'switch',
+                      'aria-checked': on ? 'true' : 'false', tabindex: '0',
+                      style: `--switch-ink:${n.color || 'var(--ink)'};`}, g);
+  el('rect', {class: 'switch-bg', x: x.toFixed(2), y: y.toFixed(2), width: w.toFixed(2), height: SWITCH_H, rx: SWITCH_H / 2}, pg);
+  const tx = x + 4 + SWITCH_H * 0.85, kr = SWITCH_H / 2 - 3;
+  el('rect', {class: 'switch-track', x: (x + 3).toFixed(2), y: (y + 3).toFixed(2), width: (SWITCH_H * 1.7 - 2).toFixed(2),
+              height: SWITCH_H - 6, rx: (SWITCH_H - 6) / 2}, pg);
+  el('circle', {class: 'switch-knob', cx: (on ? x + 1 + SWITCH_H * 1.7 - kr : x + 3 + kr).toFixed(2), cy: (y + SWITCH_H / 2).toFixed(2), r: kr}, pg);
+  const t = el('text', {class: 'switch-words', x: (tx + SWITCH_H * 0.85 + 2).toFixed(2), y: (y + SWITCH_H / 2 + 3.5).toFixed(2)}, pg);
+  t.textContent = words;
+  t.setAttribute('translate', 'no');
+  pg.addEventListener('mousedown', ev=> ev.stopPropagation());
+  pg.addEventListener('pointerdown', ev=> ev.stopPropagation());
+  pg.addEventListener('dblclick', ev=> ev.stopPropagation());
+  const flip = (ev)=>{ ev.stopPropagation(); ev.preventDefault(); flipSwitch(liveN().id); };
+  pg.addEventListener('click', flip);
+  pg.addEventListener('keydown', ev=>{
+    if(ev.key !== 'Enter' && ev.key !== ' ') return;
+    flip(ev);
+    keepKeyFocus('data-switch', liveN().id);
+  });
+}
+/* A switch or a lever pressed from the keyboard is drawn again, and the
+   element that had the focus with it: the next key went to the page, so
+   a lever of five positions took a Tab back to it between every press
+   (7.12). The focus goes to its new drawing. */
+function keepKeyFocus(attr, id){
+  const again = document.querySelector(`[${attr}="${cssEscape(id)}"]`);
+  if(again && again !== document.activeElement) again.focus({preventScroll: true});
+}
+const PORT_CATCH_R = 6;
+function litPortNear(g, side, ev){
+  g.querySelectorAll('.fixed-port.lit').forEach(c=> c.classList.remove('lit'));
+  if(!side || !ev) return;
+  const at = clientToWorld(ev.clientX, ev.clientY);
+  let best = null, bd = Infinity;
+  g.querySelectorAll(`.fixed-port[data-side="${side}"]`).forEach(c=>{
+    const d = Math.hypot(+c.getAttribute('cx') - at.x, +c.getAttribute('cy') - at.y);
+    if(d < bd){ bd = d; best = c; }
+  });
+  if(best) best.classList.add('lit');
+}
+function flipSwitch(id){
+  const n = nodes.get(id);
+  if(!n || !n.switch) return;
+  const nowOn = !n.switch.on;
+  if(readOnlyView){
+    if(switchFlips.has(id)) switchFlips.delete(id); else switchFlips.add(id);
+    readerTurned([id]);
+    scenariosFire(nowOn ? 'switchOn' : 'switchOff', id);
+    return;
+  }
+  applyEdit(()=>{
+    const w = workingEntry(id);
+    if(!w) return;
+    const opts = entryOpts(w.entry);
+    opts.switch = Object.assign({}, opts.switch || {}, {on: nowOn});
+    if(!opts.switch.on) delete opts.switch.on;
+    putEntry(w.index, w.entry, opts);
+  });
+}
+/* A lever (the owner's list of 29.11, evening), drawn inside its own
+   box in the box's colour: a handle on a base that leans from one end of
+   its travel to the other, a slider along a track, or a dial's pointer.
+   A mark stands at each position and the one it is at is filled. A press
+   moves it on by one, round to the first after the last: for a reader at
+   once, and theirs alone; in the editor a double press does, and that is
+   the position the chart starts at. */
+function drawLever(g, n, liveN){
+  const L = n.lever, s = Math.min(n.w, n.h);
+  const cx = n.x + n.w / 2;
+  const frac = L.count > 1 ? L.at / (L.count - 1) : 0;
+  const fg = el('g', {class: 'lever-face', 'data-lever': n.id, role: 'slider', tabindex: '0',
+                      'aria-valuemin': '0', 'aria-valuemax': String(L.count - 1), 'aria-valuenow': String(L.at),
+                      style: `--lever-ink:${n.color || 'var(--ink)'};`}, g);
+  /* Under the entry's grips and strips, which a press on the lever's
+     whole box took from them: a picked lever could not be resized (the
+     owner's list of 1.12, evening). */
+  const ctl = g.querySelector(':scope > .node-controls');
+  if(ctl) g.insertBefore(fg, ctl);
+  /* The whole box is the press's, so it is not missed by a hair. */
+  el('rect', {class: 'lever-hit', x: n.x.toFixed(2), y: n.y.toFixed(2), width: n.w.toFixed(2), height: n.h.toFixed(2)}, fg);
+  /* One look, kept to the least (the owner's list of 4.12): a thin
+     stick with a ball on a low block that carries the value it stands
+     at. The slider and the dial are put away for later (To do); a
+     chart that chose one is drawn as this. It travels from left to
+     right as a lever does (the owner's word of 5.12): the first position
+     leans left, the last right, and the rest are spread between, 45°
+     either way for two and 60° for more. Which way it goes is not a
+     choice; the stick was upright at the first position, and on 4.12
+     could be told to lean the other way, which was the misreading. */
+  const h = n.h, bw = Math.min(n.w * 0.7, s * 0.8), bh = Math.max(9, h * 0.2);
+  const by = n.y + h * 0.94 - bh, px = cx, py = by;
+  const lean = L.count > 2 ? 60 : 45, a = lean * (frac * 2 - 1) * Math.PI / 180;
+  const len = Math.max(8, by - n.y - s * 0.12);
+  const tip = [px + Math.sin(a) * len, py - Math.cos(a) * len];
+  /* It wears the entry's look, as a box would (the owner's list of 5.12:
+     "Изменение стиля для switch не работает вообще"): a lever has no box,
+     so the border's style, weight and corners are its base's, the weight
+     its stick's too, and the fill its base's ground. */
+  const k = weightK(n), key = borderStyleOf(n);
+  const dash = (BORDER_STYLES[key] || BORDER_STYLES.solid).dash;
+  el('line', {class: 'lever-handle', x1: px.toFixed(2), y1: py.toFixed(2), x2: tip[0].toFixed(2), y2: tip[1].toFixed(2),
+              'stroke-width': (Math.max(1.5, s * 0.045) * k).toFixed(2)}, fg);
+  el('circle', {class: 'lever-knob', cx: tip[0].toFixed(2), cy: tip[1].toFixed(2), r: (s * 0.085 * Math.sqrt(k)).toFixed(2)}, fg);
+  const rx = hasSquareCorners(n) ? 0 : bh / 2;
+  const ground = n.bg && n.bg.length ? `fill:${n.bg[0]};` : '';
+  if(key === 'wavy'){
+    el('path', {class: 'lever-base', d: wavyRectPath(cx - bw / 2, by, bw, bh, 0), style: ground + `stroke-width:${(1.2 * k).toFixed(2)};`}, fg);
+  } else if(key === 'double'){
+    const o = dblOffOf(n) * 0.6;
+    el('rect', {class: 'lever-base', x: (cx - bw / 2 - o).toFixed(2), y: (by - o).toFixed(2), width: (bw + 2 * o).toFixed(2), height: (bh + 2 * o).toFixed(2),
+                rx: rx ? (rx + o).toFixed(2) : 0, style: ground + `stroke-width:${(dblLineOf(n) * 0.8).toFixed(2)};`}, fg);
+    el('rect', {class: 'lever-base', x: (cx - bw / 2 + o).toFixed(2), y: (by + o).toFixed(2), width: Math.max(1, bw - 2 * o).toFixed(2), height: Math.max(1, bh - 2 * o).toFixed(2),
+                rx: rx ? Math.max(0, rx - o).toFixed(2) : 0, style: `fill:none;stroke-width:${(dblLineOf(n) * 0.8).toFixed(2)};`}, fg);
+  } else {
+    const a = {class: 'lever-base', x: (cx - bw / 2).toFixed(2), y: by.toFixed(2), width: bw.toFixed(2), height: bh.toFixed(2),
+               rx: rx.toFixed(2), style: ground + `stroke-width:${(1.2 * k).toFixed(2)};`};
+    if(dash) a['stroke-dasharray'] = dash;
+    el('rect', a, fg);
+  }
+  el('text', {class: 'lever-num', x: cx.toFixed(2), y: (by + bh / 2).toFixed(2), 'font-size': (bh * 0.66).toFixed(2)}, fg)
+    .textContent = String(leverValue(L, L.at));
+  /* A reader moves it with one press; whoever edits, with a double one,
+     as a link is followed (the owner's word of 29.11, evening), so one
+     press still picks it and carries it. */
+  let down = null;
+  fg.addEventListener('pointerdown', ev=>{ down = {x: ev.clientX, y: ev.clientY}; });
+  fg.addEventListener('click', ev=>{
+    const d = down;
+    down = null;
+    if(!readOnlyView || !d || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 4) return;
+    ev.stopPropagation();
+    flipLever(liveN().id);
+  });
+  fg.addEventListener('dblclick', ev=>{
+    ev.stopPropagation();
+    if(!readOnlyView) flipLever(liveN().id);
+  });
+  /* The keys a slider answers (its role says it is one): Enter and the
+     space bar move it on as a press does; the arrows a position either
+     way, stopping at the ends; Home and End to the ends. Only Enter and
+     the space bar did, so the arrows a screen reader names did nothing. */
+  fg.addEventListener('keydown', ev=>{
+    const L = liveN().lever;
+    if(!L) return;
+    const to = ev.key === 'Enter' || ev.key === ' ' ? (L.at + 1) % L.count
+      : ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? Math.min(L.at + 1, L.count - 1)
+      : ev.key === 'ArrowLeft' || ev.key === 'ArrowDown' ? Math.max(L.at - 1, 0)
+      : ev.key === 'Home' ? 0 : ev.key === 'End' ? L.count - 1 : null;
+    if(to === null) return;
+    ev.stopPropagation(); ev.preventDefault();
+    if(to !== L.at) flipLever(liveN().id, to);
+    keepKeyFocus('data-lever', liveN().id);
+  });
+}
+function flipLever(id, to){
+  const n = nodes.get(id);
+  if(!n || !n.lever) return;
+  const next = to === undefined ? (n.lever.at + 1) % n.lever.count : to;
+  if(readOnlyView){
+    switchSteps.set(id, next);
+    readerTurned([id]);
+    scenariosFire(next ? 'switchOn' : 'switchOff', id);
+    scenariosFire('switchAt', id, 0, leverValue(n.lever, next));
+    return;
+  }
+  applyEdit(()=>{
+    const w = workingEntry(id);
+    if(!w) return;
+    const opts = entryOpts(w.entry);
+    opts.switch = Object.assign({}, opts.switch || {}, {at: next});
+    if(!next) delete opts.switch.at;
+    putEntry(w.index, w.entry, opts);
+  });
 }
 function drawOrKeep(n, kept, draw){
   const old = kept.get(n.id);
@@ -376,8 +702,24 @@ function renderNodes(opts){
    to be worked out afresh (see refitArraysForDrag). Their own patterns
    and gradients go with them, and nobody else's. */
 const arraysOnly = !!(opts && opts.arraysOnly);
-if(arraysOnly){
+/* `preview` draws one entry that is not on the chart — a custom entry
+   being made, or a button showing one (52-templates.js) — by the very
+   code that draws the chart's, and hands its drawing back out of the
+   layers; nothing the chart has drawn is touched. */
+const preview = opts && opts.preview;
+/* `only` draws those entries again and leaves every other drawing as it
+   stands: what a reader's press changes (readerTurned) is one entry's
+   look, and drawing the other six hundred to find them the same was most
+   of what a press cost. Arrays are not among them — nothing a reader
+   turns moves a member, so no frame changes. */
+const only = opts && opts.only;
+if(preview){
+  /* Nothing: the passes' bookkeeping below is the chart's. */
+} else if(arraysOnly){
   nodeDefs.querySelectorAll('[data-array-def]').forEach(d=> d.remove());
+} else if(only){
+  wantedBeforePass = new Map(nodeControlsWanted);
+  only.forEach(id=> nodeControlsWanted.delete(id));
 } else {
   dropPrerendered();
   /* What the last pass drew stays where it is until this one has drawn
@@ -385,7 +727,7 @@ if(arraysOnly){
   wantedBeforePass = new Map(nodeControlsWanted);
   nodeControlsWanted.clear();
 }
-while(arrayLayer.firstChild) arrayLayer.removeChild(arrayLayer.firstChild);
+if(!preview && !only) while(arrayLayer.firstChild) arrayLayer.removeChild(arrayLayer.firstChild);
 /* Drawn in stacking order rather than in the order the entries happen to be
    listed, so "send to back" and "bring to front" mean something. Anything
    sent behind the connectors is drawn into a layer of its own that sits
@@ -456,6 +798,11 @@ const drawOne = (n)=>{
   const z = n.z || 0;
   const g = el('g',{class:'node', 'data-id':n.id},
                  isArray ? arrayLayer : z < 0 ? backLayer : z > 0 ? frontLayer : nodeLayer);
+  /* A lever is the block and the stick and nothing round them (the
+     owner's sketch of 30.11); its box is still there to be picked,
+     carried and connected by, and shows as a box does on hover. */
+  /* Every lever, whatever look it was given: there is one (4.12). */
+  if(n.lever) g.classList.add('node-lever');
   /* Behind every array drawn before it: those are the ones inside it. */
   if(isArray){ g.classList.add('node-array'); arrayLayer.insertBefore(g, arrayLayer.firstChild); }
   if(isBio) g.classList.add('node-bio');
@@ -609,6 +956,9 @@ const drawOne = (n)=>{
   /* The corner every radius on the entry is measured from: see
      inkCornerR. A card and a picture keep the old one. */
   const cornerR = closesOnInk ? inkCornerR(n) : 5;
+  // Kept for an array's hatching, whose hole under this entry has to be
+  // the same box with the same corners (arrayHatchHoles).
+  n.cornerAt = rad(cornerR);
   const maxChars = noWrap ? Infinity : Math.max(8, Math.round((w - inkPad*2) / (fontSize*0.55)));
   // Hard pixel ceiling for a line of this node's text, so no script's
   // glyph widths can push a label past the border (see wrapLabel's `fit`).
@@ -722,7 +1072,7 @@ const drawOne = (n)=>{
      weight, its dashes, a double one as two rails (the owner's list of
      11.11, afternoon: the partitions were a faint hairline of their own).
      A wavy card's rules stay straight lines of a plain border's weight. */
-  const ruleW = borderKey === 'double' ? DOUBLE_BAND_W : NODE_BORDER_W;
+  const ruleW = borderKey === 'double' ? dblBandOf(n) : borderWOf(n);
   const ruleIns = TEXT_GAP + ruleW / 2;
   const hasPic = isCard && !!n.image;
   const hasMed = !!cardMediumText;
@@ -793,6 +1143,13 @@ const drawOne = (n)=>{
           : closesOnInk ? round2(maxTotalH + inkPad*2)
           : Math.max(NODE_FIT_MINH, Math.ceil(maxTotalH) + NODE_PAD_Y*2);
   if(manual && minUpright && h < minUpright.h) h = minUpright.h;
+  /* A number or a sum is never smaller than the chart's smallest box, one
+     grid step square (the owner's list of 1.12): a "1" closed on its own
+     ink came out narrower than the step every other box is built from. */
+  if(n.math && !manual){
+    if(w < GRID){ n.w = w = GRID; if(!n.pos && typeof n.slotX === 'number') n.x = n.slotX + (n.slotW - w)/2; }
+    if(h < GRID) h = GRID;
+  }
   /* A figure card: everything above was the bands, laid out as a plain
      card's; the entry is the figure that holds them, and the bands stand
      where the figure centres its words (figureLayout). */
@@ -828,6 +1185,9 @@ const drawOne = (n)=>{
   /* Placed as the turned box — where it stands is decided by the shape
      the reader sees, which is also how a turned entry has always been
      saved. Drawn upright below, at the same middle. */
+  /* A switch is always square (the owner's list of 8.12): the larger
+     side, whatever size it was given or grew to. */
+  if(n.lever){ w = h = Math.max(w, h); n.w = w; }
   if(turned){ [w, h] = [h, w]; n.w = w; }
   n.h = h;
   /* A hand-placed entry grows about its MIDDLE, not downward from its top.
@@ -1094,15 +1454,25 @@ const drawOne = (n)=>{
      `make(inset)` gives the geometry for an outline that far inside the
      ring's own line. A DOUBLE border is two rails either side of that
      line, the same two a double connector draws (see DOUBLE_BAND_W). */
+  /* A border is solid, whatever its colour says (the owner's list of
+     29.11): a colour that carries its own see-through, '#22cc', is drawn
+     as the shade it shows on the paper, as a connector's head already
+     was (solidInk). See-through, it showed whatever lay under it —
+     another entry's border, an arrowhead, a connector — as a darker
+     patch where the two met, and the paper as a lighter rim where a
+     hole in an array's hatching ran under it. An array's frame is the
+     one outline meant to be seen through, and keeps its own. */
   const borderRing = (tag, make, colour, fillStyle)=>{
+    if(!isArray) colour = solidInk(colour);
     const split = borderKey === 'double';
-    const a = Object.assign({}, make(split ? -DOUBLE_LINE_OFF : 0), {stroke: colour});
-    const weight = split ? `stroke-width:${DOUBLE_LINE_W.toFixed(3)};` : '';
+    const a = Object.assign({}, make(split ? -dblOffOf(n) : 0), {stroke: colour});
+    const weight = split ? `stroke-width:${dblLineOf(n).toFixed(3)};`
+                 : borderWOf(n) !== NODE_BORDER_W ? `stroke-width:${borderWOf(n)};` : '';
     if(fillStyle || weight) a.style = (fillStyle || '') + weight;
     if(borderDash) a['stroke-dasharray'] = borderDash;
     const first = el(tag, a, g);
     if(split){
-      const b = Object.assign({}, make(DOUBLE_LINE_OFF),
+      const b = Object.assign({}, make(dblOffOf(n)),
                               {stroke: colour, class: 'border-inner'});
       b.style = 'fill:none;' + weight;
       el(tag, b, g);
@@ -1429,6 +1799,10 @@ const drawOne = (n)=>{
           : [{x:n.x, y:picY}, {x:n.x + w, y:picY}, {x:n.x + w, y:n.y + h}, {x:n.x, y:n.y + h}])
       : null;
     n.cardCutRun = cutPts ? cutPts.map(p=> ({x: (p.x - n.x) / w, y: (p.y - n.y) / h})) : null;
+    /* …but a connector goes to the card's words, not to its picture (the
+       owner's list of 25.11): it is met where the bands under the picture
+       begin, as though the picture were not there, and runs in under it. */
+    n.cardBodyRun = cutPts ? [{x: 0, y: (cardImgB - n.y) / h}, {x: 1, y: (cardImgB - n.y) / h}, {x: 1, y: 1}, {x: 0, y: 1}] : null;
     const cutD = (i, r)=>{
       const run = i ? offsetRun(cutPts, i) : cutPts;
       if(isWavy){ const wv = waveRun(run); if(wv) return smoothPath(wv, true); }
@@ -1555,14 +1929,17 @@ const drawOne = (n)=>{
         return el('line', a, g);
       };
       if(borderKey === 'double'){
-        line(yy - DOUBLE_LINE_OFF, 'card-rule', DOUBLE_LINE_W);
-        return line(yy + DOUBLE_LINE_OFF, 'card-rule border-inner', DOUBLE_LINE_W);
+        line(yy - dblOffOf(n), 'card-rule', dblLineOf(n));
+        return line(yy + dblOffOf(n), 'card-rule border-inner', dblLineOf(n));
       }
-      return line(yy, 'card-rule', NODE_BORDER_W);
+      return line(yy, 'card-rule', borderWOf(n));
     };
     if(cardImgB > n.y + 0.5 && n.image) rule(cardImgB);
     if(cardMedium || cardBody) rule(cardHeadB);
     /* A figure's own lines (a subroutine's bars, a cylinder's lip). */
+    if(cardFig) figureLayout(cardFig, w, h).parts.forEach(m=>
+      borderRing('path', ()=>({d: figurePolyD(m, n.x, n.y, true)}), c,
+                 bgFillStyle || 'fill:var(--panel);').classList.add('figure-part'));
     if(cardFig) figureLayout(cardFig, w, h).marks.forEach(m=>
       el('path', {d: figurePolyD(m, n.x, n.y, false), stroke: c, class:'figure-mark',
                   ...(borderDash ? {'stroke-dasharray': borderDash} : {})}, g));
@@ -1613,7 +1990,12 @@ const drawOne = (n)=>{
       const clip = el('clipPath', {id:clipId}, nodeDefs);
       // A rippled rim clips to its own ripple; the ring is drawn over the cut.
       if(isWavyPortrait(n)) el('path', {d: rippledCirclePath(cx, cy, r, rippleCount(r))}, clip);
-      else el('circle', {cx, cy, r:r-1}, clip);
+      /* Cut a quarter of the ring's width inside its middle, so the picture
+         always runs on under the ring. It was cut a whole unit in, and a
+         ring thinner than two left a pale hairline between itself and the
+         face (the owner's list of 8.12) — which is also why a picture is
+         taken a little wider than the part chosen for it (CROP_BLEED). */
+      else el('circle', {cx, cy, r: r - Math.min(1, borderWOf(n)/4)}, clip);
       const img = el('image', {
         x: cx-r, y: cy-r, width: r*2, height: r*2,
         'clip-path': `url(#${clipId})`,
@@ -1655,12 +2037,24 @@ const drawOne = (n)=>{
       const there = to && nodes.get(to.id);
       const turn = there
         ? Math.atan2(there.y + there.h/2 - cy, there.x + there.w/2 - cx) * 180 / Math.PI + 45 : 0;
-      const arrow = el('path', {d:`M${(cx-3.6*u).toFixed(2)},${(cy+3.6*u).toFixed(2)} L${(cx+3.2*u).toFixed(2)},${(cy-3.2*u).toFixed(2)} ` +
+      /* A mark of the author's in place of the arrow — a letter, a
+         number (the owner's list of 5.12) — upright, since a letter turned
+         to face somewhere is a letter on its side. */
+      const mark = n.linkMark;
+      if(mark){
+        const fs = r * (Array.from(mark).length > 1 ? 0.95 : 1.25);
+        const t = el('text', {x: cx.toFixed(2), y: cy.toFixed(2), 'text-anchor': 'middle', 'dominant-baseline': 'central',
+                              'font-size': fs.toFixed(2), class: 'link-node-arrow link-node-mark' + (goes ? '' : ' nowhere'),
+                              style: `fill:${textFill};`}, g);
+        t.textContent = mark;
+        t.setAttribute('translate', 'no');
+      }
+      const arrow = mark ? null : el('path', {d:`M${(cx-3.6*u).toFixed(2)},${(cy+3.6*u).toFixed(2)} L${(cx+3.2*u).toFixed(2)},${(cy-3.2*u).toFixed(2)} ` +
                     `M${(cx-1.2*u).toFixed(2)},${(cy-3.2*u).toFixed(2)} L${(cx+3.2*u).toFixed(2)},${(cy-3.2*u).toFixed(2)} ` +
                     `L${(cx+3.2*u).toFixed(2)},${(cy+1.2*u).toFixed(2)}`,
                   class: 'link-node-arrow' + (goes ? '' : ' nowhere'),
                   style:`stroke:${textFill};stroke-width:${(1.6*u).toFixed(2)};`}, g);
-      if(turn) arrow.setAttribute('transform', `rotate(${turn.toFixed(1)} ${cx.toFixed(2)} ${cy.toFixed(2)})`);
+      if(turn && arrow) arrow.setAttribute('transform', `rotate(${turn.toFixed(1)} ${cx.toFixed(2)} ${cy.toFixed(2)})`);
       el('title', {}, g).textContent = to
         ? 'Go to ' + (stripMarkup((nodes.get(to.id) || {}).label || '') || to.id)
         : 'Goes nowhere yet — double-click to say where';
@@ -1715,7 +2109,7 @@ const drawOne = (n)=>{
        its own direction by the half-gap. Only a straight line: a
        database's lip meets its sides running upright, and carried on it
        would only run down them. */
-    const reach = borderKey === 'double' ? DOUBLE_LINE_OFF : 0;
+    const reach = borderKey === 'double' ? dblOffOf(n) : 0;
     const carried = (m)=>{
       if(!reach || m.length !== 2) return m;
       const on = (p, q)=>{
@@ -1724,6 +2118,11 @@ const drawOne = (n)=>{
       };
       return [on(m[0], m[1])].concat(m.slice(1, -1), [on(m[m.length - 1], m[m.length - 2])]);
     };
+    /* The template's other closed shapes, filled and bordered as its
+       outline is, in its first colour (see figureLayout). */
+    figureLayout(fig, n.w, h).parts.forEach(m=>
+      borderRing('path', ()=>({d: figurePolyD(m, n.x, n.y, true)}), ringColors[0],
+                 bgFillStyle || 'fill:var(--panel);').classList.add('figure-part'));
     figureLayout(fig, n.w, h).marks.forEach(m=>
       el('path', {d: figurePolyD(carried(m), n.x, n.y, false), stroke: ringColors[0], class:'figure-mark',
                   ...(borderDash ? {'stroke-dasharray': borderDash} : {})}, g));
@@ -1896,76 +2295,13 @@ const drawOne = (n)=>{
        so which one is showing reads from the shape alone — the colour is
        then a reinforcement rather than the only signal. */
     // The same sizes langChipsSpan measures the row by.
-    const CHIP_H = CHIP_TAB_H, CHIP_GAP = 1.2, CHIP_FS = 5.2, CHIP_PAD = 3;
-    const CHIP_IDLE = 0.82;             // how much smaller an unselected chip is
-    const CHIP_R = 2.5;                 // rounded rectangle, not a pill
-    const activeIdxNow = activeLangTab.get(n.id) ?? null;
-    /* The default text's chip is the US flag rather than a filled dot.
-       A dot said nothing about what it switched to, and an orange fill was
-       already doing the job of marking which chip is ACTIVE — so the two
-       collided, and the default chip looked permanently selected. A flag
-       names the language the way every other chip does. */
-    const chipLabels = [DEFAULT_LANG_CHIP, ...langTabList.map(t=> flagForCode(t.tag) || t.tag)];
-    // A flag is drawn in the emoji face, typed or spelt from a code.
-    const isFlag = (lbl)=> lbl === DEFAULT_LANG_CHIP || /^(\uD83C[\uDDE6-\uDDFF]){2}$/.test(lbl);
-    /* At the top-left corner, on a card as on anything else. They used to
-       sit on the rule above the heading, which put them in a different
-       place on two entries standing side by side — and moved them the
-       moment a picture was added or taken away. An entry's badges belong
-       to the entry, so they are where the entry's corner is. */
     const base = tabBaseOf(n);
-    let cursorX = base.left + 2;
-    // One group, so the whole row can be raised above the edge handles.
-    chipGroup = el('g', {class:'lang-chips'}, g);
     const tabMask = tabMaskFor(n, h);
-    if(tabMask) chipGroup.setAttribute('mask', tabMask);
-    const tabInk = tabInkOf(ringColors);
-    if(tabInk) chipGroup.style.setProperty('--tab-ink', tabInk);
-    chipLabels.forEach((lbl, idx)=>{
-      const tabIdx = idx===0 ? null : idx-1;
-      const isActive = tabIdx === activeIdxNow;
-      const k = isActive ? 1 : CHIP_IDLE;
-      const fs = CHIP_FS * k, hh = CHIP_H * k;
-      const textW = measureText(lbl, {fontSize:fs, family: isFlag(lbl) ? EMOJI_FAMILY : undefined});
-      const chipW = Math.max(hh, textW + CHIP_PAD*k*2);
-      const cx = cursorX + chipW/2;
-      // Standing on the border: every tab's foot on the same line, in it.
-      const th = hh + base.sink;
-      const cy = base.y + TAB_SINK - th/2;
-      const chipG = el('g', {class:'lang-chip' + (isActive ? ' active' : ''),
-                             transform:`translate(${cx},${cy})`}, chipGroup);
-      n.tabHoles.push({x: cx - chipW/2, y: cy - th/2, w: chipW, h: th, r: CHIP_R});
-      el('path', {d: tabOutline(chipW, th, CHIP_R), class:'lang-chip-bg',
-                  'data-w': +chipW.toFixed(2), 'data-h': +th.toFixed(2), 'data-r': CHIP_R}, chipG);
-      const chipLabelEl = el('text', {x:0, y:2.1*k - base.sink/2, 'text-anchor':'middle', 'font-size':fs,
-                                      class:'lang-chip-label' + (isFlag(lbl) ? ' emoji' : '')}, chipG);
-      chipLabelEl.textContent = lbl;
-      el('title',{},chipG).textContent = idx===0 ? 'Show the default text' : `Show the "${lbl}" text`;
-      chipG.addEventListener('click', ev=>{
-        /* Another entry's chips are out of play while one is open — see
-           the link badge below and liveRefMark. The press is left alone
-           rather than swallowed, so it reaches the box underneath and
-           does what a press on that box does: opens it. */
-        if(selectedId && selectedId !== n.id) return;
-        ev.stopPropagation();
-        activeLangTab.set(n.id, tabIdx);
-        /* The chips change SIZE with the selection, so switching has to
-           re-lay them out — toggling a class is no longer enough. */
-        renderNodes();
-        /* …and a full re-render builds every entry's group from scratch,
-           which loses the wash that says which one is being looked at.
-           Switching a language tab therefore lit the whole chart back up
-           behind the panel that was still open in front of it. */
-        if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId);
-        paintMultiSelection();
-        applyVisibility();
-      });
-      cursorX += chipW + CHIP_GAP;
-    });
+    chipGroup = drawLangChipRow(n, g, base, {mask: tabMask, ink: tabInkOf(ringColors), holes: true});
     // How far the chips reach along the top edge — reported for the panel
     // and the tests; the edge itself no longer gives up any of its strip
     // for them, since they are drawn over it (see sideBandRect).
-    n.chipLeft = base.left + 2; n.chipRight = cursorX;
+    n.chipLeft = base.left + 2; n.chipRight = chipGroup.chipRight;
   }
 
   /* Corner grips: drag one to give this box a size of its own, overruling
@@ -2148,7 +2484,10 @@ const drawOne = (n)=>{
                                   isWavy
                                     ? Math.max(BAND_HIT_DEFAULT, POCKET_LIFT*2 + 2)
                                     : BAND_HIT_DEFAULT);
-        const hg = el('g', {class:'node-handle', 'data-side':side,
+        /* An entry with ports of its own is met only at them: a side
+           with none is not lit or taken hold of (the owner's list of
+           1.12, evening). */
+        const hg = el('g', {class:'node-handle' + (n.ports && !n.ports[side] ? ' no-port' : ''), 'data-side':side,
                             'data-ring':ring, 'data-id':n.id}, handles);
         // A wide invisible strip catches the pointer; the visible highlight
         // is the thinner one drawn on the border itself.
@@ -2166,8 +2505,44 @@ const drawOne = (n)=>{
           : `Drag from the ${side} edge to connect`;
         hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, ring, ringColor));
         hg.addEventListener('click', ev=> ev.stopPropagation());
+        /* On an entry with ports of its own the port under the hand is
+           lit, the one nearest along the side, and not every port the
+           side has (the owner's list of 4.12). */
+        if(n.ports){
+          hg.addEventListener('mousemove', ev=> litPortNear(g, side, ev));
+          hg.addEventListener('mouseleave', ()=> litPortNear(g, null));
+        }
       });
     });
+    /* The corner grips over the side strips, not under them. Each strip
+       runs the whole length of its side and reaches past the box, so
+       drawn after the grips they took every part of a corner dot but a
+       sliver outside both strips: a grip found one time in two (the
+       owner's list of 4.12). A corner is the grip's; the strips keep
+       the rest of their sides. */
+    controls.querySelectorAll(':scope > .node-resize').forEach(c=> controls.appendChild(c));
+    /* A port of its own is a target of its own (the owner's list of 5.12:
+       "Есть трудности с наведением на хитбоксы заданных портов"). The
+       side's strip is five units across, at the border, and a port near a
+       corner sat under the corner's grip; so each port has a round catch
+       about it, over the grips, that does what the side's strip does. */
+    if(handles && n.ports && !isFree && !isLinkNode && !isSplit){
+      const catches = el('g', {class:'port-catches'}, handles);
+      PORT_SIDES.forEach(side=>{
+        if(side === takenSide) return;
+        for(let i = 0; i < (n.ports[side] || 0); i++){
+          const p = portOnSide(n, side, i, n.ports[side], 0);
+          const hg = el('g', {class:'node-handle port-catch', 'data-side': side, 'data-ring': 0, 'data-id': n.id,
+                              'data-port': side + '-' + i}, catches);
+          el('circle', {class:'node-handle-hit', cx: (+p.x).toFixed(2), cy: (+p.y).toFixed(2), r: PORT_CATCH_R}, hg);
+          el('title', {}, hg).textContent = `Drag from this port to connect`;
+          hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, ringColors[0]));
+          hg.addEventListener('click', ev=> ev.stopPropagation());
+          hg.addEventListener('mousemove', ev=> litPortNear(g, side, ev));
+          hg.addEventListener('mouseleave', ()=> litPortNear(g, null));
+        }
+      });
+    }
     /* A link to the entry, copied from beside it (the owner's list of
      * 1.11). The only button for it was in the open entry's panel, and a
      * link node never opens one — pressed, it goes where it points — so a
@@ -2203,6 +2578,21 @@ const drawOne = (n)=>{
     }
   });
 
+  if(n.switch && !isFree && !isLinkNode && !isSplit) drawSwitchPill(g, n, liveN);
+  if(n.lever && !isFree && !isLinkNode && !isSplit) drawLever(g, n, liveN);
+  /* Ports fixed by hand are marked where they are, so it can be seen
+     where a connector may meet the entry. */
+  if(n.ports && !isFree && !isLinkNode && !isSplit){
+    const pm = el('g', {class: 'fixed-ports', 'aria-hidden': 'true'}, g);
+    g.classList.add('own-ports');
+    PORT_SIDES.forEach(side=>{
+      for(let i = 0; i < (n.ports[side] || 0); i++){
+        const p = portOnSide(n, side, i, n.ports[side], 0);
+        el('circle', {class: 'fixed-port', 'data-side': side, 'data-port': side + '-' + i,
+                      cx: (+p.x).toFixed(2), cy: (+p.y).toFixed(2), r: 2.2}, pm);
+      }
+    });
+  }
   if(n.link && safeUrl(n.link) && !isFree && !isLinkNode && !isSplit){
     // A real SVG <a> (not a JS window.open() call) — the artifact host
     // renders this page inside a sandboxed iframe, which silently blocks
@@ -2264,6 +2654,22 @@ const drawOne = (n)=>{
      the half nearest the border quietly starting a connector drag
      instead. Raised to the top it is a button all the way round. */
   if(linkWrap && linkWrap.parentNode === g) g.appendChild(linkWrap);
+  /* With tabs grown out of its border, the entry is picked as one shape
+     (the owner's list of 25.11): each piece wearing a glow of its own put
+     a seam of light between the border and every tab, where the tab's
+     glow lay over the border and the border's over the tab. So the
+     outline and its tabs are traced once more, at the back of the entry,
+     and only that trace glows (#sel-halo draws the glow and not the trace
+     itself): one halo round the shape they make together. */
+  /* A template of several shapes glows as one, as an entry with tabs
+     does: each shape lit on its own laid its glow over its neighbours'
+     lines. */
+  if((chipGroup || linkWrap || g.querySelector(':scope > .figure-part')) && !isFree) drawSelectionHalo(g, isBio);
+  /* Every dashed line the entry drew is dashed side by side (the owner's
+     list of 25.11): each side of the border, each rule and each mark of a
+     figure starts and ends on a whole dash, so a corner is one dash
+     turning it. See fittedDash. */
+  if(borderDash) fitDashesIn(g, borderDash);
 
   /* The veil of an entry tagged NSFW (see NSFW_TAG): a round badge as
      tall as the entry, over its middle, and — to a reader, while it is
@@ -2366,7 +2772,9 @@ const drawOne = (n)=>{
       paintMultiSelection();
       return;
     }
-    if(isCallout || isArray){
+    /* A split is picked up as a point on its line, with no entry's panel
+       (the owner's list of 8.12: it is not an entry). */
+    if(isCallout || isArray || isSplit){
       selectNode(n.id, {quiet:true});
       paintMultiSelection();
       /* No card on a click. All it held was a Delete, which the Delete key
@@ -2403,6 +2811,19 @@ const drawOne = (n)=>{
     if(isLinkNode){
       const to = linkNodeTarget(liveN());
       if(to){ openEntryOn(to.id, to.tab); return; }
+    }
+    /* A picture opens to be looked at, on this page (the owner's list of
+       5.12): a picture entry, a portrait's circle, a card's picture where
+       the press landed on the picture. For a reader too. The picture's
+       settings are still one click away, on its card or bar. */
+    {
+      const live = liveN();
+      const onPic = live && live.image && (isImage || isBio ||
+        (ev.target && ev.target.tagName && ev.target.tagName.toLowerCase() === 'image'));
+      if(onPic){
+        openMediaViewer({src: live.image, kind: 'image', name: live.label || ''});
+        return;
+      }
     }
     if(document.body.classList.contains('read-only')) return;
     // An array has no words to write and no settings beyond its bar.
@@ -2444,13 +2865,13 @@ const drawOne = (n)=>{
          the angle, the colour, the Delete — but the box that held a second
          copy of the words is gone from it. A picture has no words at all,
          so a double click on one opens its card at the file picker. */
-      if(!isImage && openNodeEditor(n.id)) return;
+      if(!isImage && openNodeEditor(n.id, {at: ev})) return;
       openFreeMenu(n.id, ev);
       return;
     }
     /* A callout is an entry, and its words are on the card it is drawn as
        — so they are written there, not in a panel beside it. */
-    if(isCallout && openNodeEditor(n.id)) return;
+    if(isCallout && openNodeEditor(n.id, {at: ev})) return;
     /* A portrait holds a PICTURE, not words. Its words are on the card
        beside it, and that is where a double click on the card opens them;
        a double click on the circle is a double click on an image, and what
@@ -2460,13 +2881,13 @@ const drawOne = (n)=>{
     /* A link node has no words either: where it goes is on its bar. */
     // One that goes nowhere yet is asked where it goes.
     if(isLinkNode){ selectNode(n.id); paintMultiSelection(); askWhereLinkGoes(n.id); return; }
-    /* A split has nothing to write and nothing to set but its colour,
-       which is on its bar; a double click picks it up, as one click does. */
-    if(isSplit){ selectNode(n.id); paintMultiSelection(); return; }
+    /* A split has nothing to write and nothing to set: it wears its
+       line's colour. A double click picks it up, as one click does. */
+    if(isSplit){ selectNode(n.id, {quiet: true}); paintMultiSelection(); return; }
     /* Everywhere else: on the entry itself, where the words are. The
        settings are the fallback for the one archetype that has no words to
        write — a picture — and for a reader who cannot write at all. */
-    if(openNodeEditor(n.id)) return;
+    if(openNodeEditor(n.id, {at: ev})) return;
     openEntrySettings(n.id);
   });
   if(isBio){
@@ -2474,7 +2895,7 @@ const drawOne = (n)=>{
     // needed when you want it to stay while you work elsewhere.
     g.addEventListener('mouseenter', ()=>{
       if(bioCardPinned) return;
-      if(chartUnderHand()) return;
+      if(chartUnderHand() || writingElsewhere(n.id) || focusElsewhere({id: n.id})) return;
       if(!bioHoverWanted(n.id)) return;
       openBioCard(n.id);
     });
@@ -2486,9 +2907,36 @@ const drawOne = (n)=>{
     });
     g.addEventListener('mouseenter', ()=> clearTimeout(bioHoverTimer));
   }
-  g.addEventListener('mouseenter',()=>{ g.classList.add('hover'); nodeControlsOn(n.id); });
+  /* Not while something else has the focus (the owner's list of 1.12,
+     evening) — but a connector being carried still finds every entry's
+     sides, which the drag shows for all of them at once. */
+  g.addEventListener('mouseenter',()=>{
+    if(writingElsewhere(n.id)) return;
+    if(focusElsewhere({id: n.id}) && !svg.classList.contains('connector-dragging')) return;
+    g.classList.add('hover'); nodeControlsOn(n.id);
+  });
   g.addEventListener('mouseleave',()=>g.classList.remove('hover'));
 };
+if(preview){
+  const layers = ENTRY_LAYERS();
+  const marks = layers.map(L=> L.lastChild);
+  drawOne(preview);
+  /* Its gradients and patterns apart from the rest, for the caller to
+     give a <defs> of its own: they are found by id. */
+  const pieces = [], defs = [];
+  layers.forEach((L, i)=>{
+    for(let e = marks[i] ? marks[i].nextSibling : L.firstChild; e; e = e.nextSibling) (L === nodeDefs ? defs : pieces).push(e);
+  });
+  pieces.concat(defs).forEach(e=> e.remove());
+  nodeControlsWanted.delete(preview.id);
+  return {pieces, defs};
+}
+if(only){
+  only.forEach(id=>{ const n = nodes.get(id); if(n && !isArrayNode(n)) drawOrKeep(n, drawnEntries, drawOne); });
+  settleEntryLayers();
+  nodeControlsOn(nodeUnderPointer);
+  return;
+}
 if(!arraysOnly){
   const kept = drawnEntries;
   drawnEntries = new Map();
@@ -2529,3 +2977,51 @@ renderNodes();
 // clicking anywhere near the line (not just exactly on a thin stroke) opens
 // that edge's style popover. redrawEdges() is also called by the popover to
 // live-preview a change without touching node layout.
+
+/* A language tab is switched with a motion, not a cut (the owner's list
+ * of 8.12: "более живым").
+ *
+ * The row is laid out afresh on every switch — the tab picked is drawn
+ * larger than the rest — so each tab is carried from where it stood to
+ * where it stands now and from its old size to its new one, the picked one
+ * with a little overshoot, and the words come in from a few units below
+ * while the old ones are already gone. Every piece runs as a CSS
+ * animation of the drawing just made, which leaves the drawing itself as
+ * it is: nothing waits for it, and a redraw in the middle simply ends it. */
+function langChipGroupsOf(id){
+  const sel = `[data-id="${cssEscape(id)}"]`;
+  return [qNode('.node' + sel), bioCardLayer && bioCardLayer.querySelector('.bio-card-g' + sel)].filter(Boolean);
+}
+function langChipsNow(id){
+  const out = [];
+  langChipGroupsOf(id).forEach(g=> g.querySelectorAll('.lang-chips > .lang-chip').forEach(c=>{
+    const m = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(c.getAttribute('transform') || '');
+    const bg = c.querySelector('.lang-chip-bg');
+    out.push(m ? {x: +m[1], y: +m[2], w: bg ? +bg.getAttribute('data-w') : 0} : null);
+  }));
+  return out;
+}
+function animateLangSwitch(id, was){
+  if(!was || !was.length || typeof document.body.animate !== 'function') return;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let i = 0;
+  langChipGroupsOf(id).forEach(g=>{
+    g.querySelectorAll('.lang-chips > .lang-chip').forEach(c=>{
+      const from = was[i++];
+      const m = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(c.getAttribute('transform') || '');
+      const bg = c.querySelector('.lang-chip-bg');
+      const w = bg ? +bg.getAttribute('data-w') : 0;
+      if(!from || !m || !w || !from.w) return;
+      const k = from.w / w, to = `translate(${m[1]}px, ${m[2]}px)`;
+      const frames = c.classList.contains('active')
+        ? [{transform: `translate(${from.x}px, ${from.y}px) scale(${k})`},
+           {transform: `translate(${m[1]}px, ${m[2]}px) scale(1.08)`, offset: 0.65}, {transform: to + ' scale(1)'}]
+        : [{transform: `translate(${from.x}px, ${from.y}px) scale(${k})`}, {transform: to + ' scale(1)'}];
+      c.animate(frames, {duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)'});
+    });
+    g.querySelectorAll('.node-label-text').forEach(t=>{
+      t.animate([{opacity: 0, transform: 'translateY(3px)'}, {opacity: 1, transform: 'translateY(0)'}],
+                {duration: 220, easing: 'ease-out'});
+    });
+  });
+}

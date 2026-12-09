@@ -239,7 +239,7 @@ function amalgamGeometry(list, ports){
          from wherever the entry now stood — a rule from before a face
          could be set by hand, and the one thing about the arrow that moved
          by itself. */
-      const facing = fixed ? after : behind ? after : (past === after);
+      const facing = fixed ? (typeof fixed.faces === 'boolean' ? fixed.faces : after) : behind ? after : (past === after);
       side = k === 'x' ? (facing ? 'left' : 'right')
                        : (facing ? 'top' : 'bottom');
       resting = {at, k, after, lead, fixed: !!fixed, spLo: sp.lo, spHi: sp.hi, clear,
@@ -502,8 +502,16 @@ function amalgamStem(geo, from, pnodes){
      with the crossing running into its back (the owner's list of 31.10).
      The last leg gets the head and a corner first, and the first leg what
      is left — at least a corner's worth while there is that much. */
+  /* …and where the gap is deep enough, a stub's length out of the bar,
+     where it stays: through the middle, the stretch out of the bar grew
+     and shrank by half of every move the entry made, up and down and
+     with the jitter of a finger carrying it sideways (the owner's list of
+     29.11, with a video). The owner's rule for every connector holds
+     here too: the stretch out of the source does not change as the other
+     end moves; the stretch with the head takes up the difference. */
   const knee = (j, f)=>{
     const g = f - j, sg = Math.sign(g) || 1, need = ARROW_LEN + R + 2;
+    if(Math.abs(g) - STUB >= Math.max(need, ARROW_LEG)) return j + sg * STUB;
     if(Math.abs(g) / 2 >= need) return (j + f) / 2;
     return f - sg * Math.max(Math.abs(g) / 2, Math.min(need, Math.abs(g) - R));
   };
@@ -580,14 +588,26 @@ function amalgamStem(geo, from, pnodes){
      drawWayThrough       the tracings a lit lineage is seen along
      drawBarBeads         the grips and the beads, painted last
  */
+var barJointNow = null;
 function drawAmalgam(list, ports){
   const geo = amalgamGeometry(list, ports);
   if(!geo) return;
   const m = amalgamLayout(geo, list, ports);
   amalgamSeams(m);
-  m.members.forEach((e, i)=> drawBarLineage(m, e, i));
-  drawBarReach(m);
-  m.departed.forEach(d=> drawDepartedLineage(m, d));
+  /* Where the bar's lineages meet, for a sum's operator, which stands over
+     that joint and nowhere else (drawEdgeNote; the owner's comment on the
+     placements of 30.11). Only while this merge's lines are drawn. */
+  /* …and where each lineage lands, in the bar's order, so that every
+     operator of a sum of three or more has a joint of its own (the
+     owner's list of 4.12): they all stood over the one joint, one over
+     another. */
+  barJointNow = {to: m.b.id, at: m.dimple, ux: m.ux, uy: m.uy, junction: m.junction,
+                 lands: m.allMembers.map((e, i)=> ({from: e.from, off: m.landingsAll[i], at: barPoint(m, m.landingsAll[i])}))};
+  try{
+    m.members.forEach((e, i)=> drawBarLineage(m, e, i));
+    drawBarReach(m);
+    m.departed.forEach(d=> drawDepartedLineage(m, d));
+  } finally { barJointNow = null; }
   amalgamBars.get(m.b.id).pieces = m.barPieces;
   drawWayThrough(m);
   const colors = m.allMembers.map(amalgamMemberColor);
@@ -667,7 +687,7 @@ function amalgamLayout(geo, list, ports){
    *
      The obvious fix — slide the port to meet the landing — is the wrong
      one, because the even share along an edge is itself information and
-     must not be spent (see portSlack). The landing is ours to place and
+     must not be spent (a port is fastened to its side: 06-edge-geometry.js). The landing is ours to place and
      the port is not, so the landing moves. Both properties then hold at
      once: the fan leaves evenly spaced AND every lineage drops straight
      onto the bar. */
@@ -947,7 +967,7 @@ function amalgamSeams(m){
      notes drawn last so they could be judged against the finished shape.
      All of it existed to GUESS a good spot, and guessing is no longer what
      happens — a leader is aimed by hand, and keeps the angle and distance
-     it was given (see noteAimOf). The apparatus had become an elaborate
+     it was given (calloutOffsets, 11-edge-notes.js). The apparatus had become an elaborate
      way of computing an answer nobody reads. */
 
   /* Where the beads will stand — worked out before anything is drawn,
@@ -1184,9 +1204,12 @@ function drawBarLineage(m, e, i){
   /* Asked unconditionally: whether there is anything to draw is one
      question with one answer, and drawEdgeNote is where it lives — an
      empty note is still drawn while it is being started. */
+  /* In the line's own paint, a gradient included, as any connector's
+     note and callout are (the owner's list of 1.12: on a merge they took
+     its first colour alone). */
   drawEdgeNote(style.note, notePts, style.notePos, e.from, e.to,
-                              style.noteAt, color, style.noteBg);
-  drawCalloutLeaders(e.from, e.to, notePts, color);
+                              style.noteAt, paint, style.noteBg);
+  drawCalloutLeaders(e.from, e.to, notePts, paint);
   edgeHit(d, e.from, e.to);
 }
 
@@ -1294,8 +1317,8 @@ function drawDepartedLineage(m, {e, how, start}){
   edgePath(attrs, style, edgeLayer);
   drawRingCap(p1, paint, dash, e.from, e.to, isDoubleDash(style), d);
   drawMergeMemberEnds(e, style, pts, p1, paint, tail);
-  drawEdgeNote(style.note, pts, style.notePos, e.from, e.to, style.noteAt, color, style.noteBg);
-  drawCalloutLeaders(e.from, e.to, pts, color);
+  drawEdgeNote(style.note, pts, style.notePos, e.from, e.to, style.noteAt, paint, style.noteBg);
+  drawCalloutLeaders(e.from, e.to, pts, paint);
   edgeHit(d, e.from, e.to);
   m.barPieces.push({from: e.from, d});
   if(how === 'end') m.starts.push({from: e.from, at: landings[allMembers.indexOf(e) === 0 ? 0 : n - 1]});
@@ -1405,11 +1428,12 @@ function drawBarBeads(m, colors){
       {x: jp.x - ux*r, y: jp.y - uy*r},
       {x: jp.x + ux*r, y: jp.y + uy*r}
     ]);
-    beadGround(jp, r);
     const lands = landsAt(jAt);
-    el('circle', {class:'amalgam-bead amalgam-joint' + (lands && carriedHere && carriedHere.has(lands) ? ' bead-carried' : ''),
+    const jointCarried = !!(lands && carriedHere && carriedHere.has(lands));
+    beadGround(jp, r, jointCarried);
+    el('circle', {class:'amalgam-bead amalgam-joint' + (jointCarried ? ' bead-carried' : ''),
                   cx:jp.x.toFixed(2), cy:jp.y.toFixed(2),
-                  r, fill:jointPaint, 'data-from':'', 'data-to':b.id, 'data-lands':lands,
+                  r, fill:solidInk(jointPaint), 'data-from':'', 'data-to':b.id, 'data-lands':lands,
                   'data-pair': members[i].from + '\u0000' + members[i+1].from,
                   'data-via': viaOf(jAt).join('\u0000')}, edgeLayer);
   });
@@ -1421,10 +1445,11 @@ function drawBarBeads(m, colors){
     if(Math.hypot(at.x - dimple.x, at.y - dimple.y) < AMALGAM_BEAD_CLEAR) return;
     const r = AMALGAM_JOINT_R;
     const paint = makeEdgeGradient(pair, [{x: at.x - ux*r, y: at.y - uy*r}, {x: at.x + ux*r, y: at.y + uy*r}]);
-    beadGround(at, r);
-    el('circle', {class:'amalgam-bead amalgam-joint' + (carriedHere && carriedHere.has(from) ? ' bead-carried' : ''),
+    const endCarried = !!(carriedHere && carriedHere.has(from));
+    beadGround(at, r, endCarried);
+    el('circle', {class:'amalgam-bead amalgam-joint' + (endCarried ? ' bead-carried' : ''),
                   cx:at.x.toFixed(2), cy:at.y.toFixed(2),
-                  r, fill:paint, 'data-from':'', 'data-to':b.id, 'data-lands':from, 'data-pair': from + '\u0000' + to}, edgeLayer);
+                  r, fill:solidInk(paint), 'data-from':'', 'data-to':b.id, 'data-lands':from, 'data-pair': from + '\u0000' + to}, edgeLayer);
   });
 
   drawJunctionGrip(b.id, dimple, ux);
@@ -1436,15 +1461,16 @@ function drawBarBeads(m, colors){
     {x: dimple.x - ux*beadR, y: dimple.y - uy*beadR},
     {x: dimple.x + ux*beadR, y: dimple.y + uy*beadR}
   ]);
-  beadGround(dimple, beadR);
-  const carried = nodeDragState && nodeDragState.moved && nodeDragState.alongBar && nodeDragState.node.id === b.id;
+  const carried = !!(nodeDragState && nodeDragState.moved && nodeDragState.alongBar && nodeDragState.node.id === b.id);
+  beadGround(dimple, beadR, carried);
   el('circle', {class:'amalgam-bead amalgam-junction' + (carried ? ' bead-carried' : ''), cx:dimple.x.toFixed(2), cy:dimple.y.toFixed(2),
-                r:beadR, fill:beadPaint, 'data-from':'', 'data-to':b.id}, edgeLayer);
+                r:beadR, fill:solidInk(beadPaint), 'data-from':'', 'data-to':b.id}, edgeLayer);
 }
 /* How much of a lineage's start its own end gives up: an arrowhead's or a
    T's worth, as on any connector (see redrawEdges), or nothing. */
 function mergeMemberCutIn(style, port, fromId){
-  if(!style.arrowIn) return 0;
+  // A bare end stops at a see-through border's outer edge — see bareEndCut.
+  if(!style.arrowIn) return bareEndCut(style, port, fromId);
   return endCutFor(style.teeIn, style.openIn, port, fromId);
 }
 /* A lineage's two ends: the one at its entry, which is an ordinary end,
@@ -1568,7 +1594,6 @@ function drawMergedArrow(b, stem, colors, ring, side){
   const paint = os.gradient ? makeEdgeGradient(os.gradient, route)
     : (os.colorFixed && os.color) ? os.color
     : makeEdgeGradient(colors, route);
-  const ink = os.gradient ? os.gradient[0] : (os.colorFixed && os.color) ? os.color : colors[0];
   /* Its ends are its own too: an arrowhead into the entry by default, a T,
      or nothing; and at the bar, where it starts, an arrowhead or a T
      pointing back at the bar, or nothing as it always was. */
@@ -1609,8 +1634,10 @@ function drawMergedArrow(b, stem, colors, ring, side){
     if(os.teeIn) drawTeeHead(arrowLayer, at.x, at.y, startAngleDeg(route), paint, '', b.id, 0);
     else drawArrowHead(arrowLayer, at.x, at.y, startAngleDeg(route), paint, '', b.id, null, 0, os.openIn);
   }
-  drawEdgeNote(os.note, route, os.notePos, '', b.id, os.noteAt, ink, os.noteBg);
-  drawCalloutLeaders('', b.id, route, ink);
+  /* The merged arrow's note and callouts wear its gradient too (the
+     owner's list of 1.12), not its first colour. */
+  drawEdgeNote(os.note, route, os.notePos, '', b.id, os.noteAt, paint, os.noteBg);
+  drawCalloutLeaders('', b.id, route, paint);
   edgeHit(d, '', b.id);
 }
 /* A disc of paper under a bead, the bead's own size.
@@ -1620,8 +1647,12 @@ function drawMergedArrow(b, stem, colors, ring, side){
  * merged arrow underneath showed straight through it, and a dot read as a
  * ring with lines crossing it. The ground is never dimmed: whatever the
  * bead is doing, nothing beneath it is seen through it. */
-function beadGround(at, r){
-  el('circle', {class:'amalgam-bead-ground', cx:at.x.toFixed(2), cy:at.y.toFixed(2), r}, edgeLayer);
+/* …and as big as the bead is drawn: a bead grows while it is carried,
+   and its ground stayed at rest size, so the bar showed through the
+   grown rim (the owner's list of 8.12). The bead is painted in solid ink
+   for the same reason: a colour with alpha let the line under it through. */
+function beadGround(at, r, carried){
+  el('circle', {class:'amalgam-bead-ground' + (carried ? ' bead-carried' : ''), cx:at.x.toFixed(2), cy:at.y.toFixed(2), r}, edgeLayer);
 }
 redrawEdges();
 
@@ -1644,107 +1675,6 @@ function amalgamsFedBy(id){
   });
   return out;
 }
-/* The places are the bar divided evenly, from its middle outward.
- *
- * A merge of n lineages has n even slots across its bar — the positions
- * the lineages would stand at if they were spaced out evenly — and they
- * are laid out symmetrically about the middle, so the division is the
- * same on both sides. With an odd number of lineages one slot IS the
- * middle; with an even number the middle falls between two, and is
- * offered as a place of its own. The amalgam, which stands under the bar
- * rather than on it, is also offered each lineage where it actually lands.
- *
- * `span` fixes the ends the division is made between; a parent carried
- * along its bar measures from where the bar was when it was picked up,
- * since the bar grows and shrinks under it as it goes. */
-function barPlacesFor(barRec, _carried, withLandings, span){
-  const all = (barRec.landings || []).map(l=> l.at).sort((a, b)=> a - b);
-  const n = all.length;
-  if(n < 2) return [];
-  const lo = span ? span.lo : all[0], hi = span ? span.hi : all[n - 1];
-  const mid = (lo + hi) / 2, step = (hi - lo) / (n - 1);
-  const places = [];
-  const put = (at, kind)=>{
-    const same = places.find(p=> Math.abs(p.at - at) < 1);
-    if(same){ if(kind === 'mid') same.kind = 'mid'; return; }
-    places.push({at, kind});
-  };
-  put(mid, 'mid');
-  for(let i = 0; i < n; i++){
-    const off = (i - (n - 1) / 2) * step;
-    put(mid + off, Math.abs(off) < 1e-6 ? 'mid' : 'slot');
-  }
-  if(withLandings) all.forEach(at=> put(at, 'lineage'));
-  // `_carried` names the parent in the hand. It is not left out: every
-  // slot, its own included, is somewhere it may be put.
-  return places.sort((a, b)=> a.at - b.at);
-}
-/* What a single carried entry can line up with on a bar, if anything:
-   the bar, the places on it, and which point of the entry is being placed
-   — its middle for the amalgam, its port for a parent. */
-function barTargetsFor(st){
-  if(!st || !st.members || st.members.length !== 1) return [];
-  const m = st.members[0], n = m.node;
-  if(!n) return [];
-  const out = [];
-  const own = amalgamBars.get(m.id);
-  if(own && isMergeNode(n)){
-    out.push({bar: own, places: barPlacesFor(own, null, true), portOff: 0});
-  }
-  amalgamsFedBy(m.id).forEach(b=>{
-    const bar = amalgamBars.get(b.id);
-    const mine = (bar.landings || []).find(l=> l.from === m.id);
-    if(!mine) return;
-    const leash = st.barLeash && st.barLeash.find(l=> l.amalgam === b.id);
-    out.push({bar, places: barPlacesFor(bar, m.id, false, leash ? leash.span : null),
-              portOff: leash ? leash.portOff : 0});
-  });
-  return out;
-}
-/* The parent's leash along its bar, taken when the drag starts.
- *
- * A parent carried along the bar stays between the lineages either side of
- * it: past a neighbour the lineages would cross and the colours the bar is
- * divided into would change hands. The two at the ends are free outward —
- * they are what sets the bar's length. Two
- * parents that really are meant to change places are swapped with the
- * button that appears when both are selected (see the swap below). The
- * junction the merged arrow leaves from is not a neighbour; a lineage may
- * pass over it. */
-function barLeashFor(id, originCentre){
-  const out = [];
-  amalgamsFedBy(id).forEach(b=>{
-    const bar = amalgamBars.get(b.id);
-    const list = (bar.landings || []).slice().sort((a, c)=> a.at - c.at);
-    const i = list.findIndex(l=> l.from === id);
-    if(i < 0) return;
-    const centre = bar.axis === 'x' ? originCentre.x : originCentre.y;
-    /* The lineages at the two ends are what the bar's length IS, so they
-       may go outward as far as they like; only a neighbour stops a
-       lineage, and only at the least room two landings need. */
-    const lo = i > 0 ? list[i-1].at + AMALGAM_PITCH : -Infinity;
-    const hi = i < list.length - 1 ? list[i+1].at - AMALGAM_PITCH : Infinity;
-    out.push({amalgam: b.id, axis: bar.axis, portOff: list[i].port - centre,
-              span: {lo: bar.lo, hi: bar.hi},
-              lo: Math.min(lo, list[i].at), hi: Math.max(hi, list[i].at)});
-  });
-  return out;
-}
-function applyBarLeash(st, offX, offY){
-  if(!st || !st.barLeash || !st.barLeash.length || st.members.length !== 1) return null;
-  const m = st.members[0], n = m.node;
-  let x = offX, y = offY, held = false;
-  st.barLeash.forEach(l=>{
-    const along = l.axis === 'x';
-    const centre = along ? m.originX + x + n.w/2 : m.originY + y + n.h/2;
-    const port = centre + l.portOff;
-    const kept = Math.max(l.lo, Math.min(l.hi, port));
-    if(Math.abs(kept - port) < 1e-6) return;
-    held = true;
-    if(along) x += kept - port; else y += kept - port;
-  });
-  return held ? {x, y} : null;
-}
 /* Two parents swap places.
  *
  * Offered only when exactly two entries are selected and each of them
@@ -1756,23 +1686,6 @@ function swappableParents(){
   const ids = [...multiSelection];
   if(!ids.every(id=> nodes.has(id) && amalgamsFedBy(id).length)) return null;
   return ids;
-}
-function swapParents(ids){
-  if(!ids || ids.length !== 2) return;
-  const [a, b] = ids.map(id=> nodes.get(id));
-  if(!a || !b) return;
-  const ca = {x: a.x + a.w/2, y: a.y + a.h/2}, cb = {x: b.x + b.w/2, y: b.y + b.h/2};
-  applyEdit(()=>{
-    [[a, cb], [b, ca]].forEach(([n, c])=>{
-      const found = workingEntry(n.id);
-      if(!found) return;
-      const opts = entryOpts(found.entry);
-      const x = c.x - n.w/2, y = c.y - n.h/2;
-      opts.pos = [+(x + (n.growShiftX || 0)).toFixed(2), +(y + (n.growShift || 0)).toFixed(2)];
-      putEntry(found.index, found.entry, opts);
-    });
-  });
-  setSelection(ids, ids[0]);
 }
 const swapParentsBtn = (()=>{
   const b = document.createElement('button');
@@ -1892,19 +1805,6 @@ function drawJunctionGrip(id, at, ux){
   hit.addEventListener('click', ev=>{ ev.stopPropagation(); setBarFocus(id); });
 }
 var barPressedPicked = null;
-// Which lineage's stretch of the bar a point on the screen is on.
-function barStretchAt(id, clientX, clientY){
-  const rec = amalgamBars.get(id);
-  if(!rec || !rec.stretches || !rec.stretches.length) return null;
-  const p = clientToWorld(clientX, clientY);
-  const at = rec.axis === 'x' ? p.x : p.y;
-  let best = null, bestD = Infinity;
-  rec.stretches.forEach(s=>{
-    const d = at < s.lo ? s.lo - at : at > s.hi ? at - s.hi : 0;
-    if(d < bestD){ bestD = d; best = s; }
-  });
-  return best;
-}
 function openBarStretch(id, ev){
   const s = barStretchAt(id, ev.clientX, ev.clientY);
   if(!s || readOnlyView) return;
@@ -1919,30 +1819,6 @@ function setBarFocus(id){
   arrowLayer.querySelectorAll('.bar-end.bar-picked').forEach(g=> g.classList.remove('bar-picked'));
   if(!next) return;
   paintBarFocus(next);
-}
-/* A picked bar is lit the way a picked connector is — the same glow
-   (.edge-picked), round the bar and nothing else. It used to wear a halo
-   of its own, a wide band of accent under the line, which read as some
-   other kind of picked from every line beside it.
-
-   The glow cannot go on the lineages' own paths: each one is the line
-   coming down AND its stretch of the bar, so lighting it lit the whole
-   lineage. Each stretch is traced again under the chart in paper, the
-   lineage's own weight, and the glow is that tracing's shadow: the paper
-   is lost against the page, the stretch drawn over it hides the rest,
-   and what shows is the glow — along waves and through dashes as the
-   stretch itself goes. */
-function paintBarFocus(id){
-  const rec = amalgamBars.get(id);
-  (rec && rec.pieces || []).forEach(p=>{
-    const sel = `.edge.amalgam-member[data-from="${CSS.escape(p.from)}"][data-to="${CSS.escape(id)}"]:not(.dbl-inner)`;
-    const line = edgeLayer.querySelector(sel);
-    const w = line ? getComputedStyle(line).strokeWidth : '';
-    const glow = el('path', {class:'amalgam-bar-focus', d: p.d, 'data-amalgam': id}, edgeLayer);
-    if(w) glow.style.strokeWidth = w;
-    edgeLayer.insertBefore(glow, edgeLayer.firstChild);
-  });
-  arrowLayer.querySelectorAll(`.bar-end[data-to="${CSS.escape(id)}"]`).forEach(g=> g.classList.add('bar-picked'));
 }
 /* The place a bar stands, fixed: what it is told to keep from now on. A
    bar no drag has touched is worked out afresh from where the entry is,
@@ -1959,7 +1835,10 @@ function writeBarSpec(id, spec){
   const found = workingEntry(id);
   if(!found) return;
   const opts = entryOpts(found.entry);
-  if(spec) opts.bar = {k: spec.k, after: !!spec.after, lead: +(+spec.lead).toFixed(2)};
+  if(spec){
+    opts.bar = {k: spec.k, after: !!spec.after, lead: +(+spec.lead).toFixed(2)};
+    if(typeof spec.faces === 'boolean') opts.bar.faces = spec.faces;
+  }
   else delete opts.bar;
   putEntry(found.index, found.entry, opts);
 }
@@ -1987,70 +1866,6 @@ function unfixAmalgamBars(list){
     if(b) b.bar = null;
     writeBarSpec(id, null);
   });
-}
-function beginBarDrag(ev, id){
-  if(ev.button !== 0 || readOnlyView) return;
-  ev.stopPropagation();
-  ev.preventDefault();
-  closeStyleBar();
-  const spec = barSpecFor(id);
-  if(!spec) return;
-  const b = nodes.get(id);
-  const rec = amalgamBars.get(id);
-  amalgamBarDrag = {id, spec, had: !!(b && b.bar), x0: ev.clientX, y0: ev.clientY,
-                    grab: clientToWorld(ev.clientX, ev.clientY),
-                    moved: false, before: null, lead: spec.lead,
-                    cross0: rec ? rec.cross : null};
-}
-/* The levels a bar being carried can be lined up with, and the line that
- * says so.
- *
-   Every other thing the hand carries — an entry, a corner — shows a guide
-   when it comes level with something, and the bar was the one that showed
-   nothing: it could only be put on the grid, and lining it up with the
-   bottom of a row of entries or with the run of another merge's bar was a
-   matter of squinting. It is offered the same three places an entry offers
-   on the bar's own level — near edge, middle, far edge of every entry — and
-   the level of every connector run and every other bar lying the same way.
-   The bar's lineages and its own merged arrow are left out: they move with
-   it. The level is a straight function of `lead` (the bar stands `lead`
-   beyond its lineages), so a level found is turned back into a lead. */
-function barGuide(st, lead){
-  clearGuides();
-  const rec = amalgamBars.get(st.id);
-  if(!rec || typeof st.cross0 !== 'number') return null;
-  const k = st.spec.k, sgn = st.spec.after ? 1 : -1;
-  const at = st.cross0 + (lead - st.spec.lead) * sgn;
-  const tol = GUIDE_SNAP_PX / (vs || 1);
-  const len = k === 'x' ? 'w' : 'h', o = k === 'x' ? 'y' : 'x', olen = k === 'x' ? 'h' : 'w';
-  let best = null;
-  const offer = (v, lo, hi)=>{
-    const d = v - at;
-    if(Math.abs(d) > tol || (best && Math.abs(best.d) <= Math.abs(d))) return;
-    const next = st.spec.lead + (v - st.cross0) * sgn;
-    if(next < AMALGAM_LEAD_MIN) return;
-    best = {d, v, lo, hi, lead: next};
-  };
-  nodes.forEach(n=>{
-    if(n.id === st.id || nodeHidden(n)) return;
-    [n[k], n[k] + n[len] / 2, n[k] + n[len]].forEach(v=> offer(v, n[o], n[o] + n[olen]));
-  });
-  amalgamBars.forEach((r, id)=>{
-    if(id !== st.id && r.axis === rec.axis) offer(r.cross, r.lo, r.hi);
-  });
-  drawnRoutes.forEach(r=>{
-    if(!r || !r.pts || r.to === st.id || r.from === st.id) return;
-    routeRuns(r.pts).forEach(run=>{ if(run.axis === k) offer(run.v, run.lo, run.hi); });
-  });
-  if(!best) return null;
-  const lo = Math.min(rec.lo, best.lo), hi = Math.max(rec.hi, best.hi);
-  const flat = k === 'y';
-  el('line', {class:'align-guide align-guide-line',
-              x1: flat ? (lo - GUIDE_OVERHANG).toFixed(2) : best.v.toFixed(2),
-              x2: flat ? (hi + GUIDE_OVERHANG).toFixed(2) : best.v.toFixed(2),
-              y1: flat ? best.v.toFixed(2) : (lo - GUIDE_OVERHANG).toFixed(2),
-              y2: flat ? best.v.toFixed(2) : (hi + GUIDE_OVERHANG).toFixed(2)}, guideLayer);
-  return best;
 }
 let barDragFrame = 0;
 window.addEventListener('mousemove', ev=>{
@@ -2116,3 +1931,16 @@ window.addEventListener('mouseup', ()=>{
    so does Escape. */
 svg.addEventListener('mousedown', ()=> setBarFocus(null));
 document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape') setBarFocus(null); });
+// Which lineage's stretch of the bar a point on the screen is on.
+function barStretchAt(id, clientX, clientY){
+  const rec = amalgamBars.get(id);
+  if(!rec || !rec.stretches || !rec.stretches.length) return null;
+  const p = clientToWorld(clientX, clientY);
+  const at = rec.axis === 'x' ? p.x : p.y;
+  let best = null, bestD = Infinity;
+  rec.stretches.forEach(s=>{
+    const d = at < s.lo ? s.lo - at : at > s.hi ? at - s.hi : 0;
+    if(d < bestD){ bestD = d; best = s; }
+  });
+  return best;
+}

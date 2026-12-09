@@ -16,9 +16,14 @@
 const NODE_STYLE_PICKS = [
   {value:'rect',    label:'Default',       hint:'An ordinary entry: a box with its name in it.'},
   {value:'ellipse', label:'Character',     hint:'A portrait circle, with its words on a card beside it.'},
-  {value:'link',    label:'Link',          hint:'A small circle that goes to another entry on a double press — to join two entries far apart.'},
   {value:'textbox', label:'Text',          hint:'A loose line of text on the chart — no connections.'},
-  {value:'image',   label:'Image',         hint:'A picture placed on the chart — no connections.'}
+  {value:'image',   label:'Image',         hint:'A picture placed on the chart — no connections.'},
+  /* The special kinds stand in the card the "..." at the foot of the
+     column opens, and only those picked there stand in the column too
+     (the owner's list of 29.11, evening). */
+  {value:'link',    label:'Link',          special:true, hint:'A small circle that goes to another entry on a double press — to join two entries far apart.'},
+  {value:'switch',  label:'Switch',        special:true, hint:'A lever with no words: a press moves it on to its next position, for a reader too, and can set scenarios off.'},
+  {value:'math',    label:'Math',          special:true, hint:'A number. Two numbers joined make a sum, worked out in an entry of its own.'}
   /* Array stood here too, greyed until two entries were picked. It is not
      a new entry but a frame round picked ones, so it lives where the
      picked ones are acted on: the menu a right click or a long press opens
@@ -45,6 +50,21 @@ function nodeStyleIcon(kind){
   } else if(kind === 'link'){
     add('circle', {cx:20, cy:15, r:6.5, class:'nsi-box'});
     add('path', {d:'M17.4,17.6 L22.4,12.6 M18.8,12.6 H22.4 V16.2', class:'nsi-mark'});
+  } else if(kind === 'ports'){
+    box(10, 10);
+    add('circle', {cx:10, cy:15, r:1.8, class:'nsi-fill-soft'});
+    [11, 14, 17, 20].forEach(y=> add('circle', {cx:30, cy:y, r:1.5, class:'nsi-fill-soft'}));
+  } else if(kind === 'custom'){
+    // A box still to be made: dashed, with a + in it.
+    add('rect', {x:6, y:7, width:28, height:16, class:'nsi-box', 'stroke-dasharray':'3 2'});
+    add('path', {d:'M20,11 V19 M16,15 H24', class:'nsi-line'});
+  } else if(kind === 'switch'){
+    add('rect', {x:13, y:19, width:14, height:5, rx:1, class:'nsi-box'});
+    add('path', {d:'M20,19 L25,9', class:'nsi-line'});
+    add('circle', {cx:25.4, cy:8.4, r:2.4, class:'nsi-fill'});
+  } else if(kind === 'math'){
+    box(8, 14);
+    add('path', {d:'M11,15 H17 M14,12 V18 M23,15 H29', class:'nsi-mark'});
   } else if(kind === 'textbox'){
     box(8, 14);
     add('path', {d:'M15,12 H25 M20,12 V19', class:'nsi-mark'});
@@ -59,6 +79,7 @@ const addFab = document.getElementById('addFab');
 const addFabBtn = document.getElementById('addFabBtn');
 const addFabStyles = document.getElementById('addFabStyles');
 NODE_STYLE_PICKS.forEach(p=>{
+  if(SHELVED[p.value]) return;
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'node-style-btn';
@@ -72,6 +93,10 @@ NODE_STYLE_PICKS.forEach(p=>{
   b.appendChild(cap);
   b.addEventListener('click', ev=>{
     ev.stopPropagation();
+    /* With a mouse, what is picked is carried to where it goes and put
+       down by a press there (the owner's list of 24.11); a finger, which
+       has nothing hovering to carry it, still puts it in the middle. */
+    if(ev.pointerType === 'mouse'){ beginPlacing(p.value, at=> addEntryOfStyle(p.value, at)); return; }
     closeAddFab();
     addEntryOfStyle(p.value);
   });
@@ -80,7 +105,9 @@ NODE_STYLE_PICKS.forEach(p=>{
 /* Whether it was open, so Escape knows it had something to put away. */
 function closeAddFab(){
   const was = addFab.classList.contains('open');
-  addFab.classList.remove('open', 'figures', 'presets');
+  addFab.classList.remove('open', 'figures', 'presets', 'pinned', 'specials');
+  const more = document.getElementById('addFabMore');
+  if(more) more.setAttribute('aria-expanded', 'false');
   if(typeof presetKind !== 'undefined') presetKind = null;
   addFabBtn.setAttribute('aria-expanded', 'false');
   return was;
@@ -93,28 +120,39 @@ function closeAddFab(){
    toggles; a click with a mouse only ever opens, the pointing having
    already done so. */
 let addFabTouched = false;
+/* Pressed with a mouse, the button pins the menu open (the owner's list of
+   24.11): the button and its plus stay lit and the menu stays up when the
+   pointer leaves, until the button is pressed again. A card opened from
+   the menu — more shapes, or a kind's gear — holds it up the same way
+   while it is open, since it was asked for by a press too. */
+function addFabHeld(){
+  return ['pinned', 'figures', 'presets', 'specials'].some(c=> addFab.classList.contains(c));
+}
 addFab.addEventListener('pointerenter', ev=>{ if(ev.pointerType === 'mouse') openAddFab(); });
-addFab.addEventListener('pointerleave', ev=>{ if(ev.pointerType === 'mouse') closeAddFab(); });
+addFab.addEventListener('pointerleave', ev=>{ if(ev.pointerType === 'mouse' && !addFabHeld()) closeAddFab(); });
 addFabBtn.addEventListener('pointerdown', ev=>{ addFabTouched = ev.pointerType !== 'mouse'; });
 addFabBtn.addEventListener('click', ev=>{
   ev.stopPropagation();
-  if(addFabTouched && addFab.classList.contains('open')) closeAddFab();
-  else openAddFab();
+  if(addFabTouched){
+    if(addFab.classList.contains('open')) closeAddFab(); else openAddFab();
+    return;
+  }
+  if(addFab.classList.contains('pinned')){ closeAddFab(); return; }
+  openAddFab();
+  addFab.classList.add('pinned');
 });
 addFab.addEventListener('mousedown', ev=> ev.stopPropagation());
 document.addEventListener('mousedown', ev=>{
-  if(!addFab.contains(ev.target)) closeAddFab();
+  if(!addFab.contains(ev.target) && !addFab.classList.contains('pinned')) closeAddFab();
 });
 
-function slugify(label){
-  let base = stripMarkup(label).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
-  if(!base) base = 'node';
-  return base;
-}
-function uniqueId(base, existingIds){
-  let id = base, n = 2;
-  while(existingIds.has(id)){ id = base + '-' + n; n++; }
-  return id;
+/* A new entry's id (the owner's word of 29.11, evening): n and the next
+   number no entry has, whatever its words are, since what it is called
+   changes and what points at it must not. */
+function newEntryId(existingIds){
+  let top = 0;
+  existingIds.forEach(id=>{ const m = /^n([1-9][0-9]*)$/.exec(String(id)); if(m) top = Math.max(top, +m[1]); });
+  return 'n' + (top + 1);
 }
 
 // ---- copy / cut / paste ------------------------------------------------
@@ -141,9 +179,9 @@ function clipOfNode(n){
   if(isArrayNode(n)) delete opts.size;
   return {
     id: n.id,
-    label: found ? (found.entry[1] || '') : n.label,
-    note: (found ? found.entry[4] : n.note) || null,
-    shape: (found ? found.entry[5] : n.shape) || null,
+    label: found ? (labelOf(found.entry) || '') : n.label,
+    note: (found ? noteOf(found.entry) : n.note) || null,
+    shape: (found ? shapeOf(found.entry) : n.shape) || null,
     opts,
     // Where it sat, so a group of entries keeps its own arrangement when
     // it is put down somewhere else.
@@ -170,7 +208,9 @@ function copySelectedNode(forCut){
   const ids = withArrayMembers((multiSelection.size > 1)
     ? Array.from(multiSelection).filter(id=> nodes.has(id))
     : (selectedId && nodes.has(selectedId) ? [selectedId] : []));
-  if(!ids.length) return false;
+  /* A split alone is a point on a line, not a thing to copy (the owner's
+     list of 8.12); among entries it goes with the line it stands on. */
+  if(!ids.length || ids.every(id=> isSplitNode(nodes.get(id)))) return false;
   const inSet = new Set(ids);
   const items = ids.map(id=> clipOfNode(nodes.get(id)));
   // Only the links whose BOTH ends are being copied travel with them.
@@ -203,97 +243,7 @@ document.addEventListener('paste', ev=>{
   f.dispatchEvent(new Event('input', {bubbles: true}));
 }, true);
 
-function cutSelectedNode(){
-  /* Copy takes the whole selection, so cut has to remove the whole
-     selection. It removed the primary entry only, which meant a lasso of
-     twelve followed by Ctrl+X put twelve on the clipboard, took one off the
-     chart, and left the reader believing eleven had been cut. */
-  const ids = withArrayMembers((multiSelection.size > 1)
-    ? Array.from(multiSelection).filter(id=> nodes.has(id))
-    : (selectedId && nodes.has(selectedId) ? [selectedId] : []));
-  if(!ids.length) return;
-  if(!copySelectedNode(true)) return;
-  if(ids.length > 1) deleteNodes(ids);
-  else deleteNode(ids[0]);
-}
 
-function pasteClipboardNode(){
-  const clip = readClipboard();
-  /* A picture element legitimately has no label, so testing for one
-     refused a perfectly good clipboard: copy an image, paste, and the page
-     said there was nothing to paste while holding it. */
-  const hasSomething = clip && (clip.label || clip.id ||
-    (Array.isArray(clip.items) && clip.items.length));
-  if(!hasSomething){ setSaveState('ok', 'Nothing on the clipboard'); setTimeout(refreshSaveUI, 1400); return; }
-  const items = (Array.isArray(clip.items) && clip.items.length) ? clip.items : [clip];
-  const links = Array.isArray(clip.links) ? clip.links : [];
-  const existingIds = new Set(workingNodes.map(it=>it[0]));
-  /* A copy lands in the middle of what is on screen — always, wherever the
-     entries it was copied from happen to be. Pasting beside the originals
-     is only ever right while you are still looking at them, and the reader
-     who pans across the chart and pastes is not: they are looking at where
-     they want the copy. A group keeps its own arrangement: the spot places
-     the group's top-left corner, and everything else keeps its offset from
-     it. viewCentreSpot steps aside from anything already sitting there, so
-     a run of pastes cascades rather than stacking. */
-  const home = viewCentreSpot(items[0].shape || 'rect');
-  const originX = Math.min(...items.map(it=> typeof it.x === 'number' ? it.x : 0));
-  const originY = Math.min(...items.map(it=> typeof it.y === 'number' ? it.y : 0));
-  const idMap = new Map();
-  const made = [];
-  applyEdit(()=>{
-    items.forEach(it=>{
-      const opts = Object.assign({}, it.opts || {});
-      opts.pos = [ snapToGrid(home.x + ((it.x || 0) - originX)),
-                   snapToGrid(home.y + ((it.y || 0) - originY)) ];
-      const newId = uniqueId((it.shape === 'array' ? 'array' : slugify(it.label)) + '-copy', existingIds);
-      existingIds.add(newId);
-      idMap.set(it.id || it.label, newId);
-      made.push(newId);
-      if(it.shape === 'array') delete opts.pos;
-      workingNodes.push([newId, it.label, undefined, undefined, it.note || undefined,
-                         it.shape || undefined, Object.keys(opts).length ? opts : undefined]);
-    });
-    /* An array's members are pointed at the copies made with it; one whose
-       members did not come along goes back off the chart. */
-    for(let i = workingNodes.length - 1; i >= 0; i--){
-      const entry = workingNodes[i];
-      if(!made.includes(entry[0]) || entry[5] !== 'array') continue;
-      const ms = arrayMembersOf(entry[6]).map(id=> idMap.get(id)).filter(Boolean);
-      if(ms.length) entry[6].members = ms;
-      else { workingNodes.splice(i, 1); made.splice(made.indexOf(entry[0]), 1); }
-    }
-    // The connections INSIDE the group come with it, pointing at the copies.
-    links.forEach(([from, to])=>{
-      const f = idMap.get(from), t = idMap.get(to);
-      if(!f || !t) return;
-      const entry = workingNodes.find(x=> x[0] === t);
-      if(!entry) return;
-      const parents = resolveExplicitParents(entry);
-      if(parents.includes(f)) return;
-      parents.push(f);
-      entry[2] = parents.length === 1 ? parents[0] : parents;
-    });
-    /* And a merge that names its lineages names the copies, as an array
-       does its members; one left naming fewer than two is no merge. */
-    workingNodes.forEach(entry=>{
-      if(!made.includes(entry[0]) || !entry[6] || !Array.isArray(entry[6].merge)) return;
-      const ms = entry[6].merge.map(id=> idMap.get(id)).filter(Boolean);
-      if(ms.length >= 2) entry[6].merge = ms; else delete entry[6].merge;
-    });
-  });
-  // Each paste starts from where the group was PUT, so a run of them walks
-  // across the chart instead of landing on top of itself.
-  writeClipboard(Object.assign({}, clip, {
-    x: home.x, y: home.y,
-    items: items.map(it=> Object.assign({}, it, {
-      x: home.x + ((it.x || 0) - originX),
-      y: home.y + ((it.y || 0) - originY)
-    }))
-  }));
-  if(made.length > 1) setSelection(made, made[0]);
-  else if(made.length) selectNode(made[0]);
-}
 /* Where a brand-new entry should land: the middle of whatever the reader is
    currently looking at. The chart's origin is often far off screen after any
    amount of panning, so dropping a new box there means it appears to have
@@ -331,12 +281,22 @@ function visibleCanvasRect(){
   return {left, right, top: rect.top, bottom: rect.bottom,
           width: right - left, height: rect.height};
 }
-// Where a paste lands: the middle of what is on show, clear of what is there.
+/* Where the mouse is over the chart, while it is: a paste goes there
+   rather than to the middle of the screen (the owner's list of 24.11).
+   A finger leaves no such place, and a pointer gone off the chart is not
+   one. */
+var chartPointer = null;
+svg.addEventListener('pointermove', ev=>{ chartPointer = ev.pointerType === 'mouse' ? {x: ev.clientX, y: ev.clientY} : null; });
+svg.addEventListener('pointerleave', ()=>{ chartPointer = null; });
+// Where a paste lands: under the mouse on the chart, or else the middle of
+// what is on show, clear of what is there.
 function viewCentreSpot(shapeVal){
   const rect = visibleCanvasRect();
   const w = shapeVal==='ellipse' ? BIO_SIZE : shapeVal==='link' ? LINK_NODE_SIZE : shapeVal==='image' ? IMAGE_DEFAULT_W : 120;
   const h = shapeVal==='ellipse' ? BIO_SIZE : shapeVal==='link' ? LINK_NODE_SIZE : shapeVal==='image' ? IMAGE_DEFAULT_H : NODE_MINH;
-  const c = clientToWorld(rect.left + rect.width/2, rect.top + rect.height/2);
+  const under = !!chartPointer;
+  const c = under ? clientToWorld(chartPointer.x, chartPointer.y)
+                  : clientToWorld(rect.left + rect.width/2, rect.top + rect.height/2);
   let x = snapToGrid(c.x - w/2), y = snapToGrid(c.y - h/2);
   const taken = [...nodes.values()].filter(n=> !isArrayNode(n)).map(n=>({x:n.x, y:n.y, w:n.w, h:n.h}));
   const clash = (px,py)=> taken.some(t=> px < t.x + t.w + 6 && px + w + 6 > t.x &&
@@ -471,7 +431,7 @@ function figureCurveH(){ return 1.3; }
 function figureLayout(fig, W, H){
   const P = (x, y)=> ({x, y});
   const PI = Math.PI;
-  let outline, marks = [], cx = W/2, cy = H/2;
+  let outline, marks = [], parts = [], cx = W/2, cy = H/2;
   switch(fig){
     case 'decision':
       outline = [P(W/2,0), P(W,H/2), P(W/2,H), P(0,H/2)]; break;
@@ -563,11 +523,21 @@ function figureLayout(fig, W, H){
       if(fig && fig.runs){
         const sc = (r)=> r.map(p=> P(p.x * W, p.y * H));
         outline = sc(fig.runs[0]);
-        marks = fig.runs.slice(1).map(sc);
+        /* A drawing brought in as a template is rarely one outline and a
+           few lines inside it: a face, a pair of glasses and a name are
+           each a closed shape of their own. Only the largest was the
+           entry's — filled, taken hold of, lit when picked — and the rest
+           were strokes the pointer went through (the owner's list of
+           4.12). A run that comes back to where it began is a part of
+           the shape like the outline; one that does not is a line. */
+        fig.runs.slice(1).forEach(r=>{
+          const a = r[0], b = r[r.length - 1];
+          (r.length >= 3 && Math.hypot(a.x - b.x, a.y - b.y) <= 3 ? parts : marks).push(sc(r));
+        });
       } else outline = [P(0,0), P(W,0), P(W,H), P(0,H)];
     }
   }
-  return {outline, marks, cx, cy};
+  return {outline, marks, parts, cx, cy};
 }
 /* The box a figure needs round words whose ink, with the entry's inset
    round it, is iw by ih. */
@@ -711,42 +681,6 @@ function offsetRun(pts, d){
     out.push({x: p.x + mx / ml * k, y: p.y + my / ml * k});
   });
   return untangleRun(cleanRun(out));
-}
-/* An outline moved inward crosses itself wherever the figure is thinner
-   than the move — a drum's horns, where its cut-in side meets the top —
-   and the line drawn there ran back out across the outer one, so a double
-   border's two lines crossed at the tips (the owner's list of 2.11: "just
-   two borders"). Each loop such a crossing makes is cut off at the
-   crossing, the smaller side going, until the run crosses itself nowhere. */
-function untangleRun(pts){
-  const cross = (p, q, r, s)=>{
-    const dx1 = q.x - p.x, dy1 = q.y - p.y, dx2 = s.x - r.x, dy2 = s.y - r.y;
-    const den = dx1 * dy2 - dy1 * dx2;
-    if(Math.abs(den) < 1e-9) return null;
-    const t = ((r.x - p.x) * dy2 - (r.y - p.y) * dx2) / den;
-    const u = ((r.x - p.x) * dy1 - (r.y - p.y) * dx1) / den;
-    return (t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6) ? {x: p.x + dx1 * t, y: p.y + dy1 * t} : null;
-  };
-  let run = pts;
-  for(let guard = 0; guard < 64 && run.length > 3; guard++){
-    const n = run.length;
-    let hit = null;
-    for(let i = 0; i < n && !hit; i++){
-      for(let j = i + 2; j < n && !hit; j++){
-        if((j + 1) % n === i) continue;
-        const x = cross(run[i], run[(i + 1) % n], run[j], run[(j + 1) % n]);
-        if(x) hit = {i, j, x};
-      }
-    }
-    if(!hit) break;
-    const {i, j, x} = hit;
-    /* Points i+1…j are one side of the crossing, the rest the other. */
-    const inner = j - i;
-    run = inner <= n - inner
-      ? run.slice(0, i + 1).concat([x], run.slice(j + 1))
-      : [x].concat(run.slice(i + 1, j + 1));
-  }
-  return run;
 }
 /* Inside a function: a card cut to its picture is drawn at start-up,
    before this part has run. */
@@ -917,6 +851,98 @@ function cleanFigureTemplates(v){
 const FIGURE_SVG_TAGS = ['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'line'];
 const FIGURE_SVG_ATTRS = ['d', 'points', 'x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'rx', 'ry',
                           'x1', 'y1', 'x2', 'y2', 'transform'];
+
+const addFabFigures = document.createElement('div');
+addFabFigures.className = 'add-fab-figures';
+addFabFigures.id = 'addFabFigures';
+addFabFigures.setAttribute('role', 'menu');
+addFab.appendChild(addFabFigures);
+const figureFileInput = document.createElement('input');
+figureFileInput.type = 'file';
+figureFileInput.accept = '.svg,image/svg+xml';
+figureFileInput.hidden = true;
+addFab.appendChild(figureFileInput);
+var FIGURE_PAGE = 8, figurePage = 0;
+figureFileInput.addEventListener('change', ()=>{
+  const f = figureFileInput.files && figureFileInput.files[0];
+  figureFileInput.value = '';
+  if(!f) return;
+  if(f.size > 2e6){ flashStatus('That file is too big to be a template.'); return; }
+  f.text().then(text=>{
+    const t = figureTemplateOfSvg(text, f.name);
+    if(!t){ flashStatus('No outline could be read from that SVG.'); return; }
+    applyEdit(()=>{ SETTINGS.figures = cleanFigureTemplates(SETTINGS.figures).concat([t]); });
+    openAddFab();
+    openFigureMenu(true);
+  });
+});
+/* The button itself, beside Default: a small one, so Default is still the
+   one thing a quick press finds. */
+(()=>{
+  const def = addFabStyles.querySelector('.node-style-btn[data-value="rect"]');
+  if(!def) return;
+  const row = document.createElement('div');
+  row.className = 'add-fab-row';
+  def.replaceWith(row);
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.id = 'addFabCustomize';
+  more.className = 'add-fab-customize';
+  more.title = 'More shapes — the flowchart figures, and templates of your own';
+  more.setAttribute('aria-haspopup', 'menu');
+  more.setAttribute('aria-expanded', 'false');
+  /* A triangle, as a category of tags folds and unfolds (the owner's list
+     of 22.11): what it opens is more of what Default puts down. The gear
+     it was is now the preset's, on every kind that has one. */
+  more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5h11L12 16z" fill="currentColor"/></svg>';
+  more.addEventListener('click', ev=>{ ev.stopPropagation(); openPresetMenu(null); openSpecialsMenu(false); openFigureMenu(); });
+  row.appendChild(more);
+  row.appendChild(def);
+})();
+/* The gear on Default, Character and Link: what that kind is put down
+   with (presets, 46-hand-tools.js). */
+['rect', 'ellipse', 'link'].forEach(kind=>{
+  const b = addFabStyles.querySelector(`.node-style-btn[data-value="${kind}"]`);
+  if(!b) return;
+  let row = b.parentElement;
+  if(!row.classList.contains('add-fab-row')){
+    row = document.createElement('div');
+    row.className = 'add-fab-row';
+    b.replaceWith(row);
+    row.appendChild(b);
+  }
+  const gear = document.createElement('button');
+  gear.type = 'button';
+  gear.className = 'add-fab-preset';
+  gear.dataset.kind = kind;
+  gear.title = 'What a new ' + (NODE_STYLE_PICKS.find(p=> p.value === kind) || {label: kind}).label + ' entry starts as';
+  gear.setAttribute('aria-haspopup', 'dialog');
+  gear.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">' +
+                   '<path d="' + gearPathD(12, 12, 9.2, 6.6, 8) + '"/><circle cx="12" cy="12" r="2.6"/></svg>';
+  gear.addEventListener('click', ev=>{ ev.stopPropagation(); openFigureMenu(false); openSpecialsMenu(false); openPresetMenu(presetKind === kind ? null : kind); });
+  row.appendChild(gear);
+});
+/* The card of a kind's preset, where the figures' card stands. Every
+   field has a ⟲ back to the page's default, live only once it is set. */
+const addFabPresets = document.createElement('div');
+addFabPresets.className = 'add-fab-presets';
+addFabPresets.id = 'addFabPresets';
+addFab.appendChild(addFabPresets);
+var presetKind = null;
+
+/* A gear's outline: `teeth` flat-topped teeth between radii r0 and r1. */
+function gearPathD(cx, cy, r1, r0, teeth){
+  const pts = [];
+  const step = 2 * Math.PI / teeth;
+  for(let i = 0; i < teeth; i++){
+    const a = i * step - Math.PI / 2;
+    [[-0.28, r0], [-0.15, r1], [0.15, r1], [0.28, r0]].forEach(([k, r])=>{
+      const t = a + k * step;
+      pts.push((cx + r * Math.cos(t)).toFixed(2) + ',' + (cy + r * Math.sin(t)).toFixed(2));
+    });
+  }
+  return 'M' + pts.join(' L') + ' Z';
+}
 function figureTemplateOfSvg(text, name){
   const SVG = 'http://www.w3.org/2000/svg';
   let doc;
@@ -1001,7 +1027,42 @@ function figureTemplateOfSvg(text, name){
   return {name: String(name || 'Template').replace(/\.svg$/i, '').trim().slice(0, 60) || 'Template', d,
           ar: figureAspectOf((x1 - x0) / (y1 - y0))};
 }
-
+/* An outline moved inward crosses itself wherever the figure is thinner
+   than the move — a drum's horns, where its cut-in side meets the top —
+   and the line drawn there ran back out across the outer one, so a double
+   border's two lines crossed at the tips (the owner's list of 2.11: "just
+   two borders"). Each loop such a crossing makes is cut off at the
+   crossing, the smaller side going, until the run crosses itself nowhere. */
+function untangleRun(pts){
+  const cross = (p, q, r, s)=>{
+    const dx1 = q.x - p.x, dy1 = q.y - p.y, dx2 = s.x - r.x, dy2 = s.y - r.y;
+    const den = dx1 * dy2 - dy1 * dx2;
+    if(Math.abs(den) < 1e-9) return null;
+    const t = ((r.x - p.x) * dy2 - (r.y - p.y) * dx2) / den;
+    const u = ((r.x - p.x) * dy1 - (r.y - p.y) * dx1) / den;
+    return (t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6) ? {x: p.x + dx1 * t, y: p.y + dy1 * t} : null;
+  };
+  let run = pts;
+  for(let guard = 0; guard < 64 && run.length > 3; guard++){
+    const n = run.length;
+    let hit = null;
+    for(let i = 0; i < n && !hit; i++){
+      for(let j = i + 2; j < n && !hit; j++){
+        if((j + 1) % n === i) continue;
+        const x = cross(run[i], run[(i + 1) % n], run[j], run[(j + 1) % n]);
+        if(x) hit = {i, j, x};
+      }
+    }
+    if(!hit) break;
+    const {i, j, x} = hit;
+    /* Points i+1…j are one side of the crossing, the rest the other. */
+    const inner = j - i;
+    run = inner <= n - inner
+      ? run.slice(0, i + 1).concat([x], run.slice(j + 1))
+      : [x].concat(run.slice(i + 1, j + 1));
+  }
+  return run;
+}
 /* Ramer–Douglas–Peucker: the fewest of a run's points that keep it within
    `tol` of where it was. */
 function simplifyRun(pts, tol){
@@ -1023,94 +1084,4 @@ function simplifyRun(pts, tol){
     if(far > tol){ keep[at] = true; stack.push([i, at], [at, j]); }
   }
   return pts.filter((p, k)=> keep[k]);
-}
-const addFabFigures = document.createElement('div');
-addFabFigures.className = 'add-fab-figures';
-addFabFigures.id = 'addFabFigures';
-addFabFigures.setAttribute('role', 'menu');
-addFab.appendChild(addFabFigures);
-const figureFileInput = document.createElement('input');
-figureFileInput.type = 'file';
-figureFileInput.accept = '.svg,image/svg+xml';
-figureFileInput.hidden = true;
-addFab.appendChild(figureFileInput);
-var FIGURE_PAGE = 8, figurePage = 0;
-figureFileInput.addEventListener('change', ()=>{
-  const f = figureFileInput.files && figureFileInput.files[0];
-  figureFileInput.value = '';
-  if(!f) return;
-  if(f.size > 2e6){ flashStatus('That file is too big to be a template.'); return; }
-  f.text().then(text=>{
-    const t = figureTemplateOfSvg(text, f.name);
-    if(!t){ flashStatus('No outline could be read from that SVG.'); return; }
-    applyEdit(()=>{ SETTINGS.figures = cleanFigureTemplates(SETTINGS.figures).concat([t]); });
-    openAddFab();
-    openFigureMenu(true);
-  });
-});
-/* The button itself, beside Default: a small one, so Default is still the
-   one thing a quick press finds. */
-(()=>{
-  const def = addFabStyles.querySelector('.node-style-btn[data-value="rect"]');
-  if(!def) return;
-  const row = document.createElement('div');
-  row.className = 'add-fab-row';
-  def.replaceWith(row);
-  const more = document.createElement('button');
-  more.type = 'button';
-  more.id = 'addFabCustomize';
-  more.className = 'add-fab-customize';
-  more.title = 'More shapes — the flowchart figures, and templates of your own';
-  more.setAttribute('aria-haspopup', 'menu');
-  more.setAttribute('aria-expanded', 'false');
-  /* A triangle, as a category of tags folds and unfolds (the owner's list
-     of 22.11): what it opens is more of what Default puts down. The gear
-     it was is now the preset's, on every kind that has one. */
-  more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5h11L12 16z" fill="currentColor"/></svg>';
-  more.addEventListener('click', ev=>{ ev.stopPropagation(); openPresetMenu(null); openFigureMenu(); });
-  row.appendChild(more);
-  row.appendChild(def);
-})();
-/* The gear on Default, Character and Link: what that kind is put down
-   with (presets, 46-hand-tools.js). */
-['rect', 'ellipse', 'link'].forEach(kind=>{
-  const b = addFabStyles.querySelector(`.node-style-btn[data-value="${kind}"]`);
-  if(!b) return;
-  let row = b.parentElement;
-  if(!row.classList.contains('add-fab-row')){
-    row = document.createElement('div');
-    row.className = 'add-fab-row';
-    b.replaceWith(row);
-    row.appendChild(b);
-  }
-  const gear = document.createElement('button');
-  gear.type = 'button';
-  gear.className = 'add-fab-preset';
-  gear.dataset.kind = kind;
-  gear.title = 'What a new ' + (NODE_STYLE_PICKS.find(p=> p.value === kind) || {label: kind}).label + ' entry starts as';
-  gear.setAttribute('aria-haspopup', 'dialog');
-  gear.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">' +
-                   '<path d="' + gearPathD(12, 12, 9.2, 6.6, 8) + '"/><circle cx="12" cy="12" r="2.6"/></svg>';
-  gear.addEventListener('click', ev=>{ ev.stopPropagation(); openFigureMenu(false); openPresetMenu(presetKind === kind ? null : kind); });
-  row.appendChild(gear);
-});
-/* The card of a kind's preset, where the figures' card stands. Every
-   field has a ⟲ back to the page's default, live only once it is set. */
-const addFabPresets = document.createElement('div');
-addFabPresets.className = 'add-fab-presets';
-addFabPresets.id = 'addFabPresets';
-addFab.appendChild(addFabPresets);
-var presetKind = null;
-/* A gear's outline: `teeth` flat-topped teeth between radii r0 and r1. */
-function gearPathD(cx, cy, r1, r0, teeth){
-  const pts = [];
-  const step = 2 * Math.PI / teeth;
-  for(let i = 0; i < teeth; i++){
-    const a = i * step - Math.PI / 2;
-    [[-0.28, r0], [-0.15, r1], [0.15, r1], [0.28, r0]].forEach(([k, r])=>{
-      const t = a + k * step;
-      pts.push((cx + r * Math.cos(t)).toFixed(2) + ',' + (cy + r * Math.sin(t)).toFixed(2));
-    });
-  }
-  return 'M' + pts.join(' L') + ' Z';
 }

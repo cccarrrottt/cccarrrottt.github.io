@@ -173,11 +173,21 @@ function arrayHatchPaint(a, colour){
  * hatching inside it — but not its border: a border in a colour that lets
  * the paper through, or dashed, or dotted, showed the hatching across it,
  * and between its dots (the owner's list of 19.11: "ни при каком
- * раскладе"). So the hatching is masked out under each entry, out to the
- * edge of its outermost ring. A figure is left alone: its outline is no
- * box to cut, and a hole the shape of its box would leave paper round it.
- * An entry faded by a hidden tag gives its hole up (applyVisibility), or
- * it would stand on a hole of paper. */
+ * раскладе"). So the hatching is masked out under each entry.
+ *
+ * Out to its outermost ring was not far enough (the owner's screenshots of
+ * 28.11, "раз и навсегда"). Between a member and the frame there is the
+ * array's own gap, two and a half pixels, and the hatching ran on in it:
+ * cut into slivers and stubs along every member at the edge, which reads
+ * as the member's border fraying, and the connectors through the gap with
+ * it. And the hole was rounded at a radius of its own, which was not the
+ * entry's, so the lines came into its corners. So the hole now takes the
+ * gap too — a member at the edge meets the frame with clear paper, one
+ * in the middle has the same clear margin round it — at the entry's own
+ * corners (`cornerAt`, kept as it is drawn). A figure is left alone: its
+ * outline is no box to cut, and a hole the shape of its box would leave
+ * paper round it. An entry faded by a hidden tag gives its hole up
+ * (applyVisibility), or it would stand on a hole of paper. */
 function arrayHatchHoles(a){
   const x0 = a.x - 2, y0 = a.y - 2, x1 = a.x + a.w + 2, y1 = a.y + a.h + 2;
   const over = [];
@@ -190,29 +200,60 @@ function arrayHatchHoles(a){
   const id = defId('hatch-holes-', a.id);
   const mask = el('mask', {id, maskUnits:'userSpaceOnUse', x: x0, y: y0, width: x1 - x0, height: y1 - y0}, nodeDefs);
   el('rect', {x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill:'#fff'}, mask);
+  /* A hair past the outer edge of its outermost ring, for the edge's
+     smoothing. It was the array's whole gap and a half more, and round a
+     small entry the hatching stood off as a white frame wider than the
+     entry's own border (the owner's list of 1.12, evening: "такой
+     сильный отступ"). The mask stays a mask, so what shows through the
+     hole is still the ground, and the layers are as they were. */
+  const clear = 1;
   over.forEach(m=>{
-    // Half a border's width past the outermost ring, and a hair for the edge's smoothing.
-    const out = (ringCountOf(m) - 1) * ringStepFor(m) + 1.2;
+    const out = outerReachOf(m).side + clear;
     if(isRoundShape(m)){
       el('ellipse', {cx: m.x + m.w/2, cy: m.y + m.h/2, rx: m.w/2 + out, ry: m.h/2 + out, fill:'#000', class:'hatch-hole', 'data-hole': m.id}, mask);
     } else {
-      el('rect', {x: m.x - out, y: m.y - out, width: m.w + out*2, height: m.h + out*2,
-                  rx: m.square ? 0 : 5 + out, fill:'#000', class:'hatch-hole', 'data-hole': m.id}, mask);
+      const corner = hasSquareCorners(m) ? 0 : (m.cornerAt == null ? 5 : m.cornerAt) + out;
+      /* …but a side standing at the array's own gap from its frame is cut
+         through to the frame: hatching in that narrow band was the broken
+         stubs of the list of 28.11, and stays gone. */
+      const gap = arrayPad(a) + outerReachOf(m).side + 1;
+      const l = m.x - a.x <= gap ? a.x - 2 : m.x - out;
+      const t = m.y - a.y <= gap ? a.y - 2 : m.y - out;
+      const r = a.x + a.w - (m.x + m.w) <= gap ? a.x + a.w + 2 : m.x + m.w + out;
+      const b = a.y + a.h - (m.y + m.h) <= gap ? a.y + a.h + 2 : m.y + m.h + out;
+      /* An entry just under the array is let in for its tabs, which may
+         reach up into it; its own box lies past the frame, and a hole
+         for it would be a rectangle of negative height. */
+      if(r > l && b > t) el('rect', {x: l, y: t, width: r - l, height: b - t,
+                  rx: corner, fill:'#000', class:'hatch-hole', 'data-hole': m.id}, mask);
     }
     // …and under the tabs it stands on its top edge, which are its border too.
-    (m.tabHoles || []).forEach(t=> el('rect', {x: t.x - 1.2, y: t.y - 1.2, width: t.w + 2.4, height: t.h + 1.2,
-                                               rx: t.r + 1.2, fill:'#000', class:'hatch-hole', 'data-hole': m.id}, mask));
+    (m.tabHoles || []).forEach(t=> el('rect', {x: t.x - clear, y: t.y - clear, width: t.w + clear*2, height: t.h + clear,
+                                               rx: t.r + clear, fill:'#000', class:'hatch-hole', 'data-hole': m.id}, mask));
   });
   return `url(#${id})`;
 }
 /* The arrays again, from where their members are now — for a drag, which
    moves entries without drawing the chart again. Returns the arrays that
-   moved, so their connectors are routed afresh with the rest. */
+   moved, so their connectors are routed afresh with the rest.
+ *
+ * An entry carried over an array it is not in moves no frame, but it
+ * moves a hole in the hatching: drawn only from where the chart stood,
+ * the lines ran over the carried entry's border, and stayed where it had
+ * been (the owner's list of 28.11). So the hatched arrays are drawn again
+ * while anything carried is over one, and once more as it leaves. */
+let hatchUnderCarry = false;
 function refitArraysForDrag(moving){
-  if(![...nodes.values()].some(isArrayNode)) return new Set();
+  const arrays = [...nodes.values()].filter(isArrayNode);
+  if(!arrays.length) return new Set();
   const touched = arraysHolding(moving);
-  if(!touched.size) return touched;
-  renderNodes({arraysOnly: true});
+  const over = arrays.some(a=> a.hatch && a.fitted !== false && moving.some(id=>{
+    const m = nodes.get(id);
+    return m && !isArrayNode(m) && m.x < a.x + a.w + 4 && m.x + m.w > a.x - 4 &&
+           m.y - 20 < a.y + a.h + 4 && m.y + m.h > a.y - 4;
+  }));
+  if(touched.size || over || hatchUnderCarry) renderNodes({arraysOnly: true});
+  hatchUnderCarry = over;
   return touched;
 }
 
@@ -227,8 +268,8 @@ function makeArrayOfSelection(){
     setTimeout(refreshSaveUI, 1600);
     return null;
   }
-  const id = uniqueId('array', new Set(workingNodes.map(it=> it[0])));
-  applyEdit(()=> workingNodes.push([id, '', null, null, null, 'array', {members: ids}]));
+  const id = newEntryId(new Set(workingNodes.map(it=> idOf(it))));
+  applyEdit(()=> workingNodes.push(newEntry({id, label: '', shape: 'array'}, {members: ids})));
   selectNode(id);
   paintMultiSelection();
   return id;
@@ -257,25 +298,25 @@ function pruneArrayMembers(doomed){
     changed = false;
     for(let i = workingNodes.length - 1; i >= 0; i--){
       const it = workingNodes[i];
-      if(!it || it[5] !== 'array' || gone.has(it[0])) continue;
-      const opts = it[6] && typeof it[6] === 'object' ? it[6] : {};
+      if(!it || shapeOf(it) !== 'array' || gone.has(idOf(it))) continue;
+      const opts = (optsOf(it) || {});
       const before = arrayMembersOf(opts);
       const kept = before.filter(id=> !gone.has(id));
       if(kept.length === before.length) continue;
       if(!kept.length){
-        gone.add(it[0]);
+        gone.add(idOf(it));
         workingNodes.splice(i, 1);
         for(let k = EDGE_STYLES.length - 1; k >= 0; k--){
-          if(EDGE_STYLES[k].from === it[0] || EDGE_STYLES[k].to === it[0]) EDGE_STYLES.splice(k, 1);
+          if(EDGE_STYLES[k].from === idOf(it) || EDGE_STYLES[k].to === idOf(it)) EDGE_STYLES.splice(k, 1);
         }
         workingNodes.forEach(o=>{
           const ps = resolveExplicitParents(o);
-          if(!ps.includes(it[0])) return;
-          const rest = ps.filter(p=> p !== it[0]);
+          if(!ps.includes(idOf(it))) return;
+          const rest = ps.filter(p=> p !== idOf(it));
           o[2] = rest.length === 0 ? undefined : rest.length === 1 ? rest[0] : rest;
         });
       } else {
-        it[6] = Object.assign({}, opts, {members: kept});
+        setField(it, 'opts', Object.assign({}, opts, {members: kept}));
       }
       changed = true;
     }

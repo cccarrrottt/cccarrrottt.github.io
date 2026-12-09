@@ -235,6 +235,12 @@
       const f = workingEntry(id);
       putEntry(f.index, f.entry, Object.assign(entryOpts(f.entry), {image: pic}));
     });
+    /* Until the picture has loaded its proportions are not known, and the
+       card draws it fitted over a blurred copy of itself; on a slow runner
+       200 ms was not always enough, and the copy was counted as a second
+       picture. Read once the proportions are in and the redraw they ask
+       for has run. */
+    for(let i = 0; i < 60 && !imgAspects.get(pic); i++) await new Promise(r => setTimeout(r, 50));
     await new Promise(r => setTimeout(r, 200));
     const withPic = read();
     applyEdit(() => { const i = workingNodes.findIndex(n => n[0] === id); if(i >= 0) workingNodes.splice(i, 1); });
@@ -474,10 +480,14 @@
       '/* @@EDIT:SETTINGS:END@@ */'].join('\n');
     const leader = "[{from:'mg1', to:'mg2', note:'a remark', notePos:'leader', noteAt:0.5}]";
 
+    // An older form's ids are made short where it comes in; formerIds says
+    // what each one became.
+    const ofId = o => (SETTINGS.formerIds || {})[o] || o;
+
     // A file from before the form had a number.
     importChartFromText(file("{refColor:'#c23b22'}", "'pocket'", leader));
-    const a = workingNodes.find(n => n[0] === 'mg1');
-    const st = EDGE_STYLES.find(x => x.from === 'mg1' && x.to === 'mg2');
+    const a = workingNodes.find(n => n[0] === ofId('mg1'));
+    const st = EDGE_STYLES.find(x => x.from === ofId('mg1') && x.to === ofId('mg2'));
     out.old = {shape: a[5], border: a[6].border, tags: a[6].tags,
                callout: workingNodes.some(n => n[5] === 'callout' && n[1] === 'a remark'),
                styleNote: st ? st.notePos || null : 'gone', format: SETTINGS.format, want: DATA_FORMAT};
@@ -485,22 +495,23 @@
     // A file in this page's form is taken as written — an old spelling in
     // it is what it says, not something to be corrected.
     importChartFromText(file('{format: ' + DATA_FORMAT + ", refColor:'#c23b22'}", 'null', '[]'));
-    out.current = {tags: workingNodes.find(n => n[0] === 'mg1')[6].tags};
+    out.current = {tags: workingNodes.find(n => n[0] === ofId('mg1'))[6].tags};
 
     // And drawing never rewrites the chart: an old shape written into the
     // working copy now stays what it was written as.
-    applyEdit(() => { workingNodes.find(n => n[0] === 'mg1')[5] = 'pocket'; });
+    applyEdit(() => { workingNodes.find(n => n[0] === ofId('mg1'))[5] = 'pocket'; });
     rebuildChart();
-    out.drawnKeeps = workingNodes.find(n => n[0] === 'mg1')[5];
+    out.drawnKeeps = workingNodes.find(n => n[0] === ofId('mg1'))[5];
 
     // A draft kept by an older page is put back in its own form, then
     // brought forward.
     const draft = JSON.parse(JSON.stringify(chartData()));
+    draft.nodes = draft.nodes.map(n => [...entryInMemory(n)]);   // an older page kept lists
     delete draft.settings.format;
-    draft.nodes.find(n => n[0] === 'mg1')[5] = 'mirror';
-    draft.nodes.find(n => n[0] === 'mg1')[6].colors = ['#2f6fb5'];
+    draft.nodes.find(n => n[0] === ofId('mg1'))[5] = 'mirror';
+    draft.nodes.find(n => n[0] === ofId('mg1'))[6].colors = ['#2f6fb5'];
     applyEdit(() => putChartData(draft));
-    const m = workingNodes.find(n => n[0] === 'mg1');
+    const m = workingNodes.find(n => n[0] === ofId('mg1'));
     out.draft = {shape: m[5], bg: m[6].bg, format: SETTINGS.format};
 
     // Connector styles with no ends are refused, and the open chart kept.
@@ -545,7 +556,8 @@
     });
     await p2.reload({waitUntil: 'load'});
     await p2.waitForFunction(() => typeof rebuildChart === 'function');
-    const k = await p2.evaluate(() => { const n = workingNodes.find(x => x[0] === 'kp1');
+    const k = await p2.evaluate(() => { const was = (SETTINGS.formerIds || {}).kp1 || 'kp1';
+      const n = workingNodes.find(x => x[0] === was);
       return n ? {shape: n[5], border: n[6].border, format: SETTINGS.format} : null; });
     check('a chart kept in this browser by an older page is brought forward as the page opens',
           !!k && k.shape === null && k.border === 'wavy' && k.format === r.old.want && e2.length === 0,

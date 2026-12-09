@@ -45,7 +45,7 @@ file. Steps 1, 2 and 6, about ten minutes; see "Without the service" below.
 
 Your site's address, your write service's, your repository and who may
 edit are **worked out by CI** from where it runs (`tools/where.py`, since
-0.28.0), and written into the page it publishes; you change no file for
+0.32.0), and written into the page it publishes; you change no file for
 them, and "Sync fork" never meets a line of ours you changed:
 
 | | worked out as | or, if you set this repository **variable** |
@@ -110,7 +110,7 @@ your site never touch anyone else's service.
    and on any other repository you mean to keep the chart in (it can be
    let into more later, from the page).
 
-   An app made before 0.28.0 has only Contents and Issues: add Variables
+   An app made before 0.32.0 has only Contents and Issues: add Variables
    and Actions (*Read and write*) on its page, then accept the new
    permissions where it is installed (*Settings → Applications →
    Installed GitHub Apps → the app*, the banner at the top). Until then
@@ -200,6 +200,10 @@ service's address in each redirect URI:
   project's number.
 - Yandex: `https://rhizome-api.<subdomain>.workers.dev/cloud/yadisk/back`;
   Secrets `YANDEX_CLIENT_ID`, `YANDEX_CLIENT_SECRET`.
+- Dropbox: `https://rhizome-api.<subdomain>.workers.dev/cloud/dropbox/back`;
+  an app with scoped access to the full Dropbox and the permissions
+  `account_info.read`, `files.metadata.read`, `files.content.read` and
+  `sharing.write`; Secrets `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`.
 
 A drive whose Secrets are missing is simply not offered. Pictures picked
 from a drive are shown to your readers by your service, from your quota.

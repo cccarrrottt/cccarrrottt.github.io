@@ -220,7 +220,7 @@ function parseMarkupInto(src, st, out){
         i += rule[0].length;
         continue;
       }
-      const head = /^\{\{(#[0-9a-fA-F]{3,8}|f:[A-Za-z0-9_-]+|z:\d{1,2}(?:\.\d)?|[ut]:[a-z]+)\|/.exec(src.slice(i));
+      const head = /^\{\{(#[0-9a-fA-F]{3,8}|f:[A-Za-z0-9_-]+|z:\d{1,2}(?:\.\d)?|[ut]:[a-z]+|c)\|/.exec(src.slice(i));
       if(head){
         const bodyAt = i + head[0].length;
         const endAt = matchWrapEnd(src, bodyAt);
@@ -231,6 +231,8 @@ function parseMarkupInto(src, st, out){
           if(tag[0] === '#') next.color = tag;
           else if(tag[0] === 'f') next.font = tag.slice(2);
           else if(tag[0] === 'z') next.size = +tag.slice(2);
+          // Small capitals (the owner's list of 29.11, evening).
+          else if(tag === 'c') next.caps = true;
           // A line UNDER the words or THROUGH them, in one of the same
           // kinds of line a connector can be drawn in. See LINE_STYLES.
           else if(tag[0] === 'u') next.under = LINE_STYLES[tag.slice(2)] ? tag.slice(2) : 'solid';
@@ -249,8 +251,7 @@ function parseMarkupInto(src, st, out){
        * run around it whole — so an annotation written over a bold red
        * word was bold and red because the word was, and there was no way
        * to say otherwise. Each half is parsed on its own now: the base
-       * still inherits the run it sits in, and the annotation starts from
-       * the run too but can be given anything of its own on top.
+       * still inherits the run it sits in, and the annotation is its own.
        *
        * Scanned rather than matched by a pattern, because a half may now
        * contain `{{…}}` wrappers with braces of their own. */
@@ -261,7 +262,13 @@ function parseMarkupInto(src, st, out){
           flush();
           const baseRuns = [], annoRuns = [];
           parseMarkupInto(src.slice(i + 2, bar), Object.assign({}, st), baseRuns);
-          parseMarkupInto(src.slice(bar + 1, end), Object.assign({}, st), annoRuns);
+          /* …and the reading starts from nothing but the size of the run
+             it sits in (the owner's list of 25.11): it is words of its
+             own over the word, not the word's, so a bold, red or
+             underlined word no longer makes its reading bold, red or
+             underlined. The size stays, so a reading over a word set
+             larger is larger with it. */
+          parseMarkupInto(src.slice(bar + 1, end), st.size ? {size: st.size} : {}, annoRuns);
           out.push(Object.assign({type:'ruby',
             base: runsText(baseRuns), anno: runsText(annoRuns),
             baseRuns, annoRuns}, st));
@@ -461,7 +468,7 @@ function stickerBox(fontSize){ return (fontSize || NODE_FS) * STICKER_CAP; }
 function runsWidth(runs, fallback, family){
   return (runs || []).reduce((w, t)=>{
     if(t.type !== 'plain') return w + 0;
-    return w + measureText(t.text, {bold: !!t.bold, italic: !!t.italic,
+    return w + measureText(t.text, {bold: !!t.bold, italic: !!t.italic, caps: !!t.caps,
       fontSize: t.size || fallback,
       family: t.font ? fontFamilyFor(t.font) : family});
   }, 0);
@@ -478,7 +485,7 @@ function lineWidth(words, fontOpts){
       ? runsWidth(w.baseRuns, w.size || fontSize, family)
       : w.type==='ref'
       ? measureText(refMarkText(w.key), {fontSize:(w.size || fontSize || NODE_FS)*REF_FS_SCALE, family, bold: refBold(), italic: refItalic()})
-      : measureText(w.text, {bold: !!w.bold, italic: !!w.italic,
+      : measureText(w.text, {bold: !!w.bold, italic: !!w.italic, caps: !!w.caps,
                              fontSize: w.size || fontSize,
                              family: w.font ? fontFamilyFor(w.font) : family});
   });

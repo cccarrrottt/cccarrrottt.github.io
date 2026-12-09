@@ -927,7 +927,7 @@
         Math.abs(at[1] + LINK_TAB/2 - (base.y + TAB_SINK)) < 0.01;
       const chip = document.querySelector('.node[data-id="cdA"] .lang-chips .lang-chip');
       const cb = chip ? chip.getBoundingClientRect() : null;
-      const box = document.querySelector('.node[data-id="cdA"] rect');
+      const box = document.querySelector('.node[data-id="cdA"] > rect');
       const bb = box ? box.getBoundingClientRect() : null;
       out.cardChipsTopLeft = !!(cb && bb) && cb.bottom <= bb.top + 0.5 &&
                              cb.left < bb.left + bb.width * 0.5;
@@ -1941,8 +1941,10 @@
               left: body.left, right: body.right,
               otherTabFree: !!(at && at.closest('#refsTab'))};
     });
-    check('a tab opens across the phone, and the other tab is still there to press',
-          panel.open && panel.left >= 0 && panel.right <= 390 && panel.right - panel.left > 340 && panel.otherTabFree,
+    /* As wide as on a wide screen: across the whole phone was the bug the
+       owner named on 26.11. */
+    check('a tab opens on a phone as wide as on a wide screen, and the other tab is still there to press',
+          panel.open && panel.left >= 0 && panel.right <= 390 && panel.right - panel.left <= 253 && panel.right - panel.left > 200 && panel.otherTabFree,
           JSON.stringify(panel));
     await tap(...await tabAt('tagsTab'));
     await wait(250);
@@ -2687,15 +2689,21 @@
       const shown = ()=> getComputedStyle(styles).visibility === 'visible';
       const turned = ()=> getComputedStyle(btn.querySelector('svg')).transform;
       out.fabShutAtRest = !shown() && turned() === 'none';
+      /* Asked until it holds, up to two seconds, rather than once after a
+         fixed wait: on a loaded runner the styles' slide had once not
+         ended at 600 ms (29.11, on main), and the check said only that
+         something of three was false. Now it says which. */
+      const until = async (ok)=>{ for(let t = 0; t < 40 && !ok(); t++) await wait(50); return ok(); };
+      out.fabRest = {shown: shown(), turned: turned(), open: document.getElementById('addFab').className};
       document.getElementById('addFab').dispatchEvent(new PointerEvent('pointerenter', {pointerType:'mouse'}));
-      await wait(600);
-      out.fabOpens = shown() && styles.querySelectorAll('.node-style-btn').length === 5 &&
-        styles.getBoundingClientRect().bottom <= r.top + 0.5;
+      out.fabOpens = await until(()=> shown() && [...styles.querySelectorAll('.node-style-btn')].filter(b=> !b.closest('[hidden]')).length === 4 &&
+        styles.getBoundingClientRect().bottom <= r.top + 0.5);
       out.fabTurns = /transform/.test(getComputedStyle(btn.querySelector('svg')).transitionProperty) &&
-        turned() !== 'none';
+        await until(()=> turned() !== 'none');
+      out.fabOpen = {shown: shown(), n: [...styles.querySelectorAll('.node-style-btn')].filter(b=> !b.closest('[hidden]')).length,
+                     bottom: +styles.getBoundingClientRect().bottom.toFixed(1), top: +r.top.toFixed(1), turned: turned()};
       document.getElementById('addFab').dispatchEvent(new PointerEvent('pointerleave', {pointerType:'mouse'}));
-      await wait(600);
-      out.fabUnturns = !shown() && turned() === 'none';
+      out.fabUnturns = await until(()=> !shown() && turned() === 'none');
     }
 
     /* A style picked puts that entry on the nearest clear ground to the
@@ -2745,7 +2753,8 @@
         rF.squareByDefault && rF.roundWritten);
   check('no zoom buttons; a round + in their corner', rF.noZoomButtons && rF.fabRound && rF.fabCorner);
   check('pointing at the + stands the styles up above it, and turns the plus once',
-        rF.fabShutAtRest && rF.fabOpens && rF.fabTurns);
+        rF.fabShutAtRest && rF.fabOpens && rF.fabTurns,
+        JSON.stringify({rest: rF.fabShutAtRest, opens: rF.fabOpens, turns: rF.fabTurns, at: rF.fabRest, open: rF.fabOpen}));
   check('and leaving it puts them away and turns the plus back', rF.fabUnturns);
   check('a picked style lands on the clear ground nearest the middle of the view',
         rF.firstAtMiddle && rF.noOverlap && rF.allNear && rF.madeShapes === 'rect,rect,textbox,rect',
@@ -2994,7 +3003,7 @@
       const label0 = await p3.evaluate(() => workingNodes[0][1]);
       await p3.evaluate(() => applyEdit(() => { workingNodes[0][1] = '__KEPT__'; }));
       await wait(1300);
-      const kept = await p3.evaluate(async () => { const d = await readDraft(); return !!d && d.data.nodes[0][1]; });
+      const kept = await p3.evaluate(async () => { const d = await readDraft(); return !!d && labelOf(d.data.nodes[0]); });
       /* A crash: the page goes with nothing asked and nothing saved. */
       await p3.reload({waitUntil:'networkidle'});
       await wait(1200);
@@ -3477,7 +3486,13 @@
         const drawn = ()=> [...document.querySelectorAll(`.node[data-id="${id}"] .node-label-text`)];
         const surf = richFields.get('nodeEditorText').surface;
         const frame = getComputedStyle(surf, '::before').content;
-        const veiled = drawn().every(e=> getComputedStyle(e).opacity === '0');
+        /* One copy of the words is seen, never two: the drawn ones veiled
+           under the field's, or — over an entry, since 24.11 — the drawn
+           ones seen through a field whose own ink is clear. */
+        const through = document.getElementById('nodeEditor').classList.contains('ink-from-drawing');
+        const veiled = through
+          ? drawn().every(e=> getComputedStyle(e).opacity !== '0') && getComputedStyle(surf).color === 'rgba(0, 0, 0, 0)'
+          : drawn().every(e=> getComputedStyle(e).opacity === '0');
         closeNodeEditor(true);
         await wait(30);
         const back = drawn().every(e=> getComputedStyle(e).opacity !== '0');
@@ -3536,7 +3551,7 @@
         JSON.stringify({behind: rW.picBehind, front: rW.picFront}));
   check('a picture turns to any angle by its handle, and keeps its sides',
         rW.pictureTurned, 'turned to ' + rW.pictureAngle);
-  check('the inline field has no frame, and the words drawn under it are out of sight until it closes, at any zoom and turned or not',
+  check('the inline field has no frame, and only one copy of its words is seen until it closes, at any zoom and turned or not',
         !rW.editorTooBig.length, rW.editorTooBig.slice(0, 4).join(' | '));
   });
 
@@ -4457,7 +4472,7 @@
       await wait(150);
       const st = edgeStyleFor('fvA', 'fvB');
       out.edgeBarAt = JSON.stringify({groups, dash: st.dash, arrowIn: st.arrowIn, square: st.square});
-      out.edgeBar = groups.join() === 'edgeLine,corners,endIn,endOut' && st.dash === 'dotted' &&
+      out.edgeBar = groups.join() === 'edgeLine,edgeW,corners,endIn,endOut' && st.dash === 'dotted' &&
         // Square to start with since 0.12.0, so the press rounds them.
         st.arrowIn === true && st.square === false && !styleBar.hidden;
       closeStyleBar();
@@ -4665,7 +4680,7 @@
     const flow = [s0, sMenu, sCanvas, sPaste, sDel, sUndo, sRedo];
     check('on a phone undo and redo are one button in two halves', s0.tools === 'undo,redo', s0.tools);
     check('a long press on the selection brings up cut, copy, paste and delete; on canvas, paste and the ground',
-          s0.sel === 'tkA' && sMenu.menu && sMenu.items === 'cut,copy,paste,delete' && sMenu.sel === 'tkA' &&
+          s0.sel === 'tkA' && sMenu.menu && sMenu.items === 'cut,copy,paste,template,delete' && sMenu.sel === 'tkA' &&
           sCanvas.menu && sCanvas.items === 'paste,background' &&
           sPaste.n === s0.n + 1 && !sPaste.menu && sDel.n === sPaste.n - 1 && sDel.sel !== 'tkA',
           JSON.stringify(flow));
@@ -4718,7 +4733,7 @@
     const after = await pp.evaluate(()=> ({edge: structEdges.filter(e=> e.from === 'tkA' && e.to === 'tkB').length,
                                            a: nodes.has('tkA'), b: nodes.has('tkB')}));
     check('a long press on an entry not yet picked picks it and brings up the menu',
-          sFresh.menu && sFresh.items === 'cut,copy,paste,delete' && sFresh.sel === 'tkA', JSON.stringify(sFresh));
+          sFresh.menu && sFresh.items === 'cut,copy,paste,template,delete' && sFresh.sel === 'tkA', JSON.stringify(sFresh));
     check('a long press on a connector offers Split and Delete, and Delete takes the connector and nothing else',
           sEdge.menu && sEdge.items === 'split,delete' && edgesBefore === 1 && after.edge === 0 && after.a && after.b && !sEdgeDel.menu,
           JSON.stringify({sEdge, edgesBefore, after}));

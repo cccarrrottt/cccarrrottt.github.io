@@ -91,7 +91,7 @@ function dataPlaceOf(text){
   const m = /^([\w.-]+\/[\w.-]+)\/((?:[^@\s/]+\/)*[^@\s/]+\.json)(?:@([^@\s]+))?$/.exec(String(text || '').trim());
   return m && !m[2].split('/').some(b => b === '.' || b === '..') ? {repo: m[1], path: m[2], branch: m[3] || ''} : null;
 }
-/* Kept, not frozen: the owner may move the chart from the page (36b-place.js),
+/* Kept, not frozen: the owner may move the chart from the page (36c-place.js),
    and /me says where it is now to a page built before a move. */
 const DATA_PLACE = (() => {
   const d = dataPlaceOf(SITE_CONFIG.data);
@@ -247,7 +247,7 @@ function carryOverKey(oldKey, newKey){
    stops on its first line. */
 const CHART_ELEMENT_ID = 'chart-data';
 /* The chart in a file as plain values, from the JSON this page writes
-   (chartJsonText). The form is said once, at the top, rather than inside
+   (chartText). The form is said once, at the top, rather than inside
    the settings as the regions of an older file say it: it is about the
    whole file. Inside the page it stands in SETTINGS.format, where it always
    has. */
@@ -256,8 +256,30 @@ function chartOfJson(d){
   const list = v=> Array.isArray(v) ? v : null;
   const settings = (d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings)) ? Object.assign({}, d.settings) : {};
   if(typeof d.format === 'number') settings.format = d.format;
-  return {nodes: d.nodes, edgeStyles: list(d.edgeStyles), stickers: list(d.stickers), media: list(d.media),
+  /* A split is a point on a connector, not an entry (the owner's list of
+     8.12), and the file keeps it in a list of its own, `splits`, as
+     {id, from, pos, …}: where its line comes from, and where on the chart
+     it stands. Inside the page it is drawn and routed through as it
+     always was, so it joins the entries here, and splitRecordsOf takes it
+     out of them again when the file is written. */
+  const splits = Array.isArray(d.splits) ? d.splits.filter(x=> x && typeof x === 'object' && !Array.isArray(x)).map(entryRecordOfSplit) : [];
+  return {nodes: splits.length ? d.nodes.concat(splits) : d.nodes, edgeStyles: list(d.edgeStyles), stickers: list(d.stickers), media: list(d.media),
           comments: list(d.comments), tagCats: list(d.tagCats), refs: list(d.refs), settings};
+}
+// A split's record in the file, read as the entry the page draws it as…
+function entryRecordOfSplit(sp){
+  const rec = {id: sp.id, label: ''};
+  if(sp.from !== undefined && sp.from !== null) rec.parent = sp.from;
+  rec.shape = 'split';
+  Object.keys(sp).forEach(k=>{ if(k !== 'id' && k !== 'from' && !(k in rec)) rec[k] = sp[k]; });
+  return rec;
+}
+// …and written back: no words, no shape, its one line `from`.
+function splitRecordOf(rec){
+  const sp = {id: rec.id};
+  if(rec.parent !== undefined && rec.parent !== null) sp.from = Array.isArray(rec.parent) ? rec.parent[0] : rec.parent;
+  Object.keys(rec).forEach(k=>{ if(!['id', 'label', 'parent', 'shape', 'edgeLabel', 'note'].includes(k)) sp[k] = rec[k]; });
+  return sp;
 }
 const CHART_IN = (()=>{
   const el = document.getElementById(CHART_ELEMENT_ID);
@@ -355,13 +377,14 @@ function hexColors(list){
   return out.length ? out : null;
 }
 
-const DEFAULT_EDGE_STYLE = { routing: 'orthogonal', dash: 'solid', arrow: true, arrowIn: false,
+const EDGE_WEIGHTS = [0.5, 1.5, 2, 3];
+const DEFAULT_EDGE_STYLE = { routing: 'orthogonal', dash: 'solid', arrow: true, arrowIn: false, weight: 1,
                              teeOut: false, teeIn: false, openOut: false, openIn: false, barEnd: null,
                              sinusoid: false, note: '', notePos: 'above', noteAt: 0.5,
                              noteBg: null, bends: null, bendSides: null,
                              noteDir: null, noteLen: null,
                              fromSide: null, toSide: null,
-                             fromRing: 0, toRing: 0, gradient: null, square: true,
+                             fromRing: 0, toRing: 0, fromPort: null, toPort: null, gradient: null, square: true,
                              noteFrame: true, noteSquare: true, noteAlong: false,
                              noteAlongFrame: false };
 function edgeStyleFor(from, to){
@@ -392,6 +415,9 @@ function edgeStyleFor(from, to){
        on every chart would have grown a head on each of its lineages. */
     barEnd: ['out', 'tout', 'oout'].includes(o.barEnd) ? o.barEnd : null,
     sinusoid: !!o.sinusoid,
+    /* How heavy the line is, as times the stock weight (the owner's list
+       of 5.12); 1 is the absence of the field. */
+    weight: EDGE_WEIGHTS.includes(+o.weight) ? +o.weight : 1,
     note: typeof o.note === 'string' ? o.note : '',
     // 'above' | 'on' | 'below'. 'on' lays the note across the connector,
     // its plate covering the line — the right choice on a crowded chart,
@@ -448,6 +474,11 @@ function edgeStyleFor(from, to){
     // NaN or a fraction would put the end on no border at all.
     fromRing: Number.isInteger(o.fromRing) && o.fromRing >= 0 ? o.fromRing : 0,
     toRing: Number.isInteger(o.toRing) && o.toRing >= 0 ? o.toRing : 0,
+    /* Which of an entry's own ports (opts.ports) the end takes, counted
+       along its side, when it was put there by hand (the owner's list of
+       1.12, evening). Absent, the ends share the side's ports in order. */
+    fromPort: Number.isInteger(o.fromPort) && o.fromPort >= 0 ? o.fromPort : null,
+    toPort: Number.isInteger(o.toPort) && o.toPort >= 0 ? o.toPort : null,
     /* Square elbows unless asked for rounded ones: only the rounding is
        stored, as square:false — the owner made square the default
        (2026-10-14), as it already was for an entry's corners. */

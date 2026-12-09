@@ -123,7 +123,7 @@ const touchMenu = (()=>{
   m.hidden = true;
   m.setAttribute('role', 'menu');
   [['cut', 'Cut'], ['copy', 'Copy'], ['paste', 'Paste'], ['array', 'Array'],
-   ['merge', 'Merge'], ['unmerge', 'Unmerge'], ['split', 'Split'], ['branch', 'New line'], ['background', 'Background'], ['delete', 'Delete']].forEach(([act, label])=>{
+   ['merge', 'Merge'], ['unmerge', 'Unmerge'], ['split', 'Split'], ['branch', 'New line'], ['background', 'Background'], ['switch', 'Switch'], ['ports', 'Ports'], ['template', 'Save as template'], ['delete', 'Delete']].forEach(([act, label])=>{
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.act = act;
@@ -159,6 +159,9 @@ const touchMenu = (()=>{
     }
     else if(act === 'branch' && selectedId) beginSplitBranch(selectedId);
     else if(act === 'background') openBackgroundMenu(touchMenu.at.x, touchMenu.at.y);
+    else if(act === 'switch' && selectedId) openSwitchMenu(touchMenu.at.x, touchMenu.at.y, selectedId);
+    else if(act === 'ports' && selectedId) openPortsMenu(touchMenu.at.x, touchMenu.at.y, selectedId);
+    else if(act === 'template' && selectedId) saveAsTemplate(selectedId);
     else if(act === 'delete') deletePicked();
     syncTouchTools();
   });
@@ -179,11 +182,31 @@ function openTouchMenu(x, y, kind, byMouse){
     const can = t ? mergeOffersFor(t.from, t.to) : {};
     if(t && t.from !== '') offers.push('delete');
     if(can.merge) offers.push('merge');
-    if(can.unmerge) offers.push('unmerge');
+    /* Not on a sum's lines (the owner's list of 1.12): a number drawn
+       into a sum is a term of it, taken out by taking its line away. */
+    const mathLine = t && (isMathEdge(t.from, t.to) || (nodes.get(t.from) || {}).math === 'result' ||
+                          (t.from === '' && (nodes.get(t.to) || {}).math === 'result'));
+    if(can.unmerge && !mathLine) offers.push('unmerge');
     if(t && splitOffered(t.from, t.to)) offers.push('split');
   }
   /* A split, held on its own, offers a new line out of it. */
-  if((kind === true || kind === 'selection') && multiSelection.size <= 1 && isSplitNode(nodes.get(selectedId))) offers.push('branch');
+  /* …and nothing an entry is offered: it is a point on a line, not a
+     thing to cut, copy or paste (the owner's list of 8.12). Delete takes
+     it out and joins the line again. */
+  if((kind === true || kind === 'selection') && multiSelection.size <= 1 && isSplitNode(nodes.get(selectedId))){
+    offers = ['branch', 'delete'];
+  }
+  /* One entry with a box, held on its own, may have its ports fixed, be
+     made a switch or saved as a template (51-switch.js, 52-templates.js) —
+     the last two while they are not SHELVED. */
+  /* A switch is made from the + menu, and set up from its own bar (the
+     owner's list of 4.12): it is no longer offered here. */
+  if((kind === true || kind === 'selection') && multiSelection.size <= 1 && switchable(nodes.get(selectedId))){
+    const sn = nodes.get(selectedId);
+    /* …and Ports only on an entry that was made with them (the owner's
+       list of 30.11, evening; see openPortsMenu). */
+    offers.push(...['ports', 'template'].filter(a=> !SHELVED[a] && (a !== 'ports' || sn.ports)));
+  }
   touchMenu.at = {x, y};
   touchMenu.querySelectorAll('button').forEach(b=>{
     b.hidden = !offers.includes(b.dataset.act);
@@ -897,3 +920,48 @@ if(entrySheet && entrySheetHead){
     entrySheet.style.maxHeight = '';
   });
 }
+
+/* A finger has no pointer to rest anywhere, but a phone still matches
+   :hover — on the last thing tapped, until something else is. Every rule
+   written for a mouse resting on a button then held after the tap: a key
+   left lit, a row left shaded, a count left hidden, as though the finger
+   were still there (the owner's list of 28.11). Where the page's own
+   device says it cannot hover, those rules are taken out of the
+   stylesheets as the page opens — every one, so a rule added later needs
+   nothing of its own — and a selector list loses only its :hover members.
+   Everything a finger must reach has its own rule under body.touch-input
+   (.hover, .selected), which this leaves as it is. */
+function splitSelectors(text){
+  const out = [];
+  let depth = 0, from = 0;
+  for(let i = 0; i < text.length; i++){
+    const ch = text[i];
+    if(ch === '(' || ch === '[') depth++;
+    else if(ch === ')' || ch === ']') depth--;
+    else if(ch === ',' && !depth){ out.push(text.slice(from, i).trim()); from = i + 1; }
+  }
+  out.push(text.slice(from).trim());
+  return out.filter(Boolean);
+}
+function dropHoverRules(list){
+  let dropped = 0;
+  for(let i = list.cssRules.length - 1; i >= 0; i--){
+    const r = list.cssRules[i];
+    if(r.cssRules && !r.selectorText){ dropped += dropHoverRules(r); continue; }
+    if(!r.selectorText || !r.selectorText.includes(':hover')) continue;
+    const keep = splitSelectors(r.selectorText).filter(s=> !s.includes(':hover'));
+    if(keep.length) r.selectorText = keep.join(', ');
+    else list.deleteRule(i);
+    dropped++;
+  }
+  return dropped;
+}
+function dropHoverOnTouch(){
+  if(!window.matchMedia || !matchMedia('(hover: none)').matches) return;
+  [...document.styleSheets].forEach(sheet=>{
+    let rules = null;
+    try{ rules = sheet.cssRules; }catch(e){ return; }   // another host's, the fonts'
+    if(rules) dropHoverRules(sheet);
+  });
+}
+dropHoverOnTouch();

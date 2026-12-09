@@ -268,16 +268,19 @@
       out.lines = text.split('\n').slice(1, -1);
       out.records = out.lines.every(l=> /^  \{id:'/.test(l));
       const norm = it=> { const a = Array.from({length: 6}, (_, i)=> it[i] === undefined ? null : it[i]); if(it[6] && Object.keys(it[6]).length) a.push(it[6]); return JSON.stringify(a); };
-      out.roundTrip = workingNodes.every(it=> norm(entryOfRecord(recordOfEntry(it))) === norm(it));
-      out.trips = workingNodes.filter(it=> norm(entryOfRecord(recordOfEntry(it))) !== norm(it)).map(it=> [norm(it), norm(entryOfRecord(recordOfEntry(it)))]);
+      out.roundTrip = workingNodes.every(it=> norm(entryInMemory(recordOfEntry(it))) === norm(it));
+      out.trips = workingNodes.filter(it=> norm(entryInMemory(recordOfEntry(it))) !== norm(it)).map(it=> [norm(it), norm(entryInMemory(recordOfEntry(it)))]);
       out.named = out.lines[1] === "  {id:'fb', label:'Second', parent:'fa', edgeLabel:'via', shape:'callout', pos:[200, 0], leader:{from:'fa', to:'fc', at:0.5}},";
       const file = chartDataOnly();
-      out.settingsSay = /const SETTINGS = \{format: 4,/.test(file);
+      out.settingsSay = file.includes('const SETTINGS = {format: ' + DATA_FORMAT + ',');
       // Read back as this file, as the list form older pages wrote, and from a newer page.
       const listForm = file.replace(/(@@EDIT:NODES:START@@ \*\/\n)[\s\S]*?(\n\/\* @@EDIT:NODES:END)/,
         (m0, a, b)=> a + 'const NODES = [\n' + workingNodes.map(it=> '  ' + JSON.stringify(it.slice(0, 7)) + ',').join('\n') + '\n];' + b)
-        .replace('{format: 4, ', '{');
-      const newer = file.replace('{format: 4,', '{format: 5,');
+        /* Its form left as this page's: one older than 5 has its ids made
+           short as it opens (migrateShortIds), and this asks only that a
+           list is read as a record is. */
+        ;
+      const newer = file.replace('{format: ' + DATA_FORMAT + ',', '{format: ' + (DATA_FORMAT + 1) + ',');
       const wanted = JSON.stringify(workingNodes.map(norm));
       applyEdit(()=>{ workingNodes.length = 0; workingNodes.push(['zz', 'Empty']); });
       importChartFromText(file);

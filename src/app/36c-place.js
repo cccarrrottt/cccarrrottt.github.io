@@ -184,13 +184,15 @@ async function choosePlace(d, mode){
 }
 
 /* The chart kept at the place just chosen, put in place of this one as the
-   file it is: nothing to save, since it is what is kept. */
+   file it is, ids and all (not as Import takes a file, which gives every
+   entry a new id, so the next Save would rewrite each one): nothing to
+   save, since it is what is kept. */
 function openKeptChart(text){
   const c = chartOfText(text);
-  const lists = ['edgeStyles', 'stickers', 'media', 'comments', 'tagCats', 'refs'];
-  const data = {nodes: (c.nodes || []).map(entryOfRecord), settings: c.settings || {format: DATA_FORMAT}};
-  lists.forEach(k => { data[k] = Array.isArray(c[k]) ? c[k] : []; });
-  restoreChartData(data);
+  const list = k => Array.isArray(c[k]) ? c[k] : [];
+  restoreChartData({nodes: list('nodes'), edgeStyles: list('edgeStyles'), stickers: sanitizeStickers(list('stickers')),
+                    media: sanitizeMedia(list('media')), comments: list('comments'), tagCats: sanitizeTagCats(list('tagCats')),
+                    refs: sanitizeRefs(list('refs')), settings: Object.assign({}, c.settings || {})});
   savedParts = snapshotParts();
   refreshSaveUI();
 }

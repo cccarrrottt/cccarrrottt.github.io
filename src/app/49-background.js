@@ -26,14 +26,19 @@ const BG_IMAGE_MAX = 2400;
 function backgroundNow(){
   return cleanBackground(SETTINGS.background) || {};
 }
-function setBackground(change){
+/* `typed` is a colour coming from a code box as it is typed. The menu is
+   not built again for it: building it again took the box out from under
+   the hand, so the field closed after the first character that made a
+   colour (the owner's list of 28.11). It is built again for everything
+   that changes what the menu holds. */
+function setBackground(change, typed){
   if(readOnlyView) return;
   const next = Object.assign({}, backgroundNow(), change);
   Object.keys(next).forEach(k=>{ if(next[k] === undefined) delete next[k]; });
   const clean = cleanBackground(next);
   if(JSON.stringify(clean) === JSON.stringify(cleanBackground(SETTINGS.background))) return;
   applyEdit(()=>{ if(clean) SETTINGS.background = clean; else delete SETTINGS.background; });
-  buildBackgroundMenu();
+  if(!typed) buildBackgroundMenu();
 }
 function backgroundFromFile(file){
   return new Promise((resolve, reject)=>{
@@ -92,21 +97,53 @@ function buildBackgroundMenu(){
     b.addEventListener('click', ev=>{ ev.stopPropagation(); fn(); });
     r.appendChild(b);
   };
-  // The colour: a square, as every colour on the page is (squareForHexInput).
+  /* The colour as an entry's colours are set (the owner's list of 30.11,
+     evening): a square for each, pressed to change it and emptied to take
+     it out, and a dashed square after them that adds one. One colour is
+     the field's; a second makes it a gradient down the field, and each
+     one after that joins the gradient. There is no Solid or Gradient to
+     choose: how many squares there are says which. */
   const cr = row('Colour');
-  const wrap = document.createElement('div');
-  wrap.className = 'hex-field';
-  const box = document.createElement('input');
-  box.type = 'text'; box.className = 'tb-hex'; box.maxLength = 9; box.spellcheck = false;
-  box.value = bg.color || '';
-  wrap.appendChild(box);
-  cr.appendChild(wrap);
-  squareForHexInput(box, {title: 'the colour of the field', fallback: ()=> '#ffffff'});
-  box.addEventListener('input', ()=>{
-    const v = hexFieldValue(box.value);
-    if(HEX_RE.test(v)) setBackground({color: v.toLowerCase()});
+  const parts = [bg.color, ...(bg.gradient || [])].filter(Boolean);
+  const putParts = list=> setBackground(list.length
+    ? {color: list[0], gradient: list.length > 1 ? list.slice(1) : undefined}
+    : {color: undefined, gradient: undefined});
+  const line = document.createElement('div');
+  line.className = 'field-with-reset';
+  const sw = document.createElement('div');
+  sw.className = 'swatch-strip bg-swatches';
+  parts.forEach((c, i)=>{
+    const chip = document.createElement('span');
+    chip.className = 'swatch-chip swatch-pick';
+    chip.style.background = c;
+    chip.title = c + '; press to change, empty to remove';
+    chip.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      openHexBox(chip, {value: c, placeholder: c, swatch: c, onCommit: v=>{
+        const next = parts.slice();
+        if(v) next[i] = v.toLowerCase(); else next.splice(i, 1);
+        putParts(next);
+      }});
+    });
+    sw.appendChild(chip);
   });
-  reset(cr, !!bg.color, ()=> setBackground({color: undefined}), 'Back to the paper');
+  if(parts.length < BG_GRADIENT_MAX){
+    const add = document.createElement('span');
+    add.className = 'swatch-chip swatch-pick swatch-blank';
+    add.title = !parts.length ? 'The paper; press to set a colour'
+      : parts.length === 1 ? 'Add a colour, and the field is a gradient' : 'Add another colour to the gradient';
+    add.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      const last = parts[parts.length - 1];
+      openHexBox(add, {value: '', placeholder: last || '#ffffff', swatch: last, onCommit: v=>{
+        if(v) putParts(parts.concat([v.toLowerCase()]));
+      }});
+    });
+    sw.appendChild(add);
+  }
+  line.appendChild(sw);
+  cr.appendChild(line);
+  reset(cr, !!parts.length, ()=> setBackground({color: undefined, gradient: undefined}), 'Back to the paper');
   // The picture: chosen from a file, laid to fill or repeated, taken off.
   const pr = row('Picture');
   const pick = document.createElement('button');

@@ -94,16 +94,27 @@ function drawOneBioCard(n, already){
      usually narrower still. A portrait's card stands beside the drawing
      rather than in the flow of it, so every pixel it does not need is a
      pixel of chart it is covering. */
-  let w = autoNodeWidth([n.label || ''], fontSize, fontFamily, NODE_MAX_LINES, BOXW);
+  /* The words of the language tab being shown, as on any other entry. */
+  const shownText = n.multiLang ? textForActive(n, activeLangTab.get(n.id)) : n.label;
+  let w = autoNodeWidth([shownText || ''], fontSize, fontFamily, NODE_MAX_LINES, BOXW);
   /* Wrapped once, at the width the label was found to fit, and the box
      then closed onto what that wrap made. Folding it a second time at the
      closed box's own measure could only break a line the first wrap did
      not, and leave the box too narrow for the line it had broken. */
   const fit = { maxWidth: w - 16, fontSize, family: fontFamily };
   const maxChars = Math.max(8, Math.round((w - 16) / (fontSize*0.55)));
-  const block = measureTextBlock(n.label, maxChars, lineH, fontScale,
+  const block = measureTextBlock(shownText, maxChars, lineH, fontScale,
                                  {fontSize, family: fontFamily}, fit);
-  if(block.width > 0) w = Math.min(w, round2(block.width + BIO_CARD_INSET*2));
+  /* Closed onto the words — and opened to them where a word is wider
+     than the width it was wrapped to. A word with no space in it cannot be
+     broken, so the line ran out past both sides of a card that had kept
+     to its wrap width (the owner's list of 8.12). */
+  if(block.width > 0) w = round2(block.width + BIO_CARD_INSET*2);
+  /* An empty card — a language tab with nothing written in it yet — is a
+     small one, a line high, not a card as wide as a paragraph with
+     nothing in it (the same list). */
+  const blank = !(block.width > 0);
+  if(blank) w = round2(Math.max(NODE_FIT_MINH * 2, BIO_CARD_INSET * 2 + fontSize * 2));
   /* The same arithmetic the width already uses, and the same an ordinary
      entry uses for both: the ink, plus the entry padding, never below the
      minimum. It used to carry eight extra pixels of floor and twelve of
@@ -113,8 +124,8 @@ function drawOneBioCard(n, already){
      objects. */
   /* …and now the same pixel off the ink every box keeps (see
      textInsetFor), the card's border being a plain one-pixel line. */
-  const h = block.width > 0 ? round2(block.height + BIO_CARD_INSET*2)
-                            : Math.max(NODE_FIT_MINH, NODE_PAD_Y*2);
+  const h = !blank ? round2(block.height + BIO_CARD_INSET*2)
+                   : round2(Math.max(NODE_FIT_MINH * 0.6, lineH + BIO_CARD_INSET*2));
 
   /* Which side the card stands on.
    *
@@ -185,7 +196,7 @@ function drawOneBioCard(n, already){
     ev.stopPropagation(); ev.preventDefault();
     if(document.body.classList.contains('read-only')) return;
     // On the card, which is where a portrait's words are.
-    if(openNodeEditor(n.id)) return;
+    if(openNodeEditor(n.id, {at: ev})) return;
     openEntrySettings(n.id);
   });
   g.addEventListener('click', ev=> ev.stopPropagation());
@@ -223,14 +234,14 @@ function drawOneBioCard(n, already){
   const borderDash = (BORDER_STYLES[borderKey] || BORDER_STYLES.solid).dash;
   const dbl = borderKey === 'double';
   const outerR = n.w/2 + Math.max(0, ((n.colors && n.colors.length) || 1) - 1) * RING_STEP;
-  const railOut = dbl ? DOUBLE_LINE_OFF + DOUBLE_LINE_W / 2 : 0;
+  const railOut = dbl ? dblOffOf(n) + dblLineOf(n) / 2 : 0;
   const rim = n.w/2 - outerR - railOut;   // negative: outside the box, by the rings
   /* The card's rails both stand OUTSIDE its box: it is closed a pixel off
      its words, and a rail inside that box would sit on them. */
   /* A rippled frame stands a ripple and a pixel clear of the words, or
      its troughs would dip into them; the line reaches out to it. */
   const ripplePad = isWavyPortrait(n) ? POCKET_AMP + 1 : 0;
-  const cardRailOut = dbl ? 2 * DOUBLE_LINE_OFF + DOUBLE_LINE_W / 2 : ripplePad;
+  const cardRailOut = dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : ripplePad;
   const stub = {x1: flip ? n.x + rim : n.x + n.w - rim, y1: cy,
                 x2: flip ? x + w + cardRailOut : x - cardRailOut, y2: cy};
   const rippled = isWavyPortrait(n);
@@ -238,15 +249,15 @@ function drawOneBioCard(n, already){
     /* A rippled portrait's line ripples as a short wavy connector does,
        laid from its middle so it leaves the circle and meets the card at
        the baseline, where both of those are too (see rippleCount). */
-    el('path', {class:'bio-stub', stroke: n.color, fill:'none', 'stroke-width':1.2,
+    el('path', {class:'bio-stub', stroke: n.color, fill:'none', 'stroke-width': 1.2 * weightK(n),
                 d: wavyPath([{x: stub.x1, y: stub.y1}, {x: stub.x2, y: stub.y2}], 0, 0, true)}, g);
   } else if(dbl){
     el('line', Object.assign({class:'bio-stub', stroke: n.color,
-                              'stroke-width': DOUBLE_BAND_W}, stub), g);
+                              'stroke-width': dblBandOf(n)}, stub), g);
     el('line', Object.assign({class:'bio-stub bio-stub-gap',
-                              'stroke-width': DOUBLE_GAP_W}, stub), g);
+                              'stroke-width': DOUBLE_GAP_W * weightK(n)}, stub), g);
   } else {
-    const a = Object.assign({class:'bio-stub', stroke: n.color, 'stroke-width':1.2}, stub);
+    const a = Object.assign({class:'bio-stub', stroke: n.color, 'stroke-width': 1.2 * weightK(n)}, stub);
     if(borderDash) a['stroke-dasharray'] = borderDash;
     el('line', a, g);
   }
@@ -267,22 +278,26 @@ function drawOneBioCard(n, already){
      ring is two rails, the inner one where the single line would be and
      the outer one beyond it carrying the fill; see cardRailOut. */
   cardRings.forEach((c, i)=>{
-    const grow = i*RING_STEP + (dbl ? i * 2 * DOUBLE_LINE_OFF : 0);
-    const offs = dbl ? [2 * DOUBLE_LINE_OFF, 0] : [0];
+    const grow = i*RING_STEP + (dbl ? i * 2 * dblOffOf(n) : 0);
+    const offs = dbl ? [2 * dblOffOf(n), 0] : [0];
     offs.forEach((off, k)=>{
       const gg = grow + off;
       if(rippled){
         // The card's frame ripples as a rippled entry's box does.
         const gp = gg + ripplePad;
         el('path', {d: wavyRectPath(x-gp, y-gp, w+gp*2, h+gp*2, gp), stroke:c, class:'bio-card-ring',
-                    style: i>0 ? 'fill:none;' : `fill:${cardBg || 'var(--panel)'};`}, g);
+                    style: (i>0 ? 'fill:none;' : `fill:${cardBg || 'var(--panel)'};`) +
+                           (weightK(n) !== 1 ? `stroke-width:${weightK(n).toFixed(2)};` : '')}, g);
         return;
       }
       const a = {x:x-gg, y:y-gg, width:w+gg*2, height:h+gg*2,
                  rx: bioCardSquare(n) ? 0 : Math.max(0, BIO_CARD_INSET + gg),   // see inkCornerR
                  stroke:c, style: (i>0 || k>0) ? 'fill:none;'
                                                : `fill:${cardBg || 'var(--panel)'};`};
-      if(dbl) a['stroke-width'] = DOUBLE_LINE_W;
+      /* The card wears the portrait's weight, as it wears its style (the
+         owner's list of 5.12: the weight is the whole character's). */
+      if(dbl) a['stroke-width'] = dblLineOf(n);
+      else if(weightK(n) !== 1) a['stroke-width'] = +weightK(n).toFixed(2);
       if(borderDash) a['stroke-dasharray'] = borderDash;
       el('rect', a, g);
     });
@@ -301,13 +316,19 @@ function drawOneBioCard(n, already){
                              (n.bg && n.bg.length) ? n.bg[0] : null);
   const txt = el('text', {class:'node-label-text', x:x+w/2, y:0, 'font-size':fontSize, fill:cardInk,
     style:`font-family:${fontFamily};`}, g);
-  renderNodeText(txt, n.label, y + h/2 - (block.mid || 0), x + w/2 - (block.midX || 0),
+  renderNodeText(txt, shownText, y + h/2 - (block.mid || 0), x + w/2 - (block.midX || 0),
                  maxChars, lineH, fontScale, {fontSize, family:fontFamily}, fit);
 
   /* A card that was already on the drawing is put back at full strength in
      this same turn, before the browser has resolved a style for the new
      element — so there is no earlier value to animate from and no
      transition runs. A new one still arrives. */
+  /* Its language chips stand on the card's top edge, at its left
+     corner, as an entry's stand on its own. */
+  if(n.multiLang){
+    const out = (cardRings.length - 1) * RING_STEP + (dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : rippled ? ripplePad + POCKET_AMP : 0.5);
+    drawLangChipRow(n, g, {y: y - out, sink: 0, left: x - (cardRings.length - 1) * RING_STEP}, {ink: tabInkOf(cardRings)});
+  }
   if(already) g.classList.add('shown');
   else requestAnimationFrame(()=> g.classList.add('shown'));
 }
@@ -415,17 +436,6 @@ function paintCropFrame(){
   cropFrame.style.width  = (cropSel.s * v.k) + 'px';
   cropFrame.style.height = (cropSel.t * v.k) + 'px';
 }
-function clampCropSel(){
-  if(cropFree){
-    cropSel.s = Math.max(Math.min(CROP_MIN, cropNat.w), Math.min(cropSel.s, cropNat.w));
-    cropSel.t = Math.max(Math.min(CROP_MIN, cropNat.h), Math.min(cropSel.t, cropNat.h));
-  } else {
-    const maxS = Math.min(cropNat.w, cropNat.h);
-    cropSel.s = cropSel.t = Math.max(Math.min(CROP_MIN, maxS), Math.min(cropSel.s, maxS));
-  }
-  cropSel.x = Math.max(0, Math.min(cropSel.x, cropNat.w - cropSel.s));
-  cropSel.y = Math.max(0, Math.min(cropSel.y, cropNat.h - cropSel.t));
-}
 /* A square starts as the largest centred one; a rectangle as the whole
    picture (the owner's list of 11.11: a card's picture came in cut to a
    square it had not asked for), so pressing the tick at once keeps all
@@ -443,39 +453,6 @@ function closeCropper(result){
   const done = cropResolve; cropResolve = null;
   if(cropImage.src && cropImage.src.startsWith('blob:')) URL.revokeObjectURL(cropImage.src);
   if(done) done(result);
-}
-/* `shape` is 'circle' for a character bio, 'square' for a sticker and
-   'rect' for a card's picture or a picture element, which may be any
-   rectangle.
-   It changes only what the chooser DRAWS. The selection stays a square
-   either way, because a bio's picture is stored square and clipped to a
-   circle when the entry is rendered — so a circular selection would be
-   the same rectangle with the corners thrown away twice. What the round
-   frame buys is honesty: the user sees the part that will actually
-   survive the clip, instead of picking a square and being surprised by
-   which corners vanish. */
-function openCropper(file, title, shape){
-  return new Promise((resolve, reject)=>{
-    const url = URL.createObjectURL(file);
-    const probe = new Image();
-    probe.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error(`"${file.name}" is not an image this browser can read.`)); };
-    probe.onload = ()=>{
-      cropNat = {w: probe.naturalWidth, h: probe.naturalHeight};
-      cropImage.src = url;
-      document.getElementById('cropTitle').textContent = title || 'Choose the part to use';
-      cropFree = shape === 'rect';
-      cropFrame.classList.toggle('circle', shape === 'circle');
-      document.getElementById('cropHint').textContent = shape === 'circle'
-        ? 'Drag inside the circle to move it, or a corner to resize. Only what is inside the circle is kept.'
-        : cropFree ? 'Drag inside the frame to move it, or a corner to resize.'
-        : 'Drag inside the square to move it, or a corner to resize.';
-      cropOverlay.classList.add('open');
-      cropResolve = resolve;
-      // The frame can only be placed once the preview has been laid out.
-      requestAnimationFrame(()=> requestAnimationFrame(resetCropSel));
-    };
-    probe.src = url;
-  });
 }
 
 /* Dragging. One pointer handler for both gestures: inside the frame moves
@@ -576,32 +553,6 @@ const BIO_IMAGE_MAX = 480, PICTURE_IMAGE_MAX = 1600;
 const bioImageFile = document.getElementById('bioImageFile');
 let bioImageTargetInput = null;
 
-// `crop` is a rect in the source image's own pixels, or null for all of it.
-function downscaleToDataURI(file, crop, max){
-  return new Promise((resolve, reject)=>{
-    const reader = new FileReader();
-    reader.onerror = ()=> reject(new Error('could not read that file.'));
-    reader.onload = ()=>{
-      const img = new Image();
-      img.onerror = ()=> reject(new Error('that file is not an image this browser can read.'));
-      img.onload = ()=>{
-        const sx = crop ? crop.x : 0, sy = crop ? crop.y : 0;
-        const sw = crop ? crop.s : img.width, sh = crop ? (crop.t || crop.s) : img.height;
-        const scale = Math.min(1, (max || BIO_IMAGE_MAX)/Math.max(sw, sh));
-        const w = Math.max(1, Math.round(sw*scale));
-        const h = Math.max(1, Math.round(sh*scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
-        // JPEG unless the source had transparency worth keeping.
-        const type = /png|webp|gif/i.test(file.type) ? 'image/png' : 'image/jpeg';
-        resolve(canvas.toDataURL(type, 0.92));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
 bioImageFile.addEventListener('change', async ()=>{
   const file = bioImageFile.files && bioImageFile.files[0];
   bioImageFile.value = '';
@@ -630,7 +581,7 @@ bioImageFile.addEventListener('change', async ()=>{
     const crop = await openCropper(file, 'Choose the part of the picture to use',
                                    roundTarget ? 'circle' : 'rect');
     if(crop === 'cancel') return;
-    target.value = await downscaleToDataURI(file, crop, roundTarget ? BIO_IMAGE_MAX : PICTURE_IMAGE_MAX);
+    target.value = await downscaleToDataURI(file, crop, roundTarget ? BIO_IMAGE_MAX : PICTURE_IMAGE_MAX, roundTarget);
     target.dispatchEvent(new Event('input', {bubbles:true}));
   }catch(err){
     setEditStatus('err', 'Portrait: ' + err.message);
@@ -667,6 +618,36 @@ wireImagePicker('editImagePick', 'editImageClear', 'editImageInput');
    stay in this place: they are stacked in the order they are made.
    ------------------------------------------------------------------ */
 var nodeEditorTarget = null;   // what the field on the drawing is writing: an entry, or a connector's note
+/* While words are being written on one thing, nothing else on the chart
+   puts up its hover furniture — bars, grips, corners, cards, players (the
+   owner's list of 30.11, evening). `id` is an entry's; `note` a
+   connector's {from, to}, for a note being written on. */
+function writingElsewhere(id, note){
+  const t = nodeEditorTarget;
+  if(!t) return false;
+  if(id && t.kind === 'entry' && t.id === id) return false;
+  if(note && t.kind === 'note' && t.from === note.from && t.to === note.to) return false;
+  return true;
+}
+/* Whether something other than `what` ({id} or {from, to}) has the
+   focus: an entry or entries picked, a connector picked or its panel
+   open, words being written. While it does, pointing at anything else
+   brings up none of its grips, corner dots, ports or bar (the owner's
+   list of 1.12, evening: "всплывающие меню и точки и прочие элементы
+   других объектов не должны быть видны"); a press on it is still how
+   the focus moves there. */
+function focusElsewhere(what){
+  // A reader holds no grips or bars, and keeps every reading aid.
+  if(readOnlyView) return false;
+  const w = what || {};
+  if(writingElsewhere(w.id || null, w.from ? w : null)) return true;
+  const isEdge = t=> !!t && w.from !== undefined && t.from === w.from && t.to === w.to;
+  if(edgePopover.classList.contains('open') && currentEdgeStyleTarget && !isEdge(currentEdgeStyleTarget)) return true;
+  if(edgeSelection.size && !(w.from !== undefined && edgeSelection.has(calloutEdgeKey(w.from, w.to)))) return true;
+  if(selectedId && w.id !== selectedId) return true;
+  if(multiSelection.size && !(w.id && multiSelection.has(w.id))) return true;
+  return false;
+}
 let currentEdgeStyleTarget = null;   // {from,to} of the edge the popover is open for
 const edgePopover = document.getElementById('edgePopover');
 const detailEditForm = document.getElementById('detailEditForm');
