@@ -101,11 +101,13 @@ export async function megaLink(env, request, ctx){
   const type = megaTypeOf(name);
   if(!type) throw httpError(400, 'only a picture or a clip can be put on the chart.');
   if(Number(f.s) > MEGA_MAX) throw httpError(400, 'that file is larger than the service passes on from MEGA.');
-  if(kindOfMime(type) === 'image' && Number(f.s) > MEGA_WHOLE) throw httpError(400, 'that picture is larger than the service passes on from MEGA (4 MB).');
+  /* A picture past MEGA_WHOLE is not refused any more: the owner's page
+     fetches it in parts and keeps a lighter copy of it (9.12), and asks
+     for the original in parts too. `size` says how many it will need. */
   const ref = p.id + '!' + p.key;
   const self = new URL(request.url).origin;
   return {src: `${self}/cloud/mega/file?id=${p.id}&key=${p.key}&mark=${await fileMark(env, 'mega', ref)}`,
-          name, kind: kindOfMime(type), mime: type};
+          name, kind: kindOfMime(type), mime: type, size: Number(f.s)};
 }
 export async function megaFile(env, request, url){
   const open = Object.assign({}, PASSED_ON);
