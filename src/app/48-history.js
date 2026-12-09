@@ -1,8 +1,9 @@
 /* =========================================================================
    THE CHART'S HISTORY
    -------------------------------------------------------------------------
-   Every Save on the site is a commit of src/chart.json, so the history of
-   the chart is the repository's history of that one file — the way a
+   Every Save on the site is a commit of the chart's file (DATA_PLACE:
+   src/chart.json, or wherever 00-config.js keeps it), so the history of
+   the chart is its repository's history of that one file — the way a
    wiki's page has its own history (the owner's list of 22.11, night: "as
    on TFWiki"). About opens it: each edit by when, by whom and what it was
    called, newest first, with the change itself (what that edit did) and
@@ -22,10 +23,11 @@ const historyList = document.getElementById('historyList');
 const HISTORY_PER_PAGE = 30;
 const historyState = {page: 0, done: false, busy: false, day: ''};
 
-function historyRepoUrl(){ return 'https://github.com/' + SITE_REPO; }
+function historyRepoUrl(){ return 'https://github.com/' + DATA_PLACE.repo; }
 /* The edits, as GitHub lists them for the file. */
 async function fetchChartHistory(page){
-  const url = 'https://api.github.com/repos/' + SITE_REPO + '/commits?path=src/chart.json&per_page=' +
+  const url = 'https://api.github.com/repos/' + DATA_PLACE.repo + '/commits?path=' + DATA_PLACE.path +
+              '&sha=' + DATA_PLACE.branch + '&per_page=' +
               HISTORY_PER_PAGE + '&page=' + page;
   const res = await fetch(url, {headers: {Accept: 'application/vnd.github+json'}});
   if(!res.ok) throw new Error('GitHub answered ' + res.status);
@@ -100,7 +102,7 @@ function historyRow(c){
     m.className = 'history-minor'; m.textContent = 'm'; m.title = 'This is a minor edit';
     li.appendChild(m); text(' ');
   }
-  link('history-version', 'Chart', good ? historyRepoUrl() + '/blob/' + sha + '/src/chart.json' : '',
+  link('history-version', 'Chart', good ? historyRepoUrl() + '/blob/' + sha + '/' + DATA_PLACE.path : '',
        'The chart as it stood after this edit, on GitHub');
   text('; ');
   const time = document.createElement('time');
@@ -131,7 +133,7 @@ function historyRow(c){
     };
     a('diff', historyRepoUrl() + '/commit/' + sha, 'What this edit changed, on GitHub');
     links.appendChild(document.createTextNode(' | '));
-    a('since', historyRepoUrl() + '/compare/' + sha + '...main', 'Everything changed from this version to now, on GitHub');
+    a('since', historyRepoUrl() + '/compare/' + sha + '...' + DATA_PLACE.branch, 'Everything changed from this version to now, on GitHub');
     links.appendChild(document.createTextNode(' | '));
     /* …and the chart itself as that save left it, on this page, with
        what has changed since marked on it (openLookBack, below). */
@@ -202,7 +204,7 @@ function openHistory(){
   historyOverlay.classList.add('open');
   historyToggle.setAttribute('aria-expanded', 'true');
   const all = document.getElementById('historyAll');
-  if(all) all.href = historyRepoUrl() + '/commits/main/src/chart.json';
+  if(all) all.href = historyRepoUrl() + '/commits/' + DATA_PLACE.branch + '/' + DATA_PLACE.path;
   /* Read afresh each time it opens, so a Save just made is in it. */
   historyList.textContent = '';
   historyState.page = 0; historyState.done = false; historyState.day = '';
@@ -227,7 +229,7 @@ new MutationObserver(()=>{
    -------------------------------------------------------------------------
    Each save in the history opens, in a tab of its own, as the chart it
    was (the third review's item 14, 8.12): this page with `#at=<commit>`
-   in its address, read-only, drawing the src/chart.json of that commit
+   in its address, read-only, drawing the chart's file (DATA_PLACE) of that commit
    in place of its own, with the difference marked on it — what that save
    had and is gone now in red, what has been added since as a dashed green
    box where it stands now, what changed in amber and what only moved in
@@ -255,7 +257,7 @@ const lookBack = {sha: null, data: {then: null, now: null}, geo: {then: null, no
 /* The file as that commit had it, from GitHub's API as anyone reads it —
    the history's own host, so the site's policy already lets it in. */
 async function fetchChartAt(sha){
-  const url = 'https://api.github.com/repos/' + SITE_REPO + '/contents/src/chart.json?ref=' + encodeURIComponent(sha);
+  const url = 'https://api.github.com/repos/' + DATA_PLACE.repo + '/contents/' + DATA_PLACE.path + '?ref=' + encodeURIComponent(sha);
   const res = await fetch(url, {headers: {Accept: 'application/vnd.github.raw+json'}});
   if(!res.ok) throw new Error('GitHub answered ' + res.status);
   return res.text();

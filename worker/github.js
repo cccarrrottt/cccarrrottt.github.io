@@ -1,5 +1,6 @@
-import {DATA_PATH, MEDIA_DIR, MEDIA_REF, MEDIA_REF_IN_TEXT, dec, enc} from './config.js';
+import {MEDIA_REF, MEDIA_REF_IN_TEXT, dec, enc} from './config.js';
 import {httpError} from './http.js';
+import {EMPTY_CHART_TEXT, NO_CHART, dataOf} from './place.js';
 import {saveTitle} from './save.js';
 import {b64url, unb64} from './seal.js';
 
@@ -21,26 +22,29 @@ export async function gh(token, path, init, refused){
 /* The current head of the branch, the chart.json inside it, and the names in
    the media folder beside it (none, before the first picture is saved). */
 export async function currentData(env, token){
-  const ref = await gh(token, `/repos/${env.REPO}/git/ref/heads/${env.BRANCH}`);
-  const commit = await gh(token, `/repos/${env.REPO}/git/commits/${ref.object.sha}`);
+  const d = dataOf(env);
+  const ref = await gh(token, `/repos/${d.repo}/git/ref/heads/${d.branch}`);
+  const commit = await gh(token, `/repos/${d.repo}/git/commits/${ref.object.sha}`);
   // Walked down the tree rather than asked of the contents endpoint, which
   // stops describing a file once it passes a megabyte — and this one could.
   const walk = async (sha, path) => {
     for(const name of path.split('/')){
-      const tree = await gh(token, `/repos/${env.REPO}/git/trees/${sha}`);
+      const tree = await gh(token, `/repos/${d.repo}/git/trees/${sha}`);
       const entry = (tree.tree || []).find(e => e.path === name);
       if(!entry) return null;
       sha = entry.sha;
     }
     return sha;
   };
-  const sha = await walk(commit.tree.sha, DATA_PATH);
-  if(!sha) throw httpError(500, `${DATA_PATH} is not in the repository.`);
-  const dir = await walk(commit.tree.sha, MEDIA_DIR);
-  const media = new Set();
+  // No file there yet is a chart with nothing in it (NO_CHART).
+  const sha = (await walk(commit.tree.sha, d.path)) || NO_CHART;
+  const dir = await walk(commit.tree.sha, d.media);
+  // The pictures there, by name, with git's id for each, so a move can
+  // take them along (place).
+  const media = new Map();
   if(dir){
-    const tree = await gh(token, `/repos/${env.REPO}/git/trees/${dir}`);
-    (tree.tree || []).forEach(e => media.add('media/' + e.path));
+    const tree = await gh(token, `/repos/${d.repo}/git/trees/${dir}`);
+    (tree.tree || []).forEach(e => media.set('media/' + e.path, e.sha));
   }
   return {head: ref.object.sha, tree: commit.tree.sha, sha, media};
 }
@@ -71,7 +75,8 @@ export async function checkMedia(files, next, file, have){
 }
 
 export async function readBlob(env, token, sha){
-  const blob = await gh(token, `/repos/${env.REPO}/git/blobs/${sha}`);
+  if(sha === NO_CHART) return EMPTY_CHART_TEXT;
+  const blob = await gh(token, `/repos/${dataOf(env).repo}/git/blobs/${sha}`);
   // Plain base64, broken into lines.
   return dec.decode(unb64(String(blob.content).replace(/\s+/g, '')));
 }
@@ -130,8 +135,8 @@ export async function appToken(env){
   try{ jwt = await appJwt(env); }
   catch(e){ throw httpError(503, 'GITHUB_APP_PRIVATE_KEY is not a private key this service can read.'); }
   const refused = 'the app is not installed on the repository, or may not write its contents.';
-  const inst = await gh(jwt, `/repos/${env.REPO}/installation`, undefined, refused);
-  const name = String(env.REPO).split('/')[1];
+  const inst = await gh(jwt, `/repos/${dataOf(env).repo}/installation`, undefined, refused);
+  const name = dataOf(env).repo.split('/')[1];
   const got = await gh(jwt, `/app/installations/${inst.id}/access_tokens`, {method: 'POST',
     body: JSON.stringify({repositories: [name], permissions: {contents: 'write'}})}, refused);
   if(!got || typeof got.token !== 'string') throw httpError(502, 'GitHub did not hand the app a token.');
@@ -142,21 +147,22 @@ export async function appToken(env){
    a chart with its pictures inside could run past a megabyte, which that
    endpoint will not take, and the ref update is a fast-forward only —
    a push that landed in between makes it fail rather than be overwritten. */
-export async function commitData(env, token, now, text, login, media, was){
-  const blob = await gh(token, `/repos/${env.REPO}/git/blobs`, {method: 'POST', body: JSON.stringify({content: text, encoding: 'utf-8'})});
-  const entries = [{path: DATA_PATH, mode: '100644', type: 'blob', sha: blob.sha}];
+export async function commitData(env, token, now, text, login, media, was, title){
+  const d = dataOf(env);
+  const blob = await gh(token, `/repos/${d.repo}/git/blobs`, {method: 'POST', body: JSON.stringify({content: text, encoding: 'utf-8'})});
+  const entries = [{path: d.path, mode: '100644', type: 'blob', sha: blob.sha}];
   for(const f of media || []){
-    const b = await gh(token, `/repos/${env.REPO}/git/blobs`, {method: 'POST', body: JSON.stringify({content: f.b64, encoding: 'base64'})});
-    entries.push({path: 'src/' + f.ref, mode: '100644', type: 'blob', sha: b.sha});
+    const b = await gh(token, `/repos/${d.repo}/git/blobs`, {method: 'POST', body: JSON.stringify({content: f.b64, encoding: 'base64'})});
+    entries.push({path: d.dir + f.ref, mode: '100644', type: 'blob', sha: b.sha});
   }
-  const tree = await gh(token, `/repos/${env.REPO}/git/trees`, {method: 'POST', body: JSON.stringify({
+  const tree = await gh(token, `/repos/${d.repo}/git/trees`, {method: 'POST', body: JSON.stringify({
     base_tree: now.tree, tree: entries
   })});
-  const commit = await gh(token, `/repos/${env.REPO}/git/commits`, {method: 'POST', body: JSON.stringify({
-    message: `${saveTitle(was, text, (media || []).length)}\n\nSaved by ${login} through the chart's own Save button.`,
+  const commit = await gh(token, `/repos/${d.repo}/git/commits`, {method: 'POST', body: JSON.stringify({
+    message: title || `${saveTitle(was, text, (media || []).length)}\n\nSaved by ${login} through the chart's own Save button.`,
     tree: tree.sha, parents: [now.head]
   })});
-  const res = await fetch(`https://api.github.com/repos/${env.REPO}/git/refs/heads/${env.BRANCH}`, {
+  const res = await fetch(`https://api.github.com/repos/${d.repo}/git/refs/heads/${d.branch}`, {
     method: 'PATCH',
     headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token,
               'User-Agent': 'rhizome-edit', 'Content-Type': 'application/json'},

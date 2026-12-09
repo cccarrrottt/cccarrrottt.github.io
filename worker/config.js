@@ -1,4 +1,3 @@
-export const DATA_PATH = 'src/chart.json';
 /* Pictures and clips live beside the chart as files of their own, named by
    the SHA-256 of their bytes (MEDIA_REF in the page). The name is checked
    against the bytes here, so a file in the folder is always what it says it
@@ -12,7 +11,6 @@ export const DATA_PATH = 'src/chart.json';
    data: URI, which has no address on the site to be opened at, and this
    refuses a file that would give it one. A font is among them: opened at
    its address it is a font, and runs nothing. */
-export const MEDIA_DIR = 'src/media';
 export const MEDIA_REF = /^media\/([0-9a-f]{64})\.(png|jpg|gif|webp|avif|bmp|ico|webm|mp4|ogv|mov|ttf|otf|woff2?)$/;
 export const MEDIA_REF_IN_TEXT = /media\/[0-9a-f]{64}\.(?:png|jpg|gif|webp|avif|bmp|ico|webm|mp4|ogv|mov|ttf|otf|woff2?)/g;
 // A session with nothing to renew itself with lasts as long as its token.

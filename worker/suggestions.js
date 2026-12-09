@@ -2,6 +2,7 @@ import {session} from './auth.js';
 import {MAX_OPEN_SUGGESTIONS, MAX_SMALL_BODY, MAX_SUGGESTION, MAX_SUGGESTIONS_AN_HOUR, MAX_SUGGESTION_TITLE, SUGGESTION_KINDS, SUGGESTION_MARK, SUGGESTION_PAGES} from './config.js';
 import {gh} from './github.js';
 import {httpError, readJson} from './http.js';
+import {dataOf, livePlace} from './place.js';
 
 /* ---- suggestions ----------------------------------------------------- */
 
@@ -39,9 +40,10 @@ export function readSuggestion(issue){
 
 export async function suggestions(env, request, ctx){
   const s = await session(env, request, ctx, 'reader');
+  env = await livePlace(env, s.gh);
   const out = [];
   for(let n = 1; n <= SUGGESTION_PAGES; n++){
-    const got = await gh(s.gh, `/repos/${env.REPO}/issues?state=open&per_page=100&page=${n}`, undefined,
+    const got = await gh(s.gh, `/repos/${dataOf(env).repo}/issues?state=open&per_page=100&page=${n}`, undefined,
                          'GitHub refused: the sign-in app may not read this repository\'s issues.');
     for(const issue of got){
       const one = readSuggestion(issue);
@@ -54,6 +56,7 @@ export async function suggestions(env, request, ctx){
 
 export async function suggest(env, request, ctx){
   const s = await session(env, request, ctx, 'reader');
+  env = await livePlace(env, s.gh);
   const body = await readJson(request, MAX_SMALL_BODY, 'the suggestion');
   const text = body && typeof body.text === 'string' ? body.text.trim() : '';
   if(!body || SUGGESTION_KINDS.indexOf(body.kind) < 0) throw httpError(400, 'a suggestion is a correction, an addition or a deletion.');
@@ -67,7 +70,7 @@ export async function suggest(env, request, ctx){
   // A title of the reader's own, when they gave one: one line, as a title is.
   const title = String(typeof body.title === 'string' ? body.title : '').replace(/\s+/g, ' ').trim().slice(0, MAX_SUGGESTION_TITLE);
   if(!s.owner) await withinSuggestionLimits(env, s);
-  const issue = await gh(s.gh, `/repos/${env.REPO}/issues`, {method: 'POST', body: JSON.stringify({
+  const issue = await gh(s.gh, `/repos/${dataOf(env).repo}/issues`, {method: 'POST', body: JSON.stringify({
     title: `${kind}: ${title || (entry && label ? label : 'the chart')}`,
     body: suggestionBody(text, entry, body.kind, !!title)
   })}, 'GitHub refused: the sign-in app may not open issues here. It needs the Issues permission.');
@@ -78,7 +81,7 @@ export async function suggest(env, request, ctx){
    rather than kept here: the service keeps nothing, and the issues are the
    record. Only suggestions count — an issue about the code is not one. */
 export async function withinSuggestionLimits(env, s){
-  const mine = await gh(s.gh, `/repos/${env.REPO}/issues?state=all&creator=${encodeURIComponent(s.login)}&sort=created&direction=desc&per_page=100`,
+  const mine = await gh(s.gh, `/repos/${dataOf(env).repo}/issues?state=all&creator=${encodeURIComponent(s.login)}&sort=created&direction=desc&per_page=100`,
                         undefined, 'GitHub refused: the sign-in app may not read this repository\'s issues. It needs the Issues permission.');
   const theirs = (Array.isArray(mine) ? mine : []).filter(i => readSuggestion(i));
   if(theirs.filter(i => i.state === 'open').length >= MAX_OPEN_SUGGESTIONS)
@@ -90,11 +93,12 @@ export async function withinSuggestionLimits(env, s){
 
 export async function resolve(env, request, ctx){
   const s = await session(env, request, ctx, 'owner');
+  env = await livePlace(env, s.gh);
   const body = await readJson(request, MAX_SMALL_BODY, 'the request');
   const number = body && Number(body.number);
   if(!Number.isInteger(number) || number < 1) throw httpError(400, 'which suggestion?');
   const reason = body.reason === 'not_planned' ? 'not_planned' : 'completed';
-  const path = `/repos/${env.REPO}/issues/${number}`;
+  const path = `/repos/${dataOf(env).repo}/issues/${number}`;
   // Looked at first, so a page holding the wrong number closes nothing that
   // is not a suggestion — an issue about the code included.
   if(!readSuggestion(await gh(s.gh, path))) throw httpError(400, 'that issue is not a suggestion.');

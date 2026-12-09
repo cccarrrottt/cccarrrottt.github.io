@@ -2,6 +2,7 @@ import {CLOUDS, cloudAccounts, cloudsReady, pickerReady} from './clouds/index.js
 import {RENEW_MARGIN, SESSION_DAYS, SESSION_HOURS, STATE_MINUTES, list} from './config.js';
 import {currentData, gh} from './github.js';
 import {esc, httpError, page} from './http.js';
+import {dataOf, livePlace, placeText} from './place.js';
 import {seal, unseal} from './seal.js';
 
 /* What a session holds, from what GitHub answered — to a sign-in or to a
@@ -130,11 +131,14 @@ export async function callback(env, url){
 export async function me(env, request, ctx){
   const s = await session(env, request, ctx, 'reader');
   if(!s.owner && !s.editor) return {owner: false, login: s.login};
+  env = await livePlace(env, s.gh);
   const now = await currentData(env, s.gh);
   // `media`: this service takes pictures as files beside the chart.
   /* `clouds`: the drives this service is set up for, and which of them
      this session is connected to — the owner's alone, as the drives are. */
-  return Object.assign({owner: s.owner, login: s.login, sha: now.sha, media: true},
+  // `data`: where the chart is kept now, which a page built before a move
+  // learns from here.
+  return Object.assign({owner: s.owner, login: s.login, sha: now.sha, media: true, data: placeText(dataOf(env))},
                        s.editor ? {editor: true} : {},
                        s.owner ? {clouds: Object.assign({ready: cloudsReady(env), connected: Object.keys(s.clouds || {}).filter(k => CLOUDS[k] || k === 'mega'),
                                                          accounts: cloudAccounts(s.clouds), mega: true},
