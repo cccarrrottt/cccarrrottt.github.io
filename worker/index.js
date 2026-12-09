@@ -9,8 +9,12 @@
                         GitHub to sign in
      GET  /callback     where GitHub sends them back; hands the page a session
      GET  /me           "who is this session, and which chart.json is current?"
-     POST /save         commits the chart into src/chart.json, and
-                        the new pictures beside it into src/media/
+     POST /save         commits the chart into the file DATA names
+                        (src/chart.json in REPO without it), and the new
+                        pictures into the media/ beside it
+     GET  /places       where the chart could be kept: the repositories
+                        the owner's app may write to (place.js)
+     POST /place        keeps it somewhere else from now on, as the owner
      GET  /suggestions  the open suggestions, read from the issues
      POST /suggest      opens an issue, as the reader who signed in
      POST /resolve      closes one, as the owner
@@ -79,8 +83,14 @@
    Configuration, set in the Cloudflare dashboard or wrangler.toml:
      GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET   the GitHub App's, secret
      SESSION_SECRET                           any long random string, secret
-     REPO                                     owner/name
+     REPO                                     owner/name, the site's repository
      BRANCH                                   the branch the site is built from
+     DATA                                     optional: where the chart is kept,
+                                              owner/name/path/chart.json@branch
+                                              (dataOf); src/chart.json in REPO
+                                              without it. The site repository's
+                                              variable RHIZOME_DATA wins, read
+                                              live with the owner's token
      OWNERS                                   GitHub logins, comma-separated
      EDITORS                                  GitHub logins, comma-separated;
                                               may be empty
@@ -110,6 +120,7 @@ import {megaFile, megaLink, megaOpen, megaPickerPage, megaPickerTicket, megaSeal
 import {missingConfig} from './config.js';
 import {clearFaults, faults, report} from './faults.js';
 import {cors, json} from './http.js';
+import {place, places} from './place.js';
 import {save} from './save.js';
 import {resolve, suggest, suggestions} from './suggestions.js';
 
@@ -128,6 +139,8 @@ export default {
       if(request.method === 'GET' && url.pathname === '/callback') return await callback(env, url);
       if(request.method === 'GET' && url.pathname === '/me') return json(withSession(await me(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/save') return json(withSession(await save(env, request, ctx)), 200, h);
+      if(request.method === 'GET' && url.pathname === '/places') return json(withSession(await places(env, request, ctx)), 200, h);
+      if(request.method === 'POST' && url.pathname === '/place') return json(withSession(await place(env, request, ctx)), 200, h);
       if(request.method === 'GET' && url.pathname === '/suggestions') return json(withSession(await suggestions(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/suggest') return json(withSession(await suggest(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/report'){ await report(env, request); return new Response(null, {status: 204, headers: h}); }
@@ -174,6 +187,7 @@ export * from './http.js';
 export * from './github.js';
 export * from './auth.js';
 export * from './save.js';
+export * from './place.js';
 export * from './suggestions.js';
 export * from './faults.js';
 export * from './clouds/index.js';
