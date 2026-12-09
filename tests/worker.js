@@ -1211,8 +1211,24 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           megaParts.join() === '0-2097151', r.headers.get('Content-Range') + ' ' + megaParts.join());
     r = await ccall(longSrc);
     check('…and asked for whole, it is not decrypted whole', r.status === 404, r.status);
+    /* A picture past 4 MB is taken (9.12): the owner's page reads it in
+       parts, keeps a lighter copy on the chart and the link as the
+       original, so the service must say how big it is and let a page
+       on another address ask for a part and read where it is. */
     r = await post('/cloud/mega/link', own, {link: megaLinkOf('BigPic00')});
-    check('…and a picture past 4 MB is refused when its link is put in, not left to fail on the chart', r.status === 400, r.status);
+    const bigBody = r.status === 200 ? await r.json() : {};
+    check('…and a picture past 4 MB is taken when its link is put in, with its size, for the page to fetch in parts',
+          r.status === 200 && bigBody.kind === 'image' && bigBody.size === bigPic.length, r.status + ' ' + bigBody.size);
+    const bigSrc = (bigBody.src || '').slice(SVC.length);
+    r = await ccall(bigSrc);
+    check('…and whole it is still not decrypted', r.status === 404, r.status);
+    r = await ccall(bigSrc, {headers: {Range: 'bytes=0-1023'}});
+    check('…but a part of it is, and a page elsewhere may read where the part is',
+          r.status === 206 && r.headers.get('Content-Range') === 'bytes 0-1023/' + bigPic.length &&
+          /Content-Range/.test(r.headers.get('Access-Control-Expose-Headers') || ''), r.status + ' ' + r.headers.get('Access-Control-Expose-Headers'));
+    r = await ccall(bigSrc, {method: 'OPTIONS', headers: {Origin: SITE, 'Access-Control-Request-Headers': 'range'}});
+    check('…and the site may ask for a part across addresses: its preflight allows Range',
+          r.status === 204 && /\bRange\b/.test(r.headers.get('Access-Control-Allow-Headers') || ''), r.status + ' ' + r.headers.get('Access-Control-Allow-Headers'));
     r = await post('/cloud/mega/link', own, {link: megaLinkOf('NoPictur')});
     check('a MEGA file that is no picture or clip is refused', r.status === 400);
     r = await post('/cloud/mega/link', own, {link: 'https://mega.nz/file/Missing0#' + b64u(megaK)});

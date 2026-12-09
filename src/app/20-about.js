@@ -11,9 +11,14 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.31.1';
+const APP_VERSION = '0.32.0';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.0', date:'2026-12-09', title:'Lighter from the drives', notes:[
+'A picture added from Google Drive, Yandex Disk, Dropbox or MEGA is kept on the chart as a lighter copy — no longer than 2048 on its longer side, as WebP — made in the owner\'s browser as it is picked, with the file on the drive beside it as its original: opened with a double click, the picture shows the copy at once and then the original, as big as it is. A picture that moves, or one the copy would not make lighter, is kept as it is.',
+'A big picture on MEGA, which the service decrypts only a part at a time, is read in parts, so one past 4 MB can be put in; one that cannot be read is not put in, and says so.',
+'A clip added from a drive keeps its first frame, shown in My files, on the chart and in the window before the clip has come.'
+]},
   {v:'0.31.1', date:'2026-12-09', title:'A point on the line', notes:[
 'A split is a point on its connector, not an entry: the chart\'s file keeps splits in a list of their own (form 6, older files open as before), and a split no longer wears an entry\'s style bar, opens no entry panel and has nothing to cut, copy or paste — held, it offers a new line out of it and Delete, which joins its line again.',
 'A space typed at the end of an entry\'s words is drawn, so the box grows with it.',

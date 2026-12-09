@@ -179,7 +179,9 @@
     "media": {
       "type": "object", "required": ["key", "src"],
       "properties": {"key": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}, "name": {"type": "string"},
-                     "kind": {"enum": ["image", "video", "embed"]}, "src": {"type": "string"}}
+                     "kind": {"enum": ["image", "video", "embed"]}, "src": {"type": "string"},
+                     "original": {"type": "string", "description": "A picture from a drive kept as a lighter copy: the drive's address of the file as it is, shown when the picture is opened (0.32.0)."},
+                     "poster": {"type": "string", "description": "A clip's first frame, shown until it plays (0.32.0)."}}
     },
     "comment": {
       "type": "object", "required": ["id", "text"],

@@ -39,7 +39,7 @@ export function cors(env, request){
   const origin = request.headers.get('Origin');
   if(!origin || list(env.ALLOWED_ORIGINS).indexOf(origin) < 0) return {};
   return {'Access-Control-Allow-Origin': origin, 'Vary': 'Origin',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range',
           'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '600'};
 }
 /* A page that only ever runs our own script, and that no one can frame. */
