@@ -61,7 +61,7 @@ function buildLeverMenu(id, host){
   const L = n && n.lever;
   if(!L) return;
   const w = workingEntry(id);
-  const inks = ((w && w.entry[6] && w.entry[6].switch && w.entry[6].switch.inks) || []).slice();
+  const inks = ((w && optsOf(w.entry) && optsOf(w.entry).switch && optsOf(w.entry).switch.inks) || []).slice();
   host.textContent = '';
   /* On the bar it needs no heading: the bar is on the switch. */
   if(host === switchMenu){
@@ -122,7 +122,7 @@ function buildLeverMenu(id, host){
   /* A position with no colour of its own wears the entry's: the one it
      was given, not the one it has on now, which is the position's. */
   const fallback = ()=>{
-    const own = w && w.entry[6] && w.entry[6].colors;
+    const own = w && optsOf(w.entry) && optsOf(w.entry).colors;
     return (Array.isArray(own) && own[0]) || DEFAULT_NODE_COLOR;
   };
   const grid = document.createElement('div');
@@ -173,7 +173,7 @@ function buildSwitchMenu(id, host){
   host = host || switchMenu;
   if(nodes.get(id) && nodes.get(id).lever) return buildLeverMenu(id, host);
   const w = workingEntry(id);
-  const sw = (w && w.entry[6] && w.entry[6].switch) || {};
+  const sw = (w && optsOf(w.entry) && optsOf(w.entry).switch) || {};
   host.textContent = '';
   /* On the bar it needs no heading: the bar is on the switch. */
   if(host === switchMenu){

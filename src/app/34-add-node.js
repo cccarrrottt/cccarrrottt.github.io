@@ -179,9 +179,9 @@ function clipOfNode(n){
   if(isArrayNode(n)) delete opts.size;
   return {
     id: n.id,
-    label: found ? (found.entry[1] || '') : n.label,
-    note: (found ? found.entry[4] : n.note) || null,
-    shape: (found ? found.entry[5] : n.shape) || null,
+    label: found ? (labelOf(found.entry) || '') : n.label,
+    note: (found ? noteOf(found.entry) : n.note) || null,
+    shape: (found ? shapeOf(found.entry) : n.shape) || null,
     opts,
     // Where it sat, so a group of entries keeps its own arrangement when
     // it is put down somewhere else.
@@ -241,98 +241,7 @@ document.addEventListener('paste', ev=>{
   f.dispatchEvent(new Event('input', {bubbles: true}));
 }, true);
 
-function cutSelectedNode(){
-  /* Copy takes the whole selection, so cut has to remove the whole
-     selection. It removed the primary entry only, which meant a lasso of
-     twelve followed by Ctrl+X put twelve on the clipboard, took one off the
-     chart, and left the reader believing eleven had been cut. */
-  const ids = withArrayMembers((multiSelection.size > 1)
-    ? Array.from(multiSelection).filter(id=> nodes.has(id))
-    : (selectedId && nodes.has(selectedId) ? [selectedId] : []));
-  if(!ids.length) return;
-  if(!copySelectedNode(true)) return;
-  if(ids.length > 1) deleteNodes(ids);
-  else deleteNode(ids[0]);
-}
 
-function pasteClipboardNode(){
-  const clip = readClipboard();
-  /* A picture element legitimately has no label, so testing for one
-     refused a perfectly good clipboard: copy an image, paste, and the page
-     said there was nothing to paste while holding it. */
-  const hasSomething = clip && (clip.label || clip.id ||
-    (Array.isArray(clip.items) && clip.items.length));
-  if(!hasSomething){ setSaveState('ok', 'Nothing on the clipboard'); setTimeout(refreshSaveUI, 1400); return; }
-  const items = (Array.isArray(clip.items) && clip.items.length) ? clip.items : [clip];
-  const links = Array.isArray(clip.links) ? clip.links : [];
-  const existingIds = new Set(workingNodes.map(it=>it[0]));
-  /* A copy lands under the mouse when it is on the chart, else in the
-     middle of what is on screen — always, wherever the
-     entries it was copied from happen to be. Pasting beside the originals
-     is only ever right while you are still looking at them, and the reader
-     who pans across the chart and pastes is not: they are looking at where
-     they want the copy. A group keeps its own arrangement: the spot places
-     the group's top-left corner, and everything else keeps its offset from
-     it. viewCentreSpot steps aside from anything already sitting there, so
-     a run of pastes cascades rather than stacking. */
-  const home = viewCentreSpot(items[0].shape || 'rect');
-  const originX = Math.min(...items.map(it=> typeof it.x === 'number' ? it.x : 0));
-  const originY = Math.min(...items.map(it=> typeof it.y === 'number' ? it.y : 0));
-  const idMap = new Map();
-  const made = [];
-  applyEdit(()=>{
-    items.forEach(it=>{
-      const opts = Object.assign({}, it.opts || {});
-      opts.pos = [ snapToGrid(home.x + ((it.x || 0) - originX)),
-                   snapToGrid(home.y + ((it.y || 0) - originY)) ];
-      const newId = newEntryId(existingIds);
-      existingIds.add(newId);
-      idMap.set(it.id || it.label, newId);
-      made.push(newId);
-      if(it.shape === 'array') delete opts.pos;
-      workingNodes.push([newId, it.label, undefined, undefined, it.note || undefined,
-                         it.shape || undefined, Object.keys(opts).length ? opts : undefined]);
-    });
-    /* An array's members are pointed at the copies made with it; one whose
-       members did not come along goes back off the chart. */
-    for(let i = workingNodes.length - 1; i >= 0; i--){
-      const entry = workingNodes[i];
-      if(!made.includes(entry[0]) || entry[5] !== 'array') continue;
-      const ms = arrayMembersOf(entry[6]).map(id=> idMap.get(id)).filter(Boolean);
-      if(ms.length) entry[6].members = ms;
-      else { workingNodes.splice(i, 1); made.splice(made.indexOf(entry[0]), 1); }
-    }
-    // The connections INSIDE the group come with it, pointing at the copies.
-    links.forEach(([from, to])=>{
-      const f = idMap.get(from), t = idMap.get(to);
-      if(!f || !t) return;
-      const entry = workingNodes.find(x=> x[0] === t);
-      if(!entry) return;
-      const parents = resolveExplicitParents(entry);
-      if(parents.includes(f)) return;
-      parents.push(f);
-      entry[2] = parents.length === 1 ? parents[0] : parents;
-    });
-    /* And a merge that names its lineages names the copies, as an array
-       does its members; one left naming fewer than two is no merge. */
-    workingNodes.forEach(entry=>{
-      if(!made.includes(entry[0]) || !entry[6] || !Array.isArray(entry[6].merge)) return;
-      const ms = entry[6].merge.map(id=> idMap.get(id)).filter(Boolean);
-      if(ms.length >= 2) entry[6].merge = ms; else delete entry[6].merge;
-    });
-  });
-  // Each paste starts from where the group was PUT, so a run of them walks
-  // across the chart instead of landing on top of itself.
-  writeClipboard(Object.assign({}, clip, {
-    x: home.x, y: home.y,
-    items: items.map(it=> Object.assign({}, it, {
-      x: home.x + ((it.x || 0) - originX),
-      y: home.y + ((it.y || 0) - originY)
-    }))
-  }));
-  if(made.length > 1) setSelection(made, made[0]);
-  else if(made.length) selectNode(made[0]);
-}
 /* Where a brand-new entry should land: the middle of whatever the reader is
    currently looking at. The chart's origin is often far off screen after any
    amount of panning, so dropping a new box there means it appears to have
@@ -771,42 +680,6 @@ function offsetRun(pts, d){
   });
   return untangleRun(cleanRun(out));
 }
-/* An outline moved inward crosses itself wherever the figure is thinner
-   than the move — a drum's horns, where its cut-in side meets the top —
-   and the line drawn there ran back out across the outer one, so a double
-   border's two lines crossed at the tips (the owner's list of 2.11: "just
-   two borders"). Each loop such a crossing makes is cut off at the
-   crossing, the smaller side going, until the run crosses itself nowhere. */
-function untangleRun(pts){
-  const cross = (p, q, r, s)=>{
-    const dx1 = q.x - p.x, dy1 = q.y - p.y, dx2 = s.x - r.x, dy2 = s.y - r.y;
-    const den = dx1 * dy2 - dy1 * dx2;
-    if(Math.abs(den) < 1e-9) return null;
-    const t = ((r.x - p.x) * dy2 - (r.y - p.y) * dx2) / den;
-    const u = ((r.x - p.x) * dy1 - (r.y - p.y) * dx1) / den;
-    return (t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6) ? {x: p.x + dx1 * t, y: p.y + dy1 * t} : null;
-  };
-  let run = pts;
-  for(let guard = 0; guard < 64 && run.length > 3; guard++){
-    const n = run.length;
-    let hit = null;
-    for(let i = 0; i < n && !hit; i++){
-      for(let j = i + 2; j < n && !hit; j++){
-        if((j + 1) % n === i) continue;
-        const x = cross(run[i], run[(i + 1) % n], run[j], run[(j + 1) % n]);
-        if(x) hit = {i, j, x};
-      }
-    }
-    if(!hit) break;
-    const {i, j, x} = hit;
-    /* Points i+1…j are one side of the crossing, the rest the other. */
-    const inner = j - i;
-    run = inner <= n - inner
-      ? run.slice(0, i + 1).concat([x], run.slice(j + 1))
-      : [x].concat(run.slice(i + 1, j + 1));
-  }
-  return run;
-}
 /* Inside a function: a card cut to its picture is drawn at start-up,
    before this part has run. */
 function cornerTurn(){ return 20 * Math.PI / 180; }
@@ -976,113 +849,7 @@ function cleanFigureTemplates(v){
 const FIGURE_SVG_TAGS = ['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'line'];
 const FIGURE_SVG_ATTRS = ['d', 'points', 'x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'rx', 'ry',
                           'x1', 'y1', 'x2', 'y2', 'transform'];
-function figureTemplateOfSvg(text, name){
-  const SVG = 'http://www.w3.org/2000/svg';
-  let doc;
-  try{ doc = new DOMParser().parseFromString(text, 'image/svg+xml'); }catch(e){ return null; }
-  const root = doc && doc.documentElement;
-  if(!root || root.localName !== 'svg' || doc.querySelector('parsererror')) return null;
-  const host = document.createElementNS(SVG, 'svg');
-  host.setAttribute('style', 'position:absolute;left:-9999px;top:0;width:10px;height:10px;visibility:hidden;');
-  const copy = (from, to)=>{
-    Array.from(from.children).forEach(c=>{
-      const tag = c.localName;
-      let made = null;
-      if(tag === 'g' || tag === 'svg') made = document.createElementNS(SVG, 'g');
-      else if(FIGURE_SVG_TAGS.includes(tag)) made = document.createElementNS(SVG, tag);
-      if(!made) return;
-      FIGURE_SVG_ATTRS.forEach(a=>{
-        const v = c.getAttribute(a);
-        if(v != null && v.length < 20000) made.setAttribute(a, v);
-      });
-      if(tag === 'svg'){
-        const x = parseFloat(c.getAttribute('x')) || 0, y = parseFloat(c.getAttribute('y')) || 0;
-        made.removeAttribute('x'); made.removeAttribute('y');
-        if(x || y) made.setAttribute('transform', `translate(${x},${y})`);
-      }
-      to.appendChild(made);
-      if(tag === 'g' || tag === 'svg') copy(c, made);
-    });
-  };
-  copy(root, host);
-  document.body.appendChild(host);
-  const runs = [];
-  try{
-    const hostM = host.getScreenCTM();
-    const inv = hostM ? hostM.inverse() : null;
-    host.querySelectorAll(FIGURE_SVG_TAGS.join(',')).forEach(el=>{
-      let len = 0;
-      try{ len = el.getTotalLength(); }catch(e){ return; }
-      if(!(len > 0)) return;
-      const elM = el.getScreenCTM();
-      const m = (elM && inv) ? inv.multiply(elM) : null;
-      const steps = Math.min(600, Math.max(24, Math.round(len / 2)));
-      const step = len / steps;
-      let run = [], prev = null;
-      for(let i = 0; i <= steps; i++){
-        let p = el.getPointAtLength(Math.min(len, i * step));
-        if(m) p = p.matrixTransform(m);
-        /* A jump much longer than a step is the pen lifted: a new run. */
-        if(prev && Math.hypot(p.x - prev.x, p.y - prev.y) > step * 4){
-          if(run.length >= 2) runs.push(run);
-          run = [];
-        }
-        run.push({x: p.x, y: p.y});
-        prev = p;
-      }
-      if(run.length >= 2) runs.push(run);
-    });
-  } finally {
-    host.remove();
-  }
-  if(!runs.length) return null;
-  const all = runs.flat();
-  const x0 = Math.min(...all.map(p=> p.x)), x1 = Math.max(...all.map(p=> p.x));
-  const y0 = Math.min(...all.map(p=> p.y)), y1 = Math.max(...all.map(p=> p.y));
-  if(!(x1 - x0 > 0) || !(y1 - y0 > 0)) return null;
-  const area = r=> Math.abs(r.reduce((s, p, i)=>{ const q = r[(i + 1) % r.length]; return s + p.x * q.y - q.x * p.y; }, 0)) / 2;
-  runs.sort((a, b)=> area(b) - area(a));
-  if(area(runs[0]) <= 0) return null;
-  const num = v=> String(Math.round(v * 10) / 10);
-  /* Points closer together than a tenth of a unit say nothing more, and
-     nor does a point on the straight line between its neighbours: a
-     rectangle sampled every two pixels is four corners. */
-  const d = runs.map((r, k)=>{
-    const out = [];
-    simplifyRun(r.map(p=> ({x: (p.x - x0) / (x1 - x0) * 100, y: (p.y - y0) / (y1 - y0) * 100})), 0.15).forEach(p=>{
-      const q = {x: num(p.x), y: num(p.y)};
-      const last = out[out.length - 1];
-      if(!last || last.x !== q.x || last.y !== q.y) out.push(q);
-    });
-    return 'M' + out.map(q=> q.x + ' ' + q.y).join(' L') + (k === 0 ? ' Z' : '');
-  }).join(' ');
-  if(!parseFigurePath(d)) return null;
-  return {name: String(name || 'Template').replace(/\.svg$/i, '').trim().slice(0, 60) || 'Template', d,
-          ar: figureAspectOf((x1 - x0) / (y1 - y0))};
-}
 
-/* Ramer–Douglas–Peucker: the fewest of a run's points that keep it within
-   `tol` of where it was. */
-function simplifyRun(pts, tol){
-  if(pts.length < 3) return pts;
-  const keep = new Array(pts.length).fill(false);
-  keep[0] = keep[pts.length - 1] = true;
-  const stack = [[0, pts.length - 1]];
-  while(stack.length){
-    const [i, j] = stack.pop();
-    const a = pts[i], b = pts[j];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    let far = -1, at = -1;
-    for(let k = i + 1; k < j; k++){
-      const p = pts[k];
-      const dist = len ? Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / len
-                       : Math.hypot(p.x - a.x, p.y - a.y);
-      if(dist > far){ far = dist; at = k; }
-    }
-    if(far > tol){ keep[at] = true; stack.push([i, at], [at, j]); }
-  }
-  return pts.filter((p, k)=> keep[k]);
-}
 const addFabFigures = document.createElement('div');
 addFabFigures.className = 'add-fab-figures';
 addFabFigures.id = 'addFabFigures';
@@ -1173,4 +940,146 @@ function gearPathD(cx, cy, r1, r0, teeth){
     });
   }
   return 'M' + pts.join(' L') + ' Z';
+}
+function figureTemplateOfSvg(text, name){
+  const SVG = 'http://www.w3.org/2000/svg';
+  let doc;
+  try{ doc = new DOMParser().parseFromString(text, 'image/svg+xml'); }catch(e){ return null; }
+  const root = doc && doc.documentElement;
+  if(!root || root.localName !== 'svg' || doc.querySelector('parsererror')) return null;
+  const host = document.createElementNS(SVG, 'svg');
+  host.setAttribute('style', 'position:absolute;left:-9999px;top:0;width:10px;height:10px;visibility:hidden;');
+  const copy = (from, to)=>{
+    Array.from(from.children).forEach(c=>{
+      const tag = c.localName;
+      let made = null;
+      if(tag === 'g' || tag === 'svg') made = document.createElementNS(SVG, 'g');
+      else if(FIGURE_SVG_TAGS.includes(tag)) made = document.createElementNS(SVG, tag);
+      if(!made) return;
+      FIGURE_SVG_ATTRS.forEach(a=>{
+        const v = c.getAttribute(a);
+        if(v != null && v.length < 20000) made.setAttribute(a, v);
+      });
+      if(tag === 'svg'){
+        const x = parseFloat(c.getAttribute('x')) || 0, y = parseFloat(c.getAttribute('y')) || 0;
+        made.removeAttribute('x'); made.removeAttribute('y');
+        if(x || y) made.setAttribute('transform', `translate(${x},${y})`);
+      }
+      to.appendChild(made);
+      if(tag === 'g' || tag === 'svg') copy(c, made);
+    });
+  };
+  copy(root, host);
+  document.body.appendChild(host);
+  const runs = [];
+  try{
+    const hostM = host.getScreenCTM();
+    const inv = hostM ? hostM.inverse() : null;
+    host.querySelectorAll(FIGURE_SVG_TAGS.join(',')).forEach(el=>{
+      let len = 0;
+      try{ len = el.getTotalLength(); }catch(e){ return; }
+      if(!(len > 0)) return;
+      const elM = el.getScreenCTM();
+      const m = (elM && inv) ? inv.multiply(elM) : null;
+      const steps = Math.min(600, Math.max(24, Math.round(len / 2)));
+      const step = len / steps;
+      let run = [], prev = null;
+      for(let i = 0; i <= steps; i++){
+        let p = el.getPointAtLength(Math.min(len, i * step));
+        if(m) p = p.matrixTransform(m);
+        /* A jump much longer than a step is the pen lifted: a new run. */
+        if(prev && Math.hypot(p.x - prev.x, p.y - prev.y) > step * 4){
+          if(run.length >= 2) runs.push(run);
+          run = [];
+        }
+        run.push({x: p.x, y: p.y});
+        prev = p;
+      }
+      if(run.length >= 2) runs.push(run);
+    });
+  } finally {
+    host.remove();
+  }
+  if(!runs.length) return null;
+  const all = runs.flat();
+  const x0 = Math.min(...all.map(p=> p.x)), x1 = Math.max(...all.map(p=> p.x));
+  const y0 = Math.min(...all.map(p=> p.y)), y1 = Math.max(...all.map(p=> p.y));
+  if(!(x1 - x0 > 0) || !(y1 - y0 > 0)) return null;
+  const area = r=> Math.abs(r.reduce((s, p, i)=>{ const q = r[(i + 1) % r.length]; return s + p.x * q.y - q.x * p.y; }, 0)) / 2;
+  runs.sort((a, b)=> area(b) - area(a));
+  if(area(runs[0]) <= 0) return null;
+  const num = v=> String(Math.round(v * 10) / 10);
+  /* Points closer together than a tenth of a unit say nothing more, and
+     nor does a point on the straight line between its neighbours: a
+     rectangle sampled every two pixels is four corners. */
+  const d = runs.map((r, k)=>{
+    const out = [];
+    simplifyRun(r.map(p=> ({x: (p.x - x0) / (x1 - x0) * 100, y: (p.y - y0) / (y1 - y0) * 100})), 0.15).forEach(p=>{
+      const q = {x: num(p.x), y: num(p.y)};
+      const last = out[out.length - 1];
+      if(!last || last.x !== q.x || last.y !== q.y) out.push(q);
+    });
+    return 'M' + out.map(q=> q.x + ' ' + q.y).join(' L') + (k === 0 ? ' Z' : '');
+  }).join(' ');
+  if(!parseFigurePath(d)) return null;
+  return {name: String(name || 'Template').replace(/\.svg$/i, '').trim().slice(0, 60) || 'Template', d,
+          ar: figureAspectOf((x1 - x0) / (y1 - y0))};
+}
+/* An outline moved inward crosses itself wherever the figure is thinner
+   than the move — a drum's horns, where its cut-in side meets the top —
+   and the line drawn there ran back out across the outer one, so a double
+   border's two lines crossed at the tips (the owner's list of 2.11: "just
+   two borders"). Each loop such a crossing makes is cut off at the
+   crossing, the smaller side going, until the run crosses itself nowhere. */
+function untangleRun(pts){
+  const cross = (p, q, r, s)=>{
+    const dx1 = q.x - p.x, dy1 = q.y - p.y, dx2 = s.x - r.x, dy2 = s.y - r.y;
+    const den = dx1 * dy2 - dy1 * dx2;
+    if(Math.abs(den) < 1e-9) return null;
+    const t = ((r.x - p.x) * dy2 - (r.y - p.y) * dx2) / den;
+    const u = ((r.x - p.x) * dy1 - (r.y - p.y) * dx1) / den;
+    return (t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6) ? {x: p.x + dx1 * t, y: p.y + dy1 * t} : null;
+  };
+  let run = pts;
+  for(let guard = 0; guard < 64 && run.length > 3; guard++){
+    const n = run.length;
+    let hit = null;
+    for(let i = 0; i < n && !hit; i++){
+      for(let j = i + 2; j < n && !hit; j++){
+        if((j + 1) % n === i) continue;
+        const x = cross(run[i], run[(i + 1) % n], run[j], run[(j + 1) % n]);
+        if(x) hit = {i, j, x};
+      }
+    }
+    if(!hit) break;
+    const {i, j, x} = hit;
+    /* Points i+1…j are one side of the crossing, the rest the other. */
+    const inner = j - i;
+    run = inner <= n - inner
+      ? run.slice(0, i + 1).concat([x], run.slice(j + 1))
+      : [x].concat(run.slice(i + 1, j + 1));
+  }
+  return run;
+}
+/* Ramer–Douglas–Peucker: the fewest of a run's points that keep it within
+   `tol` of where it was. */
+function simplifyRun(pts, tol){
+  if(pts.length < 3) return pts;
+  const keep = new Array(pts.length).fill(false);
+  keep[0] = keep[pts.length - 1] = true;
+  const stack = [[0, pts.length - 1]];
+  while(stack.length){
+    const [i, j] = stack.pop();
+    const a = pts[i], b = pts[j];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    let far = -1, at = -1;
+    for(let k = i + 1; k < j; k++){
+      const p = pts[k];
+      const dist = len ? Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / len
+                       : Math.hypot(p.x - a.x, p.y - a.y);
+      if(dist > far){ far = dist; at = k; }
+    }
+    if(far > tol){ keep[at] = true; stack.push([i, at], [at, j]); }
+  }
+  return pts.filter((p, k)=> keep[k]);
 }

@@ -9,6 +9,7 @@
 #   tests/regression.js   does the page still DO what it did, in a real browser
 #   tests/snapshots.js    does it still LOOK as it did, by the pixel
 #   tests/worker.js       does the write service still refuse what it must
+#   tests/reckon.js       does a chart that counts still come to what it did
 #
 # and a few of the suite's scenarios again in WebKit, the engine of every
 # browser on an iPhone, which the rest of the suite's Chromium cannot speak for.
@@ -139,6 +140,9 @@ jobs:
 
       - name: Write service
         run: node tests/worker.js
+
+      - name: Reckoner
+        run: node tests/reckon.js
 
       - name: Keep the built page with the run
         uses: actions/upload-artifact@v6
@@ -290,7 +294,7 @@ jobs:
       - name: Run the scenarios
         run: >-
           node tests/regression.js --browser=webkit
-          "--only=boot|undo / redo|panels open|search|node creation, every archetype|export / import round-trip|the amalgam junction bead|the field: whole pages"
+          "--only=boot|undo / redo|panels open|search|node creation, every archetype|export / import round-trip|the amalgam junction bead|the field: whole pages|a clip from a drive plays through the service|hands-on"
 
   pages:
     name: Publish to Pages

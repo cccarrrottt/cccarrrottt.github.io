@@ -112,15 +112,6 @@ function knownTags(){
   return Array.from(set).sort((a,b)=> a.localeCompare(b));
 }
 function tagExists(tag){ return tagCounts.has(tag) || TAG_CATS.some(c=> c.tags.indexOf(tag) >= 0); }
-// Puts a tag in a category, taking it out of whichever one held it before.
-// '' or UNGROUPED means "no category".
-function assignTagCategory(tag, catName){
-  TAG_CATS.forEach(c=>{ const i = c.tags.indexOf(tag); if(i >= 0) c.tags.splice(i, 1); });
-  if(!catName || catName === UNGROUPED){ looseBin(true).tags.push(tag); return; }
-  const cat = TAG_CATS.find(c=> c.name === catName);
-  if(cat) cat.tags.push(tag);
-  else looseBin(true).tags.push(tag);
-}
 /* There is no longer a mode. "Organize" existed to fold the editing
    controls away and leave a panel that only filtered — but every row now
    carries its own eye and its own cross, so the panel is an editor either
@@ -403,21 +394,6 @@ function keyMeaningOf(mark){
   const own = SETTINGS.legend && typeof SETTINGS.legend[mark.key] === 'string' ? SETTINGS.legend[mark.key] : null;
   return own !== null ? own : (mark.meaning || '');
 }
-function setKeyMeaning(key, text){
-  const mark = KEY_MARKS.find(m=> m.key === key);
-  const t = String(text || '').replace(/\s+/g, ' ').trim();
-  const now = SETTINGS.legend && typeof SETTINGS.legend[key] === 'string' ? SETTINGS.legend[key] : null;
-  /* Saying what the program already says is not a setting; it is stored
-     only where it differs, so the chart's settings carry what its author
-     actually wrote and nothing else. */
-  const want = (mark && t === (mark.meaning || '')) ? null : t;
-  if(want === now) return;
-  applyEdit(()=>{
-    const next = Object.assign({}, SETTINGS.legend || {});
-    if(want === null) delete next[key]; else next[key] = want;
-    if(Object.keys(next).length) SETTINGS.legend = next; else delete SETTINGS.legend;
-  });
-}
 /* The legend is the author's, whole: every row's name and meaning, which
    rows stand in it, and rows of their own that are no mark the program
    draws. What the program supplies is a starting point — the marks the
@@ -447,30 +423,6 @@ function keyRows(){
   const marks = KEY_MARKS.filter(m=> (used.has(m.key) || added.has(m.key)) && !hidden.has(m.key));
   return {marks, own: legendSetting('legendOwn', []).slice()};
 }
-/* Every legend change is one step of undo, and empties are not stored:
-   a chart whose author never touched the legend writes what it always did. */
-function editLegend(change){
-  if(readOnlyView) return;
-  applyEdit(()=>{
-    const next = {
-      legendNames: Object.assign({}, legendSetting('legendNames', {})),
-      legendHidden: legendSetting('legendHidden', []).slice(),
-      legendAdded: legendSetting('legendAdded', []).slice(),
-      legendOwn: legendSetting('legendOwn', []).map(o=> Object.assign({}, o)),
-    };
-    change(next);
-    const empty = v=> Array.isArray(v) ? !v.length : !Object.keys(v).length;
-    Object.keys(next).forEach(k=>{ if(empty(next[k])) delete SETTINGS[k]; else SETTINGS[k] = next[k]; });
-  });
-}
-function setKeyName(key, text){
-  const mark = KEY_MARKS.find(m=> m.key === key);
-  const t = String(text || '').replace(/\s+/g, ' ').trim();
-  const want = (!t || (mark && t === mark.name)) ? null : t;
-  const now = legendSetting('legendNames', {})[key] || null;
-  if(want === now) return;
-  editLegend(o=>{ if(want === null) delete o.legendNames[key]; else o.legendNames[key] = want; });
-}
 function hideKeyMark(key){
   editLegend(o=>{
     o.legendAdded = o.legendAdded.filter(k=> k !== key);
@@ -490,15 +442,6 @@ function addOwnKeyRow(){
   editLegend(o=> o.legendOwn.push({id, name: 'New mark', meaning: '', color: '#20242b'}));
   return id;
 }
-function editOwnKeyRow(id, field, value){
-  const row = legendSetting('legendOwn', []).find(r=> r.id === id);
-  if(!row) return;
-  let v = String(value || '');
-  if(field !== 'color') v = v.replace(/\s+/g, ' ').trim();
-  if(field === 'color' && !HEX_RE.test(v)) return;
-  if((row[field] || '') === v) return;
-  editLegend(o=>{ const r = o.legendOwn.find(x=> x.id === id); if(r) r[field] = v; });
-}
 function deleteOwnKeyRow(id){
   editLegend(o=>{ o.legendOwn = o.legendOwn.filter(r=> r.id !== id); });
   setKeyIcon(id, null);
@@ -516,52 +459,6 @@ function keyIconOf(key){
 }
 function keyIconHtml(src, label){
   return `<img class="key-sample key-icon" src="${escapeHtml(src)}" alt="${escapeHtml(label || '')}" width="${KEY_SVG_W}" height="${KEY_SVG_H}">`;
-}
-function setKeyIcon(key, src){
-  const now = keyIconOf(key);
-  if((now || null) === (src || null)) return;
-  if(readOnlyView) return;
-  applyEdit(()=>{
-    const next = Object.assign({}, legendSetting('legendIcons', {}));
-    if(src) next[key] = src; else delete next[key];
-    if(Object.keys(next).length) SETTINGS.legendIcons = next; else delete SETTINGS.legendIcons;
-  });
-}
-/* The pictures the legend wears, for My files. */
-function legendIconFiles(){
-  const icons = legendSetting('legendIcons', {});
-  return Object.keys(icons || {}).filter(k=> keyIconOf(k)).map(k=>{
-    const mark = KEY_MARKS.find(m=> m.key === k);
-    const own = legendSetting('legendOwn', []).find(r=> r.id === k);
-    return {src: icons[k], name: 'Legend: ' + (mark ? keyNameOf(mark) : own ? own.name : k)};
-  });
-}
-/* A still picture is drawn into the room it will stand in, at three times
-   its size; a moving one is kept whole, as a sticker is, so it moves. */
-function keyIconFromFile(file){
-  return fileMoves(file).then(moving=> new Promise((resolve, reject)=>{
-    if(moving && file.size > STICKER_GIF_LIMIT){
-      reject(new Error(`"${file.name}" is too big to move in the legend — under ${Math.round(STICKER_GIF_LIMIT / 1024)} KB, please.`));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = ()=> reject(new Error(`could not read "${file.name}".`));
-    reader.onload = ()=>{
-      if(moving){ resolve(reader.result); return; }
-      const img = new Image();
-      img.onerror = ()=> reject(new Error(`"${file.name}" is not an image this browser can read.`));
-      img.onload = ()=>{
-        const k = Math.min(KEY_ICON_W / img.width, KEY_ICON_H / img.height, 1);
-        const c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(img.width * k));
-        c.height = Math.max(1, Math.round(img.height * k));
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/png'));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  }));
 }
 const keyIconFile = document.createElement('input');
 keyIconFile.type = 'file';
@@ -583,44 +480,6 @@ function closeKeyIconMenu(){ if(keyIconMenu){ keyIconMenu.remove(); keyIconMenu 
 document.addEventListener('pointerdown', ev=>{
   if(keyIconMenu && !keyIconMenu.contains(ev.target) && !(ev.target.closest && ev.target.closest('.key-sample-btn'))) closeKeyIconMenu();
 }, true);
-function openKeyIconMenu(btn, key){
-  closeKeyIconMenu();
-  const menu = document.createElement('div');
-  menu.className = 'key-icon-menu';
-  const item = (label, fn)=>{
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'key-icon-item';
-    b.textContent = label;
-    b.addEventListener('click', ev=>{ ev.stopPropagation(); closeKeyIconMenu(); fn(); });
-    menu.appendChild(b);
-    return b;
-  };
-  item('Upload a picture\u2026', ()=>{ keyIconFor = key; keyIconFile.click(); });
-  if(STICKERS.length){
-    const head = document.createElement('div');
-    head.className = 'key-icon-head';
-    head.textContent = 'Or a sticker';
-    menu.appendChild(head);
-    const grid = document.createElement('div');
-    grid.className = 'key-icon-stickers';
-    STICKERS.forEach(st=>{
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.title = st.name || st.key;
-      b.innerHTML = `<img src="${escapeHtml(st.src)}" alt="">`;
-      b.addEventListener('click', ev=>{ ev.stopPropagation(); closeKeyIconMenu(); setKeyIcon(key, st.src); });
-      grid.appendChild(b);
-    });
-    menu.appendChild(grid);
-  }
-  if(keyIconOf(key)) item(key.indexOf(':') > 0 ? 'Back to the program\u2019s drawing' : 'Back to the colour', ()=> setKeyIcon(key, null));
-  document.body.appendChild(menu);
-  const r = btn.getBoundingClientRect();
-  menu.style.left = Math.max(8, Math.min(window.innerWidth - 200, r.left)) + 'px';
-  menu.style.top = Math.min(window.innerHeight - menu.offsetHeight - 8, r.bottom + 4) + 'px';
-  keyIconMenu = menu;
-}
 /* The mark at the head of a row: a button for the author, a picture for
    a reader. */
 function keySampleFor(key, html, label){
@@ -628,24 +487,6 @@ function keySampleFor(key, html, label){
   const inner = src ? keyIconHtml(src, label) : html;
   if(readOnlyView) return inner;
   return `<button type="button" class="key-sample-btn" data-icon-for="${escapeHtml(key)}" title="Change this mark: a picture of your own, or a sticker">${inner}</button>`;
-}
-/* A field that settles on Enter or leaving it, and puts back what it had
-   on Escape — the legend's words, its names and its colours alike. */
-function keyField(tag, cls, value, placeholder, label, commit){
-  const box = document.createElement(tag);
-  if(tag === 'textarea') box.rows = 1; else box.type = 'text';
-  box.className = cls;
-  box.value = value;
-  box.placeholder = placeholder;
-  box.setAttribute('aria-label', label);
-  box.spellcheck = false;
-  box.addEventListener('keydown', ev=>{
-    ev.stopPropagation();
-    if(ev.key === 'Enter'){ ev.preventDefault(); box.blur(); }
-    if(ev.key === 'Escape'){ ev.preventDefault(); box.value = value; box.blur(); }
-  });
-  box.addEventListener('change', ()=> commit(box.value));
-  return box;
 }
 function keyRemoveButton(title, fn){
   const b = document.createElement('button');
@@ -659,40 +500,6 @@ function keyRemoveButton(title, fn){
 /* The menu under the legend's +: the program's marks not in the legend,
    and a row of the author's own. */
 let keyAddMenuOpen = false;
-function buildKeyAddMenu(){
-  const menu = document.createElement('div');
-  menu.className = 'key-add-menu';
-  const shown = new Set(keyRows().marks.map(m=> m.key));
-  const own = document.createElement('button');
-  own.type = 'button';
-  own.className = 'key-add-own';
-  own.textContent = '+ A row of your own';
-  own.addEventListener('click', ev=>{
-    ev.stopPropagation();
-    keyAddMenuOpen = false;
-    const id = addOwnKeyRow();
-    const box = keyList.querySelector(`.key-item[data-own="${id}"] .key-name-input`);
-    if(box){ box.focus(); box.select(); }
-  });
-  menu.appendChild(own);
-  let group = null;
-  KEY_MARKS.filter(m=> !shown.has(m.key)).forEach(m=>{
-    if(m.group !== group){
-      group = m.group;
-      const gh = document.createElement('div');
-      gh.className = 'key-group';
-      gh.textContent = group;
-      menu.appendChild(gh);
-    }
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'key-add-mark';
-    b.innerHTML = m.sample() + `<span>${escapeHtml(keyNameOf(m))}</span>`;
-    b.addEventListener('click', ev=>{ ev.stopPropagation(); keyAddMenuOpen = false; showKeyMark(m.key); });
-    menu.appendChild(b);
-  });
-  return menu;
-}
 function buildKeyTab(){
   if(!keyList) return;
   const scroll = keyList.scrollTop;
@@ -912,43 +719,6 @@ function focusNaming(box){
     sel.removeAllRanges(); sel.addRange(r);
   }catch(e){}
 }
-/* A name typed over where it stands — a tag's, a kind of medium's, one
-   of its fields' — as a category's heading already was (see
-   startCategoryRename): the text itself takes the caret, the whole of it
-   selected, with no field drawn round it until then. Enter or leaving
-   keeps what was typed, Escape what was there. `onDone` is handed the
-   new name, or null when nothing changed, and draws the panel again
-   either way. */
-function renameInPlace(el, value, onDone, max){
-  if(!el || el.isContentEditable) return;
-  el.contentEditable = 'plaintext-only';
-  el.spellcheck = false;
-  el.classList.add('renaming');
-  el.textContent = value || '';
-  focusNaming(el);
-  let done = false;
-  const finish = keep=>{
-    if(done) return;
-    done = true;
-    const typed = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, max || 60);
-    el.contentEditable = 'false';
-    el.classList.remove('renaming');
-    el.removeEventListener('keydown', onKey);
-    el.removeEventListener('blur', onBlur);
-    onDone(keep && typed !== (value || '') ? typed : null);
-  };
-  function onKey(ev){
-    ev.stopPropagation();
-    if(ev.key === 'Enter'){ ev.preventDefault(); finish(true); }
-    else if(ev.key === 'Escape'){ ev.preventDefault(); finish(false); }
-  }
-  function onBlur(){ finish(true); }
-  el.addEventListener('keydown', onKey);
-  el.addEventListener('blur', onBlur);
-  /* Pressing inside the name being typed moves the caret; it does not
-     pick the row up, fold it, or open it. */
-  ['mousedown', 'click', 'dblclick'].forEach(t=> el.addEventListener(t, ev=>{ if(el.isContentEditable) ev.stopPropagation(); }));
-}
 /* Making a tag where it will live.
  *
  * A tag used to be made in a dialog — a window, a field, an OK button —
@@ -959,88 +729,6 @@ function renameInPlace(el, value, onDone, max){
  * a click anywhere else keeps it; nothing typed, or Escape, and no tag was
  * ever made. */
 let pendingNewTag = false, pendingNewCat = false;
-function startNewTagEntry(){
-  if(readOnlyView) return;
-  pendingNewCat = false;
-  pendingNewTag = true;
-  /* Named on the Tags tab, so the tab is open: a box in a shut drawer
-     cannot take the caret. */
-  setSideTab(document.getElementById('tagsPanel'), true);
-  buildSideTabs();
-  focusNaming(document.querySelector('#legendLoose .tag-naming-text'));
-}
-function startNewCategoryEntry(){
-  if(readOnlyView) return;
-  pendingNewTag = false;
-  pendingNewCat = true;
-  /* Named on the Tags tab, so the tab is open: a box in a shut drawer
-     cannot take the caret. */
-  setSideTab(document.getElementById('tagsPanel'), true);
-  buildSideTabs();
-  focusNaming(document.querySelector('.legend-group-new .legend-group-name'));
-}
-function buildNewTagRow(){
-  const row = document.createElement('div');
-  row.className = 'legend-item legend-item-new';
-  row.innerHTML =
-    `<div class="swatch" style="background:var(--accent)"></div>` +
-    `<div class="name"><span class="tag-shape"><i class="tag-eye"></i>` +
-    `<span class="tag-naming-text" contenteditable="plaintext-only" spellcheck="false"></span>` +
-    `</span></div><div class="count">0</div>`;
-  row.insertBefore(makeEyeButton(false, 'A new tag'), row.firstChild);
-  const box = row.querySelector('.tag-naming-text');
-  let done = false;
-  const finish = (keep)=>{
-    if(done) return;
-    done = true;
-    const typed = (box.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-    pendingNewTag = false;
-    if(keep && typed) createTag(typed);
-    else buildSideTabs();
-  };
-  box.addEventListener('keydown', ev=>{
-    ev.stopPropagation();
-    if(ev.key === 'Enter'){ ev.preventDefault(); finish(true); }
-    else if(ev.key === 'Escape'){ ev.preventDefault(); finish(false); }
-  });
-  /* A click anywhere else keeps what was typed, as Enter does: the name is
-     written, and reaching for something else is how a reader says they
-     are done with it. Only Escape is "never mind". */
-  box.addEventListener('blur', ()=> finish(true));
-  box.addEventListener('click', ev=> ev.stopPropagation());
-  box.addEventListener('mousedown', ev=> ev.stopPropagation());
-  return row;
-}
-function buildNewCategoryBlock(){
-  const wrap = document.createElement('div');
-  wrap.className = 'legend-group legend-group-new';
-  const head = document.createElement('div');
-  head.className = 'legend-group-head';
-  head.innerHTML =
-    `<span class="legend-group-name renaming" contenteditable="plaintext-only" spellcheck="false"></span>` +
-    `<span class="legend-group-fold">\u25b8</span><span class="legend-group-count">0</span>`;
-  head.insertBefore(makeEyeButton(false, 'A new category'), head.firstChild);
-  const box = head.querySelector('.legend-group-name');
-  let done = false;
-  const finish = (keep)=>{
-    if(done) return;
-    done = true;
-    const typed = (box.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-    pendingNewCat = false;
-    if(keep && typed) createCategory(typed);
-    else buildSideTabs();
-  };
-  box.addEventListener('keydown', ev=>{
-    ev.stopPropagation();
-    if(ev.key === 'Enter'){ ev.preventDefault(); finish(true); }
-    else if(ev.key === 'Escape'){ ev.preventDefault(); finish(false); }
-  });
-  box.addEventListener('blur', ()=> finish(true));
-  box.addEventListener('click', ev=> ev.stopPropagation());
-  box.addEventListener('mousedown', ev=> ev.stopPropagation());
-  wrap.appendChild(head);
-  return wrap;
-}
 /* The references' search, the same box over the other list. A reference
    is found by what it says, by its link, or by its number — "[3]" or a
    bare 3 — since the number is what the mark in the text shows; a number
@@ -1292,24 +980,6 @@ function buildCategoryBlock(group){
   return wrap;
 }
 
-/* A tag's colour, typed where its square was (see openHexBox). Enter or
-   leaving keeps it, Escape keeps what was there, and an emptied box takes
-   the colour off. */
-function openTagColorBox(row, tag){
-  const sw = row.querySelector('.swatch');
-  if(!sw || row.querySelector('.hex-box')) return;
-  openHexBox(sw, {value: tagColorOf(tag) || '', placeholder: DEFAULT_NODE_COLOR, swatch: DEFAULT_NODE_COLOR,
-    onCommit: v=>{ if(v !== tagColorOf(tag)) applyEdit(()=> setTagColorIn(tag, v)); }});
-}
-/* One of a ground's two colours, the same way; emptied, it gives that ink
-   back to the program. */
-function openGroundColorBox(sq, key, slot){
-  const row = sq.closest('.legend-item');
-  if(!row || row.querySelector('.hex-box')) return;
-  openHexBox(sq, {value: groundColorSet(key, slot) || '', placeholder: GROUND_COLOR_DEFAULTS[key][slot],
-    swatch: GROUND_COLOR_DEFAULTS[key][slot],
-    onCommit: v=>{ if(v !== groundColorSet(key, slot)) applyEdit(()=> setGroundColorIn(key, slot, v)); }});
-}
 /* Inside an edit: the map is replaced rather than changed in place, so the
    undo snapshot taken before still holds the old one. */
 function setTagColorIn(tag, color){
@@ -1511,4 +1181,21 @@ const LIST_DRAG_THRESHOLD = 4;
 
 /* The dragging itself is in part 18b, fetched with the editor: a reader
    picks no rows up. */
-
+/* A field that settles on Enter or leaving it, and puts back what it had
+   on Escape — the legend's words, its names and its colours alike. */
+function keyField(tag, cls, value, placeholder, label, commit){
+  const box = document.createElement(tag);
+  if(tag === 'textarea') box.rows = 1; else box.type = 'text';
+  box.className = cls;
+  box.value = value;
+  box.placeholder = placeholder;
+  box.setAttribute('aria-label', label);
+  box.spellcheck = false;
+  box.addEventListener('keydown', ev=>{
+    ev.stopPropagation();
+    if(ev.key === 'Enter'){ ev.preventDefault(); box.blur(); }
+    if(ev.key === 'Escape'){ ev.preventDefault(); box.value = value; box.blur(); }
+  });
+  box.addEventListener('change', ()=> commit(box.value));
+  return box;
+}

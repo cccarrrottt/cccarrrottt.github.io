@@ -142,8 +142,8 @@ function commitNodeEdit(){
     const entry = found.entry;
     /* A size set by hand stays when the words change — see
        commitNodeEditorText, which says why. */
-    entry[1] = newLabel;
-    entry[5] = newShape;   // the note has its own editor in the drawer
+    setField(entry, 'label', newLabel);
+    setField(entry, 'shape', newShape);   // the note has its own editor in the drawer
     const opts = entryOpts(entry);
     if(newLink) opts.link = newLink; else delete opts.link;
     if(newColors.length) opts.colors = capColors(newColors, newShape); else delete opts.colors;

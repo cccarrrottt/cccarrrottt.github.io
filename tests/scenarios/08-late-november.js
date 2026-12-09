@@ -1,4 +1,4 @@
-/* tests/scenarios/08-late-november.js — scenarios 152 to 173 of the suite.
+/* tests/scenarios/08-late-november.js — scenarios 151 to 183 of the suite.
  *
  * From 20.11 on: the page in another language, the field, the chart's own
  * fonts, the cloud drives, the field on an entry as the drawing, NSFW, the
@@ -391,10 +391,19 @@
        it answers its parent. */
     /* MEGA's own picker (5.12) is the service's page too, signed in there
        with megajs; what it hands back is each file's public link. */
+    /* …and it is handed its ticket by postMessage once it says it is
+       ready, never in its address (8.12). */
     if(u.pathname === '/cloud/mega/picker'){
-      api.asked.push('mega picker ' + u.searchParams.get('ticket'));
+      api.asked.push('mega picker ' + (u.searchParams.get('ticket') || 'for ' + u.searchParams.get('origin')));
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>setTimeout(() => parent.postMessage({rhizomePicked:{cloud:'mega', files:[{link:'https://mega.nz/file/AbCdEfGh#${'k'.repeat(43)}', name:'Megatron.jpg'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300);</script>`});
+        `<script>addEventListener('message', ev => { if(ev.origin !== ${JSON.stringify(SITE_ORIGIN)} || !ev.data.rhizomeMegaTicket) return;
+           fetch('open', {method: 'POST', body: JSON.stringify({ticket: ev.data.rhizomeMegaTicket})}).catch(() => {}).then(() =>
+           setTimeout(() => parent.postMessage({rhizomePicked:{cloud:'mega', files:[{link:'https://mega.nz/file/AbCdEfGh#${'k'.repeat(43)}', name:'Megatron.jpg'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300)); });
+         parent.postMessage({rhizomeMegaReady: true}, ${JSON.stringify(SITE_ORIGIN)});</script>`});
+    }
+    if(u.pathname === '/cloud/mega/open'){
+      api.asked.push('mega open ' + JSON.parse(q.postData() || '{}').ticket);
+      return r.fulfill({status: 200, contentType: 'application/json', body: '{"mg":null}'});
     }
     if(u.pathname === '/cloud/gdrive/picker'){
       api.asked.push('picker ' + u.searchParams.get('ticket'));
@@ -568,8 +577,9 @@
           api.asked.some(a => /^\/cloud\/gdrive\/picker-ticket /.test(a)) && api.asked.includes('picker ptk') && /\/cloud\/gdrive\/picker\?ticket=ptk$/.test(framed.src) &&
           api.asked.some(a => /^\/cloud\/gdrive\/pick \{"id":"pic2"\}/.test(a)) && viaPicker.name === 'Bumblebee' && !viaPicker.modal,
           JSON.stringify({asked: api.asked, framed, viaPicker}));
-    check('…MEGA\'s logo opens its own picker over the chart, and what is picked there comes in by its link (5.12)',
-          /\/cloud\/mega\/picker\?ticket=mtk$/.test(megaFramed.src) && !megaFramed.field && api.asked.includes('mega picker mtk') && megaPicked === 'Megatron',
+    check('…MEGA\'s logo opens its own picker over the chart, handed its ticket by postMessage rather than in its address, and what is picked there comes in by its link (5.12, 8.12)',
+          /\/cloud\/mega\/picker\?origin=/.test(megaFramed.src) && !/mtk/.test(megaFramed.src) && !megaFramed.field &&
+          api.asked.includes('mega picker for ' + SITE_ORIGIN) && api.asked.includes('mega open mtk') && megaPicked === 'Megatron',
           JSON.stringify({megaFramed, megaPicked}));
     check('…a MEGA file is put in by its public link, at the service\'s address, with its format',
           mega.name === 'Megatron' && mega.cloud === 'mega' && /&fmt=jpg$/.test(mega.src), JSON.stringify(mega));
@@ -1291,12 +1301,19 @@
       const prev = document.querySelector('#addFabFigures .figure-turn[data-step="-1"]');
       const next = document.querySelector('#addFabFigures .figure-turn[data-step="1"]');
       out.firstPage = prev.disabled && !next.disabled && pages[1].inert && !pages[0].inert;
+      const pageW = pages[0].getBoundingClientRect().width;
       next.click();
-      await wait(60);
-      const mid = new DOMMatrix(getComputedStyle(track).transform).m41;
+      /* Read every frame for a place part of the way across, rather than
+         once at 60 ms: on a loaded machine that one frame came before the
+         slide had begun, and a slide read as a cut (7.12). */
+      let mid = 0;
+      for(const t0 = performance.now(); performance.now() - t0 < 500;){
+        await new Promise(ok=> requestAnimationFrame(ok));
+        const x = new DOMMatrix(getComputedStyle(track).transform).m41;
+        if(x < -1 && x > -pageW + 1){ mid = x; break; }
+      }
       await wait(500);
       const end = new DOMMatrix(getComputedStyle(track).transform).m41;
-      const pageW = pages[0].getBoundingClientRect().width;
       out.slides = mid < -1 && mid > -pageW + 1 && Math.abs(end + pageW) < 1 && !prev.disabled && !pages[1].inert && pages[0].inert;
       { const at = document.querySelector('#addFabFigures .figure-page-at').textContent; out.pageAt = at === '2 / ' + pages.length ? 'ok' : at; }
       // The triangle turns towards the card, and both cards rise rather than appear.
@@ -1863,13 +1880,13 @@
       out.cleared = SETTINGS.title === undefined && document.title === APP_NAME;
       /* A chart brought in from a file brings its words, and one that has
          none does not keep the words of the chart it replaced. */
-      const file = chartJsonText({format: DATA_FORMAT, nodes: [{id: 'w1', label: 'One'}],
+      const file = chartText({format: DATA_FORMAT, nodes: [{id: 'w1', label: 'One'}],
         settings: {title: 'Imported', about: 'From a file.'}});
       const keep = workingNodes.map(x=> x.slice());
       importChartFromText(file); await wait(50);
       out.imported = SETTINGS.title === 'Imported' && SETTINGS.about === 'From a file.' && SETTINGS.description === undefined
         && document.title === 'Imported' && document.getElementById('chartTitleField').value === 'Imported';
-      importChartFromText(chartJsonText({format: DATA_FORMAT, nodes: [{id: 'w2', label: 'Two'}], settings: {}})); await wait(50);
+      importChartFromText(chartText({format: DATA_FORMAT, nodes: [{id: 'w2', label: 'Two'}], settings: {}})); await wait(50);
       out.importedNone = SETTINGS.title === undefined && SETTINGS.about === undefined && document.title === APP_NAME;
       applyEdit(()=>{ workingNodes = keep; });
       /* A reader reads the words and has no fields to change them. */
@@ -3845,4 +3862,219 @@
           atEnter.face === 'IBM Plex Sans' && Math.abs(atEnter.bar - barBefore) < 1, JSON.stringify([atEnter.face, atEnter.bar, barBefore]));
     check('…and an empty last line is not saved, inside a run or out of it (7.12)',
           r.kept === '{{f:plex|Прчоаоaadasd}}' && r.markup === '{{f:plex|X}}', JSON.stringify(r));
+  });
+
+  await scenario("the third review (7.12): a lever and a switch from the keyboard", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      applyEdit(()=>{
+        workingNodes.push(['kb1', '', null, null, null, null, {pos: [9000, 9000], size: [64, 64], switch: {look: 'lever', count: 4}}]);
+        workingNodes.push(['kb2', 'On or off', null, null, null, null, {pos: [9300, 9000], switch: {}}]);
+      });
+      await wait(60);
+      readOnlyView = true; rebuildChart(); await wait(40);
+      const key = (sel, k)=>{ const t = document.querySelector(sel); t.focus(); t.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true})); };
+      const at = ()=> nodes.get('kb1').lever.at;
+      const focused = attr=> !!document.activeElement && document.activeElement.getAttribute(attr) === (attr === 'data-lever' ? 'kb1' : 'kb2');
+      key('[data-lever="kb1"]', 'ArrowRight'); await wait(20);
+      out.right = at() === 1 && focused('data-lever');
+      /* Pressed again on what has the focus now, not found afresh. */
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'End', bubbles: true, cancelable: true})); await wait(20);
+      out.end = at() === 3 && focused('data-lever');
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await wait(20);
+      out.stops = at() === 3;
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true, cancelable: true})); await wait(20);
+      out.left = at() === 2;
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Home', bubbles: true, cancelable: true})); await wait(20);
+      out.home = at() === 0 && document.querySelector('[data-lever="kb1"]').getAttribute('aria-valuenow') === '0';
+      key('[data-switch="kb2"]', ' '); await wait(20);
+      out.sw = nodes.get('kb2').switch.on === true && focused('data-switch');
+      readOnlyView = false; switchFlips.clear(); switchSteps.clear(); rebuildChart();
+      return out;
+    });
+    check('a lever answers the arrows, Home and End as the slider it says it is, and keeps the focus (7.12)',
+          r.right && r.end && r.stops && r.left && r.home, JSON.stringify(r));
+    check('a switch pressed from the keyboard keeps the focus (7.12)', r.sw, JSON.stringify(r));
+  });
+
+  /* A clip from a drive, played through the write service as a reader's
+     browser meets it (8.12). The service is the real one (worker/, run
+     here in Node), answering for a MEGA file that is made here as
+     MEGA makes one: the bytes AES-CTR with the link's key. Only MEGA is
+     stood in for. Safari asks for bytes=0-1 first and plays nothing that
+     is not answered as a part, which is why CI runs this in WebKit too. */
+  await scenario("a clip from a drive plays through the service, a part at a time", async () => {
+    const w = (await import(path.join(ROOT, 'worker', 'node.mjs'))).default;
+    const ENV = {GITHUB_CLIENT_ID: 'Iv1.test', GITHUB_CLIENT_SECRET: 'secret', SESSION_SECRET: 'a-test-secret-that-is-long-enough-to-count',
+                 REPO: 'owner/site', BRANCH: 'main', OWNERS: 'TheOwner', ALLOWED_ORIGINS: 'https://owner.example'};
+    const clip = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', 'daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm'));
+    const k = crypto.getRandomValues(new Uint8Array(32));
+    const aes = k.slice(0, 16).map((b, i) => b ^ k[i + 16]);
+    const ctr = new Uint8Array(16); ctr.set(k.subarray(16, 24));
+    const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const raw = new TextEncoder().encode('MEGA' + JSON.stringify({n: 'Clip.webm'}));
+    const padded = new Uint8Array(Math.ceil(raw.length / 16) * 16); padded.set(raw);
+    const cbc = await crypto.subtle.importKey('raw', aes, 'AES-CBC', false, ['encrypt']);
+    const at = b64u(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CBC', iv: new Uint8Array(16)}, cbc, padded)).subarray(0, padded.length));
+    const ck = await crypto.subtle.importKey('raw', aes, 'AES-CTR', false, ['encrypt']);
+    const sealed = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CTR', counter: ctr, length: 64}, ck, clip));
+    const id = 'ClipWebm', key = b64u(k);
+    const src = 'https://drive-service.test/cloud/mega/file?id=' + id + '&key=' + key + '&mark=' + await w.fileMark(ENV, 'mega', id + '!' + key);
+    const asked = [];
+    const nodeFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const u = new URL(typeof input === 'string' ? input : input.url);
+      if(u.host === 'g.api.mega.co.nz') return new Response(JSON.stringify([{s: sealed.length, at, g: 'https://gfs.mega.test/dl/' + id}]));
+      if(u.host === 'gfs.mega.test'){
+        const m = /\/(\d+)-(\d+)$/.exec(u.pathname);
+        return new Response(m ? sealed.slice(Number(m[1]), Number(m[2]) + 1) : sealed);
+      }
+      return nodeFetch(input, init);
+    };
+    try{
+      await page.route('https://drive-service.test/**', async r => {
+        const range = r.request().headers()['range'] || '';
+        const res = await w.default.fetch(new Request(r.request().url(), {headers: range ? {Range: range} : {}}), ENV);
+        asked.push((range || 'whole') + ' ' + res.status);
+        const headers = {};
+        res.headers.forEach((v, n) => { headers[n] = v; });
+        await r.fulfill({status: res.status, headers, body: Buffer.from(await res.arrayBuffer())});
+      });
+      const r = await page.evaluate(async src => {
+        const v = document.createElement('video');
+        v.muted = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+        document.body.appendChild(v);
+        const ready = new Promise(ok => {
+          v.addEventListener('loadeddata', () => ok('loaded'));
+          v.addEventListener('error', () => ok('error ' + (v.error && v.error.code)));
+          setTimeout(() => ok('timeout'), 8000);
+        });
+        v.src = src;
+        const how = await ready;
+        const out = {how, state: v.readyState, w: v.videoWidth};
+        v.remove();
+        return out;
+      }, src);
+      check('a clip on a drive is drawn by the reader\'s browser from the service\'s answers',
+            r.how === 'loaded' && r.state >= 2 && r.w === 640, JSON.stringify({r, asked}));
+      /* Chromium asks a clip for parts. WebKit under Playwright's routing
+         hands the route no Range and takes the whole, as CI showed (8.12):
+         there it is asked that every answer was a whole one, and that the
+         service answers a Range with its part is tests/worker.js's. */
+      check('…which it asked for by parts, and was answered as parts', asked.length > 0 &&
+            (ENGINE === 'webkit' ? asked.every(a => /^(bytes=\d*-\d* 206|whole 200)$/.test(a)) : asked.every(a => /^bytes=\d*-\d* 206$/.test(a))),
+            JSON.stringify(asked));
+    } finally {
+      globalThis.fetch = nodeFetch;
+    }
+  });
+
+  /* A reader's press, worked out by the reckoner and drawn in place
+     (readerTurned, the third review's item 3, 8.12): only what it changed
+     is drawn again, and what it draws is what a whole redraw would. */
+  await scenario("a reader's press draws only what it changes, as a whole redraw would", async () => {
+    const r = await page.evaluate(async ()=>{
+      const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
+      const out = {};
+      applyEdit(()=>{
+        workingNodes.push(['rt1', 'Lamp', null, null, null, null, {pos: [9000, 9000], switch: {onColor: '#cc2222'}}]);
+        workingNodes.push(['rt2', '', null, null, null, null, {pos: [9300, 9000], size: [64, 64], switch: {look: 'lever', count: 3, inks: ['#2222cc', '#22cc22', '#cc22cc']}}]);
+        workingNodes.push(['rt3', '3', null, null, null, null, {pos: [9000, 9300], math: 'number'}]);
+        workingNodes.push(['rt4', '4', null, null, null, null, {pos: [9200, 9300], math: 'number'}]);
+        workingNodes.push(['rt5', '', ['rt3', 'rt4'], null, null, null, {pos: [9100, 9500], math: 'result'}]);
+        workingNodes.push(['rt6', 'Fed by the lamp', 'rt1', null, null, null, {pos: [9000, 9200]}]);
+        EDGE_STYLES.push({from: 'rt4', to: 'rt5', note: '×'});
+      });
+      await wait(60);
+      readOnlyView = true; rebuildChart(); await wait(40);
+      /* What is drawn, as markup, and which drawings are still the same
+         elements: a whole redraw would make them all anew. */
+      const drawn = ()=> [nodeLayer, edgeLayer].map(L=> L.innerHTML).join('\n');
+      const els = ()=> new Map([...nodeLayer.querySelectorAll('.node[data-id]')].map(g=> [g.dataset.id, g]));
+      const same = (a, b, but)=> [...a].filter(([id, g])=> !but.includes(id) && b.get(id) === g).length;
+      let before = els();
+      const spent = [];
+      const timed = fn=>{ const t0 = performance.now(); fn(); spent.push(performance.now() - t0); };
+      timed(()=> flipSwitch('rt1'));
+      out.on = nodes.get('rt1').switch.on === true && nodes.get('rt1').color === '#cc2222';
+      out.edgeInk = structEdges.find(e=> e.from === 'rt1' && e.to === 'rt6').color === nodes.get('rt6').color;
+      const others = before.size - 1;
+      out.kept = same(before, els(), ['rt1']) === others;
+      const pressed = drawn();
+      rebuildChart(); await wait(20);
+      out.asWhole = drawn() === pressed;
+      before = els();
+      timed(()=> flipLever('rt2'));
+      out.lever = nodes.get('rt2').lever.at === 1 && nodes.get('rt2').color === '#22cc22';
+      out.leverKept = same(before, els(), ['rt2']) === before.size - 1;
+      const moved = drawn();
+      rebuildChart(); await wait(20);
+      out.leverAsWhole = drawn() === moved;
+      before = els();
+      scnShown = scnShown || new Set();
+      timed(()=> scenarioSteps([{do: 'set', node: 'rt4', value: 5}], 0));
+      out.sum = nodes.get('rt5').mathValue === 15 && nodes.get('rt5').label === '15';
+      const counted = drawn();
+      rebuildChart(); await wait(20);
+      out.sumAsWhole = drawn() === counted;
+      out.spent = spent.map(t=> Math.round(t));
+      readOnlyView = false; switchFlips.clear(); switchSteps.clear(); mathSets.clear(); rebuildChart();
+      return out;
+    });
+    check('a switch pressed by a reader is drawn on, in its own colour, and what runs from it as before', r.on && r.edgeInk, JSON.stringify(r));
+    check('…with every other entry\'s drawing left as it was', r.kept, JSON.stringify(r));
+    check('…and the chart is what a whole redraw draws', r.asWhole, JSON.stringify(r));
+    check('a lever moved by a reader the same: its colour, the rest untouched, as a whole redraw', r.lever && r.leverKept && r.leverAsWhole, JSON.stringify(r));
+    check('a number a scenario sets is counted into its sum, as a whole redraw counts it', r.sum && r.sumAsWhole, JSON.stringify(r));
+  });
+
+  /* A save in the history, opened as the chart it was, with what has
+     changed since marked on it (openLookBack, the third review's item 14,
+     8.12). The version is the fixture with one entry more, one fewer, one
+     changed and one moved, as GitHub's API would hand it over. */
+  await scenario("a save from the history drawn as it stood, with what has changed since marked", async () => {
+    const now = JSON.parse(FIXTURE_RAW.toString('utf8'));
+    const then = JSON.parse(JSON.stringify(now));
+    then.nodes = then.nodes.filter(n => n.id !== 'n12');
+    then.nodes.find(n => n.id === 'n4').label = 'As it was';
+    const n5 = then.nodes.find(n => n.id === 'n5'); n5.pos = [n5.pos[0] + 300, n5.pos[1]];
+    then.nodes.push({id: 'lb1', label: 'Gone since', pos: [400, -400]});
+    const asked = [];
+    await page.route('https://api.github.com/**', r => {
+      const u = r.request().url();
+      asked.push({u, accept: r.request().headers().accept});
+      if(/contents\/src\/chart\.json\?ref=feedbee1/.test(u)) return r.fulfill({status: 200, headers: {'Access-Control-Allow-Origin': '*'}, contentType: 'text/plain', body: JSON.stringify(then)});
+      return r.fulfill({status: 404, headers: {'Access-Control-Allow-Origin': '*'}, body: '{}'});
+    });
+    const base = page.url().split('#')[0];
+    await page.goto(base + '#at=feedbee1', {waitUntil: 'load'});
+    await page.waitForFunction(() => document.querySelector('#lookBackBar [data-count="gone"]') && document.querySelector('#lookBackBar [data-count="gone"]').textContent !== '…', null, {timeout: 5000}).catch(() => {});
+    const look = () => page.evaluate(() => ({
+      readOnly: readOnlyView, cls: document.body.classList.contains('looking-back'),
+      n4: labelOf(workingNodes.find(e => idOf(e) === 'n4')), lb1: workingNodes.some(e => idOf(e) === 'lb1'), n12: workingNodes.some(e => idOf(e) === 'n12'),
+      counts: Object.fromEntries([...document.querySelectorAll('#lookBackBar [data-count]')].map(el => [el.dataset.count, el.textContent])),
+      marks: [...document.querySelectorAll('#lookBackLayer .look-back-mark')].map(m => m.getAttribute('class').replace('look-back-mark ', '')).sort().join(','),
+      pressed: document.querySelector('#lookBackBar [aria-pressed="true"]') && document.querySelector('#lookBackBar [aria-pressed="true"]').dataset.show,
+      dirtyAsk: (()=>{ const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented; })()
+    }));
+    const a = await look();
+    check('an address with #at=<commit> opens that version of the chart, read-only', a.readOnly && a.cls && a.n4 === 'As it was' && a.lb1 && !a.n12, JSON.stringify(a));
+    check('…asked of GitHub\'s API for that commit\'s file, raw', asked.some(x => /\/contents\/src\/chart\.json\?ref=feedbee1$/.test(x.u) && /raw/.test(x.accept || '')), JSON.stringify(asked));
+    check('…with what is gone since, added since, changed and moved marked and counted', a.pressed === 'then' &&
+      JSON.stringify(a.counts) === JSON.stringify({gone: '1', added: '1', changed: '1', moved: '1'}) &&
+      a.marks === 'added ghost,changed,gone,moved', JSON.stringify(a));
+    check('…and leaving it asks nothing: there is nothing in it to lose', !a.dirtyAsk);
+    await page.locator('#lookBackBar [data-show="now"]').click();
+    const b = await look();
+    check('"Now" draws today\'s chart with the marks turned round', b.pressed === 'now' && b.n4 === 'asdasd' && !b.lb1 && b.n12 &&
+      JSON.stringify(b.counts) === JSON.stringify(a.counts) && b.marks === 'added,changed,gone ghost,moved', JSON.stringify(b));
+    await page.locator('#lookBackBar [data-show="then"]').click();
+    check('…and "Then" back again', (await look()).n4 === 'As it was');
+    /* A version GitHub cannot hand over: the chart as it is, and said so. */
+    await page.goto(base + '#at=deadbee2', {waitUntil: 'load'});
+    await page.waitForFunction(() => document.querySelector('#lookBackBar.failed'), null, {timeout: 5000}).catch(() => {});
+    const c = await page.evaluate(() => ({failed: !!document.querySelector('#lookBackBar.failed'), n4: labelOf(workingNodes.find(e => idOf(e) === 'n4')), readOnly: readOnlyView}));
+    check('a version that cannot be read leaves the chart as it is, and says so', c.failed && c.n4 === 'asdasd' && c.readOnly, JSON.stringify(c));
+    await page.goto(base, {waitUntil: 'load'});
   });

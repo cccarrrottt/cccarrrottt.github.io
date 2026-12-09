@@ -873,6 +873,8 @@
  */
 (function(){
   var PARTS = [
+    '../core/chart.js',
+    '../core/reckon.js',
     '00-config.js',
     '01-store.js',
     '02-model.js',
@@ -885,23 +887,32 @@
     '09-bends-ports.js',
     '10-decor.js',
     '11-edge-notes.js',
+    '11b-note-drag.js',
     '12-ports-draw.js',
     '13-render-nodes.js',
     '14-edges-draw.js',
     '15-amalgam.js',
+    '15b-bar-drag.js',
     '16-tags.js',
+    '16b-legend-edit.js',
     '17-ask-refs.js',
+    '17b-refs-edit.js',
     '18-canvas-gestures.js',
     '18b-carry.js',
+    '18c-gesture-edit.js',
     '19-selection-search.js',
     '20-about.js',
     '21-edit-model.js',
+    '21b-history.js',
     '22-file-comments.js',
+    '22b-drafts.js',
         '23-quick-edit.js',
     '24-rich-fields.js',
+    '24b-rule-panel.js',
     '25-figures.js',
     '25b-rich-text.js',
     '26-bio-crop.js',
+    '26b-cropper.js',
     '27-sticker-ui.js',
     '28-media-ui.js',
     '29-editors.js',
@@ -911,8 +922,10 @@
     '33-leader.js',
     '34-add-node.js',
     '34b-add-menus.js',
+    '34c-cut-paste.js',
     '35-draw-out.js',
     '36-site-owner.js',
+    '36b-faults.js',
     '37-style-bar.js',
     '37b-style-bar-edit.js',
     '38-touch.js',
@@ -920,6 +933,7 @@
     '40-arrays.js',
     '41-text-view.js',
     '42-media-types.js',
+    '42b-media-type-form.js',
     '43-i18n.js',
     '44-ink.js',
     '45-clouds.js',
@@ -942,7 +956,13 @@
   /* The chart is fetched with the parts and put where the build puts it,
      in a JSON script element a browser does not run, so the program reads
      it the one way it reads it in the built page (CHART_IN, 01-store.js). */
-  Promise.all([get('chart.json'), get('i18n/ru.json')].concat(PARTS.map(function(p){ return get('app/' + p); }))).then(function(got){
+  Promise.all([get('chart.json'), get('i18n/ru.json')].concat(PARTS.map(function(p){
+    /* The chart's core is a module the write service imports; in the page
+       its `export`s are taken off, as build.py takes them off. */
+    return get('app/' + p).then(function(t){
+      return p.indexOf('../core/') === 0 ? t.replace(/^export (?=(?:async )?function[ *]|const |let |class )/gm, '') : t;
+    });
+  }))).then(function(got){
     var chart = document.createElement('script');
     chart.type = 'application/json';
     chart.id = 'chart-data';

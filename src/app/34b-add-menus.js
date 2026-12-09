@@ -106,14 +106,13 @@ function addEntryOfStyle(style, at){
   const isSwitch = style === 'switch', isMath = style === 'math';
   if(isSwitch || isMath) style = 'rect';
   const shapeVal = style === 'rect' ? undefined : style;
-  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> idOf(it))));
   const spot = at || emptySpotNearCentre(shapeVal);
   /* What the gear beside the kind says it starts as (presets). */
   const preset = (!isSwitch && (style === 'rect' || style === 'ellipse' || style === 'link')) ? presetOptsFor(style) : {};
-  applyEdit(()=> workingNodes.push([id, isMath ? '0' : '', undefined, undefined, undefined, shapeVal,
-                                    Object.assign(preset, {pos: [spot.x, spot.y]},
+  applyEdit(()=> workingNodes.push(newEntry({id, label: isMath ? '0' : '', shape: shapeVal}, Object.assign(preset, {pos: [spot.x, spot.y]},
                                                   isSwitch ? {switch: {look: 'lever'}, size: [LEVER_SIZE, LEVER_SIZE]} : {},
-                                                  isMath ? {math: 'number'} : {})]));
+                                                  isMath ? {math: 'number'} : {}))));
   selectNode(id);
   if(isSwitch) return id;
   /* Words go in where they will stand. A portrait and a picture have a
@@ -255,7 +254,7 @@ function figureTemplatesOffered(){
   const out = cleanFigureTemplates(SETTINGS.figures);
   const byD = new Map(out.map(t=> [t.d, t]));
   (typeof workingNodes !== 'undefined' ? workingNodes : []).forEach(entry=>{
-    const f = entry && entry[6] && entry[6].figure;
+    const f = entry && optsOf(entry) && optsOf(entry).figure;
     if(!f || typeof f !== 'object' || Array.isArray(f) || !parseFigurePath(f.d)) return;
     let t = byD.get(f.d);
     if(!t){
@@ -939,11 +938,10 @@ function seatPresetCard(){
 /* An entry drawn as a figure, put down as Default puts one. */
 function addEntryOfFigure(fig, at){
   if(readOnlyView) return null;
-  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> idOf(it))));
   const spot = at || emptySpotNearCentre(undefined);
   // A figure is a Default entry of another shape, and starts as Default's preset says.
-  applyEdit(()=> workingNodes.push([id, '', undefined, undefined, undefined, undefined,
-                                    Object.assign(presetOptsFor('rect'), {pos: [spot.x, spot.y], figure: fig})]));
+  applyEdit(()=> workingNodes.push(newEntry({id, label: ''}, Object.assign(presetOptsFor('rect'), {pos: [spot.x, spot.y], figure: fig}))));
   selectNode(id);
   openNodeEditor(id);
   return id;
