@@ -13,7 +13,29 @@ const BIO_SIZE = 36;
    to a link beside each. Half a portrait across, with nothing written in
    it: what it says is the arrow, and where it goes. */
 const LINK_NODE_SIZE = BIO_SIZE / 2;
+const PORT_SIDES = ['top', 'right', 'bottom', 'left'];
+const PORTS_MAX = 16;
+function cleanPorts(v){
+  if(!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = {};
+  PORT_SIDES.forEach(k=>{
+    const c = Math.round(+v[k]);
+    if(Number.isFinite(c) && c > 0) out[k] = Math.min(PORTS_MAX, c);
+  });
+  return Object.keys(out).length ? out : null;
+}
+function fixedPortsOf(opts, shape){
+  return opts && !isFreeShape(shape) && shape !== 'split' && shape !== 'link' ? cleanPorts(opts.ports) : null;
+}
+/* What can be a switch: an entry with a box of its own. */
+function switchable(n){
+  return !!n && !isFreeShape(n.shape) && !['split', 'link', 'array', 'callout', 'ellipse'].includes(n.shape || '');
+}
 function isLinkNode(n){ return !!n && (n.shape || '') === 'link'; }
+/* A lever and a number are special entries, as a link is (the owner's
+   list of 30.11): what they are is on the chart, and they have no drawer
+   of settings, notes or lineage to open. */
+function isBareSpecial(n){ return !!n && (!!n.lever || !!n.math); }
 /* A split: a coloured dot set on a connector, out of which two or more
    connectors go on (the owner's list of 24.10, evening). It is an entry,
    so each of the lines into and out of it is a connector of its own, with
@@ -36,8 +58,9 @@ function isRoundShape(n){ const s = n && (n.shape || ''); return s === 'ellipse'
 function lineageParentsOf(n, seen){
   seen = seen || new Set();
   const out = [];
-  (n.parents || []).forEach(p=>{
-    const q = nodes.get(p);
+  (n.parents || []).forEach(end=>{
+    // A connector drawn again from an entry ("A~~2") is the same lineage.
+    const p = baseIdOf(end), q = nodes.get(p);
     if(!q || seen.has(p)) return;
     seen.add(p);
     if(isSplitNode(q)) lineageParentsOf(q, seen).forEach(r=> out.includes(r) || out.push(r));
@@ -177,8 +200,16 @@ function bioCardSquare(n){ return !!n && (n.shape || '') === 'ellipse' && !!n.sq
  * connector meets it, borderProfileOf reads the ripple off the circle
  * (rippledRadius). The owner chose this from drawn previews: the circle,
  * the line out to the card and the card's frame all ripple together. */
+/* …and a link node, which is a circle as a portrait is and ripples the
+   same way (the owner's list of 5.12: "Нода link сейчас не может иметь
+   волнистого стиля"). */
+const LINK_MARK_MAX = 3;
+function linkMarkOf(opts){
+  const m = opts && typeof opts.linkMark === 'string' ? Array.from(opts.linkMark.trim()).slice(0, LINK_MARK_MAX).join('') : '';
+  return m || null;
+}
 function isWavyPortrait(n){
-  return !!n && (n.shape || '') === 'ellipse' && borderStyleOf(n) === 'wavy';
+  return !!n && ((n.shape || '') === 'ellipse' || (n.shape || '') === 'link') && borderStyleOf(n) === 'wavy';
 }
 /* How many waves go round a circle of this radius: as near the ripple's
    own wavelength as a whole, EVEN number allows. Even, so the circle is at
@@ -448,6 +479,51 @@ const TEXTBOX_MAXW = 420;
    before the answer exists throws — which is exactly what happened the
    moment a section heading started carrying an editing control. */
 let readOnlyView = false;
+/* The switches a reader has pressed, against what the chart starts them at. */
+var switchFlips = new Set();
+/* …and where a reader has put a lever (the owner's list of 29.11,
+   evening): its id to the position it now stands at. Theirs alone. */
+var switchSteps = new Map();
+/* …and the numbers a scenario has put into number entries for them
+   (the owner's list of 4.12): id to the number. */
+var mathSets = new Map();
+/* Set aside by the owner (26.11) until they were thought through, and
+   brought back reworked on 29.11: a switch is an object of its own now
+   (a lever, leverOf), and the owner's templates are the Custom part of
+   the "..." menu. Making one true takes its offers away again. */
+const SHELVED = {switch: false, template: false};
+const LEVER_SIZE = 64;
+/* A lever's state (leverState, the reckoner, src/core/reckon.js), for an
+   entry whose shape may be one, as a reader has left it. */
+function leverOf(id, opts, shape){
+  if(isFreeShape(shape) || ['split', 'link', 'array', 'callout', 'ellipse'].includes(shape || '')) return null;
+  return leverState(opts && opts.switch, switchSteps.has(id) ? switchSteps.get(id) : undefined);
+}
+function mathKindOf(opts, shape){
+  const m = opts && opts.math;
+  return (m === 'number' || m === 'result') && !shape ? m : null;
+}
+/* Every result's number (reckonSums, the reckoner), written as its words
+   for this pass only. */
+function settleMath(){
+  const sums = reckonSums(nodes, (from, to)=>{
+    const st = EDGE_STYLES.find(s=> s.from === from && s.to === to);
+    return st && st.note;
+  });
+  sums.forEach((r, id)=>{
+    const n = nodes.get(id);
+    n.mathValue = r.value;
+    n.mathFirst = r.first;
+    n.label = mathFormat(r.value);
+  });
+}
+/* A connector of a sum: from a number (or a result) into a result. It
+   carries an operator for its note and nothing else — no callout, no
+   split (the owner's list of 29.11, evening). */
+function isMathEdge(from, to){
+  const a = nodes.get(from), b = nodes.get(to);
+  return !!(a && b && a.math && b.math === 'result');
+}
 const NODE_MINW = 84, NODE_MAXW = 178, NODE_MINH = 40;
 /* How wide a one-line entry may grow before its text is clipped instead.
    Wider than NODE_MAXW, which is the ceiling for a label the measurer is
@@ -472,6 +548,22 @@ const NODE_PAD_X = 7, NODE_PAD_Y = 5;
    width a label is folded at before the box closes on it. */
 const TEXT_GAP = 1;
 const NODE_BORDER_W = 1.6;          // .node > rect in the stylesheet; see DOUBLE_LINE_W
+/* The weights an entry's border may be set to (the owner's list of 4.12);
+   NODE_BORDER_W is the one stored as nothing. Shown as how many times the
+   stock weight they are, ×0.5 to ×3 (the owner's list of 5.12), and a
+   double border and a ripple take them too (the same list): a double
+   border's two rails and the gutter between grow by the same times, a
+   ripple's line is drawn that heavy. */
+const BORDER_WEIGHTS = [0.8, 1.6, 2.4, 3.2, 4.8];
+function borderWOf(n){
+  return (n && n.borderW > 0) ? n.borderW : NODE_BORDER_W;
+}
+/* How many times the stock weight an entry's border is. */
+function weightK(n){ return borderWOf(n) / NODE_BORDER_W; }
+/* A double border's band, rail and rail's offset, at that weight. */
+function dblBandOf(n){ return DOUBLE_BAND_W * weightK(n); }
+function dblLineOf(n){ return DOUBLE_LINE_W * weightK(n); }
+function dblOffOf(n){ return DOUBLE_LINE_OFF * weightK(n); }
 /* A double line is one shape wherever it is drawn: on a connector and as
    an entry's border alike, a band DOUBLE_BAND_W across with a gutter of
    DOUBLE_GAP_W down its middle, leaving two rails of equal weight. A
@@ -491,9 +583,9 @@ const DOUBLE_LINE_W = (DOUBLE_BAND_W - DOUBLE_GAP_W) / 2;
 const DOUBLE_LINE_OFF = (DOUBLE_BAND_W - DOUBLE_LINE_W) / 2;
 function borderReachIn(n){
   if(isTextboxShape(n)) return TEXTBOX_FRAME_W / 2;
-  if(isWavyBorder(n) || isWavyPortrait(n)) return POCKET_AMP + NODE_BORDER_W / 2;
-  if(borderStyleOf(n) === 'double') return DOUBLE_BAND_W / 2;
-  return NODE_BORDER_W / 2;
+  if(isWavyBorder(n) || isWavyPortrait(n)) return POCKET_AMP + borderWOf(n) / 2;
+  if(borderStyleOf(n) === 'double') return dblBandOf(n) / 2;
+  return borderWOf(n) / 2;
 }
 /* A caption has no border, only the frame that shows while it is pointed
    at or selected — but that frame is where the caption ends, and the words
@@ -515,7 +607,7 @@ function isTextboxShape(n){ return !!n && (n.shape || '') === 'textbox'; }
 /* A rippled figure is not among them: its ripple stands outside its
    outline (figureOutlineD), so its words are as far in as a plain one's. */
 function textReachIn(n){
-  return (isWavyBorder(n) && !isWavyPortrait(n)) ? POCKET_AMP + NODE_BORDER_W / 2 - TEXT_GAP
+  return (isWavyBorder(n) && !isWavyPortrait(n)) ? POCKET_AMP + borderWOf(n) / 2 - TEXT_GAP
        : borderReachIn(n);
 }
 /* A figure asked to ripple. Not isWavyBorder, which means a rippled BOX —
@@ -552,8 +644,8 @@ function textInsetFor(n){ return TEXT_GAP + textReachIn(n); }
  * on the entry is measured from. */
 function inkCornerR(n){
   if(isTextboxShape(n)) return TEXT_GAP + TEXTBOX_FRAME_W / 2;
-  if(borderStyleOf(n) === 'double') return TEXT_GAP + DOUBLE_LINE_W / 2 + DOUBLE_LINE_OFF;
-  return TEXT_GAP + NODE_BORDER_W / 2;
+  if(borderStyleOf(n) === 'double') return TEXT_GAP + dblLineOf(n) / 2 + dblOffOf(n);
+  return TEXT_GAP + borderWOf(n) / 2;
 }
 function round2(v){ return Math.round(v * 100) / 100; }
 /* The height of a one-line entry, which is what an entry's stored
@@ -665,7 +757,19 @@ function flagForCode(text){
   return String.fromCodePoint(...[...two].map(c=> 0x1F1E6 + c.charCodeAt(0) - 65));
 }
 
-const nodes = new Map();   // id -> node record
+/* id -> node record. A connector drawn again from the same entry names it
+   again, "A~~2" (baseIdOf, the chart's core), and is asked for by that
+   name wherever a connector's end is looked up: here it is A. Only get
+   and has answer it — walking the map gives each entry once. */
+class EntriesByName extends Map {
+  get(k){
+    const v = super.get(k);
+    if(v !== undefined || typeof k !== 'string' || k.indexOf(AGAIN) < 0) return v;
+    return super.get(baseIdOf(k));
+  }
+  has(k){ return super.has(k) || (typeof k === 'string' && k.indexOf(AGAIN) > 0 && super.has(baseIdOf(k))); }
+}
+const nodes = new EntriesByName();
 const structEdges = [];    // {from,to,color,label}
 const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
 
@@ -688,40 +792,24 @@ const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
  * beside the rest rather than in a seventh place: a file anybody can read,
  * or write, without this program to explain it.
  *
- * Inside the page an entry is still the list; every part reads it that way,
- * and changing that would touch every part for nothing a reader can see.
- * So the record is the FILE's form: read into the list here and on import
- * (entryOfRecord), written back out of it by serializeNodes. A list found
- * in a file is still read, so every chart written before this — a saved
+ * Inside the page an entry has its fields named too since 0.31.0: an Entry,
+ * read and written through idOf, labelOf, optsOf, setField and the rest
+ * (the chart's core, src/core/chart.js, which the write service reads
+ * too), and written out as the record. A list found in a file, or kept
+ * by an older page in a draft or an outbox, is still read, so every chart
+ * written before this — a saved
  * page, an export, a pull from claude.ai — opens as it did.
  *
  * DATA_FORMAT counts the forms, and is written into the chart's settings
  * with every save. 1 was the list, 2 is the record, 3 the merge as a
  * property of the entry the lineages join rather than a kind of entry (see
  * migrateAmalgams), 4 a split the size of a callout's point (see
- * migrateSplitDots). A file from a page with a higher number is refused at
+ * migrateSplitDots), 5 ids of the form n1, n2… (see migrateShortIds), 6
+ * splits in a list of their own rather than among the entries. The
+ * steps are MIGRATIONS, below. A file from a page with a higher number is refused at
  * import rather than half-read. */
-const DATA_FORMAT = 4;
-const ENTRY_FIELDS = ['id', 'label', 'parent', 'edgeLabel', 'note', 'shape'];
-function entryOfRecord(rec){
-  if(Array.isArray(rec)) return rec.slice();
-  if(!rec || typeof rec !== 'object') return rec;
-  const it = ENTRY_FIELDS.map(k=> k === 'id' || k === 'label' ? rec[k] : (rec[k] === undefined ? null : rec[k]));
-  const opts = {};
-  Object.keys(rec).forEach(k=>{ if(ENTRY_FIELDS.indexOf(k) < 0) opts[k] = rec[k]; });
-  if(Object.keys(opts).length) it.push(opts);
-  return it;
-}
-function recordOfEntry(it){
-  const rec = {id: it[0], label: it[1]};
-  for(let i = 2; i < ENTRY_FIELDS.length; i++) if(it[i] !== null && it[i] !== undefined) rec[ENTRY_FIELDS[i]] = it[i];
-  const opts = it[6];
-  if(opts && typeof opts === 'object'){
-    Object.keys(opts).forEach(k=>{ if(opts[k] !== undefined && ENTRY_FIELDS.indexOf(k) < 0) rec[k] = opts[k]; });
-  }
-  return rec;
-}
-let workingNodes = NODES.map(entryOfRecord);
+const DATA_FORMAT = 6;
+let workingNodes = NODES.map(entryInMemory);
 
 /* Charts saved before the hub and the local multiverse became tags.
  *
@@ -748,10 +836,10 @@ let workingNodes = NODES.map(entryOfRecord);
 function migrateArchetypeLooks(list){
   let moved = 0;
   (list || []).forEach(item=>{
-    const shape = item && item[5];
+    const shape = item && shapeOf(item);
     if(shape !== 'mirror' && shape !== 'pocket') return;
-    item[5] = null;
-    const opts = (item[6] && typeof item[6] === 'object') ? item[6] : (item[6] = {});
+    setField(item, 'shape', null);
+    const opts = ownOpts(item);
     if(shape === 'mirror'){
       /* Its fill WAS its border colour, so that is the background it keeps
          — and the label, which a mirror drew in contrasting ink, goes on
@@ -769,10 +857,10 @@ function migrateArchetypeLooks(list){
 function migrateLegacyArchetypes(list){
   let moved = 0;
   (list || []).forEach(item=>{
-    const shape = item && item[5];
+    const shape = item && shapeOf(item);
     if(shape !== 'hub' && shape !== 'local') return;
-    item[5] = null;
-    const opts = (item[6] && typeof item[6] === 'object') ? item[6] : (item[6] = {});
+    setField(item, 'shape', null);
+    const opts = ownOpts(item);
     const tag = shape === 'hub' ? HUB_TAG : LOCAL_TAG;
     const tags = Array.isArray(opts.tags) ? opts.tags : (opts.tags = []);
     if(tags.indexOf(tag) < 0) tags.push(tag);
@@ -807,10 +895,9 @@ function migrateLeaderNotes(){
     const at = (typeof st.noteAt === 'number' && st.noteAt >= 0 && st.noteAt <= 1) ? st.noteAt : 0.5;
     const dir = typeof st.noteDir === 'number' ? st.noteDir : -90;
     const len = (typeof st.noteLen === 'number' && st.noteLen > 0) ? st.noteLen : 68;
-    const ids = new Set(workingNodes.map(it=> it[0]));
-    const id = uniqueId('callout', ids);
-    workingNodes.push([id, text.trim(), null, null, null, 'callout',
-                       {pos:[0, 0], leader:{from: st.from, to: st.to, at}}]);
+    const ids = new Set(workingNodes.map(it=> idOf(it)));
+    const id = newEntryId(ids);
+    workingNodes.push(newEntry({id, label: text.trim(), shape: 'callout'}, {pos:[0, 0], leader:{from: st.from, to: st.to, at}}));
     pendingCallouts.set(id, {from: st.from, to: st.to, at, dir, len});
     delete st.note; delete st.notePos;
     delete st.noteAt; delete st.noteDir; delete st.noteLen;
@@ -837,7 +924,7 @@ function migrateTagSpellings(list){
       moved++;
     }
   };
-  (list || []).forEach(item=>{ if(item && item[6]) fix(item[6].tags); });
+  (list || []).forEach(item=>{ if(item && optsOf(item)) fix(optsOf(item).tags); });
   if(typeof TAG_CATS !== 'undefined') TAG_CATS.forEach(c=> fix(c && c.tags));
   return moved;
 }
@@ -850,13 +937,13 @@ function migrateTagSpellings(list){
 function migrateAmalgams(list){
   let moved = 0;
   (list || []).forEach(item=>{
-    if(!Array.isArray(item) || item[5] !== 'amalgam') return;
-    const opts = (item[6] && typeof item[6] === 'object') ? item[6] : {};
-    const parents = Array.isArray(item[2]) ? item[2].filter(Boolean) : (item[2] ? [item[2]] : []);
+    if(!isEntry(item) || shapeOf(item) !== 'amalgam') return;
+    const opts = (optsOf(item) || {});
+    const parents = Array.isArray(parentOf(item)) ? parentOf(item).filter(Boolean) : (parentOf(item) ? [parentOf(item)] : []);
     if(parents.length >= 2) delete opts.colors;
     opts.merge = true;
-    item[5] = null;
-    item[6] = opts;
+    setField(item, 'shape', null);
+    setField(item, 'opts', opts);
     moved++;
   });
   return moved;
@@ -889,8 +976,87 @@ const MIGRATIONS = [
   // The amalgam archetype, which became a merge on an ordinary entry.
   {upTo: 2, run(){ return migrateAmalgams(workingNodes); }},
   // The split dot, made smaller about the same middle.
-  {upTo: 3, run(){ return migrateSplitDots(workingNodes); }}
+  {upTo: 3, run(){ return migrateSplitDots(workingNodes); }},
+  // Ids made from the words an entry first had, which became n1, n2…
+  {upTo: 4, run(){ return migrateShortIds(workingNodes); }},
+  /* Splits, written among the entries, which go to a list of their own
+     (the owner's list of 8.12). Nothing changes inside the page — the
+     file is read and written in its two places, chartOfJson and
+     chartJsonOf — so there is nothing to move here; the number says the
+     file has the list, and a page from before it refuses such a file. */
+  {upTo: 5, run(){ return 0; }}
 ];
+/* An entry's id is what everything that points at it holds — a parent, a
+ * connector's two ends, a callout's anchor, a merge's lineages, an array's
+ * members, a link, a scenario, a copied address.
+ *
+   It used to be made from the words the entry had when it was made, so a
+   chart came to be full of `beast-wars-uprising-copy-3` long after the
+   entry had been called something else (the owner's word of 29.11,
+   evening). New entries are n1, n2… (newEntryId), and this brings a chart
+   from before then over to the same: every id is renamed at once, an id
+   already of that form keeps it, and every place an id is held is
+   rewritten with it. What the old ones were is kept (SETTINGS.formerIds),
+   so an address copied before still finds its entry (entryFromHash). */
+/* What entries were called before, as an old id to the one it is now:
+   strings both, and at most as many as a chart might have had. */
+function cleanFormerIds(v){
+  const out = {};
+  if(!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  Object.keys(v).slice(0, 20000).forEach(k=>{ if(k && typeof v[k] === 'string' && v[k] && v[k] !== k) out[k] = v[k]; });
+  return out;
+}
+function migrateShortIds(list){
+  if(!Array.isArray(list)) return 0;
+  const SHORT = /^n([1-9][0-9]*)$/;
+  let top = 0;
+  list.forEach(it=>{ const m = isEntry(it) && SHORT.exec(String(idOf(it))); if(m) top = Math.max(top, +m[1]); });
+  const map = new Map();
+  list.forEach(it=>{
+    if(!isEntry(it) || typeof idOf(it) !== 'string' || SHORT.test(idOf(it)) || map.has(idOf(it))) return;
+    map.set(idOf(it), 'n' + (++top));
+  });
+  if(!map.size) return 0;
+  const to = id=> (typeof id === 'string' && map.has(id)) ? map.get(id) : id;
+  /* An address that names an entry, in a link or written into words. */
+  const addr = text=> typeof text !== 'string' || text.indexOf('#entry=') < 0 ? text
+    : text.replace(/#entry=([^&\s"'()<>\]]+)/g, (m, enc)=>{
+        let id; try{ id = decodeURIComponent(enc); }catch(e){ return m; }
+        return map.has(id) ? '#entry=' + encodeURIComponent(map.get(id)) : m;
+      });
+  list.forEach(it=>{
+    if(!isEntry(it)) return;
+    setField(it, 'id', to(idOf(it)));
+    if(Array.isArray(parentOf(it))) setField(it, 'parent', parentOf(it).map(to)); else setField(it, 'parent', to(parentOf(it)));
+    setField(it, 'label', addr(labelOf(it)));
+    setField(it, 'note', addr(noteOf(it)));
+    const o = optsOf(it);
+    if(!o || typeof o !== 'object') return;
+    if(o.leader && typeof o.leader === 'object') o.leader = Object.assign({}, o.leader, {from: to(o.leader.from), to: to(o.leader.to)});
+    if(Array.isArray(o.merge)) o.merge = o.merge.map(to);
+    if(Array.isArray(o.members)) o.members = o.members.map(to);
+    if(typeof o.link === 'string') o.link = map.has(o.link.trim()) ? map.get(o.link.trim()) : addr(o.link);
+    if(Array.isArray(o.langTabs)) o.langTabs = o.langTabs.map(t=> t && typeof t === 'object' ? Object.assign({}, t, {text: addr(t.text)}) : t);
+  });
+  if(typeof EDGE_STYLES !== 'undefined') EDGE_STYLES.forEach(st=>{
+    if(!st || typeof st !== 'object') return;
+    st.from = to(st.from); st.to = to(st.to);
+    if(typeof st.note === 'string') st.note = addr(st.note);
+  });
+  if(typeof SETTINGS !== 'undefined' && SETTINGS){
+    (Array.isArray(SETTINGS.scenarios) ? SETTINGS.scenarios : []).forEach(sc=>{
+      if(!sc || typeof sc !== 'object') return;
+      if(sc.when && typeof sc.when === 'object') sc.when.node = to(sc.when.node);
+      if(Array.isArray(sc.then)) sc.then.forEach(a=>{ if(a && typeof a === 'object') a.node = to(a.node); });
+    });
+    const was = cleanFormerIds(SETTINGS.formerIds);
+    /* An address older still, to an id that is now renamed, follows it. */
+    Object.keys(was).forEach(k=>{ was[k] = to(was[k]); });
+    map.forEach((v, k)=>{ was[k] = v; });
+    SETTINGS.formerIds = was;
+  }
+  return map.size;
+}
 /* A split is kept by its corner, so making it smaller would move its
    middle off the line it stands on; the corner moves in by half of what
    it lost. */
@@ -898,8 +1064,8 @@ function migrateSplitDots(list){
   let moved = 0;
   const by = (SPLIT_SIZE_WAS - SPLIT_SIZE) / 2;
   (list || []).forEach(item=>{
-    if(!Array.isArray(item) || item[5] !== 'split') return;
-    const opts = item[6];
+    if(!isEntry(item) || shapeOf(item) !== 'split') return;
+    const opts = optsOf(item);
     if(!opts || !Array.isArray(opts.pos) || opts.pos.length < 2) return;
     opts.pos = [round2(opts.pos[0] + by), round2(opts.pos[1] + by)];
     moved++;
@@ -912,10 +1078,13 @@ function chartFormatOf(settings){
 }
 /* The chart now in workingNodes, EDGE_STYLES and the rest, written in form
    `format`, brought to this page's. */
-function migrateChart(format){
+/* `until`, when given, stops at that form: a test that means a chart of
+   an old form with the ids it was written with brings it only so far. */
+function migrateChart(format, until){
   let moved = 0;
-  MIGRATIONS.forEach(m=>{ if(format <= m.upTo) moved += m.run(); });
-  SETTINGS.format = DATA_FORMAT;
+  const last = until || DATA_FORMAT;
+  MIGRATIONS.forEach(m=>{ if(format <= m.upTo && m.upTo < last) moved += m.run(); });
+  SETTINGS.format = last;
   return moved;
 }
 migrateChart(chartFormatOf(SETTINGS));
@@ -939,7 +1108,13 @@ function amalgamBarOf(opts){
   const v = opts && opts.bar;
   if(!v || typeof v !== 'object' || (v.k !== 'x' && v.k !== 'y')) return null;
   if(typeof v.lead !== 'number' || !Number.isFinite(v.lead)) return null;
-  return {k: v.k, after: !!v.after, lead: Math.max(AMALGAM_LEAD_MIN, v.lead)};
+  /* `faces`: which face of the entry the merged arrow comes into, when
+     it is not the one the bar's side would give — a sum's result put
+     between its two numbers, under a bar that runs over them (the
+     owner's sketch of 30.11). */
+  const bar = {k: v.k, after: !!v.after, lead: Math.max(AMALGAM_LEAD_MIN, v.lead)};
+  if(typeof v.faces === 'boolean') bar.faces = v.faces;
+  return bar;
 }
 /* A merge is no longer a kind of entry (the owner's rework, 23.10).
  *
@@ -978,32 +1153,13 @@ function isMergeNode(n){ return !!n && mergeShapeOk(n.shape) && mergeMembersOf(n
    the owner asked for in the move). */
 function mergePainted(n){ return isMergeNode(n) && !(n.ownColors && n.ownColors.length); }
 
-function buildModel(){
-  // A rebuilt chart is a new chart as far as the routes are concerned.
-  routeBars.clear();
-  /* Anchors go with them. Everything the memory holds has already been
-     written into the entries it came from, so dropping it costs nothing
-     and stops an undo or an import being second-guessed by a position
-     remembered from the chart that was there before it. */
-  leaderAnchors.clear();
-  leaderRoutes.clear();
-  drawnRoutes.clear();
-  nodes.clear();
-  structEdges.length = 0;
-  componentMeta.length = 0;
-
-const twice = [];
-workingNodes.forEach(item=>{
-  let [id,label,parent,edgeLabel,note,shape,opts] = item;
-  /* An id is the entry's name to everything that points at it, so a second
-     entry under the same one cannot be told apart from the first. It used
-     to replace it here, half-way — the first one's place in the chart, the
-     second one's words — while the editor, which finds an entry by the
-     first match (workingEntry), went on editing the one no longer drawn.
-     The first is the entry; the second is left out, and said so. The
-     editor and import both refuse to make one (validateNodes); this is
-     for a file edited by hand. */
-  if(nodes.has(id)){ twice.push(id); return; }
+/* The model of one entry, from the entry as the chart keeps it: what
+   buildModel files under its id, and what a custom entry being made is
+   drawn from (entryPreviewSvg, 52-templates.js) without being on the
+   chart. Placed, sized and joined to the others by buildModel. */
+function entryModelOf(item){
+  let id = idOf(item), label = labelOf(item), parent = parentOf(item), edgeLabel = entryField(item, 'edgeLabel'),
+      note = noteOf(item), shape = shapeOf(item), opts = optsOf(item);
   let parents;
   if(parent===undefined || parent===null){
     parents = [];
@@ -1030,9 +1186,23 @@ workingNodes.forEach(item=>{
   /* An array's frame is black unless it is given a colour (the owner's
      choice): it is drawn round other entries, half see-through, and the
      default ink would read as one more entry's border. */
-  const colors = ownColors || (isArray ? [ARRAY_INK] : tagColorsOf(tags));
-  nodes.set(id,{
-    id, label, note:note||null,
+  let colors = ownColors || (isArray ? [ARRAY_INK] : tagColorsOf(tags));
+  /* A switch (the owner's list of 25.11): an entry that is 0 or 1, and
+     looks the part of whichever it is. What it starts at is the chart's
+     (opts.switch.on); a reader's presses are their own reading and are
+     never saved (switchFlips). When 1 it may wear a colour of its own;
+     its words for each state are the pill's, so the entry's own label is
+     never swapped for them and the editor goes on editing the one it has. */
+  const sw = (!isArray && shape !== 'split' && shape !== 'link' && opts && opts.switch && typeof opts.switch === 'object') ? opts.switch : null;
+  const swOn = switchOn(sw, switchFlips.has(id));
+  const swInk = sw && swOn && hexColors([sw.onColor]);
+  if(swInk) colors = swInk;
+  const lever = leverOf(id, opts, shape);
+  if(lever && lever.inks[lever.at]) colors = [lever.inks[lever.at]];
+  return {
+    id, note:note||null,
+    label: (mathKindOf(opts, shape) === 'number' && mathSets.has(id))
+      ? String(mathSets.get(id)) : label,
     // A character bio is a small circle rather than a box: it carries a
     // portrait, not a paragraph, so it is sized by BIO_SIZE and its text
     // lives in a card that opens beside it.
@@ -1045,6 +1215,16 @@ workingNodes.forEach(item=>{
     w: (shape==='ellipse' ? BIO_SIZE : shape==='link' ? LINK_NODE_SIZE : shape==='split' ? SPLIT_SIZE : BOXW), h:56,
     children:[],
     link: (opts && opts.link) || null,
+    /* What a link node shows in its circle in place of the arrow: a
+       letter or a number, a few at most (the owner's list of 5.12). */
+    linkMark: shape === 'link' ? linkMarkOf(opts) : null,
+    /* Ports fixed by hand (the owner's list of 25.11, after a fibre
+       splitter): how many on each side, evenly spaced, and connectors meet
+       the entry only there. Absent is the usual fan along every side. */
+    ports: fixedPortsOf(opts, shape),
+    lever,
+    math: mathKindOf(opts, shape),
+    switch: (sw && !lever) ? {on: swOn, words: [typeof sw.offLabel === 'string' ? sw.offLabel : '', typeof sw.onLabel === 'string' ? sw.onLabel : '']} : null,
     colors, ownColors,
     color: (colors && colors[0]) || DEFAULT_NODE_COLOR,
     /* What the entry is filled with. One colour is a flat ground; more
@@ -1055,6 +1235,9 @@ workingNodes.forEach(item=>{
        double, or the wavy edge a pocket reality used to be. */
     border: (opts && typeof opts.border === 'string' && BORDER_STYLES[opts.border])
             ? opts.border : null,
+    /* And how heavy that line is, when it is not the stock weight (the
+       owner's list of 4.12): one of BORDER_WEIGHTS. */
+    borderW: (opts && BORDER_WEIGHTS.includes(+opts.borderW)) ? +opts.borderW : null,
     /* And how its SCENERY is drawn — a hub's echo, a local multiverse's
        stack — which is a look of its own and not the box's.
      *
@@ -1165,10 +1348,40 @@ workingNodes.forEach(item=>{
          ? ((opts.rot % 360) + 360) % 360 : 0,
     // A hand-set box size, from dragging a node's corner. Absent means the
     // box sizes itself to its text.
-    size: (opts && Array.isArray(opts.size) && opts.size.length===2 &&
+    /* A number and a result are the size of what they hold, always, as
+       an entry left to size itself is (the owner's list of 30.11). */
+    size: (opts && !mathKindOf(opts, shape) && Array.isArray(opts.size) && opts.size.length===2 &&
            opts.size.every(v=>typeof v==='number' && Number.isFinite(v)))
           ? {w:opts.size[0], h:opts.size[1]} : null
-  });
+  };
+}
+function buildModel(){
+  // A rebuilt chart is a new chart as far as the routes are concerned.
+  routeBars.clear();
+  /* Anchors go with them. Everything the memory holds has already been
+     written into the entries it came from, so dropping it costs nothing
+     and stops an undo or an import being second-guessed by a position
+     remembered from the chart that was there before it. */
+  leaderAnchors.clear();
+  leaderRoutes.clear();
+  drawnRoutes.clear();
+  nodes.clear();
+  structEdges.length = 0;
+  componentMeta.length = 0;
+
+const twice = [];
+workingNodes.forEach(item=>{
+  const id = idOf(item);
+  /* An id is the entry's name to everything that points at it, so a second
+     entry under the same one cannot be told apart from the first. It used
+     to replace it here, half-way — the first one's place in the chart, the
+     second one's words — while the editor, which finds an entry by the
+     first match (workingEntry), went on editing the one no longer drawn.
+     The first is the entry; the second is left out, and said so. The
+     editor and import both refuse to make one (validateNodes); this is
+     for a file edited by hand. */
+  if(nodes.has(id)){ twice.push(id); return; }
+  nodes.set(id, entryModelOf(item));
 });
 // Once per set of names, not on every redraw.
 if(twice.length && buildModel.twice !== twice.join('\n')){
@@ -1176,6 +1389,7 @@ if(twice.length && buildModel.twice !== twice.join('\n')){
   console.warn('Rhizome: more than one entry is called ' + twice.map(t=> JSON.stringify(t)).join(', ') + '; only the first of each is drawn.');
 }
 settleArrayMembers();
+settleMath();
 
 // Build structEdges only now that every node exists. label/color come from
 // the CHILD end's own data, so every parent->this-node edge shares them —
@@ -1193,7 +1407,9 @@ nodes.forEach(n=>{
 // link children arrays
 structEdges.forEach(e=>{
   if(nodes.has(e.from) && nodes.has(e.to)){
-    nodes.get(e.from).children.push(e.to);
+    // A second connector into the same child is not a second child.
+    const kids = nodes.get(e.from).children;
+    if(e.from === baseIdOf(e.from) || kids.indexOf(e.to) < 0) kids.push(e.to);
   }
 });
 

@@ -743,12 +743,17 @@
       a.every((v, i)=> Math.abs(+v - +b[i]) < 0.6);
     out.waveTails = JSON.stringify({a, b, na:plainCrests.length, nb:inCrests.length});
 
-    // A dash pattern keeps its rhythm too, by being offset the same amount.
+    /* A dash pattern used to keep its rhythm by being offset as far as a
+       head shortened the line. Since 25.11 each leg is dashed on its own,
+       starting and ending on a whole dash (fittedDash), so what is asked
+       is that the line starts on a dash with a head or without one. */
     const dashed = async (st)=>{
       refill(EDGE_STYLES, [Object.assign({from:'dr', to:'dt', dash:'dashed'}, st)]);
       rebuildChart(); await new Promise(r=> setTimeout(r, 320));
-      return document.querySelector('#edgeLayer path.edge.struct[data-from="dr"][data-to="dt"]')
-        .getAttribute('stroke-dashoffset');
+      const p = document.querySelector('#edgeLayer path.edge.struct[data-from="dr"][data-to="dt"]');
+      const a = p.getAttribute('stroke-dasharray').split(/\s+/).map(Number);
+      /* A short first leg is one dash with the corner after it (25.11): up to a stub and a dash. */
+      return !p.getAttribute('stroke-dashoffset') && a[0] > 4 && a[0] < 26 ? 'whole' : JSON.stringify(a.slice(0, 3));
     };
     out.dashPlainOff = await dashed({});
     out.dashInOff = await dashed({arrowIn:true});
@@ -931,8 +936,8 @@
   check('a wavy pattern holds its crests when a head is added',
         r10.waveHeld,
         JSON.stringify({held:r10.waveHeld, dropped:r10.waveDropped, tails:r10.waveTails}));
-  check('a dash pattern is offset to hold its rhythm too',
-        !r10.dashPlainOff && +r10.dashInOff > 0, `${r10.dashPlainOff} -> ${r10.dashInOff}`);
+  check('a dashed line starts on a whole dash, with a head or without one',
+        r10.dashPlainOff === 'whole' && r10.dashInOff === 'whole', `${r10.dashPlainOff} -> ${r10.dashInOff}`);
   check('an amalgam bar is straight, with the junction sitting on it',
         r10.beadFound && r10.beadOnBar && r10.beadAboveChild && r10.twoMembers,
         JSON.stringify(r10));
@@ -1038,7 +1043,8 @@
     const spot = viewCentreSpot('rect');
     pasteClipboardNode();
     await new Promise(r=> setTimeout(r, 400));
-    const copy = workingNodes.find(t=> /^copy-me-copy/.test(t[0]));
+    // A copy's id is n and a number since 29.11, evening; it is found by its words.
+    const copy = workingNodes.find(t=> t[0] !== 'cp' && t[1] === 'Copy me');
     const landed = copy ? copy[6].pos.slice() : null;
     applyEdit(()=>{ workingNodes = before; });
     rebuildChart(); await new Promise(r=> setTimeout(r, 350));
@@ -1910,13 +1916,13 @@
     SETTINGS.refColor = '#2f6fb5';
     let text = null;
     try{ text = writeChart(PRISTINE_HTML); }catch(e){ text = null; }
-    const sent = JSON.stringify(workingNodes);
+    const sent = JSON.stringify(workingNodes.map(recordOfEntry));
     const sentRefs = JSON.stringify(REFS), sentCats = JSON.stringify(TAG_CATS);
     applyEdit(()=>{ workingNodes.length = 0; });
     refill(REFS, []); refill(TAG_CATS, []); SETTINGS.refColor = '#000000';
     if(text){
       out.importedCount = importChartFromText(text);
-      out.roundTripExact = JSON.stringify(workingNodes) === sent;
+      out.roundTripExact = JSON.stringify(workingNodes.map(recordOfEntry)) === sent;
       out.refsRoundTrip = JSON.stringify(REFS) === sentRefs;
       out.catsRoundTrip = JSON.stringify(TAG_CATS) === sentCats;
       out.settingsRoundTrip = SETTINGS.refColor === '#2f6fb5';
@@ -2245,15 +2251,16 @@
     rebuildChart();
     await new Promise(r=> setTimeout(r, 480));
 
-    /* A reading belongs to the run it sits in — bold, italic, coloured,
-       and sized with it, annotation and all. */
+    /* The word under a reading is drawn in the run it sits in — bold,
+       italic, coloured — and the reading over it is not: since 25.11 it
+       takes only the size (the owner's list). */
     const ru = [...document.querySelectorAll('[data-id="ru"] text tspan')].map(t=>({
       txt:t.textContent, w:t.getAttribute('font-weight'), i:t.getAttribute('font-style'),
       st:t.getAttribute('style'), fs:t.getAttribute('font-size'),
       anno:(t.getAttribute('class')||'').indexOf('ruby-anno') >= 0}));
     const rbBase = ru.find(x=> x.txt === 'base'), rbAnno = ru.find(x=> x.txt === 'anno');
     out.rubyStyled = !!(rbBase && rbAnno && rbBase.w === '700' && rbBase.i === 'italic' &&
-      /c23b22/.test(rbBase.st || '') && rbAnno.w === '700' && /c23b22/.test(rbAnno.st || ''));
+      /c23b22/.test(rbBase.st || '') && rbAnno.w !== '700' && !/c23b22/.test(rbAnno.st || ''));
     const bigAnno = ru.find(x=> x.txt === 'top');
     out.rubyScales = !!(bigAnno && +bigAnno.fs > RUBY_FS + 1);
 
@@ -2451,7 +2458,7 @@
     await new Promise(r=> setTimeout(r, 350));
     return out;
   });
-  check('a reading takes the look of the run it sits in', r16.rubyStyled);
+  check('the word under a reading takes the look of its run, and the reading does not', r16.rubyStyled);
   check('and its annotation grows when the run does', r16.rubyScales);
   check('a sticker grows with the phrase it is set in', r16.stickerGrew);
   check('and so does a citation', r16.markGrew);
@@ -3158,11 +3165,12 @@
     dRuby.innerHTML = inlineToHtml('[[**base**|{{#c23b22|anno}}]]');
     out.rubyHtml = dRuby.innerHTML;
     out.rubyRound = richHtmlToMarkup(dRuby);
-    // A reading inside a bold phrase is bold in both halves unless told
-    // otherwise — inheriting is the default, overriding is now possible.
+    // A reading inside a bold phrase covers a bold word, and is not bold
+    // itself: it keeps only the size of what it sits in (the owner's
+    // list of 25.11; it inherited everything until then).
     const inh = tokenizeLabel('**[[w|a]]**')[0];
     out.rubyInherits = (inh.baseRuns || []).every(x=> x.bold) &&
-                       (inh.annoRuns || []).every(x=> x.bold);
+                       !(inh.annoRuns || []).some(x=> x.bold);
 
     // …and the chart draws each half in its own look.
     applyEdit(()=>{
@@ -3192,9 +3200,15 @@
     setRichValue(document.getElementById('nodeEditorText'), '[[w|{{#c23b22|**a**}}]]');
     await new Promise(r=> setTimeout(r, 220));
     const rtEl = surf.querySelector('rt');
+    /* Over an entry the field lets the drawing show through it (24.11), so
+       its own ink is read with that let go: it is still the field a note
+       is typed in, and what a note's field shows. */
+    const ed = document.getElementById('nodeEditor'), through = ed.classList.contains('ink-from-drawing');
+    ed.classList.remove('ink-from-drawing');
     const cs = rtEl ? getComputedStyle(rtEl.querySelector('b') || rtEl) : null;
     out.fieldShowsBold = !!cs && +cs.fontWeight >= 700;
     out.fieldShowsColour = !!cs && /199|c23b22|rgb\(194, 59, 34\)|rgb\(194,59,34\)/.test(cs.color);
+    ed.classList.toggle('ink-from-drawing', through);
     /* A selection inside ONE half is formatted on its own; one that
        straddles the two is still widened to the whole reading. */
     setRichValue(document.getElementById('nodeEditorText'), '[[base|anno]]');
@@ -3224,7 +3238,7 @@
         JSON.stringify(r20.rubyToks));
   check('and survive the editor unchanged',
         r20.rubyRound === '[[**base**|{{#c23b22|anno}}]]', r20.rubyRound);
-  check('a reading still inherits the run it sits in',
+  check('a reading inherits nothing but the size of the run it sits in',
         r20.rubyInherits);
   check('the chart draws each half in its own look',
         r20.baseDrawnBold && r20.annoDrawnRed && r20.annoNotBold && r20.annoSmaller,
@@ -4306,6 +4320,9 @@
         const rg = document.createRange(); rg.setStart(s0, o0); rg.setEnd(s1, o1);
         const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(rg);
         applyRichCommand(surf, 'ruby', 'reading');
+        // A new reading is empty, waiting to be typed (25.11).
+        const rt = surf.querySelector('rt');
+        if(rt) rt.textContent = 'reading';
         return richHtmlToMarkup(surf);
       };
       out.rubyKeepsDress = over('{{u:solid|{{t:solid|asdasd[1]}}}}', 0, 9);
@@ -4768,7 +4785,7 @@
         {pos:[400,0], bg:['#c23b22'], tags:['multiversal hub','local multiverse']}]);
       workingNodes.push(['tgL','Legacy',null,null,null,'local', {pos:[800,0]}]);
       // Written as a chart was before entries were records, and opened so.
-      migrateChart(1);
+      migrateChart(1, 4);  // as far as the form before ids were shortened
     });
     await wait(500);
     out.hubOnPocket = document.querySelectorAll('#auraLayer .node-aura[data-id="tgH"] .hub-echo').length;
@@ -4995,7 +5012,7 @@
       // …and one written the old way, which is corrected as it opens.
       workingNodes.push(['tgB','Old',null,null,null,null,
         {pos:[900,-100], tags:['local-multiverse']}]);
-      migrateChart(1);
+      migrateChart(1, 4);  // as far as the form before ids were shortened
     });
     rebuildChart(); buildSideTabs();
     setSideTab(document.getElementById('tagsPanel'), true);
@@ -5236,13 +5253,14 @@
     out.foldable = !!erasHead;
     const rowsBefore = document.querySelectorAll('.legend-item').length;
     if(erasHead) erasHead.dispatchEvent(new MouseEvent('click', {bubbles:true}));
-    await wait(300);
+    // The fold moves (24.11): the rows go once it has shut.
+    await wait(DOUBLE_CLICK_GRACE + FOLD_MS + 100);
     out.foldedAway = document.querySelectorAll('.legend-item').length === rowsBefore - 2 &&
                      !!document.querySelector('.legend-group.collapsed');
     const erasAgain = [...document.querySelectorAll('.legend-group-head.foldable')]
       .find(h=> /Eras/.test(h.textContent));
     if(erasAgain) erasAgain.dispatchEvent(new MouseEvent('click', {bubbles:true}));
-    await wait(300);
+    await wait(DOUBLE_CLICK_GRACE + FOLD_MS + 100);
     {
       const inp = document.getElementById('legendFilter');
       inp.value = 'era-a'; inp.dispatchEvent(new Event('input', {bubbles:true}));
@@ -6886,7 +6904,8 @@
         const na = nodes.get('ra'), nb = nodes.get('rb');
         // The crossbar: the level the long horizontal run sits at.
         const bar = rec && rec.pts.length >= 3 ? rec.pts[1].y : null;
-        rows.push({dy, bar, deep: Math.max(na.y + na.h, nb.y + nb.h)});
+        /* The far end's run-out holds its head's stretch (28.11). */
+        rows.push({dy, bar, deep: Math.max(na.y + na.h + ARROW_LEG - 18, nb.y + nb.h)});
       }
       out.barMonotone = rows.every((r, i)=> i === 0 || r.bar <= rows[i-1].bar + 0.01);
       // And it is the deeper port plus one run-out, throughout.
@@ -7038,7 +7057,7 @@
                          {pos:[-100,-40], colors:['#c23b22']}]);
       workingNodes.push(['sPk','Legacy pocket', null, null, null, 'pocket', {pos:[100,-40]}]);
       // Written as a chart was before entries were records, and opened so.
-      migrateChart(1);
+      migrateChart(1, 4);  // as far as the form before ids were shortened
       workingNodes.push(['sBio','Portrait', null, null, null, 'ellipse',
                          {pos:[-460,60], bg:['#e8d5ff'], bioCard:true}]);
       workingNodes.push(['sm1','A', null, null, null, null, {pos:[-260,120]}]);
@@ -7054,7 +7073,15 @@
         `.node[data-id="${id}"] > path:not(.border-inner)`);
       const dash = (id)=>{ const e = outline(id); return e ? (e.getAttribute('stroke-dasharray') || '') : '?'; };
       out.dashes = ['sb0','sb1','sb2','sb3'].map(dash).join('|');
-      out.dashesRight = out.dashes === '|7 5|1.5 4|9 4 1.5 4';
+      /* Each side is dashed on its own since 25.11 (fittedDash): the
+         pattern is the style's, a little stretched or squeezed, as many
+         times over as the outline holds. */
+      const want = ['', '7 5', '1.5 4', '9 4 1.5 4'];
+      out.dashesRight = out.dashes.split('|').every((got, i)=>{
+        if(!want[i]) return got === '';
+        const a = got.split(/\s+/).map(Number), w = want[i].split(' ').map(Number);
+        return a.length > w.length && Math.abs(a[0] - w[0]) / w[0] < 0.25 && Math.abs(a[1] - w[1]) / w[1] < 0.25;
+      });
       out.doubleHasTwo = document.querySelectorAll('.node[data-id="sb4"] .border-inner').length === 1;
       out.wavyIsPath = !!outline('sb5') && outline('sb5').tagName.toLowerCase() === 'path';
 
@@ -7107,7 +7134,9 @@
       out.archetypesTrimmed = !/mirror|pocket/.test(out.shapeOptions);
     }
     {
-      const picks = [...document.querySelectorAll('#addFabStyles .node-style-btn')];
+      /* Link, Switch and Math wait in the ... card until picked there
+         (29.11, evening), so four stand in the column. */
+      const picks = [...document.querySelectorAll('#addFabStyles .node-style-btn')].filter(b=> !b.closest('[hidden]'));
       out.pickCount = picks.length;
       out.picksDrawn = picks.every(b=> !!b.querySelector('svg.node-style-icon'));
       picks.find(b=> b.dataset.value === 'ellipse').click();
@@ -7201,7 +7230,7 @@
   check('and the archetype list has lost the two that became properties',
         r39.archetypesTrimmed, r39.shapeOptions);
   check('the + picks an archetype by its picture',
-        r39.pickCount === 5 && r39.picksDrawn && r39.pickWrites,
+        r39.pickCount === 4 && r39.picksDrawn && r39.pickWrites,
         JSON.stringify({count:r39.pickCount, drawn:r39.picksDrawn, writes:r39.pickWrites}));
   check('furniture is turned freely by a handle on itself, and only furniture',
         r39.captionHandle && r39.entryNoHandle && r39.turnedLive && r39.snapStep === 45,
@@ -8805,12 +8834,13 @@
       ['b', 'Second', 'a', null, null, null, {image: blob, size: [90, 40]}],
       ['c', 'Third', 'a', null, null, null, undefined]
     ];
-    const original = JSON.stringify(workingNodes);
+    // Compared as the file has them: lists go in, the page's entries come out.
+    const original = JSON.stringify(workingNodes.map(recordOfEntry));
 
     const snap = takeSnapshot();
     workingNodes = [['z', 'wiped', null, null, null, null, {}]];
     restoreSnapshot(snap);
-    out.roundTrips = JSON.stringify(workingNodes) === original;
+    out.roundTrips = JSON.stringify(workingNodes.map(recordOfEntry)) === original;
     out.portraitIntact = workingNodes[0][6].image === blob;
     out.longNoteIntact = workingNodes[0][4] === 'x'.repeat(900);
     out.nestedIntact = JSON.stringify(workingNodes[0][6].pos) === '[10,20]';
@@ -9097,7 +9127,8 @@
       out.noteStillAfterOther = Math.hypot(p1.x - p0.x, p1.y - p0.y) < 1;
       await dragEntry('mvB', 0, 40);
       const p2 = at(plate());
-      out.noteHeldAfterOwn = Math.hypot(p2.x - p0.x, p2.y - p0.y) < 45;
+      // Its entry carried 40 down: the note goes with its line, and no further than a little past that.
+      out.noteHeldAfterOwn = Math.hypot(p2.x - p0.x, p2.y - p0.y) < 50;
       out.noteMoves = JSON.stringify({p0, p1, p2});
     }
 

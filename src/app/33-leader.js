@@ -144,12 +144,13 @@ svg.addEventListener('mousedown', ev=>{
 const CALLOUT_DEFAULT_W = GRID, CALLOUT_DEFAULT_H = NODE_GROW_REF;
 function addCalloutAt(from, to, at, cx, cy, snap){
   if(readOnlyView) return null;
-  const ids = new Set(workingNodes.map(it=> it[0]));
-  const id = uniqueId('callout', ids);
+  if(from && to && isMathEdge(from, to)){ flashStatus('A sum’s connector takes no callout'); return null; }
+  const ids = new Set(workingNodes.map(it=> idOf(it)));
+  const id = newEntryId(ids);
   const opts = {pos: [Math.round(cx - CALLOUT_DEFAULT_W/2),
                       Math.round(cy - CALLOUT_DEFAULT_H/2)]};
   if(from && to) opts.leader = validSnap(snap) ? {from, to, at, snap} : {from, to, at};
-  applyEdit(()=> workingNodes.push([id, '', null, null, null, 'callout', opts]));
+  applyEdit(()=> workingNodes.push(newEntry({id, label: '', shape: 'callout'}, opts)));
   /* A new callout has no words yet, and the field is where they come
      from — so it opens on the card itself, as it would on a double click. */
   if(!openNodeEditor(id)) openEntrySettings(id);
@@ -247,7 +248,7 @@ document.getElementById('styleClose').onclick = ()=> closeEdgePopover();
    sticker picker, a side tab or the toolbar is part of working
    on the connector, not a decision to stop. Only the canvas itself — the
    entries, another connector, empty ground — puts it away. */
-const MENU_SURFACES = ['#stickerPicker', '#refPicker', '.ask-overlay', '.crop-overlay',
+const MENU_SURFACES = ['#stickerPicker', '#refPicker', '.tb-drop', '.ask-overlay', '.crop-overlay',
   '.detail', '.side-tabs', '.file-popover', '.about-overlay',
   '.topbar', '.legend-add-menu', '.tag-menu', '.mini-toolbar', '.touch-menu',
   /* The connector's bar stays up beside its panel (see the style bar's

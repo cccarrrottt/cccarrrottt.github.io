@@ -11,15 +11,195 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.28.0';
+const APP_VERSION = '0.32.0';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
-  {v:'0.28.0', date:'2026-11-24', title:'Where it lives', notes:[
+  {v:'0.32.0', date:'2026-12-09', title:'Where it lives', notes:[
 'A fork of the platform publishes itself without a file of ours changed: CI works out where the copy lives from where it runs (tools/where.py) — the Pages address, the write service on the fork\'s own Cloudflare account, the repository, and its owner as the one who may edit — and writes that into the page in place of the original\'s addresses. Repository variables (RHIZOME_SITE, RHIZOME_API, RHIZOME_DATA, RHIZOME_OWNERS, RHIZOME_EDITORS) say otherwise where needed, and a fork does not copy them, so it can never inherit the original\'s service, owner or chart.',
 'The chart can be kept in another repository than the site\'s: `data` (owner/name/path/chart.json@branch) says where, Save commits there, the history of edits is that file\'s, and suggestions are that repository\'s issues. Without it the chart is src/chart.json, as it always was; the original site changes nothing.',
 'The write service\'s own secrets can be kept beside the code, as Actions secrets named RHIZOME_ and the secret\'s name, and are handed to the service on every deploy; a service with no session secret is given one, once.',
 'A fork starts with an empty chart. Its chart is kept in data/chart.json, which is not there until the first Save, so a fork no longer opens with the original\'s chart; the page draws nothing and the owner, signed in, has the whole editor at once.',
 'The owner says where the chart is kept, from the page: the first Save of a chart with no home asks — the fork itself, or any repository the GitHub App may write to, at any file — and About shows where it is kept now, with a way to move it, pictures and all, or to open a chart already kept somewhere else. The choice is the site repository\'s RHIZOME_DATA, written by the write service, which reads it again on every save, so a move counts at once; the site is asked to publish again after a move and after each Save to another repository. It needs the App\'s Variables and Actions permissions (read and write).'
+  ]},
+  {v:'0.31.1', date:'2026-12-09', title:'A point on the line', notes:[
+'A split is a point on its connector, not an entry: the chart\'s file keeps splits in a list of their own (form 6, older files open as before), and a split no longer wears an entry\'s style bar, opens no entry panel and has nothing to cut, copy or paste — held, it offers a new line out of it and Delete, which joins its line again.',
+'A space typed at the end of an entry\'s words is drawn, so the box grows with it.',
+'On the style bar the border\'s line, weight and corners stand side by side, as do a connector\'s line and weight and its two ends. Weights go up to ×3 by halves, ×2.5 among them, and stay inside their buttons. The corners\' button is a drawing: a sharp corner, and a round one while it is pressed. The quarter turn is a drawing too.',
+'A faded connector, and a merge\'s beads while one is carried, no longer show the line through the arrowhead or the bead.',
+'A double click in an entry puts the caret where it was clicked; a reading over the words is written in only when that is what was clicked.',
+'Changing an entry\'s language tab is animated: the tabs swell and settle and the words come in.',
+'A character\'s card grows to a long word in it, and an empty language tab makes a small card. A portrait is taken a little wider than the part chosen, so a thin border leaves no gap round it.',
+'Ctrl+S pressed straight after Esc in an entry\'s words saves them: the closed field no longer keeps the keys.',
+'With a thing in focus, a double click on the ground of its style bar holds the bar open — its frame turns orange — until it is double-clicked again or the focus moves.',
+'A switch\'s bar is the range in one field, with its dash put in by itself, the step, and a square for each position with its value on it. A step of nought, or one that runs past the range, is put to the nearest that fits, and a switch is always square.',
+'The custom node maker has a Multi-connecting switch: on, an entry of that kind can be joined to the same entry more than once, each connector a line of its own with its own look and its own way, side by side rather than one over another. Two plain entries are still joined once.',
+]},
+  {v:'0.31.0', date:'2026-12-08', title:'In parts', notes:[
+'A clip from MEGA plays in Safari and can be wound on: the service answers it a part at a time, as it does the other drives\' clips, rather than whole — which Safari would not play at all, and which held a large file twice over in the service\'s memory.',
+'A drive\'s SVG is no longer passed on as a picture: from the service\'s own address it could run as the service. Every file the service passes on now carries a policy that lets nothing in it run.',
+'A lever answers the arrow keys, Home and End, and a switch or a lever pressed from the keyboard keeps the focus, so it can be pressed again.',
+'On the owner\'s device, an editor kept for editing with no signal is let go two releases later, as the program is, instead of every release leaving one behind for good.',
+'Each save in About\'s history of edits can be looked at as the chart it was: “look” opens it in a tab of its own, read-only, with what has changed since marked on it — gone since in red, added since as a dashed green box, changed in amber, only moved in blue — and Then and Now to flip between the two.',
+'A reader\'s press on a switch, a lever or a scenario\'s step with a number draws only the entries it changed, rather than the whole chart again: at 600 entries, 6 ms in place of 126.',
+'The reader\'s page is lighter again (207 KB to download rather than 217): more of the editing waits until the owner or an editor signs in.',
+'An empty folder in MEGA\'s picker says it is empty, rather than showing the owner what MEGA sent.',
+'Behind the page: the chart\'s file and what a chart that counts comes to are one piece of code shared by the page and the write service; inside the page an entry has its fields named; the write service is in files by what they do; every comment that names something in the code is checked against it; and twenty checks press the page as a person does, in Safari\'s engine too.',
+]},
+  {v:'0.30.8', date:'2026-12-07', title:'In its own face', notes:[
+'Writing in an entry set in another face, the box grows with every new line, the caret stays on it, and the box does not shrink back after a pause in the typing. A face, a size or a colour given to the whole text is put inside each line rather than round all of them, and an empty last line is no longer saved with the words.',
+'The in-entry toolbar keeps one width whatever face it names, so picking a face with a long name no longer folds it into two rows over the words.',
+'In MEGA\'s picker a picture MEGA keeps no small preview of — one uploaded by a tool that makes none — shows the picture itself.',
+]},
+  {v:'0.30.7', date:'2026-12-05', title:'Seen up close', notes:[
+'In MEGA\'s picker files show their previews, and every file picked from Google Drive says its format.',
+'A double click on a picture or a clip — an entry\'s picture, a card\'s, a figure in a text, a file in My files — opens it over the page to look at: the wheel brings it closer, a drag moves it, Esc puts it away. Stickers stay as they are. A link to a clip on YouTube, Vimeo, Rutube, Dailymotion or VK Video is put in as that site\'s own player.',
+'A connector can be made lighter or heavier, from ×0.5 to ×3, and so can a wavy or a double border and line. A character\'s weight is its whole card\'s, not only its portrait\'s, and a link\'s can be changed too. Weights are written as ×0.5, ×1, ×1.5 and so on.',
+'A link can be wavy. Under the pointer, a link that several links lead to shows a preview of each, to pick and go to. A link can show a letter, a number or a short word of its own in place of the arrow.',
+'A switch\'s style bar works, and its range and step are on the bar itself rather than in a menu of their own.',
+'Writing in an entry, the caret is on the words again, not a row of the toolbar below them.',
+'A character\'s card shows its language tabs above it, and shows the tab chosen.',
+'In My files a picture or a clip can be taken out of the chart with its cross, and Fonts open and close without jumping. My files, Suggestions, Import/Export and About light up on the top bar while open, and both halves of a pair like Undo and Redo light up alike.',
+'The ports of an entry with ports of its own take the pointer more easily.',
+'Dropbox can be connected in My files, like the other drives.',
+'Picking one number of a sum lights the whole sum.',
+]},
+  {v:'0.30.6', date:'2026-12-05', title:'Seen before picked', notes:[
+'MEGA\'s picker shows every folder and file of the drive, whatever order MEGA lists them in; an empty folder says how much MEGA sent.',
+'Previews of pictures and clips show in the cloud drives\' folders: they were asked for lazily before they were in the page, so never at all.',
+]},
+  {v:'0.30.5', date:'2026-12-04', title:'Either way', notes:[
+'A switch is set up from its own style bar, not a right click, and its stick travels from left to right. It has one plainer look; the slider and the dial are put away for later. Picked, it glows as one drawing.',
+'Every operator of a sum of three numbers or more stands on a joint of its own.',
+'A note carried along a connector round a bend stays on its side of the line.',
+'A picked connector stays picked when one of its ends is carried to another port.',
+'The top corner grips of a picked entry take the pointer every time: the style bar and the side strips no longer cover them.',
+'The theme button shows a sun in the light theme and the moon in the dark.',
+'On a computer the scenario studio opens under its button. A scenario can set a number entry to a number.',
+'On an entry with ports of its own, only the port under the pointer lights. The default entry\'s preset can be turned into a custom entry. In the maker, ports and a size of its own are each behind a switch, and the size is counted in cells of the grid.',
+'An entry\'s border can be made lighter or heavier.',
+'A figure of several closed pieces draws, and takes a press on, every piece, and glows as one.',
+'Cloud drives open in a window over the page, with the account you are signed in as, a way to switch it and to sign out. The buttons are the drives\' logos, with a tick once connected and a cross when connecting failed. Signing in as the owner signs the drives in again. Yandex Disk files show their pictures and open; files from the drives say their format. MEGA opens in a picker of its own: sign in there (a two-factor code too), look through your folders with previews and pick several files; the account is kept like the others, and a public link can still be pasted.',
+'An array\'s hatching no longer makes a hole of negative height for an entry just under it.',
+]},
+  {v:'0.30.4', date:'2026-12-01', title:'One at a time', notes:[
+'While one thing is picked or being written, every other entry\'s and connector\'s menus, grips and points stay away under the pointer.',
+'A switch can be resized by its corners again; picked, it glows as every other entry does, with no frame.',
+'An array\'s hatching and frame stand closer to the entries in it.',
+'A link has no corner grips.',
+'An entry with ports of its own lights only its ports under a connector\'s end. An end carried to another of its ports takes it, and where an end is there already, the two change places; every other end stays where it was. Which port an end is at is kept with the connector. The head at such a port sits square on it.',
+'The caret in an empty comment stands straight.',
+'Deleting a template or a figure of your own asks first. The maker of custom entries offers your own figures beside the program\'s.',
+'Node style is gone from an entry\'s editor: a kind is chosen when the entry is made.',
+'The toolbar is larger on a computer.',
+'Media can be searched, and every search field says Search….',
+'A fold pressed again while it is still closing opens again rather than glitching. Every file in My files says its format.',
+'A tag is dropped onto the entry under the pointer: that entry alone, or the whole selection when the entry is in it.',
+'The heads of the figure menu fold. Templates is My shapes, its upload is a + in its head, and your shapes are in My files as SVG.',
+'The buttons of the cloud drives are back in My files.',
+'The eyedropper takes a pixel from anywhere on the screen where the browser allows it, copies its colour, and the pencil writes in it until the button beside it gives the pencil its own ink back.',
+'The menu of kinds is the Node manager: every kind in it can be taken out of the + menu, the program\'s own as well, and the + menu stays open behind it.',
+'A scenario\'s condition can be joined by AND and OR to others, and each turned round by NOT; AND binds first. Its entries are shown as they are drawn, with their id; a press flies to the entry, a double press empties the place.',
+'The GitHub sign-in button stands where the avatar will, a rounded square.',
+'Two ports facing each other across a gap too narrow for a step that leaves the arrowhead its whole stretch go round instead, as they do when there is no gap at all.',
+'The media menu of a note\'s insert has no delete, and Media has its own icon.'
+  ]},
+  {v:'0.30.3', date:'2026-12-01', title:'Shown, not named', notes:[
+'A picked lever is framed as a caption being written is: a thin grey dashed line. Its menu has a range, from the first value to the last, and a step: the positions stand for the values from the first by the step, at most eight of them, so how many there are and where it starts are no longer asked, and the block shows the value. A chart\'s levers keep counting from one by one until they are given others.',
+'A number or a sum is never smaller than the chart\'s cell, the size of a small a in Arial at 11.5.',
+'A sum\'s connectors offer no Unmerge, in or out. Its operator is picked from a list of the six it knows, not written, and it stands on the joint of the two lines, where the point was.',
+'A note or a callout on a merge\'s line wears the line\'s gradient, its border and its words alike, not the first colour alone.',
+'In the maker of custom entries the figures are pictures to press, the outline and the corners are the style bar\'s own menus with no words, and the size is no longer asked: it is set on the chart, as any entry\'s is.',
+'The colours inside an entry are called Fill in every menu that sets them.'
+  ]},
+  {v:'0.30.2', date:'2026-11-30', title:'Made by hand', notes:[
+'The background\'s colour is set as an entry\'s colours are: a square for each, pressed to change it and emptied to take it out, and a dashed square after them that adds one. One colour is the field\'s; a second makes the field a gradient, and each after that joins it. There is no Solid or Gradient to choose.',
+'Every dot grows and shrinks back over the same moment: a callout\'s dot now shrinks as smoothly as it grows, a split\'s dot grows under the pointer, and the dots of a connector\'s bends grow as they are pointed at.',
+'The icon in the browser\'s tab is round.',
+'In a kind\'s preset the face and the size are the text toolbar\'s own controls, and the way back beside the size gives back the size only; there is no way back for all of it. A sum\'s operator stands over the joint of its two lines, beside the arrow.',
+'Giving words another face, or another size, leaves them picked, so the next format goes on the same words. While an entry\'s words are being written, nothing else on the chart puts up its bar, its grips or its card.',
+'Picking an entry joined to an array lights the array and every entry in it, not the frame alone.',
+'An entry\'s box closes on small capitals as they are drawn, so words in them no longer run past the border.',
+'The few pixels between a bar and what it stands on belong to the bar, so the pointer crossing them no longer loses it.',
+'Custom... is always among the special entries and opens a maker: the entry as it will be drawn on top, and under it its name, figure, border and fill, outline, corners, size and ports. Saved, it is among the special entries and in the + menu, and its button shows it drawn as the chart draws it; the ✎ on it opens it in the maker again. Ports are set there, and in an entry\'s menu only on an entry made with them.'
+  ]},
+  {v:'0.30.1', date:'2026-11-30', title:'As it was drawn', notes:[
+'A lever is drawn as the owner\'s sketch has it: a block with the position it stands at written in it, counted from one, and a stick with a ball and a collar under the ball, upright at the first position and leaning to the right at the others. There is no box round it; picked, it shows a dashed frame where its box is. Its menu counts the positions from one too.',
+'A number and a sum are the size of what they hold, as an entry left to size itself is, and like a link they open no drawer of settings or notes. A sum counts as a number is typed, digit by digit. Between two numbers there is one operator, on the second one\'s connector; the first is taken as it is. A sum left with fewer than two numbers, by a connector or a number taken away, goes with it, in the same step of undo.',
+'Two numbers joined put their sum over the middle of the two, the bar between them; where that is taken, under the bar between the two, then under them, then above a bar laid under them. Two numbers one over the other have the same four turned a quarter, starting on their right.',
+'Small capitals are measured as small capitals, so the words after them keep their gaps.',
+'A scenario can begin when a lever is switched to a position, or when a number or a sum comes to hold a number, each with its value in the studio. The two triggers of a pill switch say on and off.',
+'The special entries and the templates open in a window of their own over the chart, as About does, and Escape or a press beside it shuts it.',
+'What the selection frame holds stays drawn as it is when the chart is seen from far away; everything else is gathered into its patches as before.',
+'A kind\'s preset is the border\'s colours and the ground as the drawer\'s squares, each with its way back, and under them one bar: the border, the corners and the words\' side as the style bar shows them, the face and the size.'
+  ]},
+  {v:'0.30.0', date:'2026-11-29', title:'Kinds of their own', notes:[
+'In the scenario studio each scenario has a name, «Scenario» and its number until it is given one, and folds to its top line with the ▸ beside it. On a phone the studio is a little smaller and stands clear of the tabs on the left.',
+'In My files the mark of Fonts reads «Aa» again, not «AA».',
+'Small capitals are a format of their own, with a button after strike that shows a large and a small capital.',
+'At the foot of the + menu a flat «...» opens a card of special entries: Link, Switch and Math, and under Custom the templates saved from entries. Pressing one there puts it in the + menu, or takes it out again; Link is there only once it is picked. A template is called «Custom» and its number until it is renamed with a double press in the card.',
+'A switch is an object of its own: a box with no words, which connectors can be drawn to and from, and a press moves it on to its next position, round to the first after the last. It looks like a lever on a block, a slider or a dial, has from two to eight positions, and may wear a colour of its own at each; Switch in its menu sets them. A reader moves it with a press; in the editor it takes a double press, as a link does. A pill switch a chart already holds is drawn as before.',
+'Math (a trial): an entry holds one number and nothing else. Two numbers joined make a result of their own to the right of them, drawn into it as a merge is, with an arrow out to it; a number joined to a result is one more term of it. Each connector says how its number is counted, by an operator and nothing else (+ to start with, or − × ÷ ^ %), and the numbers are counted as a calculator counts them: powers first, then × ÷ %, then + −, each in turn from left to right and then top to bottom. These connectors take no callout and cannot be split, and a result is worked out, not written.',
+'The history of edits says what a save did and to what: «entry "Optimus" moved», «connector "A → B" changed», and counts instead when a save did more than six things.',
+'On a phone, two fingers move and zoom the map while the selection area tool is in the hand; the frame a first finger had begun is let go.',
+'A new entry\'s id is short, n1, n2 and on, rather than made from the words it was first given. A chart from before has its ids made short as it opens, with everything that names them; the old ids are kept beside them, so a link to an entry made before still finds it.'
+  ]},
+  {v:'0.29.1', date:'2026-11-29', title:'One colour where they meet', notes:[
+'Pressing the reading button makes the entry taller at once, to make room for the reading, and the reading waiting to be typed has no dashed box round it.',
+'A colour that is partly see-through is laid down solid on an entry\'s border and on a connector, as it already was on an arrowhead: where a head, a line and a border overlap they are one colour, not darker where they cross. An array\'s frame stays see-through.',
+'A picked connector\'s end grip is drawn in the shape of its end, a head, a T or an open head, or a dashed head where there is none, and is taken hold of by the same round under each. No corner\'s mark is drawn over an end grip.',
+'A merge\'s arrow leaves the bar by a short stretch of the same length wherever its entry stands, so the first stretch no longer slides sideways as the entry is carried.',
+'Opening or folding a kind in My files no longer makes the headings below it jump, and on a phone the wordmark and the search no longer slide while the keys are put away or brought back.',
+'To whoever can edit, a caption\'s edge is shown as a dashed line. Readers and pictures of the chart do not show it.',
+'In the text toolbar, the underline, reading, sticker and reference buttons are square, like B, I and strike.',
+'On a phone, signed in, the account\'s picture is at the right of the bar, Save is on its left, and how the chart stands is under them.',
+'The eyedropper is drawn as a dropper, with a bulb and a drop, and no longer looks like the pencil.'
+  ]},
+  {v:'0.29.0', date:'2026-11-28', title:'Room for the head', notes:[
+'Wherever a connector turns before the entry it goes into, the stretch it comes in on holds its arrowhead, the corner behind it and a little line between, in every arrangement: the head no longer covers the whole of a short last stretch. Two entries out of line with too shallow a gap for that are joined by an L instead.',
+'Between two entries facing each other out of line, the step turns a stub\'s length out of the first entry and stays there: carrying the other entry away, nearer or sideways changes only the stretch into it. With corners set by hand, the stretch that grows is the longest one running the way of the carry, so the short stub at either entry keeps its length.',
+'Signed in, the way out is a small square over the lower right corner of the account\'s picture. Save is square.',
+'The reading button shows «ruby» over «abcd». The sticker button is a plain smiling face, and in My files each kind has its mark before its name: the face for Stickers, an empty picture for Images, the same with a play mark for Video, and «Aa» for Fonts. The hops button shows a line arching over an arrow.',
+'Typing a colour into the background\'s code box no longer closes it after the first character that makes a colour.',
+'The history of edits lists only the chart\'s own saves, one line each as a wiki\'s recent changes are: under the day, the version, the time, how much was added or taken away, who, the change and what has come since, and what the save did.',
+'On a phone and any other screen with no pointer, nothing on the page is styled for a pointer resting on it, so a key or a row no longer stays lit after it is tapped.',
+'A picked connector\'s end is its own grip: its arrowhead, or a dashed one where it has none, grown under the pointer, rather than a square beside it. While it is carried over its entry, the connector is drawn where it would go on the port under the pointer.',
+'An array\'s hatching keeps clear of the gap between a member and the frame, and of a member\'s corners, where it used to run on in slivers that made the member\'s border, and the connectors beside it, look see-through. An entry carried over a hatched array clears the hatching under it as it goes.'
+  ]},
+  {v:'0.28.1', date:'2026-11-26', title:'The last stretch', notes:[
+'When an entry with corners set by hand is carried, the stretch that grows or shrinks is the last one running the way it is carried, the one nearest the other entry; the corners before it go along. The short stretch out of the carried entry keeps its length, where in 0.28.0 it was the one that grew.',
+'The selection frame\'s sides and corners are taken by a finger as well as by the pointer, anywhere along a side and over an entry too; a phone\'s press used to carry the whole frame instead. While the frame is in the hand, Pick, Add and Take away say what the next frame does, for a screen with no Shift or Alt.',
+'A reading put on with nothing selected goes over the word the caret is in, and pressed again in or just after a reading it puts the caret in that reading: it no longer adds «word». A new reading is shown as a dashed box to type into, and the caret goes there; where a browser will not keep a caret in a reading, a small box over the word takes the reading instead.',
+'A card cut to its picture is met on its left and right sides at its body, spread over the words, and its tabs stand on the body rather than over the picture.',
+'Taking the picture off a card leaves the card\'s body: a height set by hand loses the picture\'s band instead of keeping it as empty paper over the words.',
+'On a phone a drawer is as wide as on a wide screen, no longer the whole width of the phone, and as tall as before 0.28.0.',
+'The Switch and templates of one\'s own are set aside for now: + and the menu of an entry no longer offer them. A switch or a template a chart already holds is still drawn and still works.'
+  ]},
+  {v:'0.28.0', date:'2026-11-25', title:'Each side its own', notes:[
+'A picked entry with language tabs or a link tab glows as one shape: the glow goes round the outline and its tabs together, without a seam of light where a tab meets the border.',
+'The lists of rule kinds for underline and strike show only the line, and the button itself shows the kind it will draw. Choosing a kind for the underline no longer changes the strike\'s, and a word both underlined and struck in two kinds is drawn in both.',
+'A reading over a word takes only the word\'s size: not its bold, italic, colour or rules. A new reading is empty instead of saying «reading», and goes away when it is left empty.',
+'In card layout with «Cut the frame to the picture», connectors meet the card\'s body, under the picture.',
+'On a phone a drawer opened from its tab takes the whole height of the screen. On every screen the line of a tab no longer shows inside the drawer it opens.',
+'The field\'s ground can be a gradient: Gradient beside the colour brings a second square, and + adds more colours, up to eight.',
+'A dashed, dotted or dash-dotted border is dashed side by side, and a connector leg by leg: each side and each leg starts and ends on a whole dash, so every corner is one dash turning it.',
+'When an entry with corners set by hand is carried, the corners between it and the first stretch running the way it is carried go along with it, and that stretch grows or shrinks; before, they stayed where they were and the line stepped sideways beside the entry.',
+'A selection frame in the bar under the top bar: drawn round what to pick, it stays, its sides and corners make it larger or smaller, a press inside carries the frame, and what it touches is picked as it goes. With Shift a new frame adds to what is picked, with Alt it takes away.',
+'A Switch in the + menu, and Switch in the menu of any entry: an entry that is 0 or 1, with a pill beside it that a press flips, for a reader too. Each state has its own words on the pill, 1 may have a colour of its own, and scenarios can start when a switch is switched to 1 or to 0.',
+'Ports, in the menu of an entry, fixes how many ports each side has, evenly spaced, and connectors meet the entry only there; a side with none gives way to one that has some. Save as template keeps an entry\'s look, size and ports, and the + menu offers it after the kinds, with a × to forget it.',
+'The editor\'s background menu and the new tools come with the editor\'s file, so what a reader downloads stays under its ceiling.'
+  ]},
+  {v:'0.27.3', date:'2026-11-24', title:'Where the pointer is', notes:[
+'The text bar of an entry and of a note is drawn as a word processor\'s: B in bold, I in italic, the strike as a struck «ab», a reading as a small «ruby» with its reading over it. Underline and strike are split buttons, the rule\'s kind picked from the arrow on their right and shown on the button itself.',
+'The size is a short field of numbers with a reset beside it: a click opens the sizes, a double click (a tap on a phone) lets a size of one\'s own be typed. The face is a list of names, each written in its own face, without «Face…», «clear» or a kind in brackets.',
+'In References the bold and italic keys and the style list are the size of the rest of the bar, and light up under the pointer.',
+'An entry\'s words are typed over the entry\'s own drawing: what the field shows is the drawing itself, with only the caret and the selection over it, so underlines, stickers and readings no longer jump when the field opens or closes.',
+'Categories of tags, kinds of media and the sections of My files fold and unfold smoothly, and the text in the drawers no longer twitches upward when they open.',
+'The wheel over the overview in the corner brings it closer or further, without moving the chart.',
+'On a computer, a click on + keeps its menu open, lit, until the next click, and so do more shapes and presets. An entry picked from it rides under the pointer and is put down where it is pressed; a paste goes under the pointer too. More shapes are larger, in pages turned by a swipe or the wheel.',
+'A scenario that starts when an entry comes into view no longer starts when a menu was over the entry and goes away. Picking an entry for a scenario no longer opens its text.',
+'A moving picture an entry wears is set moving, still or moving on hover from its tile in My files, as stickers are.',
+'A connector with no arrowhead meets a see-through border in its middle, instead of running under it and darkening it. A connector of an amalgam drawn in a gradient lights up like any other.',
+'On a phone the bar at the foot no longer slides sideways as the top bar folds away; on a computer the top bar keeps its spacing in the reader\'s view. The search reads «Search…», the uncategorised tags light up within their own field, and «Written as» in Media is one line high.'
   ]},
   {v:'0.27.2', date:'2026-11-23', title:'Behind the door', notes:[
 'An editor\'s Save can be committed by the site\'s GitHub App itself, once the app\'s own key is among the service\'s secrets (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY): an editor then needs no access to the repository at all, and the service is the only way their edits reach it. Until now an editor had to be able to push, which let them change the code and the settings past everything the service holds back.',
@@ -946,8 +1126,12 @@ function extractRegion(src, name){
    JSON of src/chart.json, which Save sends, Export as JSON hands over, and
    chart.schema.json describes. `writeChart` puts that file into a copy of
    this page, where the build put src/chart.json. */
+/* The chart as values, for a draft, the outbox or localStorage to keep:
+   its entries as the file's records, since an Entry kept by the browser's
+   own copying (IndexedDB) would come back a plain object with its options
+   one level down. */
 function chartData(){
-  return {v:1, nodes: workingNodes, edgeStyles: EDGE_STYLES,
+  return {v:1, nodes: workingNodes.map(recordOfEntry), edgeStyles: EDGE_STYLES,
           stickers: STICKERS, media: MEDIA, comments: COMMENTS,
           tagCats: TAG_CATS, refs: REFS, settings: SETTINGS};
 }
@@ -969,7 +1153,7 @@ function writeChartParts(){
     SETTINGS:   serializeSettings(SETTINGS)
   };
 }
-function chartFileText(){ return chartJsonText(chartJsonOf(chartDataOnly())); }
+function chartFileText(){ return chartText(chartJsonOf(chartDataOnly())); }
 /* Where the chart stands in a page: the content of its one JSON script
    element. Written in pieces for the reason PAGE_BEGIN_MARK is — whole, the
    tag would stand in this program too, and on the site's page the program

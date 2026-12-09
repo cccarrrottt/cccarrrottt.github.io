@@ -45,6 +45,25 @@ function markEntryOpen(on){
    same value, on every frame of every carry, and the cost of it grew
    with the number of entries picked: carrying a lassoed dozen was slower
    than carrying one for no reason a reader could see. */
+/* A sum is one thing: its numbers, the result they make and the bar
+   between them (the owner's list of 5.12: "При фокусе должна
+   подсвечиваться сразу вся математическая конструкция"). Picking any part
+   of it picks out the whole — the result's terms, any sum counted into
+   it and any it is counted into — and null for an entry in no sum. */
+function mathConstructOf(id){
+  const n = nodes.get(id);
+  if(!n || !n.math) return null;
+  const seen = new Set([id]), todo = [id];
+  while(todo.length){
+    const x = nodes.get(todo.pop());
+    if(!x) continue;
+    const near = [];
+    if(x.math === 'result') near.push(...x.parents);
+    x.children.forEach(c=>{ const k = nodes.get(c); if(k && k.math === 'result') near.push(c); });
+    near.forEach(m=>{ if(!seen.has(m) && nodes.has(m)){ seen.add(m); todo.push(m); } });
+  }
+  return seen.size > 1 ? seen : null;
+}
 function paintSelectionHighlight(id, opts){
   const n = nodes.get(id);
   if(!n) return;
@@ -101,6 +120,13 @@ function paintSelectionHighlight(id, opts){
     n.children.forEach(c=>related.add(c));
     // An array is what it holds: picking it steps none of that back.
     if(isArrayNode(n)) arrayMembersDeep(n).forEach(m=> related.add(m));
+    /* …and so an entry joined to an array is joined to everything in it:
+       the frame and what it holds are lit with it, not only the frame
+       (the owner's list of 30.11, evening). */
+    [...n.parents, ...n.children].forEach(r=>{
+      const a = nodes.get(r);
+      if(a && isArrayNode(a)) arrayMembersDeep(a).forEach(m=> related.add(m));
+    });
   }
   /* A callout is part of the connector it points at.
    *
@@ -137,6 +163,8 @@ function paintSelectionHighlight(id, opts){
      put the selection highlight underneath the dim wash, and only a few of
      the picked entries looked picked at all. */
   if(multi) multiSelection.forEach(x=> related.add(x));
+  const sum = multi ? null : mathConstructOf(id);
+  if(sum) sum.forEach(x=> related.add(x));
 
   /* A callout on a connector the set lights is lit with it — a remark
      about the very line between two picked entries is part of what was
@@ -149,6 +177,7 @@ function paintSelectionHighlight(id, opts){
     qNodes('.node').forEach(g=>{
       const gid = g.dataset.id;
       g.classList.toggle('selected', gid===id);
+      g.classList.toggle('math-fellow', !!sum && gid !== id && sum.has(gid));
       g.classList.toggle('dim', !related.has(gid));
       g.classList.toggle('lit', multi && related.has(gid) && !multiSelection.has(gid) &&
         g.classList.contains('node-callout'));
@@ -194,7 +223,8 @@ function paintSelectionHighlight(id, opts){
   const held = isArrayNode(n) ? arrayMembersDeep(n) : null;
   qEdges(DIMMABLE_EDGE_PARTS).forEach(p=>{
     if(p.classList.contains('callout-leader')) return;
-    const src = p.dataset.from, dst = p.dataset.to;
+    /* A connector drawn again from an entry ("A~~2") is lit with A. */
+    const end = p.dataset.from, src = baseIdOf(end), dst = p.dataset.to;
     /* An amalgam's beads and its merged arrow name the entry they feed but
        no single source — the whole point is that they belong to the merge
        rather than to any one lineage. Judged by their source they matched
@@ -204,7 +234,7 @@ function paintSelectionHighlight(id, opts){
     /* A callout selected lights the one connector it is about — the two
        entries it joins are in `related` for exactly this. */
     const aboutMe = isCalloutNode(n) && n.leader &&
-      src === n.leader.from && dst === n.leader.to;
+      end === n.leader.from && dst === n.leader.to;
     /* …except a joint bead, which belongs to the two lineages it joins.
        Following the merge, every dot on the bar stayed lit when ONE parent
        was picked out — dots between two other lineages, on stretches of
@@ -217,11 +247,12 @@ function paintSelectionHighlight(id, opts){
     const pairLit = pair && (multi
       ? multiSelection.has(dst) || pair.some(x=> multiSelection.has(x)) || via.some(x=> multiSelection.has(x))
       : dst===id || pair.includes(id) || via.includes(id));
-    const lit = pair ? pairLit
+    const lit = pair ? pairLit || !!(sum && !multi && sum.has(dst))
       : multi ? (src ? related.has(src) && related.has(dst) : related.has(dst)) ||
-                pickedAbout.has(src + '\u0000' + dst)
+                pickedAbout.has(end + '\u0000' + dst)
       : src===id || dst===id || aboutMe || (!src && related.has(dst)) ||
-        !!(held && held.has(src) && held.has(dst));
+        !!(held && held.has(src) && held.has(dst)) ||
+        !!(sum && sum.has(dst) && (!src || sum.has(src)));
     p.classList.toggle('lit', lit);
     p.classList.toggle('dim', !lit);
   });
@@ -289,7 +320,7 @@ function selectNode(id, opts){
   if(isArrayNode(n)) opts = Object.assign({}, opts, {quiet: true});
   /* …and so is a link node, whose colour and destination are on its bar
      and which has no words, notes or lineage of its own to show. */
-  if(isLinkNode(n)) opts = Object.assign({}, opts, {quiet: true});
+  if(isLinkNode(n) || isBareSpecial(n) || isSplitNode(n)) opts = Object.assign({}, opts, {quiet: true});
   // A picture or a loose block of text has no lineage, no tags and no note
   // — the entry panel would be almost entirely empty for it — so it is
   // selected (draggable, resizable, deletable) without opening one.
@@ -417,7 +448,7 @@ function deselect(){
   markEntryOpen(false);
   multiSelection.clear();
   qNodes('.node.multi').forEach(g=>g.classList.remove('multi'));
-  qNodes('.node').forEach(g=>{ g.classList.remove('selected'); g.classList.remove('dim'); g.classList.remove('lit'); });
+  qNodes('.node').forEach(g=>{ g.classList.remove('selected'); g.classList.remove('math-fellow'); g.classList.remove('dim'); g.classList.remove('lit'); });
   document.body.classList.remove('multi-picked');
   auraLayer.querySelectorAll('.node-aura').forEach(g=>{
     g.classList.remove('dim');
@@ -604,7 +635,12 @@ function entryFromHash(hash){
   });
   if(!out.entry) return null;
   const tab = /^[1-9][0-9]*$/.test(out.tab || '') ? +out.tab - 1 : null;
-  return {id: out.entry, tab};
+  /* An address copied before the ids were shortened (0.30.0) still names
+     its entry, by what it was called then. */
+  const was = typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.formerIds;
+  const id = (was && typeof was === 'object' && !(typeof nodes !== 'undefined' && nodes.has(out.entry)) &&
+              Object.prototype.hasOwnProperty.call(was, out.entry)) ? String(was[out.entry]) : out.entry;
+  return {id, tab};
 }
 /* The entry of THIS chart a link names, if it names one: a bare
    `#entry=…`, this page's own address, or the published site's — the same
@@ -658,42 +694,101 @@ function linkShownTarget(n){
    carries none of its handles, names or ids, which belong to the entry. */
 const LINK_PREVIEW_SCALE = 0.5, LINK_PREVIEW_GAP = 10 + COPY_LINK_R * 2;
 const linkPreviewLayer = el('g', {id:'linkPreviewLayer', style:'pointer-events:none;'}, viewport);
+/* Every entry a link node stands for (the owner's list of 5.12: "если
+   несколько нод ссылаются на одну ноду link, нужно чтобы вокруг неё при
+   наведении возникало несколько полупрозрачных превью"): where it goes,
+   and where every link going to IT comes from — each as the entry on the
+   far side, as linkShownTarget finds it. Its own entries are not among
+   them: they are beside it already. */
+function linkJoinedOf(t){
+  return lineageParentsOf(t).concat(lineageChildrenOf(t))
+    .map(id=> nodes.get(id)).filter(q=> q && !isLinkNode(q) && !isArrayNode(q));
+}
+function linkShownTargets(n){
+  const own = new Set(linkJoinedOf(n).map(q=> q.id));
+  const out = [];
+  const add = t=>{ if(t && t.id !== n.id && !own.has(t.id) && !out.includes(t)) out.push(t); };
+  add(linkShownTarget(n));
+  const fwd = linkNodeTarget(n), far = fwd && nodes.get(fwd.id);
+  if(far && isLinkNode(far)) linkJoinedOf(far).forEach(add);
+  nodes.forEach(m=>{
+    if(m.id === n.id || !isLinkNode(m)) return;
+    const to = linkNodeTarget(m);
+    if(!to || to.id !== n.id) return;
+    const joined = linkJoinedOf(m);
+    if(joined.length) joined.forEach(add); else add(m);
+  });
+  return out;
+}
+let linkPreviewShownFor = null, linkPreviewTimer = 0;
 function showLinkPreview(id){
+  clearTimeout(linkPreviewTimer);
+  /* Several previews are there to be pressed, so the pointer has to be
+     able to cross from the circle to one of them: they wait a moment
+     before going, and a preview under the pointer keeps them. */
+  if(id == null && linkPreviewLayer.querySelector('.link-preview.pickable')){
+    linkPreviewTimer = setTimeout(()=>{ linkPreviewShownFor = null; linkPreviewLayer.replaceChildren(); }, 450);
+    return;
+  }
+  if(id != null && id === linkPreviewShownFor && linkPreviewLayer.firstChild) return;
   linkPreviewLayer.replaceChildren();
+  linkPreviewShownFor = null;
   const n = id != null ? nodes.get(id) : null;
   if(!n || !isLinkNode(n) || typeof nodeDragState !== 'undefined' && nodeDragState) return;
-  const t = linkShownTarget(n);
-  const drawn = t && nodeLayer.querySelector(`.node[data-id="${CSS.escape(t.id)}"]`);
-  if(!drawn) return;
-  const copy = drawn.cloneNode(true);
-  copy.removeAttribute('data-id');
-  /* Still an entry's drawing to the stylesheet, which fills its box, but
-     not picked or lit, whatever the entry is. */
-  copy.classList.remove('selected', 'multi-picked', 'lit', 'dim', 'related');
-  copy.classList.add('link-preview-copy');
-  copy.querySelectorAll('[id]').forEach(e=> e.removeAttribute('id'));
-  copy.querySelectorAll('[data-id]').forEach(e=> e.removeAttribute('data-id'));
-  copy.querySelectorAll('.node-handle, .node-resize, title').forEach(e=> e.remove());
-  const k = LINK_PREVIEW_SCALE;
-  const {x, y} = linkPreviewSpot(n, t.w * k, t.h * k);
-  const g = el('g', {class:'link-preview',
-                     transform:`translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${k}) translate(${(-t.x).toFixed(2)} ${(-t.y).toFixed(2)})`},
-               linkPreviewLayer);
-  g.appendChild(copy);
+  const targets = linkShownTargets(n);
+  const many = targets.length > 1;
+  const taken = [];
+  targets.forEach(t=>{
+    const drawn = nodeLayer.querySelector(`.node[data-id="${CSS.escape(t.id)}"]`);
+    if(!drawn) return;
+    const copy = drawn.cloneNode(true);
+    copy.removeAttribute('data-id');
+    /* Still an entry's drawing to the stylesheet, which fills its box, but
+       not picked or lit, whatever the entry is. */
+    copy.classList.remove('selected', 'multi-picked', 'lit', 'dim', 'related', 'math-fellow', 'hover');
+    copy.classList.add('link-preview-copy');
+    copy.querySelectorAll('[id]').forEach(e=> e.removeAttribute('id'));
+    copy.querySelectorAll('[data-id]').forEach(e=> e.removeAttribute('data-id'));
+    copy.querySelectorAll('.node-handle, .node-resize, title').forEach(e=> e.remove());
+    const k = LINK_PREVIEW_SCALE;
+    const {x, y} = linkPreviewSpot(n, t.w * k, t.h * k, taken);
+    taken.push({x0: x, y0: y, x1: x + t.w * k, y1: y + t.h * k});
+    const g = el('g', {class:'link-preview' + (many ? ' pickable' : ''), 'data-goes': t.id,
+                       transform:`translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${k}) translate(${(-t.x).toFixed(2)} ${(-t.y).toFixed(2)})`},
+                 linkPreviewLayer);
+    g.appendChild(copy);
+    if(many){
+      el('title', {}, g).textContent = 'Go to ' + (stripMarkup(t.label || '') || t.id);
+      g.addEventListener('pointerenter', ()=> clearTimeout(linkPreviewTimer));
+      g.addEventListener('pointerleave', ()=> showLinkPreview(null));
+      g.addEventListener('mousedown', ev=> ev.stopPropagation());
+      g.addEventListener('click', ev=>{
+        ev.stopPropagation();
+        linkPreviewLayer.replaceChildren(); linkPreviewShownFor = null;
+        openEntryOn(t.id, null);
+      });
+    }
+  });
+  if(linkPreviewLayer.firstChild) linkPreviewShownFor = n.id;
 }
 /* Where the copy stands: to the right of the link if that is clear, or
    else to its left, below or above it — whichever covers the least of
    the other entries and stays on screen. It only ever stood to the right,
    over whatever stood there, and could not be read (the owner's list of
    2.11, evening). */
-function linkPreviewSpot(n, W, H){
+function linkPreviewSpot(n, W, H, taken){
   const gap = LINK_PREVIEW_GAP;
   const cx = n.x + n.w / 2 - W / 2, cy = n.y + n.h / 2 - H / 2;
   const spots = [
     {x: n.x + n.w + gap, y: cy},
     {x: n.x - gap - W, y: cy},
     {x: cx, y: n.y + n.h + gap},
-    {x: cx, y: n.y - gap - H}
+    {x: cx, y: n.y - gap - H},
+    // …and the corners, for the fifth and the rest of several.
+    {x: n.x + n.w + gap, y: n.y - gap - H},
+    {x: n.x + n.w + gap, y: n.y + n.h + gap},
+    {x: n.x - gap - W, y: n.y + n.h + gap},
+    {x: n.x - gap - W, y: n.y - gap - H}
   ];
   const r = svg.getBoundingClientRect();
   const view = {x0: -vx / vs, y0: -vy / vs, x1: (r.width - vx) / vs, y1: (r.height - vy) / vs};
@@ -707,6 +802,8 @@ function linkPreviewSpot(n, W, H){
       if(m.id === n.id || nodeHidden(m)) return;
       cost += overlap(box, {x0: m.x, y0: m.y, x1: m.x + m.w, y1: m.y + (m.h || 0)});
     });
+    // Another preview of the same circle is never covered.
+    (taken || []).forEach(b=> cost += 1e6 * overlap(box, b));
     // Off the screen is as bad as covered: either way it is not read.
     cost += W * H - overlap(box, view);
     // Ties go in the order above, the right first, as it always stood.
@@ -1007,6 +1104,47 @@ function rebuildChart(){
   dropOrphanFloaters();
   showChartWords();
 }
+/* What a reader has turned — a switch pressed, a lever moved, a number a
+   scenario set — drawn without drawing the chart again. The reckoner
+   (src/core/reckon.js) says what each entry now is; the entries whose look
+   that changes are drawn afresh, the connectors after them, and nothing
+   else. A press used to be rebuildChart: at 600 entries 126 ms, most of it
+   drawing six hundred entries and the drawers' lists to find them the same
+   (tools/bench-reader-click.js). An entry that comes out another size —
+   a pill's words of another width, a sum with more digits — moves what is
+   round it, and that is a chart drawn again, as before. */
+function readerTurned(ids){
+  const was = new Map(), inkWas = new Map();
+  const sig = n=> JSON.stringify([n.switch, n.lever && n.lever.at, n.colors, n.label, n.mathValue]);
+  nodes.forEach((n, id)=>{ was.set(id, sig(n)); inkWas.set(id, JSON.stringify([n.color, n.colors])); });
+  (ids || []).forEach(id=>{
+    const n = nodes.get(id), i = workingIndex(id);
+    if(!n || i < 0) return;
+    const fresh = entryModelOf(workingNodes[i]);
+    ['switch', 'lever', 'colors', 'color', 'label'].forEach(k=>{ n[k] = fresh[k]; });
+  });
+  settleMath();
+  const changed = [...nodes.keys()].filter(id=> was.get(id) !== sig(nodes.get(id)));
+  if(!changed.length) return;
+  const box = n=> [n.x, n.y, n.w, n.h].join();
+  const boxes = new Map(changed.map(id=> [id, box(nodes.get(id))]));
+  renderNodes({only: changed});
+  if(changed.some(id=> boxes.get(id) !== box(nodes.get(id)))){ rebuildChart(); return; }
+  const turned = new Set(changed);
+  /* A connector wears the colour of the entry it runs into, and a merge
+     its lineages'; one whose entries kept their colour is as it was, and
+     is not drawn again (33 of the 42 ms a press still cost at 600). */
+  if(changed.some(id=> inkWas.get(id) !== JSON.stringify([nodes.get(id).color, nodes.get(id).colors]))){
+    structEdges.forEach(e=>{ if(turned.has(e.to)) e.color = nodes.get(e.to).color; });
+    redrawEdges();
+  }
+  applyVisibility();
+  if(selectedId && turned.has(selectedId)) selectNode(selectedId, {keepEditForm:true, keepSelection:true});
+  paintMultiSelection();
+  if(bioCardNodeId && turned.has(bioCardNodeId)) drawBioCard();
+  /* A sum's words are in the drawers' lists and the text version too. */
+  if(changed.some(id=> nodes.get(id).math)){ buildSideTabs(); textViewChanged(); }
+}
 /* Whatever floats over the chart for one thing goes when that thing does.
    Each of these used to be shut by the one path that deleted — the Delete
    key closed the connector's popover and nothing else — so an entry taken
@@ -1040,3 +1178,142 @@ applyVisibility();
    parts that come later and whose state does not exist yet at this line. */
 setTimeout(openEntryFromHash, 0);
 
+
+/* A key on the top bar is lit while the menu it opens is open, as the
+   studio's, the overview's and the pencil's are (the owner's list of
+   5.12: My files, Suggestions, Import/Export and About were not). Watched
+   rather than set where each opens, since each is shut from half a dozen
+   places — its ✕, Escape, another menu, a click on the chart. */
+const TOOLBAR_KEYS = {stickerOverlay: 'filesToggle', commentsOverlay: 'commentsToggle',
+                      filePopover: 'fileToggle', aboutOverlay: 'aboutToggle'};
+function syncToolbarKeys(){
+  Object.keys(TOOLBAR_KEYS).forEach(id=>{
+    const pop = document.getElementById(id), key = document.getElementById(TOOLBAR_KEYS[id]);
+    if(!pop || !key) return;
+    const open = pop.classList.contains('open');
+    if(key.classList.contains('active') !== open) key.classList.toggle('active', open);
+    key.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+}
+if(typeof MutationObserver === 'function'){
+  const keysWatch = new MutationObserver(syncToolbarKeys);
+  Object.keys(TOOLBAR_KEYS).forEach(id=>{
+    const pop = document.getElementById(id);
+    if(pop) keysWatch.observe(pop, {attributes: true, attributeFilter: ['class']});
+  });
+}
+syncToolbarKeys();
+
+/* ---- A picture or a clip, looked at closely (the owner's list of 5.12:
+ * "При двойном нажатии на изображение или видео (но не стикер), оно
+ * должно открываться для детального просмотра на той же странице").
+ *
+ * Over the whole page, on the page itself: the picture as big as the
+ * window allows, the wheel bringing it closer about the pointer, a drag
+ * moving it about, a double click putting it back; a clip with its
+ * controls, playing. Escape, the cross or a press on the dark round it
+ * puts it away. A sticker is a word in a text, not a picture to study,
+ * and is never opened here. */
+const mediaViewer = document.createElement('div');
+mediaViewer.className = 'media-viewer';
+mediaViewer.hidden = true;
+mediaViewer.setAttribute('role', 'dialog');
+mediaViewer.setAttribute('aria-label', 'Picture');
+mediaViewer.innerHTML = '<div class="media-viewer-stage"></div><div class="media-viewer-name" translate="no"></div>' +
+  '<button type="button" class="media-viewer-close" aria-label="Close">✕</button>';
+document.body.appendChild(mediaViewer);
+let mediaView = null;
+function openMediaViewer(m){
+  if(!m || typeof m.src !== 'string' || !m.src) return;
+  const stage = mediaViewer.querySelector('.media-viewer-stage');
+  stage.textContent = '';
+  let shown;
+  if(m.kind === 'embed'){
+    shown = document.createElement('iframe');
+    shown.src = m.src;
+    shown.className = 'media-viewer-embed';
+    shown.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture; encrypted-media');
+    shown.setAttribute('allowfullscreen', '');
+    shown.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  } else if(m.kind === 'video'){
+    shown = document.createElement('video');
+    shown.src = m.src; shown.controls = true; shown.autoplay = true; shown.playsInline = true;
+  } else {
+    shown = document.createElement('img');
+    shown.src = m.src; shown.alt = m.name || '';
+    shown.draggable = false;
+  }
+  stage.appendChild(shown);
+  mediaViewer.querySelector('.media-viewer-name').textContent = m.name || '';
+  mediaView = {el: shown, k: 1, x: 0, y: 0, drag: null, still: m.kind !== 'video' && m.kind !== 'embed'};
+  paintMediaView();
+  mediaViewer.hidden = false;
+  mediaViewer.querySelector('.media-viewer-close').focus({preventScroll: true});
+}
+function closeMediaViewer(){
+  if(mediaViewer.hidden) return;
+  mediaViewer.hidden = true;
+  // A clip stops with the window: it was not asked to go on playing unseen.
+  mediaViewer.querySelector('.media-viewer-stage').textContent = '';
+  mediaView = null;
+}
+function paintMediaView(){
+  if(!mediaView) return;
+  mediaView.el.style.transform = mediaView.still
+    ? `translate(${mediaView.x}px, ${mediaView.y}px) scale(${mediaView.k})` : '';
+  mediaViewer.classList.toggle('zoomed', !!mediaView.still && mediaView.k > 1);
+}
+mediaViewer.addEventListener('click', ev=>{
+  if(ev.target === mediaViewer || ev.target.classList.contains('media-viewer-stage') ||
+     ev.target.closest('.media-viewer-close')) closeMediaViewer();
+});
+mediaViewer.addEventListener('wheel', ev=>{
+  if(!mediaView || !mediaView.still) return;
+  ev.preventDefault();
+  const r = mediaView.el.getBoundingClientRect();
+  const k0 = mediaView.k, k1 = Math.max(1, Math.min(12, k0 * Math.exp(-ev.deltaY * 0.0015)));
+  // About the pointer: the point under it stays under it.
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  mediaView.x += (ev.clientX - cx) * (1 - k1 / k0);
+  mediaView.y += (ev.clientY - cy) * (1 - k1 / k0);
+  mediaView.k = k1;
+  if(k1 === 1){ mediaView.x = 0; mediaView.y = 0; }
+  paintMediaView();
+}, {passive: false});
+mediaViewer.addEventListener('pointerdown', ev=>{
+  if(!mediaView || !mediaView.still || ev.target !== mediaView.el || mediaView.k === 1) return;
+  ev.preventDefault();
+  mediaView.drag = {x: ev.clientX - mediaView.x, y: ev.clientY - mediaView.y};
+  mediaView.el.setPointerCapture(ev.pointerId);
+});
+mediaViewer.addEventListener('pointermove', ev=>{
+  if(!mediaView || !mediaView.drag) return;
+  mediaView.x = ev.clientX - mediaView.drag.x;
+  mediaView.y = ev.clientY - mediaView.drag.y;
+  paintMediaView();
+});
+mediaViewer.addEventListener('pointerup', ()=>{ if(mediaView) mediaView.drag = null; });
+mediaViewer.addEventListener('dblclick', ev=>{
+  if(!mediaView || !mediaView.still || ev.target !== mediaView.el) return;
+  ev.stopPropagation();
+  const r = mediaView.el.getBoundingClientRect();
+  if(mediaView.k > 1){ mediaView.k = 1; mediaView.x = mediaView.y = 0; }
+  else {
+    mediaView.k = 2.5;
+    mediaView.x = (r.left + r.width / 2 - ev.clientX) * 1.5;
+    mediaView.y = (r.top + r.height / 2 - ev.clientY) * 1.5;
+  }
+  paintMediaView();
+});
+document.addEventListener('keydown', ev=>{
+  if(ev.key === 'Escape' && !mediaViewer.hidden){ ev.stopPropagation(); closeMediaViewer(); }
+}, true);
+/* A figure in a text — a note, a comment — opens the same way. */
+document.addEventListener('dblclick', ev=>{
+  const fig = ev.target && ev.target.closest && ev.target.closest('.rich-figure');
+  if(!fig || ev.target.closest('.fig-grip')) return;
+  const m = mediaOf(fig.dataset.media);
+  if(!m) return;
+  ev.preventDefault(); ev.stopPropagation();
+  openMediaViewer(m);
+}, true);

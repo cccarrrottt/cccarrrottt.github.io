@@ -159,6 +159,7 @@ function renderStickerLibrary(){
     cell.className = 'sticker-cell';
     const img = document.createElement('img');
     img.src = s.src; img.alt = s.name || s.key;
+    { const k = fileFormatBadge(s.src, s.name); if(k) cell.appendChild(k); }
     /* A sticker is its picture — there is nothing to read in a name, and
        the box asking for one only made the tile taller. Removing it also
        lets the tile shrink to the picture, which is why Delete no longer
@@ -235,7 +236,7 @@ function chartFiles(){
       const texts = [n.label, n.note].concat((n.langTabs || []).map(t=> t && t.text));
       if(texts.some(t=> typeof t === 'string' && (t.indexOf(token + '}}') >= 0 || t.indexOf(token + '@') >= 0))) owners.push(n.id);
     });
-    add(m.src, m.kind === 'video' ? 'video' : 'image', m.name || m.key, owners[0]);
+    add(m.src, m.kind === 'video' || m.kind === 'embed' ? m.kind : 'image', m.name || m.key, owners[0]);
     owners.slice(1).forEach(o=> add(m.src, null, null, o));
   });
   if(typeof legendIconFiles === 'function') legendIconFiles().forEach(f=> add(f.src, 'image', f.name, null));
@@ -249,48 +250,214 @@ document.querySelectorAll('#stickerOverlay .files-section').forEach(sec=>{
   sec.querySelector('.files-head').addEventListener('click', ev=>{
     if(ev.target.closest('button')) return;
     const kind = sec.dataset.kind;
-    if(filesFolded.has(kind)) filesFolded.delete(kind); else filesFolded.add(kind);
-    sec.classList.toggle('collapsed', filesFolded.has(kind));
+    const shutting = !filesFolded.has(kind);
+    foldWithMotion(sec, shutting, ()=>{
+      if(shutting) filesFolded.add(kind); else filesFolded.delete(kind);
+      sec.classList.toggle('collapsed', shutting);
+    });
   });
 });
+/* What kind of file a file is, in the letters its name ends in (the
+   owner's list of 1.12, evening: "у файлов должны отображаться форматы").
+   Read from a data URI's type, or from the end of a path or address; a
+   drive's address says nothing of it, so its name is asked. */
+const FILE_FORMAT_NAMES = {jpeg: 'jpg', 'svg+xml': 'svg', quicktime: 'mov', 'x-matroska': 'mkv', 'font-woff': 'woff', 'font-woff2': 'woff2',
+                           'x-font-ttf': 'ttf', 'x-font-otf': 'otf', 'vnd.ms-opentype': 'otf', sfnt: 'ttf'};
+function fileFormatOf(src, name){
+  const s = typeof src === 'string' ? src : '';
+  const m = /^data:[a-z]+\/([^;,]+)/i.exec(s);
+  if(m){ const t = m[1].toLowerCase(); return FILE_FORMAT_NAMES[t] || t.replace(/^x-/, '').replace(/\+xml$/, ''); }
+  const ext = str=>{ const e = /\.([a-z0-9]{2,5})$/i.exec(String(str || '').split(/[?#]/)[0]); return e ? e[1].toLowerCase() : ''; };
+  /* …and a file from a drive carries it in its address since 4.12. */
+  const fmt = cloudOfSrc(s) && /[?&]fmt=([a-z0-9]{2,5})\b/i.exec(s);
+  if(fmt) return fmt[1].toLowerCase();
+  return (!/^data:/.test(s) && !cloudOfSrc(s) && ext(s)) || ext(name);
+}
+/* The letters a type names, `image/jpeg` → jpg. */
+function formatOfMime(mime){
+  const m = /^[a-z]+\/([^;\s]+)/i.exec(String(mime || ''));
+  if(!m) return '';
+  const t = m[1].toLowerCase();
+  const f = FILE_FORMAT_NAMES[t] || t.replace(/^x-/, '').replace(/\+xml$/, '');
+  return /^[a-z0-9]{2,5}$/.test(f) ? f : '';
+}
+/* A drive's file picked before its format went into its address, or
+   whose name never said it, is asked: the service answers its files to
+   anybody (Access-Control-Allow-Origin *), and the first byte of one
+   carries its type. Remembered for the session, never written into the
+   chart — showing a file must not make the chart need a Save. */
+const cloudFormats = new Map();
+function askCloudFormat(src, cell){
+  if(typeof fetch !== 'function') return;
+  let ask = cloudFormats.get(src);
+  if(!ask){
+    ask = fetch(src, {headers: {Range: 'bytes=0-0'}, credentials: 'omit'})
+      .then(res=>{ try{ res.body && res.body.cancel(); }catch(e){}
+                   return res.ok ? formatOfMime(res.headers.get('Content-Type')) : ''; })
+      .catch(()=> '');
+    cloudFormats.set(src, ask);
+  }
+  ask.then(f=>{
+    const k = f && fileFormatBadge('x.' + f);
+    if(k && cell.isConnected && !cell.querySelector('.file-kind')) cell.appendChild(k);
+  });
+}
+function fileFormatBadge(src, name){
+  const f = fileFormatOf(src, name);
+  if(!f) return null;
+  const k = document.createElement('span');
+  k.className = 'file-kind';
+  k.textContent = f === 'jpeg' ? 'jpg' : f;
+  k.setAttribute('translate', 'no');
+  return k;
+}
 function chartFileCell(f){
   const cell = document.createElement('button');
   cell.type = 'button';
   cell.className = 'file-cell';
-  const pic = document.createElement(f.kind === 'video' ? 'video' : 'img');
-  if(f.kind === 'video'){ pic.preload = 'metadata'; pic.muted = true; pic.playsInline = true; }
-  else { pic.alt = f.name || ''; pic.loading = 'lazy'; }
-  pic.src = f.src;
+  /* A clip on another site is shown by its still where the site gives one
+     (YouTube does), and by a play mark where it does not. */
+  const emb = f.kind === 'embed' ? embedOfSrc(f.src) : null;
+  const pic = document.createElement(f.kind === 'video' ? 'video' : (emb && !emb.thumb) ? 'div' : 'img');
+  if(f.kind === 'video'){ pic.preload = 'metadata'; pic.muted = true; pic.playsInline = true; pic.src = f.src; }
+  else if(emb && !emb.thumb){ pic.className = 'file-embed-blank'; }
+  else { pic.alt = f.name || ''; pic.loading = 'lazy'; pic.src = emb ? emb.thumb : f.src; }
   const name = document.createElement('div');
   name.className = 'file-name';
   name.textContent = f.name || '';
   cell.append(pic, name);
+  if(emb){
+    const play = document.createElement('span');
+    play.className = 'file-embed-play';
+    play.textContent = '\u25b6';
+    cell.appendChild(play);
+  }
   // From one of the owner's drives: its mark (45-clouds.js).
   const cloud = cloudOfSrc(f.src);
   if(cloud) cell.appendChild(cloudMarkEl(cloud));
-  // Video has a section of its own now; a GIF is an image, and says it moves.
-  if(f.kind !== 'video' && pictureMoves(f.src)){
-    const k = document.createElement('span');
-    k.className = 'file-kind';
-    k.textContent = 'gif';
-    cell.appendChild(k);
+  /* Its format, in the corner: a GIF said so before anything else did,
+     and now every file does. */
+  if(!emb){ const k = fileFormatBadge(f.src, f.name) || (f.kind !== 'video' && pictureMoves(f.src) ? fileFormatBadge('x.gif') : null);
+    if(k) cell.appendChild(k);
+    else if(cloud) askCloudFormat(f.src, cell); }
+  /* …and moves as the stickers' do, or stands still, or moves only under
+     the pointer (the owner's list of 24.11): the same three, pressed round
+     in turn, for every entry that wears it. A cell is itself a button, so
+     this one is a span that answers as one. */
+  const wearers = f.owners.filter(id=>{ const n = nodes.get(id); return n && n.image === f.src; });
+  if(f.kind !== 'video' && wearers.length && pictureMoves(f.src) && !readOnlyView){
+    const modes = STYLE_BAR_ANIM;
+    const first = nodes.get(wearers[0]);
+    const now = modes.find(m=> m[0] === (first.anim || 'play')) || modes[0];
+    const next = modes[(modes.indexOf(now) + 1) % modes.length];
+    const anim = document.createElement('span');
+    anim.className = 'file-anim';
+    anim.setAttribute('role', 'button');
+    anim.tabIndex = 0;
+    anim.dataset.value = now[0];
+    anim.innerHTML = now[1];
+    anim.title = now[2] + ' — press for ' + next[2].toLowerCase();
+    anim.setAttribute('aria-label', now[2]);
+    const turn = ev=>{
+      ev.stopPropagation(); ev.preventDefault();
+      applyEdit(()=>{
+        wearers.forEach(id=>{
+          const found = workingEntry(id);
+          if(!found) return;
+          const opts = entryOpts(found.entry);
+          if(pictureAnimOf(next[0])) opts.anim = next[0]; else delete opts.anim;
+          putEntry(found.index, found.entry, opts);
+        });
+      });
+      renderChartFiles();
+    };
+    anim.addEventListener('click', turn);
+    anim.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') turn(ev); });
+    cell.appendChild(anim);
+  }
+  /* …and a ✕ that takes it out of the chart (the owner's list of 5.12:
+     "Видео и изображения невозможно удалить, т.к. нет такой кнопки"). The
+     legend's own marks are changed in the legend, so they have none. */
+  if(!readOnlyView && chartFileRemovable(f)){
+    const del = document.createElement('span');
+    del.className = 'sticker-del';
+    del.setAttribute('role', 'button');
+    del.tabIndex = 0;
+    del.textContent = '\u2715';
+    del.title = 'Take this file out of the chart';
+    del.setAttribute('aria-label', 'Take this file out of the chart');
+    const go = ev=>{ ev.stopPropagation(); ev.preventDefault(); removeChartFile(f); };
+    del.addEventListener('click', go);
+    del.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') go(ev); });
+    cell.appendChild(del);
   }
   const where = f.owners.map(id=>{ const n = nodes.get(id); return n ? (stripMarkup(n.label || '').trim() || id) : id; });
   cell.title = (f.name || '') + (where.length ? ' — on ' + where.join(', ') : '');
+  /* One press goes to the entry that wears it; two open it to be looked
+     at (the owner's list of 5.12) — so the one waits to see whether a
+     second is coming, as a press on the chart does. */
+  let pressTimer = null;
   cell.addEventListener('click', ev=>{
     ev.stopPropagation();
     const id = f.owners[0];
     if(!id || !nodes.get(id)) return;
-    stickerOverlay.classList.remove('open');
-    selectNode(id); flyToNode(id);
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(()=>{
+      pressTimer = null;
+      stickerOverlay.classList.remove('open');
+      selectNode(id); flyToNode(id);
+    }, DOUBLE_CLICK_GRACE);
+  });
+  cell.addEventListener('dblclick', ev=>{
+    ev.stopPropagation(); ev.preventDefault();
+    clearTimeout(pressTimer); pressTimer = null;
+    openMediaViewer({src: f.src, kind: f.kind === 'video' || f.kind === 'embed' ? f.kind : 'image', name: f.name});
   });
   return cell;
+}
+/* A file is the chart's to take out when an entry wears it or it is one
+   of the figures texts are written with. */
+function chartFileRemovable(f){
+  return (f.owners.some(id=>{ const n = nodes.get(id); return n && n.image === f.src; })
+    || (typeof MEDIA !== 'undefined' && MEDIA.some(m=> m && m.src === f.src)));
+}
+/* Taken out everywhere at once, as one step Ctrl+Z puts back: off every
+   entry that wears it, and, a figure, out of the chart's list and out of
+   every text it stood in — a token left behind would name nothing. */
+function removeChartFile(f){
+  if(readOnlyView) return;
+  const keys = (typeof MEDIA !== 'undefined' ? MEDIA : []).filter(m=> m && m.src === f.src).map(m=> m.key);
+  const esc = k=> k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const tokens = keys.map(k=> new RegExp('\\n?\\{\\{m:' + esc(k) + '(?:@[^}]*)?\\}\\}\\n?', 'g'));
+  const strip = t=> typeof t === 'string' ? tokens.reduce((s, re)=> s.replace(re, '\n'), t).replace(/^\n+|\n+$/g, '') : t;
+  const used = t=> typeof t === 'string' && tokens.some(re=>{ re.lastIndex = 0; return re.test(t); });
+  applyEdit(()=>{
+    workingNodes.slice().forEach(it=>{
+      const found = workingEntry(idOf(it));
+      if(!found) return;
+      const e = found.entry, opts = entryOpts(e);
+      let changed = false;
+      if(opts.image === f.src){ delete opts.image; delete opts.anim; changed = true; }
+      [1, 3, 4].forEach(k=>{ if(used(e[k])){ e[k] = strip(e[k]); changed = true; } });
+      if(Array.isArray(opts.langTabs) && opts.langTabs.some(t=> t && used(t.text))){
+        opts.langTabs = opts.langTabs.map(t=> t && used(t.text) ? Object.assign({}, t, {text: strip(t.text)}) : t);
+        changed = true;
+      }
+      if(changed) putEntry(found.index, e, opts);
+    });
+    if(keys.length){
+      for(let i = MEDIA.length - 1; i >= 0; i--) if(MEDIA[i] && MEDIA[i].src === f.src) MEDIA.splice(i, 1);
+      rebuildMediaMap();
+    }
+  });
+  renderChartFiles();
 }
 function renderChartFiles(){
   const grid = document.getElementById('filesGrid');
   if(!grid) return;
   const files = chartFiles();
-  const images = files.filter(f=> f.kind !== 'video'), videos = files.filter(f=> f.kind === 'video');
+  const images = files.filter(f=> f.kind !== 'video' && f.kind !== 'embed'),
+        videos = files.filter(f=> f.kind === 'video' || f.kind === 'embed');
   document.getElementById('stickerCount').textContent = STICKERS.length ? String(STICKERS.length) : '';
   document.querySelectorAll('#stickerOverlay .files-section').forEach(sec=>
     sec.classList.toggle('collapsed', filesFolded.has(sec.dataset.kind)));
@@ -306,6 +473,45 @@ function renderChartFiles(){
       return;
     }
     list.forEach(f=> g.appendChild(chartFileCell(f)));
+  });
+  renderShapeFiles();
+}
+/* The chart's own shapes: what My shapes in the figure card offers, each
+   drawn, named, marked svg; pressed, it goes to the nearest entry drawn
+   with it, as a picture's cell goes to its entry. */
+function renderShapeFiles(){
+  const g = document.getElementById('shapeGrid');
+  if(!g) return;
+  const list = typeof figureTemplatesOffered === 'function' ? (figureTemplatesOffered() || []) : [];
+  document.getElementById('shapeCount').textContent = list.length ? String(list.length) : '';
+  g.textContent = '';
+  if(!list.length){
+    const p = document.createElement('div');
+    p.className = 'sticker-empty';
+    p.textContent = 'No shapes of its own yet — bring one in from an .svg file with the + under My shapes in the figure card.';
+    g.appendChild(p);
+    return;
+  }
+  list.forEach(t=>{
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'file-cell shape-cell';
+    const pic = document.createElement('div');
+    pic.className = 'shape-pic';
+    pic.appendChild(figureIcon(t));
+    const name = document.createElement('div');
+    name.className = 'file-name';
+    name.textContent = t.name || '';
+    name.setAttribute('translate', 'no');
+    cell.append(pic, name, fileFormatBadge('x.svg'));
+    cell.title = (t.name || '') + (t.worn ? ' — ' + t.worn + (t.worn === 1 ? ' entry is' : ' entries are') + ' drawn with it' : '');
+    cell.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      if(!t.worn) return;
+      stickerOverlay.classList.remove('open');
+      showTemplateWearer(t, true);
+    });
+    g.appendChild(cell);
   });
 }
 /* ---- The chart's own faces (the owner's word of 20.11) --------------
@@ -330,8 +536,8 @@ function fontWearers(key){
   const run = '{{f:' + key + '|';
   const ids = [];
   workingNodes.forEach(e=>{
-    const o = e[6] || {};
-    if(o.font === key || JSON.stringify(e).indexOf(run) >= 0) ids.push(e[0]);
+    const o = optsOf(e) || {};
+    if(o.font === key || JSON.stringify(e).indexOf(run) >= 0) ids.push(idOf(e));
   });
   const notes = EDGE_STYLES.filter(s=> typeof s.note === 'string' && s.note.indexOf(run) >= 0).length;
   return {ids, notes};
@@ -438,6 +644,7 @@ function ownFontCell(f){
   cell.title = f.label + (worn.ids.length ? ' — on ' + worn.ids.map(id=>{
     const n = nodes.get(id); return n ? (stripMarkup(n.label || '').trim() || id) : id; }).join(', ') : '');
   cell.append(sample, name);
+  { const k = fileFormatBadge(f.src, f.label); if(k) cell.appendChild(k); }
   if(!readOnlyView){
     const del = document.createElement('button');
     del.type = 'button'; del.className = 'sticker-del'; del.textContent = '\u2715';
@@ -637,10 +844,11 @@ function addStickerButton(bar){
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'tb-sticker-btn';
-  /* The face the Stickers button on the bar wore (the owner's list of
-     31.10): a ☺ here and a drawn face there read as two different things.
-     That button is My files now, and the face is kept here. */
-  btn.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.5 12.5A8.5 8.5 0 1 1 12 3.5a8.5 8.5 0 0 1 8.5 9z"/><path d="M20.4 12.4c-4.3 0-7.9 3.5-7.9 7.9"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9.4" r="1" fill="currentColor" stroke="none"/></svg>';
+  /* A plain smiling face (the owner's list of 28.11), the one that heads
+     the stickers in My files, so the two read as one thing. It was the
+     peeling sticker the bar's Stickers button wore until that became My
+     files. */
+  btn.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8.5 14a4 4 0 0 0 7 0"/></svg>';
   btn.title = 'Insert a sticker';
   btn.addEventListener('click', ev=>{
     ev.stopPropagation();
@@ -734,47 +942,126 @@ function fillFaceSelect(sel){
   const sig = opts.map(f=> f.key + ':' + f.label).join('|');
   if(sel.dataset.faces === sig) return;
   const was = sel.value;
-  sel.innerHTML = '<option value="">Face…</option>' +
-    '<option value="__mixed__" class="tb-custom" hidden>custom</option>' +
-    opts.map(f=> `<option value="${escapeHtml(f.key)}">${escapeHtml(f.label)}</option>`).join('') +
-    '<option value="__clear__">— clear —</option>';
+  sel.innerHTML = '<option value="__mixed__" class="tb-custom" hidden>custom</option>' +
+    opts.map(f=> `<option value="${escapeHtml(f.key)}">${escapeHtml(faceName(f))}</option>`).join('');
   sel.dataset.faces = sig;
   sel.value = was;
   if(sel.value !== was) sel.value = '';
+}
+/* The list a toolbar control drops, one for the page: the faces, the
+ * sizes, the kinds of rule.
+ *
+ * A <select> cannot do what the owner asked of these (the list of 24.11):
+ * a face's name written in that face, a rule drawn as the rule it is.
+ * A browser draws a select's options in its own way, and on most systems
+ * ignores the type given to them. So the selects stay, hidden, as the
+ * value each control holds and the change it announces, and this is
+ * what is seen and pressed. A press in it never takes the caret out of
+ * the text it is for (mousedown is not let through), which is what keeps
+ * the words that were chosen chosen. */
+const tbDrop = document.createElement('div');
+tbDrop.className = 'tb-drop';
+tbDrop.hidden = true;
+tbDrop.setAttribute('role', 'listbox');
+document.body.appendChild(tbDrop);
+let tbDropFor = null;
+function openTbDrop(anchor, items, current, pick){
+  if(tbDropFor === anchor && !tbDrop.hidden){ closeTbDrop(); return; }
+  tbDrop.innerHTML = '';
+  items.forEach(it=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tb-drop-item' + (it.value === current ? ' on' : '');
+    b.dataset.value = it.value;
+    b.setAttribute('role', 'option');
+    if(it.translate === false) b.setAttribute('translate', 'no');
+    b.innerHTML = it.html;
+    if(it.title) b.title = it.title;
+    b.addEventListener('mousedown', ev=> ev.preventDefault());
+    b.addEventListener('click', ev=>{ ev.stopPropagation(); closeTbDrop(); pick(it.value); });
+    tbDrop.appendChild(b);
+  });
+  tbDropFor = anchor;
+  anchor.classList.add('dropped');
+  tbDrop.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const w = tbDrop.offsetWidth, h = tbDrop.offsetHeight;
+  const below = window.innerHeight - r.bottom - 8;
+  tbDrop.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.left)) + 'px';
+  tbDrop.style.top = (below >= h || below >= r.top ? r.bottom + 3 : Math.max(6, r.top - h - 3)) + 'px';
+  const on = tbDrop.querySelector('.on');
+  if(on) on.scrollIntoView({block: 'nearest'});
+}
+function closeTbDrop(){
+  if(tbDrop.hidden) return;
+  tbDrop.hidden = true;
+  if(tbDropFor) tbDropFor.classList.remove('dropped');
+  tbDropFor = null;
+}
+tbDrop.addEventListener('mousedown', ev=> ev.preventDefault());
+document.addEventListener('pointerdown', ev=>{
+  if(tbDrop.hidden || tbDrop.contains(ev.target) || (tbDropFor && tbDropFor.contains(ev.target))) return;
+  closeTbDrop();
+}, true);
+document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && !tbDrop.hidden){ ev.stopPropagation(); closeTbDrop(); } }, true);
+window.addEventListener('resize', closeTbDrop);
+/* A face's name as a list says it: what the face is, not what it is for
+   — "(modern)" and "(sci-fi)" were the program describing its choices,
+   and the name written in the face says that better (the owner's list of
+   24.11). */
+function faceName(f){ return String(f.label || f.key).replace(/\s*\([^)]*\)\s*$/, ''); }
+const CARET_SVG = '<svg class="tb-caret" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1.4L5 5.4L9 1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/* A control the pointer presses without taking the caret out of the text:
+   the selection is held first, for the command to find again. */
+function keepsCaret(bar, el){
+  el.addEventListener('mousedown', ev=>{ rememberToolbarSelection(bar); if(!el.matches('input:not([readonly])')) ev.preventDefault(); });
 }
 function addFontButton(bar){
   if(bar.querySelector('.tb-font')) return;
   const target = bar.querySelector('[data-wrap-target]');
   if(!target) return;
   const sel = document.createElement('select');
-  sel.className = 'tb-font';
+  sel.className = 'tb-font tb-native';
+  sel.hidden = true;
   sel.title = 'Face for the selected text — or, with nothing selected, for the whole of it';
-  /* "custom" is something the picker SAYS, never something you can pick:
-     hidden keeps it out of the list that drops down, while a select still
-     shows a hidden option's label when that option is the selected one. */
+  /* "custom" is something the picker SAYS, never something you can pick. */
   fillFaceSelect(sel);
-  // Choosing must not first collapse the selection the choice is for.
-  sel.addEventListener('mousedown', ()=>{ fillFaceSelect(sel); rememberToolbarSelection(bar); });
-  sel.addEventListener('focus', ()=> fillFaceSelect(sel));
   sel.addEventListener('change', ev=>{
     ev.stopPropagation();
     const key = sel.value;
     const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
     if(!surface || !key || key === '__mixed__'){ syncToolbarFace(bar); return; }
     selectAllUnlessChosen(surface);
-    applyRichCommand(surface, key === '__clear__' ? 'unfont' : 'font', key);
+    /* The field's own face is no face of the run's: chosen, it takes the
+       run's face off, which is what "— clear —" was for. */
+    const own = key === '__clear__' || key === baseTypeFor(surface).face;
+    applyRichCommand(surface, own ? 'unfont' : 'font', key);
     syncToolbarFace(bar);
   });
   bar.appendChild(sel);
+  const faceBtn = document.createElement('button');
+  faceBtn.type = 'button';
+  faceBtn.className = 'tb-face-btn';
+  faceBtn.title = sel.title;
+  faceBtn.innerHTML = '<span class="tb-face-name" translate="no"></span>' + CARET_SVG;
+  keepsCaret(bar, faceBtn);
+  faceBtn.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    fillFaceSelect(sel);
+    openTbDrop(faceBtn, fontOptions().map(f=>({
+      value: f.key, translate: false,
+      html: `<span style="font-family:${escapeHtml(fontFamilyFor(f.key))}">${escapeHtml(faceName(f))}</span>`
+    })), sel.value, v=>{ sel.value = v; sel.dispatchEvent(new Event('change')); });
+  });
+  bar.appendChild(faceBtn);
 
   const size = document.createElement('select');
-  size.className = 'tb-font tb-size';
+  size.className = 'tb-font tb-size tb-native';
+  size.hidden = true;
   size.title = 'Size for the selected text — or, with nothing selected, for the whole of it';
-  size.innerHTML = '<option value="">Size…</option>' +
-    '<option value="__mixed__" class="tb-custom" hidden>custom</option>' +
-    TB_SIZES.map(v=> `<option value="${v}">${v}</option>`).join('') +
-    '<option value="__clear__">— clear —</option>';
-  size.addEventListener('mousedown', ()=> rememberToolbarSelection(bar));
+  size.innerHTML = '<option value="__mixed__" class="tb-custom" hidden>custom</option>' +
+    TB_SIZES.map(v=> `<option value="${v}">${v}</option>`).join('');
+  size.value = '';
   size.addEventListener('change', ev=>{
     ev.stopPropagation();
     const v = size.value;
@@ -785,6 +1072,74 @@ function addFontButton(bar){
     syncToolbarFace(bar);
   });
   bar.appendChild(size);
+  /* The size is a number in a box as wide as a number: pressed, it drops
+     the sizes worth pointing at; typed into (a double click, or a tap on a
+     touch screen, where there is no double click), it takes any size; and
+     ⟲ beside it gives the text back the size it is drawn at by default. */
+  const field = document.createElement('input');
+  field.type = 'text';
+  field.className = 'tb-size-field';
+  field.readOnly = true;
+  field.inputMode = 'decimal';
+  field.maxLength = 5;
+  field.spellcheck = false;
+  field.setAttribute('translate', 'no');
+  field.title = 'Size — pick one, or double-click to type your own';
+  let pressedBy = 'mouse';
+  field.addEventListener('pointerdown', ev=>{ pressedBy = ev.pointerType; });
+  keepsCaret(bar, field);
+  const typeOwn = ()=>{
+    closeTbDrop();
+    rememberToolbarSelection(bar);
+    field.readOnly = false;
+    field.dataset.was = field.value;
+    field.focus();
+    field.select();
+  };
+  const settle = (apply)=>{
+    if(field.readOnly) return;
+    field.readOnly = true;
+    const v = parseFloat(String(field.value).replace(',', '.'));
+    if(apply && isFinite(v) && v >= 4 && v <= 200 && String(v) !== field.dataset.was){
+      const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
+      if(surface){
+        selectAllUnlessChosen(surface);
+        applyRichCommand(surface, 'size', String(Math.round(v * 10) / 10));
+      }
+    }
+    syncToolbarFace(bar);
+  };
+  field.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    if(!field.readOnly) return;
+    if(pressedBy === 'touch' || pressedBy === 'pen'){ typeOwn(); return; }
+    openTbDrop(field, TB_SIZES.map(v=>({value: String(v), html: String(v), translate: false})),
+      size.value, v=>{ size.value = v; size.dispatchEvent(new Event('change')); });
+  });
+  field.addEventListener('dblclick', ev=>{ ev.stopPropagation(); typeOwn(); });
+  field.addEventListener('keydown', ev=>{
+    ev.stopPropagation();
+    if(field.readOnly) return;
+    if(ev.key === 'Enter'){ ev.preventDefault(); settle(true); }
+    else if(ev.key === 'Escape'){ ev.preventDefault(); field.value = field.dataset.was || ''; settle(false); }
+  });
+  field.addEventListener('blur', ()=> settle(true));
+  bar.appendChild(field);
+  const reset = document.createElement('button');
+  reset.type = 'button';
+  reset.className = 'hex-reset tb-size-reset';
+  reset.textContent = '⟲';
+  reset.title = 'Back to the default size';
+  keepsCaret(bar, reset);
+  reset.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
+    if(!surface) return;
+    selectAllUnlessChosen(surface);
+    applyRichCommand(surface, 'unsize');
+    syncToolbarFace(bar);
+  });
+  bar.appendChild(reset);
 }
 
 /* With no words chosen, a face or a size is for the whole text — as both
@@ -885,7 +1240,7 @@ function syncToolbarFace(bar){
   const face = bar.querySelector('.tb-font:not(.tb-size)');
   const size = bar.querySelector('.tb-size');
   if(face) fillFaceSelect(face);
-  if(!surface){ if(face) face.value = ''; if(size) size.value = ''; return; }
+  if(!surface){ if(face) face.value = ''; if(size) size.value = ''; showToolbarFace(bar); return; }
   const base = baseTypeFor(surface);
   // A run with nothing of its own is set in the field's own face and size,
   // and that is what the picker should say.
@@ -898,6 +1253,14 @@ function syncToolbarFace(bar){
     if(!sel) return;
     if(v === null){ sel.value = ''; return; }
     if(v === '__mixed__'){ sel.value = '__mixed__'; mark(sel); return; }
+    /* A size typed by hand is a size, not a mixture: it is given an
+       option of its own to be the value of. */
+    if(sel === size && !isNaN(parseFloat(v)) && ![...sel.options].some(o=> o.value === v)){
+      sel.querySelectorAll('option.tb-typed').forEach(o=> o.remove());
+      const o = document.createElement('option');
+      o.className = 'tb-typed'; o.hidden = true; o.value = v; o.textContent = v;
+      sel.appendChild(o);
+    }
     sel.value = [...sel.options].some(o=> o.value === v) ? v : '__mixed__';
     mark(sel);
   };
@@ -906,8 +1269,32 @@ function syncToolbarFace(bar){
      applied only inside the drop-down list — where "custom" is hidden and
      therefore never appears. The select itself has to carry it. */
   const mark = (sel)=> sel.classList.toggle('is-custom', sel.value === '__mixed__');
-  put(face, commonValue(runs.filter(r=> !r.noFace), r=> r.face));
-  put(size, commonValue(runs, r=> r.size));
+  /* An empty field is set in its own face and size, and says so rather
+     than nothing — there is no "Face…" left to fall back on. */
+  const faced = runs.filter(r=> !r.noFace);
+  put(face, faced.length ? commonValue(faced, r=> r.face) : base.face);
+  put(size, runs.length ? commonValue(runs, r=> r.size) : String(base.size));
+  showToolbarFace(bar);
+}
+/* What the face button and the size box say: what the hidden selects
+   hold — a face written in itself, a size as a number, and a mixture
+   as "custom" or a dash, in italics. */
+function showToolbarFace(bar){
+  const face = bar.querySelector('.tb-font:not(.tb-size)');
+  const size = bar.querySelector('.tb-size');
+  const btn = bar.querySelector('.tb-face-btn .tb-face-name');
+  const field = bar.querySelector('.tb-size-field');
+  if(face && btn){
+    const f = fontOptions().find(x=> x.key === face.value);
+    btn.textContent = f ? faceName(f) : face.value === '__mixed__' ? 'custom' : '—';
+    btn.style.fontFamily = f ? fontFamilyFor(f.key) : '';
+    btn.parentNode.classList.toggle('is-custom', face.value === '__mixed__');
+  }
+  if(size && field && field.readOnly){
+    field.value = size.value === '__mixed__' ? '' : size.value;
+    field.placeholder = size.value === '__mixed__' ? '–' : '';
+    field.classList.toggle('is-custom', size.value === '__mixed__');
+  }
 }
 // Whichever toolbar owns this surface — matched by asking each of them,
 // which is the same question the commands ask when they act.
@@ -969,36 +1356,14 @@ function addLineButtons(bar){
   if(bar.querySelector('.tb-line-btn')) return;
   const target = bar.querySelector('[data-wrap-target]');
   if(!target) return;
-  const mk = (kind, glyph, title)=>{
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'tb-line-btn tb-line-' + kind;
-    b.innerHTML = glyph;
-    b.title = title;
-    b.addEventListener('mousedown', ()=> rememberToolbarSelection(bar));
-    b.addEventListener('click', ev=>{
-      ev.stopPropagation();
-      const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
-      if(!surface) return;
-      const pick = bar.querySelector('.tb-line-style');
-      applyRichCommand(surface, kind, pick ? pick.value : 'solid');
-      syncToolbarLines(bar);
-    });
-    return b;
-  };
-  /* The three read as one control and are kept on one line: the button
-     that turns a rule on, the kind of rule, and the button for the other
-     rule. Wrapping between them made the picker look as though it
-     belonged to whatever happened to end up beside it. */
-  const group = document.createElement('span');
-  group.className = 'tb-line-group';
-  group.appendChild(mk('under', '<span style="text-decoration:underline">U</span>', 'Rule under the selected text'));
+  /* The kind of rule, held where it always was: one select both buttons
+     share, hidden now, so changing it still restyles what is there. */
   const pick = document.createElement('select');
-  pick.className = 'tb-font tb-line-style';
+  pick.className = 'tb-line-style tb-native';
+  pick.hidden = true;
   pick.title = 'What kind of rule';
   pick.innerHTML = Object.keys(LINE_STYLES)
     .map(k=> `<option value="${k}">${LINE_STYLES[k].label}</option>`).join('');
-  pick.addEventListener('mousedown', ()=> rememberToolbarSelection(bar));
   pick.addEventListener('change', ev=>{
     ev.stopPropagation();
     /* Changing the kind restyles a rule that is already there rather than
@@ -1006,14 +1371,87 @@ function addLineButtons(bar){
        button is understood to do. */
     const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
     if(!surface) return;
-    const state = lineStateOf(surface);
-    if(state.under) applyRichCommand(surface, 'under', pick.value, true);
-    if(state.strike) applyRichCommand(surface, 'strike', pick.value, true);
+    /* It is the underline's kind: each rule keeps its own (25.11), and
+       restyling one never touches the other. */
+    const ub = bar.querySelector('.tb-line-under');
+    if(ub) ub.dataset.rule = pick.value;
+    if(lineStateOf(surface).under) applyRichCommand(surface, 'under', pick.value, true);
     syncToolbarLines(bar);
   });
+  /* Each rule is one control of two halves, as a word processor draws it
+     (the owner's list of 24.11): the letter turns the rule on and off and
+     is drawn with the rule it will lay down, and the ▾ on its right drops
+     the kinds of rule, each drawn — and picking one lays that rule down,
+     or restyles the one already there. */
+  const mk = (kind, glyph, title)=>{
+    const wrap = document.createElement('span');
+    wrap.className = 'tb-split tb-split-' + kind;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tb-line-btn tb-line-' + kind;
+    b.innerHTML = glyph;
+    b.title = title;
+    b.setAttribute('translate', 'no');
+    keepsCaret(bar, b);
+    b.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
+      if(!surface) return;
+      applyRichCommand(surface, kind, b.dataset.rule || 'solid');
+      syncToolbarLines(bar);
+    });
+    const caret = document.createElement('button');
+    caret.type = 'button';
+    caret.className = 'tb-split-caret';
+    caret.title = 'What kind of rule';
+    caret.innerHTML = CARET_SVG;
+    keepsCaret(bar, caret);
+    caret.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      /* The kinds are the rules themselves, with nothing written on them
+         (the owner's list of 25.11); the letter on the button is what
+         shows the rule on words. */
+      openTbDrop(caret, Object.keys(LINE_STYLES).map(k=>({
+        value: k, translate: false, title: k,
+        html: ruleSampleSvg(k)
+      })), b.dataset.rule || 'solid', k=>{
+        b.dataset.rule = k;
+        if(kind === 'under') pick.value = k;
+        const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
+        if(!surface){ syncToolbarLines(bar); return; }
+        const on = lineStateOf(surface)[kind];
+        applyRichCommand(surface, kind, k, !!on);
+        syncToolbarLines(bar);
+      });
+    });
+    wrap.appendChild(b);
+    wrap.appendChild(caret);
+    return wrap;
+  };
+  const group = document.createElement('span');
+  group.className = 'tb-line-group';
+  group.appendChild(mk('under', '<span class="tb-rule-glyph">U</span>', 'Rule under the selected text'));
+  group.appendChild(mk('strike', '<span class="tb-rule-glyph">ab</span>', 'Rule through the selected text'));
+  /* Small capitals, after the strike (the owner's list of 29.11,
+     evening): drawn as a capital beside a smaller one. */
+  const caps = document.createElement('button');
+  caps.type = 'button';
+  caps.className = 'tb-caps-btn';
+  caps.title = 'Small capitals';
+  caps.setAttribute('translate', 'no');
+  caps.innerHTML = '<span class="tb-caps-glyph"><span>A</span><span>A</span></span>';
+  keepsCaret(bar, caps);
+  caps.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
+    if(!surface) return;
+    applyRichCommand(surface, 'caps');
+    syncToolbarLines(bar);
+  });
+  group.appendChild(caps);
   group.appendChild(pick);
-  group.appendChild(mk('strike', '<span style="text-decoration:line-through">S</span>', 'Rule through the selected text'));
   bar.appendChild(group);
+  syncToolbarLines(bar);
 }
 /* Whether the selection already carries a rule, and of what kind. */
 function lineStateOf(surface){
@@ -1049,6 +1487,24 @@ function lineStateOf(surface){
   if(!words) walk(surface, null, null, true);
   return out;
 }
+/* Whether every word the selection holds is already in small capitals. */
+function capsStateOf(surface){
+  const sel = window.getSelection && window.getSelection();
+  if(!sel || !sel.rangeCount) return false;
+  const range = sel.getRangeAt(0);
+  if(range.collapsed || !surface.contains(range.commonAncestorContainer)) return false;
+  let any = false, all = true;
+  const walk = (node, on)=> Array.from(node.childNodes).forEach(child=>{
+    if(child.nodeType === 3){
+      if(!/\S/.test(child.textContent || '') || !range.intersectsNode(child)) return;
+      any = true; if(!on) all = false;
+      return;
+    }
+    if(child.nodeType === 1) walk(child, on || capsOfEl(child));
+  });
+  walk(surface, false);
+  return any && all;
+}
 function syncToolbarLines(bar){
   const surface = surfaceForToolbar(bar);
   const u = bar.querySelector('.tb-line-under'), k = bar.querySelector('.tb-line-strike');
@@ -1056,6 +1512,26 @@ function syncToolbarLines(bar){
   if(!u || !k) return;
   const st = surface ? lineStateOf(surface) : {under:null, strike:null};
   u.classList.toggle('on', !!st.under);
+  const capsBtn = bar.querySelector('.tb-caps-btn');
+  if(capsBtn) capsBtn.classList.toggle('on', !!surface && capsStateOf(surface));
   k.classList.toggle('on', !!st.strike);
-  if(pick && (st.under || st.strike)) pick.value = st.under || st.strike;
+  /* Each rule's kind is its own: the one under the selection, or the one
+     last chosen for it. They used to share one, so picking a kind of
+     underline restyled the strike as well (the owner's list of 25.11). */
+  if(st.under) u.dataset.rule = st.under;
+  if(st.strike) k.dataset.rule = st.strike;
+  if(pick) pick.value = u.dataset.rule || 'solid';
+  /* The letters wear the rule they would lay down. */
+  [u, k].forEach(b=> b.style.setProperty('--rule', (LINE_STYLES[b.dataset.rule] || LINE_STYLES.solid).css));
+}
+/* A kind of rule drawn as the rule alone, for the list of kinds. */
+function ruleSampleSvg(k){
+  const ink = 'stroke="currentColor" fill="none" stroke-width="1.4"';
+  const d = k === 'wavy' ? 'M2,6 q2.5,-4 5,0 t5,0 t5,0 t5,0 t5,0 t5,0 t5,0 t5,0'
+          : 'M2,6 H42';
+  const dash = k === 'dashed' ? ' stroke-dasharray="5 3"' : k === 'dotted' ? ' stroke-dasharray="1.4 2.4" stroke-linecap="round"' : '';
+  const line = k === 'double'
+    ? `<path d="M2,4 H42 M2,8 H42" ${ink} stroke-width="1.1"/>`
+    : `<path d="${d}" ${ink}${dash}/>`;
+  return `<svg class="tb-rule-sample" viewBox="0 0 44 12" width="44" height="12" aria-hidden="true">${line}</svg>`;
 }

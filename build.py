@@ -78,6 +78,8 @@ SRC, DIST = ROOT / 'src', ROOT / 'dist'
 # is mechanical: the file this produces is byte for byte the file the single
 # app.js produced.
 APP_PARTS = [
+    '../core/chart.js',
+    '../core/reckon.js',
     '00-config.js',
     '01-store.js',
     '02-model.js',
@@ -90,23 +92,32 @@ APP_PARTS = [
     '09-bends-ports.js',
     '10-decor.js',
     '11-edge-notes.js',
+    '11b-note-drag.js',
     '12-ports-draw.js',
     '13-render-nodes.js',
     '14-edges-draw.js',
     '15-amalgam.js',
+    '15b-bar-drag.js',
     '16-tags.js',
+    '16b-legend-edit.js',
     '17-ask-refs.js',
+    '17b-refs-edit.js',
     '18-canvas-gestures.js',
     '18b-carry.js',
+    '18c-gesture-edit.js',
     '19-selection-search.js',
     '20-about.js',
     '21-edit-model.js',
+    '21b-history.js',
     '22-file-comments.js',
+    '22b-drafts.js',
         '23-quick-edit.js',
     '24-rich-fields.js',
+    '24b-rule-panel.js',
     '25-figures.js',
     '25b-rich-text.js',
     '26-bio-crop.js',
+    '26b-cropper.js',
     '27-sticker-ui.js',
     '28-media-ui.js',
     '29-editors.js',
@@ -116,9 +127,11 @@ APP_PARTS = [
     '33-leader.js',
     '34-add-node.js',
     '34b-add-menus.js',
+    '34c-cut-paste.js',
     '35-draw-out.js',
     '36-site-owner.js',
-    '36b-place.js',
+    '36b-faults.js',
+    '36c-place.js',
     '37-style-bar.js',
     '37b-style-bar-edit.js',
     '38-touch.js',
@@ -126,13 +139,18 @@ APP_PARTS = [
     '40-arrays.js',
     '41-text-view.js',
     '42-media-types.js',
+    '42b-media-type-form.js',
     '43-i18n.js',
     '44-ink.js',
     '45-clouds.js',
     '46-hand-tools.js',
     '47-scenarios.js',
+    '47b-scenario-studio.js',
     '48-history.js',
     '49-background.js',
+    '50-select-area.js',
+    '51-switch.js',
+    '52-templates.js',
 ]
 # The editing parts, which the published site does not hand a reader.
 #
@@ -164,10 +182,28 @@ LAZY_PARTS = [
     '35-draw-out.js',
     '45-clouds.js',
     '18b-carry.js',
-        '25b-rich-text.js',
+    '25b-rich-text.js',
     '34b-add-menus.js',
     '37b-style-bar-edit.js',
-    '36b-place.js',
+    '46-hand-tools.js',
+    '47b-scenario-studio.js',
+    '49-background.js',
+    '50-select-area.js',
+    '51-switch.js',
+    '52-templates.js',
+    '16b-legend-edit.js',
+    '21b-history.js',
+    '22b-drafts.js',
+    '24b-rule-panel.js',
+    '34c-cut-paste.js',
+    '15b-bar-drag.js',
+    '18c-gesture-edit.js',
+    '17b-refs-edit.js',
+    '42b-media-type-form.js',
+    '26b-cropper.js',
+    '11b-note-drag.js',
+    '36b-faults.js',
+    '36c-place.js',
 ]
 # Where a lazy part stood in the site's program, and where it starts in the
 # editor's file. Legal comments, so esbuild keeps them; inlineSiteFiles
@@ -182,6 +218,43 @@ PAGE_END = '<!-- @@PAGE:END@@ -->'
 
 def read(p: Path) -> str:
     return p.read_text(encoding='utf-8')
+
+
+# The chart's core (src/core/chart.js) is the one part that is ALSO a module:
+# the write service imports it, so its declarations carry `export`. The page
+# is one script, where `export` is a syntax error, so a core part is written
+# into the program with that word taken off the front of each declaration and
+# not one other byte changed; src/index.html's loader does the same. A core
+# part may not import anything, since the page has nothing to give it.
+CORE_PREFIX = '../core/'
+EXPORTED = re.compile(r'^export (?=(?:async )?function[ *]|const |let |class )', re.M)
+
+
+def part_text(name: str) -> str:
+    """A part as the program holds it. 00-config.js carries the addresses
+    this build was given (config_part)."""
+    text = read(SRC / 'app' / name)
+    if name == '00-config.js':
+        return config_part(text)
+    if not name.startswith(CORE_PREFIX):
+        return text
+    if re.search(r'^\s*(import|export\s*\{|export\s+default|export\s*\*)', text, re.M):
+        sys.exit(f'build: {name} imports, or exports otherwise than by a declaration;\n'
+                 '       a core part is put into the page as it is, where neither means anything')
+    return EXPORTED.sub('', text)
+
+
+def site_weights(site_dir: Path) -> dict:
+    """What a reader downloads, gzipped: the program, and the page but for
+    the chart it carries (the chart is the owner's to grow, and every Save
+    does). The numbers tests/weight.json records and build_guard holds the
+    site to; tools/weight.py writes them."""
+    import gzip
+    app = next((x for x in sorted(site_dir.glob('app.*.js'))), None)
+    page = (site_dir / 'index.html').read_bytes()
+    page = re.sub(rb'(<script type="application/json" id="chart-data">).*?(</script>)', rb'\1\2', page, flags=re.S)
+    return {'reader': len(gzip.compress(app.read_bytes(), 9)) if app else None,
+            'page': len(gzip.compress(page, 9))}
 
 
 def read_app():
@@ -333,13 +406,6 @@ def config_part(text):
         text = re.sub(CONFIG_LINE.format(key=key), lambda m: m.group(1) + config[key] + m.group(3),
                       text, count=1, flags=re.M)
     return text
-
-
-def part_text(name):
-    """One part of the program as this build writes it out: the file, but
-    for 00-config.js, which carries the addresses this build was given."""
-    text = read(SRC / 'app' / name)
-    return config_part(text) if name == '00-config.js' else text
 
 
 def chart_file():
@@ -750,6 +816,10 @@ def build_site(head_rest, css, body, chart, app_js, data_sha):
           + ('' if esbuild_path() else ' (not minified: no esbuild)'))
 
 
+EMBED_FRAMES = (" https://www.youtube-nocookie.com https://player.vimeo.com https://rutube.ru"
+                " https://www.dailymotion.com https://vkvideo.ru")
+
+
 def site_policy(content, counted):
     """The site's Content-Security-Policy, as a <meta>: Pages sends no headers.
 
@@ -785,6 +855,10 @@ def site_policy(content, counted):
         "media-src 'self' data: blob: https:",
         f"connect-src 'self'{' ' + api if api else ''} https://api.github.com https://fonts.googleapis.com"
         " https://fonts.gstatic.com" + (' https://cloudflareinsights.com' if counted else ''),
+        # Google's Picker comes up over the chart, in the service's page (4.12).
+        # …and a clip from another site plays in that site's own player, from
+        # these alone (VIDEO_EMBEDS, 04-assets.js, keeps the same list; 5.12).
+        f"frame-src 'self'{' ' + api if api else ''}" + EMBED_FRAMES,
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'none'",

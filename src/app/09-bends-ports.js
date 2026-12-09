@@ -417,11 +417,16 @@ function bentRoute(p1, p2, handBendsList){
  *
  * "The chart around" is every entry as the router could see it: its box,
  * its shape and border, how many rings it wears — everything but what is
- * only words or paint (routeWorldKey). Dragging keeps its own memo
+ * only words or paint, or where a reader has turned something
+ * (routeWorldKey). Dragging keeps its own memo
  * (heldRoute), so a pass made while something is carried does not take
  * part. */
 const ROUTE_BLIND = new Set(['label', 'note', 'tags', 'align', 'link', 'langTabs', 'multiLang', 'medium', 'image',
-                             'font', 'fontSize', 'color', 'colors', 'ownColors', 'bg', 'labelInk']);
+                             'font', 'fontSize', 'color', 'colors', 'ownColors', 'bg', 'labelInk',
+                             /* What a reader turns: where a switch or a lever
+                                stands, what a sum comes to. Its box is in
+                                the key already if that moved it. */
+                             'switch', 'lever', 'mathValue']);
 let routePass = null, routeLast = null;
 function routeWorldKey(){
   const parts = [];
@@ -525,7 +530,7 @@ function pathFromPortsFresh(p1,p2,style,excludeIds,lane){
   const pts = sinkEnds(
     bent ? bent
       : style.routing === 'straight' ? [p1,p2]
-      : squareUp(levelSlivers(orthPointsAvoiding(q1,q2,excludeIds,lane)), q1, q2),
+      : squareUp(levelSlivers(orthPointsAvoiding(q1,q2,excludeIds,lane,style.routing === 'curve')), q1, q2),
     r1, r2);
   if(style.routing !== 'straight' || hand.length) registerRoutedSegments(pts);
   const d = style.sinusoid ? wavyPath(pts, 0, 0, false, edgeCornerR(style)) : roundedPath(pts, edgeCornerR(style));
@@ -582,6 +587,20 @@ function avoidLeaderSide(n, side){
   const taken = calloutLeaderSide(n);
   if(!taken || taken !== side) return side;
   return (SIDE_FALLBACK[side] || [])[0] || side;
+}
+function sideWithPorts(n, side, other){
+  const fixed = n && n.ports;
+  if(!fixed || fixed[side]) return side;
+  const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+  const ox = other.x + other.w / 2 - cx, oy = other.y + other.h / 2 - cy;
+  const normal = {top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0]};
+  let best = side, bestDot = -Infinity;
+  PORT_SIDES.forEach(k=>{
+    if(!fixed[k]) return;
+    const d = normal[k][0] * ox + normal[k][1] * oy;
+    if(d > bestDot){ bestDot = d; best = k; }
+  });
+  return best;
 }
 function resolvePorts(edgesList, sideOverrides){
   const ends = [];   // one entry per edge end
@@ -656,9 +675,14 @@ function resolvePorts(edgesList, sideOverrides){
     /* …but never the side a callout's own leader already occupies. */
     fromSide = avoidLeaderSide(a, fromSide);
     toSide = avoidLeaderSide(b, toSide);
-    ends.push({edge:e, end:'from', nodeId:e.from, node:a, side:fromSide, ring:style.fromRing,
+    /* An entry with its ports fixed is met only on a side that has one:
+       a side with none gives way to the side with ports that best faces
+       the other end. */
+    fromSide = sideWithPorts(a, fromSide, b);
+    toSide = sideWithPorts(b, toSide, a);
+    ends.push({edge:e, end:'from', nodeId:e.from, node:a, side:fromSide, ring:style.fromRing, port:style.fromPort,
                other:b, merged: !!over});
-    ends.push({edge:e, end:'to',   nodeId:e.to,   node:b, side:toSide,   ring:style.toRing,   other:a});
+    ends.push({edge:e, end:'to',   nodeId:e.to,   node:b, side:toSide,   ring:style.toRing,   port:style.toPort,   other:a});
   });
 
   /* One family per SIDE, whatever ring each connector attaches to. The
@@ -670,7 +694,8 @@ function resolvePorts(edgesList, sideOverrides){
      visibly belongs to the border it was drawn from. */
   const groups = new Map();  // "nodeId|side" -> [end, ...]
   ends.forEach(en=>{
-    const key = en.nodeId + '|' + en.side;
+    // A connector drawn again from an entry ("A~~2") is one more on A's side.
+    const key = baseIdOf(en.nodeId) + '|' + en.side;
     if(!groups.has(key)) groups.set(key, []);
     groups.get(key).push(en);
   });
@@ -717,7 +742,25 @@ function resolvePorts(edgesList, sideOverrides){
     /* A split is one point of a line: every connector on a side of it
        meets it at that side's middle, so the lines going on from it leave
        from where the line came in, as one line forking. */
-    if(isSplitNode(list[0].node)){
+    const fixed = list[0].node.ports;
+    if(fixed){
+      /* Its own ports, however many connectors there are: spread over
+         them in order, and sharing one when there are more connectors
+         than ports, as fibres share a splitter's port. */
+      /* An end put on a port by hand (fromPort/toPort, the owner's list
+         of 1.12, evening) keeps it; the rest share what is left as all
+         of them shared the side before. */
+      const k = fixed[list[0].side] || 1;
+      const pinned = new Map();
+      list.forEach(en=>{ if(Number.isInteger(en.port) && en.port < k && ![...pinned.values()].includes(en.port)) pinned.set(en, en.port); });
+      pinned.forEach((i, en)=> seat(en, i, k));
+      const rest = list.filter(en=> !pinned.has(en));
+      const open = [...Array(k).keys()].filter(i=> ![...pinned.values()].includes(i));
+      const slots = open.length ? open : [...Array(k).keys()];
+      const q = slots.length, m = rest.length;
+      rest.forEach((en, j)=> seat(en, slots[m === 1 ? Math.floor((q - 1) / 2)
+        : m <= q ? Math.round(j * (q - 1) / (m - 1)) : Math.min(q - 1, Math.floor(j * q / m))], k));
+    } else if(isSplitNode(list[0].node)){
       list.forEach(en=> seat(en, 0, 1));
     } else if(mergedEnds.length && plainEnds.length){
       const total = list.length;
@@ -740,7 +783,7 @@ function resolvePorts(edgesList, sideOverrides){
 }
 
 /* Facing ports used to be brought into line here, by spending each
-   port's slack (see portSlack, which now gives none). The whole block —
+   port's slack, which nothing gives any more. The whole block —
    PORT_ALIGN_CEILING, portAlignMax, alignFacingPorts — is gone rather
    than left switched off: a connector's ends are fastened to their ports,
    and nothing on the chart may slide them along a side. */

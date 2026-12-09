@@ -47,12 +47,37 @@ const STYLE_BAR_BORDERS = [
   ['dotted', '┈┈', 'Dotted border'], ['dashdot', '─·', 'Dash-dotted border'],
   ['double', '═', 'Double border'], ['wavy', '∿', 'Wavy border — the old pocket-reality edge']
 ];
+/* How heavy an entry's border is (the owner's list of 4.12), drawn as
+   lines of each weight, the stock one among them. */
+/* As how many times the stock weight, not as pictures of lines (the
+   owner's list of 5.12: "x1 по умолчанию, меньше x0.5, больше x1.5"). */
+/* ×2.5 between ×2 and ×3 (the owner's list of 8.12). */
+const WEIGHT_TIMES = [0.5, 1, 1.5, 2, 2.5, 3];
+const weightLabel = k=> '×' + k;
+const STYLE_BAR_BORDER_W = WEIGHT_TIMES
+  .map(k=> [String(+(k * NODE_BORDER_W).toFixed(2)), weightLabel(k), 'The border ' + weightLabel(k) + ' as heavy']);
+/* …and a connector's, kept as the times themselves (style.weight). */
+const STYLE_BAR_EDGE_W = WEIGHT_TIMES.map(k=> [String(k), weightLabel(k), 'The line ' + weightLabel(k) + ' as heavy']);
 /* One button, not two: lit, the corners are rounded; dark, they are
    square. Two buttons for one yes-or-no was one more thing on the bar. */
-const STYLE_BAR_CORNERS = [['round', '╭', 'Rounded corners — press again for square ones']];
+/* Drawn, and drawn both ways (the owner's list of 8.12): a corner turned
+   to the left, sharp while the button is out and rounded while it is in
+   — the button shows what the entry has, not what a press would give.
+   The two pictures are one glyph, and the button's light picks which is
+   seen (.corner-sharp / .corner-round in the stylesheet). */
+const STYLE_BAR_CORNER_GLYPH = '<svg class="corner-glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" ' +
+  'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path class="corner-sharp" d="M12.5 3.5H3.5V12.5"/><path class="corner-round" d="M12.5 3.5H8.5A5 5 0 0 0 3.5 8.5V12.5"/></svg>';
+const STYLE_BAR_CORNERS = [['round', STYLE_BAR_CORNER_GLYPH, 'Rounded corners — press again for square ones']];
 /* One button for the frame, as for the corners: lit, the note has one. */
 const STYLE_BAR_FRAMES = [['frame', '▭', 'A frame round the note — press again to take it off']];
-const STYLE_BAR_TURN = [['quarter', '⟳', 'Turn a quarter clockwise']];
+/* The owner's sketch of 8.12: an arc with a head at either end over
+   "90°", drawn and centred on its button. */
+const STYLE_BAR_TURN = [['quarter', '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" ' +
+  'stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M3 7.2Q8 2.6 13 7.2"/><path d="M3.2 4.6L3 7.2L5.5 7.4"/><path d="M12.8 4.6L13 7.2L10.5 7.4"/>' +
+  '<text x="8" y="13.6" text-anchor="middle" font-size="5.6" font-family="IBM Plex Sans, Arial, sans-serif" ' +
+  'font-weight="700" fill="currentColor" stroke="none">90°</text></svg>', 'Turn a quarter clockwise']];
 /* One button for the stack, the same bargain the corners make: lit, the
    thing is behind the chart; dark, it is over it. Furniture has never had
    a third place to be — "normal", in the middle of the entry layer,
@@ -113,7 +138,7 @@ const STYLE_BAR_END_BAR = {none: 'Nothing where it joins the bar',
    bar was a row of every look at once, wider than most entries it stood
    over). A toggle stays a button, since it has nothing to unfold. */
 const STYLE_BAR_MENUS = {
-  align: 'Text alignment', border: 'Border', hatch: 'Hatching', decor: 'Scenery', edgeLine: 'Line',
+  align: 'Text alignment', border: 'Border', borderW: 'Border weight', edgeW: 'Line weight', hatch: 'Hatching', decor: 'Scenery', edgeLine: 'Line',
   leader: 'Leader line', endIn: 'The start', endOut: 'The end'
 };
 /* How an entry's lines stand (the owner's list of 11.11): drawn, as the
@@ -197,19 +222,34 @@ const styleBar = (()=>{
     bar.appendChild(row);
     return row;
   };
+  /* Laid out by what each control is about (the owner's list of 8.12:
+     "компоновать все элементы во всех меню семантически"). An outline —
+     its style, its weight, its corners — is one family, and so is a
+     line's look; a family stands together with no rule between its
+     members (`joins`), and a rule stands only where the subject changes. */
+  group('frame', STYLE_BAR_FRAMES);
   group('border', STYLE_BAR_BORDERS);
+  group('borderW', STYLE_BAR_BORDER_W).classList.add('joins');
+  group('edgeLine', STYLE_BAR_EDGE_LINE);
+  group('edgeW', STYLE_BAR_EDGE_W).classList.add('joins');
+  group('corners', STYLE_BAR_CORNERS).classList.add('joins');
   group('hatch', STYLE_BAR_HATCH);
   group('decor', STYLE_BAR_DECOR);
-  group('frame', STYLE_BAR_FRAMES);
-  group('edgeLine', STYLE_BAR_EDGE_LINE);
-  group('corners', STYLE_BAR_CORNERS);
   group('endIn', STYLE_BAR_END_IN);
-  group('endOut', STYLE_BAR_END_OUT);
+  group('endOut', STYLE_BAR_END_OUT).classList.add('joins');
   /* The words' side stands just before the turn (the owner's list of
      11.11, afternoon). */
   group('align', STYLE_BAR_ALIGN);
   group('turn', STYLE_BAR_TURN);
   group('stack', STYLE_BAR_STACK);
+  /* A switch's own settings, on its bar (the owner's list of 4.12): they
+     were a right click's, where nothing on the switch said they were.
+     And on the bar itself, not behind a button of it (the owner's list of
+     5.12: "избавься от подменю с диапазонами и шагами и вынеси этот
+     функционал в основное всплывающее меню"): the range, the step and
+     the colours are filled in here whenever the bar comes up on one
+     (buildSwitchMenu). */
+  group('lever', []).appendChild(Object.assign(document.createElement('div'), {className: 'lever-inline'}));
   group('leader', STYLE_BAR_LEADER);
   group('leaderForm', STYLE_BAR_LEADER_FORM);
   group('noteSide', STYLE_BAR_NOTE_SIDE);
@@ -358,6 +398,41 @@ const styleBar = (()=>{
       putEntry(found.index, found.entry, o);
     });
   });
+  /* …and what it shows in its circle: the arrow, or a letter or a number
+     of the author's (the owner's list of 5.12). Blank is the arrow. */
+  const markRow = group('linkMark', []);
+  markRow.classList.add('style-bar-goes');
+  const mark = document.createElement('input');
+  mark.type = 'text';
+  mark.className = 'link-mark-input';
+  mark.placeholder = '↗';
+  mark.maxLength = 8;
+  mark.title = 'What the circle shows: a letter or a number — blank is the arrow';
+  mark.spellcheck = false;
+  markRow.appendChild(mark);
+  mark.addEventListener('mousedown', ev=> ev.stopPropagation());
+  mark.addEventListener('keydown', ev=>{
+    ev.stopPropagation();
+    if(ev.key === 'Enter'){ ev.preventDefault(); mark.blur(); }
+    if(ev.key === 'Escape'){ ev.preventDefault(); mark.dataset.cancel = '1'; mark.blur(); }
+  });
+  mark.addEventListener('focus', ()=>{
+    mark.dataset.for = styleBarTarget && styleBarTarget.kind === 'node' ? styleBarTarget.id : '';
+  });
+  mark.addEventListener('blur', ()=>{
+    const id = mark.dataset.for, cancel = mark.dataset.cancel;
+    delete mark.dataset.cancel; delete mark.dataset.for;
+    if(cancel || !id || readOnlyView) return;
+    const found = workingEntry(id);
+    if(!found || !isLinkNode(nodes.get(id))) return;
+    const v = linkMarkOf({linkMark: mark.value}) || '';
+    if((entryOpts(found.entry).linkMark || '') === v) return;
+    applyEdit(()=>{
+      const o = entryOpts(found.entry);
+      if(v) o.linkMark = v; else delete o.linkMark;
+      putEntry(found.index, found.entry, o);
+    });
+  });
   /* A link to an array, as an entry has one in its drawer: an array has no
      drawer, and its bar is where everything else about it is. */
   const linkRow = document.createElement('div');
@@ -372,7 +447,13 @@ const styleBar = (()=>{
   linkRow.appendChild(linkBtn);
   bar.appendChild(linkRow);
   bar.addEventListener('mousedown', ev=> ev.stopPropagation());
-  bar.addEventListener('dblclick', ev=> ev.stopPropagation());
+  bar.addEventListener('dblclick', ev=>{
+    ev.stopPropagation();
+    // On the bar's ground, not on a button or an open menu.
+    if(ev.target.closest('button, input, select, .style-bar-drop-list')) return;
+    if(styleBarPinned) pinStyleBar(false);
+    else if(styleBarOnFocus()) pinStyleBar(true);
+  });
   bar.addEventListener('mouseenter', ()=> clearTimeout(styleBarTimer));
   bar.addEventListener('mouseleave', ()=> letStyleBarGo());
   // …and once a field typed into is left, with the pointer already gone.
@@ -454,8 +535,10 @@ let styleBarTimer = null;
    box wears the outlines and the turn, furniture the one stack button.
    Furniture has a menu of its own as well (see openFreeMenu), for the
    things a form is the right place for. */
+/* …but a split, which is a point on its line and wears the line's
+   colour: nothing of an entry's look is its own (the owner's list of 8.12). */
 function styleBarWants(n){
-  return !!n;
+  return !!n && !isSplitNode(n);
 }
 /* The bar follows what it stands on while that is carried, resized or
    turned (the owner's report, 22.10): it stayed where it had come up, over
@@ -464,18 +547,45 @@ function styleBarWants(n){
 function followStyleBar(){
   if(styleBarTarget && !styleBar.hidden) positionStyleBar();
 }
+/* Kept open by hand (the owner's list of 8.12): with the thing it stands
+   on in focus — an entry selected, a line picked — a double click on the
+   bar's own ground pins it, its frame goes orange, and the hand may leave
+   it, the wheel turn and the pointer wander over other things without it
+   going. A second double click lets it go; so does the focus moving on. */
+let styleBarPinned = false;
+function styleBarOnFocus(){
+  const t = styleBarTarget;
+  if(!t) return false;
+  if(t.kind === 'edge' || t.kind === 'note')
+    return typeof edgeIsPicked === 'function' && !!edgeIsPicked(t.from, t.to);
+  return !!t.id && selectedId === t.id;
+}
+function pinStyleBar(on){
+  styleBarPinned = !!on;
+  styleBar.classList.toggle('pinned', styleBarPinned);
+  if(styleBarPinned) clearTimeout(styleBarTimer);
+}
+// Pinned, and what it stands on still the thing in focus.
+function styleBarHeld(){
+  if(styleBarPinned && !styleBar.hidden && styleBarOnFocus()) return true;
+  if(styleBarPinned) pinStyleBar(false);
+  return false;
+}
 function letStyleBarGo(){
   clearTimeout(styleBarTimer);
+  if(styleBarHeld()) return;
   /* Not while something is being typed into it: the pointer goes off to
      rest while the hand types, and the field went with the bar. */
   styleBarTimer = setTimeout(()=>{
     const a = document.activeElement;
-    if(a && a.tagName === 'INPUT' && styleBar.contains(a)) return;
+    if(a && (a.tagName === 'INPUT' || a.tagName === 'SELECT') && styleBar.contains(a)) return;
+    if(styleBarHeld()) return;
     closeStyleBar();
   }, STYLE_BAR_LINGER);
 }
 function closeStyleBar(){
   clearTimeout(styleBarTimer);
+  pinStyleBar(false);
   styleBarTarget = null;
   shutStyleBarMenus();
   styleBar.hidden = true;
@@ -496,22 +606,6 @@ function syncStyleBar(){
    again over the new box, moved out from under the pointer, which it
    then took for the hand leaving, and went. */
 let styleBarPlacedFor = '';
-/* A menu that floats over the chart stands clear of the entry's own
-   panel (the owner's list of 3.11): on a phone the panel is a sheet from
-   the bottom, with its handle, and a bar or a menu placed under an entry
-   low on the screen came down over it — the sheet could not be taken
-   hold of, nor its fields reached. Moved up off a sheet, or left off a
-   drawer at the side, by as much as it overlaps; positions are in the
-   same frame before and after, so a difference is all it needs. */
-function keepClearOfEntryPanel(elm){
-  const d = document.getElementById('detail');
-  if(!elm || !d || !d.classList.contains('open') || elm.hidden) return;
-  const r = elm.getBoundingClientRect(), p = d.getBoundingClientRect();
-  if(!r.width || !(r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom)) return;
-  const sheet = p.left <= 1 && p.right >= window.innerWidth - 1;
-  if(sheet) elm.style.top = Math.max(4, (parseFloat(elm.style.top) || 0) - (r.bottom - p.top + 6)) + 'px';
-  else elm.style.left = Math.max(4, (parseFloat(elm.style.left) || 0) - (r.right - p.left + 6)) + 'px';
-}
 /* Everything floating over the chart, placed again clear of the panel
    once the panel has arrived: it slides in, so where it is when a bar is
    first placed is where it is coming from, not where it stops. */
@@ -562,17 +656,23 @@ function notesOwnLine(line){
        the drawing still has under it, and a bar came up over an entry the
        pointer was never on (the owner's video of 9.11). */
     if(chartUnderHand()) return;
+    /* Nothing else's bar while one thing has the focus (the owner's list
+       of 1.12, evening). */
+    const mine = t=> !focusElsewhere(t);
     const band = ev.target.closest && ev.target.closest('.node-aura-hit');
+    if(band && !mine({id: band.dataset.id})) return;
     if(band){
       openStyleBar({kind:'decor', id: band.dataset.id});
       return;
     }
     const lead = ev.target.closest && ev.target.closest('.leader-line-hit');
+    if(lead && !mine({id: lead.dataset.id})) return;
     if(lead){
       openStyleBar({kind:'leader', id: lead.dataset.id});
       return;
     }
     const note = ev.target.closest && ev.target.closest('.edge-note');
+    if(note && !mine({from: note.dataset.from, to: note.dataset.to})) return;
     if(note){
       openStyleBar({kind:'note', from: note.dataset.from, to: note.dataset.to, x: ev.clientX, y: ev.clientY});
       return;
@@ -583,6 +683,7 @@ function notesOwnLine(line){
        written along a bend has its line beside it on every side, and the
        bar was taken by the line before the hand could reach it. */
     if(line && notesOwnLine(line)){ clearTimeout(styleBarTimer); return; }
+    if(line && !mine({from: line.dataset.from, to: line.dataset.to})) return;
     if(line){
       /* Not on a line stepped back behind a selection: it is not the
          subject, and a click on it lets the selection go (see edgeHit). */
@@ -592,7 +693,7 @@ function notesOwnLine(line){
       return;
     }
     const g = ev.target.closest && ev.target.closest('.node');
-    if(g && g.dataset.id && styleBarWants(nodes.get(g.dataset.id))){
+    if(g && g.dataset.id && mine({id: g.dataset.id}) && styleBarWants(nodes.get(g.dataset.id))){
       openStyleBar({kind:'node', id: g.dataset.id});
     }
   };
@@ -629,7 +730,11 @@ function notesOwnLine(line){
       ((t.kind === 'node' || t.kind === 'decor') && ev.target.closest(`[data-id="${CSS.escape(t.id)}"]`)));
     if(!on) closeStyleBar();
   });
-  svg.addEventListener('wheel', ()=> closeStyleBar(), {passive: true});
+  // A pinned bar rides the wheel with what it stands on instead.
+  svg.addEventListener('wheel', ()=>{
+    if(styleBarHeld()) requestAnimationFrame(()=>{ styleBarPlacedFor = ''; positionStyleBar(); });
+    else closeStyleBar();
+  }, {passive: true});
 }
 
 
@@ -662,7 +767,16 @@ const picturePlayer = (()=>{
   });
   // A press on a button is not a press on the chart beneath it.
   bar.addEventListener('mousedown', ev=> ev.stopPropagation());
-  bar.addEventListener('dblclick', ev=> ev.stopPropagation());
+  /* …but two presses on it are two presses on the picture it stands over,
+     which open the picture to be looked at (the owner's list of 5.12). A
+     small portrait is all player, so there is nowhere else to press; its
+     buttons each choose one way to play, so pressing one twice is no
+     different from pressing it once. */
+  bar.addEventListener('dblclick', ev=>{
+    ev.stopPropagation(); ev.preventDefault();
+    const n = picturePlayerFor && nodes.get(picturePlayerFor);
+    if(n && n.image) openMediaViewer({src: n.image, kind: 'image', name: n.label || ''});
+  });
   document.querySelector('.app > .main').appendChild(bar);
   return bar;
 })();
@@ -682,6 +796,7 @@ function pictureWantsPlayer(n){
 }
 function openPicturePlayer(id){
   clearTimeout(picturePlayerTimer);
+  if(writingElsewhere(id)) return;
   const n = nodes.get(id);
   const img = pictureElementOf(id);
   if(!pictureWantsPlayer(n) || !img){ closePicturePlayer(); return; }
@@ -761,7 +876,8 @@ document.addEventListener('pointermove', (ev)=>{
     return;
   }
   const id = pictureAtPoint(ev);
-  if(id){
+  if(id && focusElsewhere({id})){ if(picturePlayerFor === id) return; }
+  else if(id){
     if(picturePlayerFor !== id || picturePlayer.hidden) openPicturePlayer(id);
     else { clearTimeout(picturePlayerTimer); placePicturePlayer(); }
     return;

@@ -17,8 +17,56 @@
 function carryBends(st, offX, offY){
   if(!st.bendCarry || !st.bendCarry.length) return;
   st.bendCarry.forEach(c=>{
-    c.style.bends = c.bends.map(b=> [+(b[0] + offX).toFixed(2), +(b[1] + offY).toFixed(2)]);
+    const moved = c.from ? slideBends(c, offX, offY)
+      : c.bends.map(b=> [b[0] + offX, b[1] + offY]);
+    c.style.bends = moved.map(b=> [+b[0].toFixed(2), +b[1].toFixed(2)]);
   });
+}
+/* A connector with ONE end carried keeps its bends — but not all of them
+   where they were (the owner's lists of 25.11, 26.11 and 28.11). Pinned
+   to the paper, the corners made the stretch out of the carried entry step
+   sideways as soon as the entry left its line. The stretch that grows or
+   shrinks is the LONGEST one running the way the entry is going, and every
+   corner between the carried entry and it goes along. The short stub out
+   of either entry is never it unless nothing else runs that way: the
+   owner's rule is that a stub grows only when the stretch across it is
+   the one taken hold of. It was the FIRST such stretch in 0.28.0 — the
+   stub at the carried entry — and the LAST in 0.28.1 — the stub at the
+   other entry whenever the line drops, turns and drops into the entry
+   being carried (the owner's screenshot of 28.11). Longest is what both
+   lists meant: carried down, an entry whose line drops a little, turns and
+   drops a long way keeps the little drop, at whichever end it is. A tie
+   goes to the one nearer the other end. Each axis on its own, so a carry
+   on the slant does both. A stretch at a slant, which the router turns,
+   ends the search: it takes up what is left. Worked out from the bends as
+   the carry found them, every frame, so carrying back puts every corner
+   back. */
+function slideBends(c, offX, offY){
+  const list = c.bends.map(b=> [b[0], b[1]]);
+  const chain = c.reversed ? list.slice().reverse() : list;
+  const orig = chain.map(b=> [b[0], b[1]]);
+  const pts = [[c.from.x, c.from.y]].concat(orig);
+  if(c.to) pts.push([c.to.x, c.to.y]);
+  const slide = (axis, off)=>{
+    if(!off) return;
+    const other = 1 - axis;
+    /* Which stretch grows: the longest along the carry, up to the first at
+       a slant. With none, nothing is said about this axis and the corners
+       stay; with the far end unknown, they all go, as they used to. */
+    let grows = -1, longest = -1;
+    for(let i = 0; i + 1 < pts.length; i++){
+      const run = Math.abs(pts[i + 1][axis] - pts[i][axis]);
+      const along = run > BEND_ABSORB;
+      const across = Math.abs(pts[i + 1][other] - pts[i][other]) > BEND_ABSORB;
+      if(along && run >= longest - BEND_ABSORB){ grows = i; longest = Math.max(longest, run); }
+      if(along && across) break;
+    }
+    if(grows < 0 && !c.to) grows = orig.length;
+    for(let k = 0; k < grows; k++) chain[k][axis] = orig[k][axis] + off;
+  };
+  slide(0, offX);
+  slide(1, offY);
+  return c.reversed ? chain.reverse() : chain;
 }
 function queueDragRedraw(st){
   // A page more as the carry reaches the field's edge, at once (see syncField).
@@ -201,3 +249,178 @@ function beginConnectorDrag(ev, n, side, ring, ringColor){
   rubberBand.setAttribute('stroke', ringColor || 'var(--accent)');
   rubberBand.style.display = '';
 }
+
+/* ---- from part 16: a tag renamed, and a row of a side list carried ----
+ * Moved here, out of the reader's program, with the owner's list of 1.12
+ * (evening); the state they share with part 16 (listDrag,
+ * listDragEndedAt, LIST_DRAG_THRESHOLD) is still declared there. */
+/* A tag renamed: on every entry that carries it, in its category, with its
+   colour. Refused, with the reason in the status, when the new name is
+   taken, reserved, or the name of a tag that acts — renaming into one
+   would make every entry carrying it start doing something. */
+function renameTag(oldTag, raw){
+  const tag = (raw || '').trim();
+  if(!tag || tag === oldTag || readOnlyView){ buildSideTabs(); return; }
+  if(tag === UNTAGGED || tag === UNGROUPED || tagIsSpecial(tag)){
+    setLegendStatus('err', 'That name is reserved.'); buildSideTabs(); return;
+  }
+  if(tagExists(tag)){ setLegendStatus('err', `“${tag}” already exists.`); buildSideTabs(); return; }
+  if(hiddenTags.has(oldTag)){ hiddenTags.delete(oldTag); hiddenTags.add(tag); }
+  applyEdit(()=>{
+    TAG_CATS.forEach(c=>{ const i = c.tags.indexOf(oldTag); if(i >= 0) c.tags[i] = tag; });
+    const colour = tagColorOf(oldTag);
+    if(colour){ setTagColorIn(oldTag, null); setTagColorIn(tag, colour); }
+    workingNodes.forEach(t=>{
+      const opts = t[6];
+      if(!opts || !Array.isArray(opts.tags)) return;
+      const i = opts.tags.indexOf(oldTag);
+      if(i >= 0) opts.tags[i] = tag;
+    });
+  });
+  buildSideTabs();
+}
+
+function beginListDrag(ev, kind, key, label){
+  if(ev.button !== 0 || readOnlyView) return;
+  /* Not on a control. A row carries an eye, a delete button, a select —
+     pressing one of those is pressing it, not picking the row up. */
+  if(ev.target.closest('button, select, input, a')) return;
+  ev.preventDefault();
+  listDrag = {kind, key, label, startX:ev.clientX, startY:ev.clientY,
+              moved:false, ghost:null, target:null, where:null};
+}
+function listDragGhost(){
+  if(listDrag.ghost) return listDrag.ghost;
+  const g = document.createElement('div');
+  g.className = 'list-drag-ghost';
+  g.textContent = listDrag.label;
+  document.body.appendChild(g);
+  listDrag.ghost = g;
+  document.body.classList.add('list-dragging');
+  return g;
+}
+function clearListDragMarks(){
+  document.querySelectorAll('.drop-into, .drop-before, .drop-after, .drop-onto')
+    .forEach(e=> e.classList.remove('drop-into','drop-before','drop-after','drop-onto'));
+}
+function listDropUnder(x, y){
+  const under = document.elementFromPoint(x, y);
+  if(!under || !under.closest) return null;
+  if(listDrag.kind === 'tag'){
+    /* Over the chart, with entries picked, the tag goes onto every one of
+       them (the owner's list of 22.11, evening): pick an area, then carry
+       the tag out of the drawer onto it. Anywhere on the chart counts —
+       the picking already said where. */
+    /* …onto the ENTRY under the pointer (the owner's list of 1.12,
+       evening): it was the chart as a whole, which took the tag for
+       whatever was picked, so with nothing picked a tag dropped on an
+       entry did nothing, and with an entry open the whole chart lit up.
+       Dropped on one of the picked entries, it goes onto all of them. */
+    const g = listDrag.key !== UNTAGGED && under.closest('#canvas') && under.closest('.node');
+    if(g && g.dataset.id && workingEntry(g.dataset.id) && !isArrayNode(nodes.get(g.dataset.id))){
+      listDrag.onto = g.dataset.id;
+      return {el: g, where: 'onto'};
+    }
+    listDrag.onto = null;
+    const grp = under.closest('.legend-group');
+    if(!grp) return null;
+    /* The uncategorised block IS a place to drop: dropping there is how a
+       tag comes back OUT of a category, which nothing offered before. The
+       Special group is not — what is in it is there because of what it is,
+       not because anybody filed it. */
+    if(grp.dataset.cat === UNGROUPED && !grp.classList.contains('legend-loose')) return null;
+    return {el: grp, where: 'into'};
+  }
+  if(listDrag.kind === 'mediaField'){
+    /* A field goes before or after another field of its own kind: on a
+       row of the list by its height, on a chip of the line by its width. */
+    const [kindId, fid] = listDrag.key.split('\u0000');
+    const at = under.closest('.media-field, .media-chip');
+    const box = at && at.closest('.media-kind');
+    if(!at || !box || box.dataset.kind !== kindId || at.dataset.field === fid) return null;
+    const r = at.getBoundingClientRect();
+    const across = at.classList.contains('media-chip');
+    return {el: at, where: (across ? x < r.left + r.width/2 : y < r.top + r.height/2) ? 'before' : 'after'};
+  }
+  const row = under.closest('.ref-item');
+  if(!row || row.dataset.key === listDrag.key) return null;
+  const r = row.getBoundingClientRect();
+  return {el: row, where: y < r.top + r.height/2 ? 'before' : 'after'};
+}
+/* Pointer events, so a row picked up by a finger (the grip of a field
+   in the Media drawer) is carried as one picked up by the mouse is. */
+window.addEventListener('pointermove', ev=>{
+  if(!listDrag) return;
+  if(!listDrag.moved){
+    if(Math.hypot(ev.clientX - listDrag.startX, ev.clientY - listDrag.startY) < LIST_DRAG_THRESHOLD) return;
+    listDrag.moved = true;
+  }
+  const g = listDragGhost();
+  g.style.left = (ev.clientX + 12) + 'px';
+  g.style.top  = (ev.clientY + 12) + 'px';
+  clearListDragMarks();
+  const hit = listDropUnder(ev.clientX, ev.clientY);
+  listDrag.target = hit ? hit.el : null;
+  listDrag.where = hit ? hit.where : null;
+  if(hit) hit.el.classList.add('drop-' + hit.where);
+  /* Carried onto the chart, the ghost says how many entries it lands on. */
+  if(listDrag.kind === 'tag')
+    g.textContent = listDrag.label + (hit && hit.where === 'onto' ? ' \u2192 ' + tagDropTargets(listDrag.onto).length : '');
+});
+/* What a tag carried onto an entry lands on: that entry, or every entry
+   picked when it is one of them. */
+function tagDropTargets(onto){
+  const ids = new Set(multiSelection);
+  if(selectedId) ids.add(selectedId);
+  if(onto && !ids.has(onto)) return workingEntry(onto) ? [onto] : [];
+  return [...ids].filter(id=> nodes.has(id) && workingEntry(id));
+}
+function tagPickedEntries(tag, onto){
+  const ids = tagDropTargets(onto);
+  let added = 0;
+  applyEdit(()=> ids.forEach(id=>{
+    const found = workingEntry(id);
+    if(!found) return;
+    const opts = entryOpts(found.entry);
+    const tags = Array.isArray(opts.tags) ? opts.tags : (opts.tags = []);
+    if(tags.indexOf(tag) < 0){ tags.push(tag); added++; }
+    putEntry(found.index, found.entry, opts);
+  }));
+  buildSideTabs();
+  setLegendStatus('ok', added ? 'Entries given the tag: ' + added : 'Every picked entry already has this tag.');
+}
+function endListDrag(){
+  const st = listDrag;
+  listDrag = null;
+  if(!st) return;
+  if(st.ghost) st.ghost.remove();
+  document.body.classList.remove('list-dragging');
+  clearListDragMarks();
+  if(st.moved) listDragEndedAt = Date.now();
+  if(!st.moved || !st.target) return;
+  if(st.kind === 'tag' && st.where === 'onto'){
+    tagPickedEntries(st.key, st.onto);
+    return;
+  }
+  if(st.kind === 'tag'){
+    const cat = st.target.dataset.cat;
+    if(!cat) return;
+    if(cat === UNGROUPED){
+      if(!st.target.classList.contains('legend-loose')) return;
+      applyEdit(()=> assignTagCategory(st.key, ''));
+      buildSideTabs();
+      setLegendStatus('ok', `“${st.key}” is out of its category.`);
+      return;
+    }
+    applyEdit(()=> assignTagCategory(st.key, cat));
+    buildSideTabs();
+    setLegendStatus('ok', `“${st.key}” is now under ${cat}.`);
+  } else if(st.kind === 'ref'){
+    reorderRef(st.key, st.target.dataset.key, st.where);
+  } else if(st.kind === 'mediaField'){
+    const [kindId, fid] = st.key.split('\u0000');
+    moveMediaField(kindId, fid, st.target.dataset.field, st.where);
+  }
+}
+window.addEventListener('pointerup', endListDrag);
+window.addEventListener('pointercancel', endListDrag);

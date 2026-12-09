@@ -35,7 +35,7 @@ def assemble():
     """The parts, in order, plus where each one starts in the result."""
     at, text, starts = 1, [], []
     for name in build.APP_PARTS:
-        part = (ROOT / 'src' / 'app' / name).read_text(encoding='utf-8')
+        part = build.part_text(name)
         starts.append((at, name))
         text.append(part)
         at += part.count('\n')
@@ -74,7 +74,7 @@ def run_eslint(targets):
 
 def main():
     starts = assemble()
-    targets = [str(ASSEMBLED), 'tests', 'tools']
+    targets = [str(ASSEMBLED), 'tests', 'tools', 'worker', 'src/core']
     r = run_eslint(targets)
     if r is None:
         sys.stderr.write('eslint not found. Run: npm ci\n')
@@ -130,6 +130,16 @@ def main():
                 }.get(f['kind'], 'is an empty stand-in on a reader\'s page, and its answer is used here')
         errors += 1
         print(f'src/app/{where}:{line}:{f["column"]}  error  {f["name"]} (src/app/{f["part"]}) {what}  lazy')
+
+    # A name a comment cites that the code no longer has: see
+    # tools/comments.js. An error — a comment is to say what is true now.
+    k = subprocess.run(['node', 'tools/comments.js'], cwd=ROOT, capture_output=True, text=True)
+    if k.returncode != 0:
+        sys.stderr.write(k.stderr)
+        return 2
+    for f in json.loads(k.stdout):
+        errors += 1
+        print(f'{f["file"]}:{f["line"]}:1  error  the comment cites {f["name"]}, which the code no longer has  comments')
 
     total = errors + warnings
     print(f'\n{total} problem{"" if total == 1 else "s"} '

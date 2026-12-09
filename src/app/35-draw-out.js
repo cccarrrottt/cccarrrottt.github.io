@@ -8,7 +8,7 @@
 // Resolves an item's parent list to a plain array, regardless of whether
 // it was stored as a single string, an array, or omitted/null (root).
 function resolveExplicitParents(it){
-  const p = it[2];
+  const p = parentOf(it);
   if(p===undefined || p===null) return [];
   if(Array.isArray(p)) return p.slice();
   return [p];
@@ -31,7 +31,7 @@ function resolveExplicitParents(it){
 function bringAmalgamToItsLineages(found, parentIds){
   const kids = parentIds.map(id=> nodes.get(id)).filter(Boolean);
   if(kids.length < 2) return;
-  const n = nodes.get(found.entry[0]);
+  const n = nodes.get(idOf(found.entry));
   if(!n) return;
   const span = (k, len)=> ({lo: Math.min(...kids.map(p=> p[k])),
                             hi: Math.max(...kids.map(p=> p[k] + p[len])),
@@ -76,9 +76,15 @@ function connectNodes(sourceId, targetId, geom){
   const found = workingEntry(targetId);
   if(!found){ flashStatus('That entry could not be found.'); return; }
   const parents = resolveExplicitParents(found.entry);
-  if(parents.includes(sourceId)){ flashStatus('Those entries are already connected.'); return; }
   const refused = connectRefusal(sourceId, targetId);
   if(refused){ flashStatus(refused === 'itself' ? 'An entry is not connected to itself.' : refused); return; }
+  /* Joined already, and of a kind that may be joined again: the new
+     connector is the source named again, and is a connector of its own —
+     its own look, its own route (nextJoinName). */
+  if(parents.some(p=> baseIdOf(p) === sourceId)){
+    if(!joinsAgain(sourceId, targetId)){ flashStatus('Those entries are already connected.'); return; }
+    sourceId = nextJoinName(sourceId, parents);
+  } else if(mathJoin(sourceId, targetId)) return;
   /* An amalgam is brought to its lineages every time one is drawn in.
    *
    * The bar spans the ground the lineages cover and the merged arrow
@@ -95,7 +101,7 @@ function connectNodes(sourceId, targetId, geom){
      once; it is forgotten here instead, so a chart saved like that comes
      right too. */
   const stale = entryOpts(found.entry).merge === true && parents.length < 2;
-  const willMerge = !stale && entryOpts(found.entry).merge === true && mergeShapeOk(found.entry[5]);
+  const willMerge = !stale && entryOpts(found.entry).merge === true && mergeShapeOk(shapeOf(found.entry));
   applyEdit(()=>{
     if(stale){
       const o = entryOpts(found.entry);
@@ -104,7 +110,7 @@ function connectNodes(sourceId, targetId, geom){
     }
     parents.push(sourceId);
     if(willMerge) bringAmalgamToItsLineages(found, parents);
-    found.entry[2] = parents.length===1 ? parents[0] : parents;
+    setField(found.entry, 'parent', parents.length===1 ? parents[0] : parents);
     putEntry(found.index, found.entry, entryOpts(found.entry));
     if(geom && (SIDES.includes(geom.fromSide) || SIDES.includes(geom.toSide))){
       const existing = EDGE_STYLES.find(s=>s.from===sourceId && s.to===targetId);
@@ -140,6 +146,103 @@ function connectNodes(sourceId, targetId, geom){
       else EDGE_STYLES.push(Object.assign({from: sourceId, to: targetId}, look));
     }
   });
+}
+/* Two numbers joined (the owner's list of 29.11, evening) make a sum: not
+   a connector from one into the other, but a result of its own that both
+   are drawn into, as two lineages are merged into an amalgam, with an out
+   arrow to it, and a + on each of their connectors until another operator
+   is written there. A number drawn into a result is one more term of it.
+   Answers whether it was a sum's to make. */
+function mathJoin(sourceId, targetId){
+  const a = nodes.get(sourceId), b = nodes.get(targetId);
+  if(!a || !b || !a.math || !b.math) return false;
+  const plus = (from, to)=>{
+    const row = EDGE_STYLES.find(s=> s.from === from && s.to === to);
+    if(row){ if(!mathOpOf(row.note)) row.note = '+'; }
+    else EDGE_STYLES.push({from, to, note: '+'});
+  };
+  if(b.math === 'result'){
+    const found = workingEntry(targetId);
+    if(!found) return false;
+    applyEdit(()=>{
+      const parents = resolveExplicitParents(found.entry);
+      parents.push(sourceId);
+      setField(found.entry, 'parent', parents.length === 1 ? parents[0] : parents);
+      const opts = entryOpts(found.entry);
+      opts.merge = true;
+      putEntry(found.index, found.entry, opts);
+      bringAmalgamToItsLineages(found, parents);
+      plus(sourceId, targetId);
+    });
+    return true;
+  }
+  if(b.math !== 'number') return false;
+  const id = newEntryId(new Set(workingNodes.map(it=> idOf(it))));
+  const spot = mathResultSpot(a, b, String(mathFormat((mathNumberOf(a.label) || 0) + (mathNumberOf(b.label) || 0))));
+  applyEdit(()=>{
+    workingNodes.push(newEntry({id, label: '', parent: [sourceId, targetId]}, Object.assign({pos: [spot.x, spot.y], merge: true, math: 'result'}, spot.bar ? {bar: spot.bar} : {})));
+    plus(sourceId, id);
+    plus(targetId, id);
+  });
+  selectNode(id);
+  return true;
+}
+/* Where a sum's result is put (the owner's sketch of 30.11): over the
+   middle of its two numbers, the bar between them and it, or below the
+   bar in the gap between the two, or the same turned the other way —
+   under them, or above the bar laid under them. Two numbers one above
+   the other are the same turned a quarter: to the right, between them
+   on the right, to the left, between them on the left. The first of
+   these where the result, the bar and the arrow to it touch nothing else
+   on the chart is taken, and the first of all where nothing is free.
+   `bar` is the bar put where that answer needs it, for the two answers
+   between the numbers, where the bar is not where a merge puts its own;
+   the others leave it to the merge. */
+const MATH_RESULT_GAP = 40, MATH_BETWEEN_DROP = 16, MATH_CLEAR = 12;
+function mathResultSpot(a, b, words){
+  const w = Math.max(9, measureText(words, {fontSize: NODE_FS}) + 2), h = NODE_FIT_MINH / 2;
+  const across = Math.abs((a.x + a.w / 2) - (b.x + b.w / 2)) >= Math.abs((a.y + a.h / 2) - (b.y + b.h / 2));
+  /* Worked out along one axis, `u` along the two numbers and `v` across
+     them, and turned back at the end. */
+  const U = across ? 'x' : 'y', V = across ? 'y' : 'x', UL = across ? 'w' : 'h', VL = across ? 'h' : 'w';
+  const [p, q] = [a, b].sort((m, n)=> m[U] - n[U]);
+  const lo = Math.min(p[V], q[V]), hi = Math.max(p[V] + p[VL], q[V] + q[VL]);
+  const mid = (p[U] + p[UL] / 2 + q[U] + q[UL] / 2) / 2;
+  const ru = across ? w : h, rv = across ? h : w;
+  const gap = q[U] - (p[U] + p[UL]);
+  const k = across ? 'y' : 'x';
+  const tries = [
+    {v: lo - AMALGAM_LEAD - MATH_RESULT_GAP - rv, barV: lo - AMALGAM_LEAD},
+    gap >= ru + 2 * MATH_CLEAR ? {v: hi + MATH_BETWEEN_DROP, barV: lo - AMALGAM_LEAD,
+                                  bar: {k, after: false, lead: AMALGAM_LEAD, faces: true}} : null,
+    {v: hi + AMALGAM_LEAD + MATH_RESULT_GAP, barV: hi + AMALGAM_LEAD},
+    gap >= ru + 2 * MATH_CLEAR ? {v: lo - MATH_BETWEEN_DROP - rv, barV: hi + AMALGAM_LEAD,
+                                  bar: {k, after: true, lead: AMALGAM_LEAD, faces: false}} : null
+  ];
+  /* Side by side, the first answer is over them; one over the other, it
+     is to their right, which is the same list from its other end. */
+  if(!across) tries.push(tries.shift(), tries.shift());
+  const box = (u0, v0, du, dv)=> across ? {x: u0, y: v0, w: du, h: dv} : {x: v0, y: u0, w: dv, h: du};
+  const others = [...nodes.values()].filter(n=> n.id !== a.id && n.id !== b.id && !nodeHidden(n) && !isArrayNode(n));
+  const hits = r=> others.filter(n=> n.x < r.x + r.w + MATH_CLEAR && n.x + n.w > r.x - MATH_CLEAR &&
+                                    n.y < r.y + r.h + MATH_CLEAR && n.y + n.h > r.y - MATH_CLEAR).length;
+  /* Where every place is taken, the one that is taken least: the first in
+     the list would put the result on whatever made it the worst. */
+  const cost = t=>{
+    const res = box(mid - ru / 2, t.v, ru, rv);
+    const bar = box(p[U] + p[UL] / 2, t.barV - 2, q[U] + q[UL] / 2 - (p[U] + p[UL] / 2), 4);
+    const near = t.v < t.barV ? t.v + rv : t.v;
+    const arrow = box(mid - 2, Math.min(near, t.barV), 4, Math.abs(near - t.barV));
+    return 2 * hits(res) + hits(bar) + hits(arrow);
+  };
+  const open = tries.filter(Boolean);
+  let pick = open[0], least = Infinity;
+  for(const t of open){ const c = cost(t); if(c < least){ least = c; pick = t; } if(!c) break; }
+  const at = box(mid - ru / 2, pick.v, ru, rv);
+  /* Not on the grid: the arrow leaves the bar from the middle of the two
+     numbers, and a result a few units off that would take it in by a
+     step. */
+  return {x: round2(at.x), y: round2(at.y), bar: pick.bar || null};
 }
 /* A new line out of a split looks like the line the split was set on (the
  * owner's list of 24.10, evening).
@@ -188,6 +291,8 @@ function splitOffered(from, to){
   if(!a || !b || isArrayNode(a) || isArrayNode(b)) return false;
   // A merge is drawn as one figure from its lineages; it is not cut into.
   if(isAmalgamMember(from, to) || isMergedArrow(from, to) || isMergeNode(b)) return false;
+  // Nor a sum's, which counts what is drawn straight into it.
+  if(a.math || b.math) return false;
   return !!drawnLineOf(from, to);
 }
 /* The fraction along the drawn line a split at this point of the screen
@@ -211,7 +316,7 @@ function splitEdgeAt(from, to, f){
   const at = pointAtFraction(pts, f);
   const found = workingEntry(to);
   if(!found || !at) return null;
-  const id = uniqueId('split', new Set(workingNodes.map(e=> e[0])));
+  const id = newEntryId(new Set(workingNodes.map(e=> idOf(e))));
   /* The dot wears the line's colour, as drawn: a split is a point OF that
      line. A gradient or a colour the line only inherits is read off the
      drawing as the plain colour nearest it, its first. */
@@ -245,16 +350,16 @@ function splitEdgeAt(from, to, f){
   applyEdit(()=>{
     const dot = {pos: [round2(at.x - SPLIT_SIZE / 2), round2(at.y - SPLIT_SIZE / 2)]};
     if(colour) dot.colors = [colour];
-    workingNodes.push([id, '', from, null, null, 'split', dot]);
+    workingNodes.push(newEntry({id, label: '', parent: from, shape: 'split'}, dot));
     const parents = resolveExplicitParents(found.entry).map(p=> p === from ? id : p);
-    found.entry[2] = parents.length === 1 ? parents[0] : parents;
+    setField(found.entry, 'parent', parents.length === 1 ? parents[0] : parents);
     putEntry(found.index, found.entry, entryOpts(found.entry));
     for(let k = EDGE_STYLES.length - 1; k >= 0; k--){
       if(EDGE_STYLES[k].from === from && EDGE_STYLES[k].to === to) EDGE_STYLES.splice(k, 1);
     }
     halves.forEach(h=> EDGE_STYLES.push(h));
     workingNodes.forEach((e, i)=>{
-      const o = e[6];
+      const o = optsOf(e);
       if(!o || !o.leader || o.leader.from !== from || o.leader.to !== to) return;
       const a = typeof o.leader.at === 'number' ? o.leader.at : 0.5;
       const leader = Object.assign({}, o.leader, a < f
@@ -346,7 +451,7 @@ document.addEventListener('keydown', ev=>{ if(splitAiming && ev.key === 'Escape'
  * the entry does. Must run inside an edit that is already open. */
 function dropEdgesOnMissingRings(nodeId, rings){
   const doomed = EDGE_STYLES.filter(e=>
-    (e.from === nodeId && (e.fromRing || 0) >= rings) ||
+    (baseIdOf(e.from) === nodeId && (e.fromRing || 0) >= rings) ||
     (e.to   === nodeId && (e.toRing   || 0) >= rings));
   if(!doomed.length) return 0;
   doomed.forEach(e=>{
@@ -354,8 +459,8 @@ function dropEdgesOnMissingRings(nodeId, rings){
     if(found){
       const parents = resolveExplicitParents(found.entry).filter(p=> p !== e.from);
       recentreAfterLoss(found, parents);
-      found.entry[2] = parents.length === 0 ? undefined
-                     : (parents.length === 1 ? parents[0] : parents);
+      setField(found.entry, 'parent', parents.length === 0 ? undefined
+                     : (parents.length === 1 ? parents[0] : parents));
       putEntry(found.index, found.entry, entryOpts(found.entry));
     }
     const i = EDGE_STYLES.indexOf(e);
@@ -387,7 +492,7 @@ function recentreAfterLoss(found, remaining){
     putEntry(found.index, found.entry, opts);
   }
   const members = opts.merge === true ? remaining : (opts.merge || []);
-  if(opts.merge && mergeShapeOk(found.entry[5]) && members.length >= 2) bringAmalgamToItsLineages(found, members);
+  if(opts.merge && mergeShapeOk(shapeOf(found.entry)) && members.length >= 2) bringAmalgamToItsLineages(found, members);
 }
 /* Merging, from a connector's menu (the owner's rework, 23.10).
  *
@@ -400,7 +505,7 @@ function recentreAfterLoss(found, remaining){
 function mergeOffersFor(from, to){
   const found = workingEntry(to);
   const n = nodes.get(to);
-  if(!found || !n || !mergeShapeOk(found.entry[5])) return {merge: false, unmerge: false};
+  if(!found || !n || !mergeShapeOk(shapeOf(found.entry))) return {merge: false, unmerge: false};
   if(from === '') return {merge: false, unmerge: isMergeNode(n)};
   const parents = resolveExplicitParents(found.entry);
   if(!parents.includes(from)) return {merge: false, unmerge: false};
@@ -477,12 +582,24 @@ function deleteEdges(list){
       if(!found) return;
       const parents = resolveExplicitParents(found.entry).filter(p=>p!==sourceId);
       recentreAfterLoss(found, parents);
-      found.entry[2] = parents.length===0 ? undefined : (parents.length===1 ? parents[0] : parents);
+      setField(found.entry, 'parent', parents.length===0 ? undefined : (parents.length===1 ? parents[0] : parents));
       putEntry(found.index, found.entry, entryOpts(found.entry));
       const idx = EDGE_STYLES.findIndex(s=>s.from===sourceId && s.to===targetId);
       if(idx>=0) EDGE_STYLES.splice(idx,1);
     });
   });
+  /* A sum's result goes with its connector (the owner's list of 30.11):
+     one left with fewer than two numbers to count is not a sum, and goes
+     with whatever still ran into it — in the same step of undo. */
+  const spent = [...new Set(list.map(t=> t.to))].filter(id=>{
+    const e = workingEntry(id);
+    return e && mathKindOf(entryOpts(e.entry), shapeOf(e.entry)) === 'result' && resolveExplicitParents(e.entry).length < 2;
+  });
+  if(spent.length){
+    const depth = undoStack.length;
+    deleteNodes(spent);
+    if(undoStack.length > depth) undoStack.pop();
+  }
   return true;
 }
 
@@ -498,33 +615,43 @@ function deleteEdges(list){
 function closePopoverIfTouching(ids){
   if(!currentEdgeStyleTarget) return;
   const set = ids instanceof Set ? ids : new Set(ids);
-  if(set.has(currentEdgeStyleTarget.from) || set.has(currentEdgeStyleTarget.to)){
+  if(set.has(baseIdOf(currentEdgeStyleTarget.from)) || set.has(currentEdgeStyleTarget.to)){
     closeEdgePopover();
   }
 }
 function deleteNodes(ids){
   const doomed = new Set(ids.filter(id=> workingIndex(id) !== -1));
   if(!doomed.size) return false;
+  /* …and a sum left with fewer than two numbers goes with them, and so on
+     down a sum counted into another (the owner's list of 30.11). */
+  for(let grew = true; grew;){
+    grew = false;
+    workingNodes.forEach(it=>{
+      if(doomed.has(idOf(it)) || mathKindOf(entryOpts(it), shapeOf(it)) !== 'result') return;
+      const parents = resolveExplicitParents(it);
+      if(parents.some(p=> doomed.has(baseIdOf(p))) && parents.filter(p=> !doomed.has(baseIdOf(p))).length < 2){ doomed.add(idOf(it)); grew = true; }
+    });
+  }
   closePopoverIfTouching(doomed);
   /* A split taken away gives its lines back to the line it stood on: what
      came out of it comes from what went into it, as it always did in the
      lineage (lineageParentsOf). */
   const handedOn = (id, seen)=>{
-    const e = workingNodes[workingIndex(id)];
-    if(!e || (e[5] || '') !== 'split' || seen.has(id)) return [id];
+    const e = workingNodes[workingIndex(baseIdOf(id))];
+    if(!e || (shapeOf(e) || '') !== 'split' || seen.has(id)) return [id];
     seen.add(id);
-    return resolveExplicitParents(e).flatMap(p=> doomed.has(p) ? handedOn(p, seen) : [p]);
+    return resolveExplicitParents(e).flatMap(p=> doomed.has(baseIdOf(p)) ? handedOn(p, seen) : [p]);
   };
   applyEdit(()=>{
     workingNodes.forEach((it,idx)=>{
-      if(doomed.has(it[0])) return;
+      if(doomed.has(idOf(it))) return;
       const parents = resolveExplicitParents(it);
-      const remaining = [...new Set(parents.flatMap(p=> !doomed.has(p) ? [p] : handedOn(p, new Set())
-                                                          .filter(q=> !doomed.has(q) && q !== it[0])))];
+      // A connector drawn again from an entry ("A~~2") goes with it too.
+      const remaining = [...new Set(parents.flatMap(p=> !doomed.has(baseIdOf(p)) ? [p] : handedOn(p, new Set())
+                                                          .filter(q=> !doomed.has(baseIdOf(q)) && q !== idOf(it))))];
       if(remaining.length === parents.length && remaining.every((p, i)=> p === parents[i])) return;
-      const out = [];
-      for(let k=0;k<7;k++) out[k] = (k<it.length ? it[k] : undefined);
-      out[2] = remaining.length===0 ? undefined : (remaining.length===1 ? remaining[0] : remaining);
+      const out = entryInMemory(it);
+      setField(out, 'parent', remaining.length===0 ? undefined : (remaining.length===1 ? remaining[0] : remaining));
       workingNodes[idx] = out;
       recentreAfterLoss({entry: out, index: idx}, remaining);
     });
@@ -532,7 +659,7 @@ function deleteNodes(ids){
       if(doomed.has(workingNodes[i][0])) workingNodes.splice(i,1);
     }
     for(let k=EDGE_STYLES.length-1;k>=0;k--){
-      if(doomed.has(EDGE_STYLES[k].from) || doomed.has(EDGE_STYLES[k].to)) EDGE_STYLES.splice(k,1);
+      if(doomed.has(baseIdOf(EDGE_STYLES[k].from)) || doomed.has(EDGE_STYLES[k].to)) EDGE_STYLES.splice(k,1);
     }
     pruneArrayMembers(doomed);
   });

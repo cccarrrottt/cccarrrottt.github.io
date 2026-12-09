@@ -144,38 +144,6 @@ function calloutBeingMoved(id){
   }catch(e){ /* neither exists yet: nothing is being dragged */ }
   return false;
 }
-/* A card that has just followed its anchor is drawn where it WAS, because
-   the entries were drawn before the connectors they hang from were routed.
-   The whole of the correction is a translation of one group, so that is
-   what is applied — not another render.
- *
- * This used to re-render: renderNodes, then the edges, then the highlights,
- * on a frame. It looked right in isolation and broke dragging outright.
- * Every connector on the chart is routed around every entry, so moving ANY
- * entry can re-route an edge somewhere else, move that edge's callout, and
- * ask for the re-render — in the middle of a drag, on every frame. Rebuilt
- * groups are new elements: the drag went on writing transforms onto the
- * detached ones it had captured at mousedown, the entry stopped following
- * the pointer, and a chart with a single callout on it could no longer be
- * arranged at all.
- *
- * The translation is remembered on the element itself, so it accumulates
- * across the redraws of a drag and is thrown away, correctly and by
- * itself, the moment a real render replaces the group. */
-function nudgeCalloutCard(id, dx, dy){
-  if(!dx && !dy) return;
-  let g = null;
-  try{ g = qNode(`.node[data-id="${CSS.escape(id)}"]`); }catch(e){}
-  if(!g) return;
-  const tx = (+g.dataset.followDX || 0) + dx;
-  const ty = (+g.dataset.followDY || 0) + dy;
-  g.dataset.followDX = tx; g.dataset.followDY = ty;
-  g.setAttribute('transform',
-    `translate(${tx.toFixed(2)},${ty.toFixed(2)}) ${g.dataset.rotTransform || ''}`.trim());
-  let aura = null;
-  try{ aura = auraLayer.querySelector(`.node-aura[data-id="${CSS.escape(id)}"]`); }catch(e){}
-  if(aura) aura.setAttribute('transform', `translate(${tx.toFixed(2)},${ty.toFixed(2)})`);
-}
 /* How far each callout stands off its own anchor.
  *
  * A callout stands off the point it points at by a direction and a
@@ -291,9 +259,12 @@ function sweepColourAt(paint, p){
    before its connector exists; once the leader's colour is known the card
    takes that instead, so the two are one colour however the connector is
    painted. Only what was drawn in the inherited colour changes. */
-function recolourCalloutCard(n, ink){
+function recolourCalloutCard(n, ink, wear){
   const was = calloutInheritedColor(n);
   if(!was || !ink) return;
+  /* `wear` is what the card is drawn in, the line's colours across it
+     when the line has several; the words typed over it take `ink`, one
+     colour, which is all a field's text can be. */
   /* …and the field typed over its words takes it too (the owner's list of
      31.10: the words were written in the colour from before the leader
      was drawn, which is not the one on the chart). */
@@ -305,15 +276,16 @@ function recolourCalloutCard(n, ink){
   const rec = drawnEntries.get(n.id);
   const from = new Set([was]);
   if(rec && rec.pieces[0] === g && rec.calloutInk) from.add(rec.calloutInk);
-  from.delete(ink);
+  const paint = wear || ink;
+  from.delete(paint);
   if(from.size) g.querySelectorAll('[stroke], [fill]').forEach(e=>{
-    if(from.has(e.getAttribute('stroke'))) e.setAttribute('stroke', ink);
-    if(from.has(e.getAttribute('fill'))) e.setAttribute('fill', ink);
+    if(from.has(e.getAttribute('stroke'))) e.setAttribute('stroke', paint);
+    if(from.has(e.getAttribute('fill'))) e.setAttribute('fill', paint);
   });
   /* The drawing is the pass's own plus this, so it is what the next pass
      asks after: a card recoloured here was "touched since it was drawn"
      and drawn afresh on every edit anywhere on the chart (code 1, 2.11). */
-  if(rec && rec.pieces[0] === g){ rec.calloutInk = ink; rec.after = drawingSig(rec.pieces); }
+  if(rec && rec.pieces[0] === g){ rec.calloutInk = paint; rec.after = drawingSig(rec.pieces); }
 }
 /* `pts` is the line as drawn, which is what the callouts stand on;
    `route`, when the line is drawn through its route rather than along it
@@ -390,7 +362,9 @@ function drawCalloutLeaders(from, to, pts, paint, route){
        remark and its leader were two colours (the owner's report, 22.10). */
     const own = !!(n.colors && n.colors.length);
     const ink = own ? n.colors[0] : (sweepColourAt(paint, m) || paint || 'var(--line)');
-    if(!own) recolourCalloutCard(n, ink);
+    /* The card wears the line's colours across itself, its own sweep
+       (1.12); the leader stays the colour the line has where it leaves. */
+    if(!own) recolourCalloutCard(n, ink, ownGradientOf(paint));
     /* A drafting leader, as on an engineering drawing: no card, the words
        standing on a shelf as wide as they are, and the leader running from
        the place it points at to the NEAR end of the shelf — or, where the
@@ -534,25 +508,6 @@ function finishLeader(g, n, m, edge, ink, pts){
 // this to know which dot is in the hand, and a `let` would be unreachable
 // if anything drew them before this line had run.
 var anchorDrag = null;
-function beginAnchorDrag(ev, id, pts){
-  if(ev.button !== 0 || readOnlyView) return;
-  ev.stopPropagation(); ev.preventDefault();
-  const n = nodes.get(id);
-  if(!n || !n.leader || !pts || pts.length < 2) return;
-  const at = pointAtFraction(pts, n.leader.at);
-  /* The card's place in the frame of the leg the dot is on: `along` the
-     way the line runs, and `side` × (half the card across the line + `gap`)
-     out to its left. See cardBesideLine. */
-  const cx = n.x + n.w/2 - at.x, cy = n.y + n.h/2 - at.y;
-  const lx = at.dy, ly = -at.dx;                 // the line's left hand
-  const across = cx*lx + cy*ly;
-  anchorDrag = {id, pts, moved:false,
-                startX: ev.clientX, startY: ev.clientY,
-                along: cx*at.dx + cy*at.dy,
-                side: across < 0 ? -1 : 1,
-                gap: Math.abs(across) - halfAcross(n, lx, ly),
-                at: n.leader.at};
-}
 /* Half of an upright card's extent across a line whose left hand is (lx, ly). */
 function halfAcross(n, lx, ly){
   return Math.abs(lx) * n.w/2 + Math.abs(ly) * n.h/2;
@@ -564,26 +519,6 @@ function cardBesideLine(st, n, at){
   const out = st.side * (halfAcross(n, lx, ly) + st.gap);
   return {x: at.x + at.dx*st.along + lx*out - n.w/2,
           y: at.y + at.dy*st.along + ly*out - n.h/2};
-}
-function anchorFractionAt(ev, st){
-  const p = clientToWorld(ev.clientX, ev.clientY);
-  let f = fractionNearest(st.pts, p.x, p.y);
-  if(ev.shiftKey){
-    const sn = nearestSnapRecord(st.pts, f);
-    st.snap = snapNameFor(st.pts, sn);
-    return sn ? sn.f : f;
-  }
-  st.snap = null;
-  if(ev.ctrlKey || ev.metaKey) return f;
-  /* A plain drag steps. The step is the ruled grid's, measured along the
-     line, so a point placed by hand lands on the same rhythm everything
-     else on the chart is placed on. */
-  const total = polylineLength(st.pts);
-  if(total > 0){
-    const step = GRID / total;
-    f = Math.round(f / step) * step;
-  }
-  return Math.max(0, Math.min(1, f));
 }
 function polylineLength(pts){
   let t = 0;
@@ -702,14 +637,19 @@ function wireNoteEditing(g, from, to, pts){
    gesture and shares its arithmetic.
    ------------------------------------------------------------------ */
 let noteDrag = null;
-function beginNoteDrag(ev, from, to, pts){
-  if(ev.button !== 0 || readOnlyView) return;
-  if(!pts || pts.length < 2) return;
-  const st = edgeStyleFor(from, to);
-  const at = (typeof st.noteAt === 'number') ? st.noteAt : 0.5;
-  ev.preventDefault();
-  noteDrag = {from, to, pts, at, moved:false,
-              startX: ev.clientX, startY: ev.clientY};
+/* Which way "above" points on a leg, as the line runs: the left of the
+   way it goes (+1) or the right (-1). A note's side is the same word on
+   every leg — up on a level one, left on an upright one — so it is on
+   the same side of the running line only where this agrees. */
+function noteSideOfLeg(m){
+  let px = -m.dy, py = m.dx;
+  return (Math.abs(py) > Math.abs(px) ? py > 0 : px > 0) ? -1 : 1;
+}
+/* -1 when a note moved from one place on the line to another must turn
+   its word to stay on the same side of it. */
+function noteSideTurn(pts, a, b){
+  if(!pts || pts.length < 2 || !(typeof a === 'number') || !(typeof b === 'number')) return 1;
+  return noteSideOfLeg(pointAtFraction(pts, a)) * noteSideOfLeg(pointAtFraction(pts, b));
 }
 window.addEventListener('mousemove', ev=>{
   const st = noteDrag;
@@ -720,11 +660,20 @@ window.addEventListener('mousemove', ev=>{
     st.before = takeSnapshot();
     document.body.classList.add('leader-reaiming');
   }
+  const was = st.at;
   st.at = anchorFractionAt(ev, st);
   /* Live on the drawn style, without a step of undo per frame — the drop
      below is what writes it down. The same shape the bend drag uses. */
   const kept = edgeStyleFor(st.from, st.to);
-  setEdgeStyleOverride(st.from, st.to, Object.assign({}, kept, {noteAt: st.at, noteSnap: st.snap || null}));
+  /* Carried round a bend, it keeps to its side of the line as the line
+     runs (the owner's list of 4.12, with a video): "above" is up on a
+     level leg and left on an upright one, so going round a corner kept
+     the word and jumped to the line's other side. Where the turn would
+     do that, the word turns with it. */
+  const side = noteSideTurn(st.pts, was, st.at);
+  const pos = kept.notePos || 'above';
+  const turned = side < 0 && (pos === 'above' || pos === 'below') ? (pos === 'above' ? 'below' : 'above') : pos;
+  setEdgeStyleOverride(st.from, st.to, Object.assign({}, kept, {noteAt: st.at, noteSnap: st.snap || null, notePos: turned}));
   document.body.classList.toggle('leader-snapping', !!ev.shiftKey);
   while(leaderPickLayer.firstChild) leaderPickLayer.removeChild(leaderPickLayer.firstChild);
   // A note says which place it has taken; see paintConnectorSnaps.
@@ -748,7 +697,8 @@ window.addEventListener('mouseup', ()=>{
   applyEdit(()=>{
     const kept = edgeStyleFor(st.from, st.to);
     setEdgeStyleOverride(st.from, st.to,
-      Object.assign({}, kept, {noteAt: +st.at.toFixed(4), noteSnap: st.snap || null}));
+      Object.assign({}, kept, {noteAt: +st.at.toFixed(4), noteSnap: st.snap || null},
+                    kept.notePos && kept.notePos !== 'above' ? {} : {notePos: undefined}));
   }, st.before);
   refreshSaveUI();
 });
@@ -770,6 +720,21 @@ window.addEventListener('mouseup', ()=>{
  * before the panel's own part has run, and a `let` would be in its dead
  * zone rather than merely undefined. */
 var noteStarting = null;
+/* Where a sum's operator stands: between the number before it on the bar
+   and its own. A sum of two has one operator, and it stands on the joint
+   where the arrow leaves. Of three or more, each stands on the stretch of
+   bar between its two numbers: on the joint when the joint lies inside
+   that stretch, otherwise at the stretch's middle — the joint often sits
+   right on a number's landing, and both stretches that meet there took
+   it, one operator over another (the owner's list of 4.12). */
+function mathJointOf(bj, from){
+  const lands = bj.lands || [];
+  const k = lands.findIndex(l=> l.from === from);
+  if(k <= 0 || lands.length < 3) return bj;
+  const a = lands[k - 1], b = lands[k], lo = Math.min(a.off, b.off), hi = Math.max(a.off, b.off);
+  if(bj.junction > lo + 0.5 && bj.junction < hi - 0.5) return bj;
+  return {to: bj.to, at: {x: (a.at.x + b.at.x) / 2, y: (a.at.y + b.at.y) / 2}, ux: bj.ux, uy: bj.uy};
+}
 function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
   /* An empty note is drawn only while it is being written.
    *
@@ -783,6 +748,13 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
                    nodeEditorTarget.from === from && nodeEditorTarget.to === to) ||
                   (noteStarting && noteStarting.from === from && noteStarting.to === to);
   if(!text && !writing) return;
+  /* Between two numbers there is one operator (the owner's list of
+     30.11): the first of a sum's numbers is taken as it is, so its
+     connector draws none, and the next one's sits by the bar's joint,
+     where the two meet, until it is carried somewhere else. */
+  const sum = !writing && isMathEdge(from, to) ? nodes.get(to) : null;
+  if(sum && sum.mathFirst === from) return;
+  if(sum && typeof at !== 'number') at = 1;
   /* Where along the line it rides. It was pinned to the halfway point,
      which is the right place to START and the wrong place to be stuck: a
      remark belongs where the thing it remarks on is, and on a long
@@ -820,8 +792,18 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
   // the "on" setting: the note interrupts its own connector, so there is
   // no doubt which line it belongs to.
   const off = pos === 'on' ? 0 : (pos === 'below' ? -EDGE_NOTE_OFFSET : EDGE_NOTE_OFFSET);
-  const x = m.x + px * off;
-  const y = m.y + py * off;
+  let x = m.x + px * off;
+  let y = m.y + py * off;
+  /* A sum's operator stands over the joint where its two numbers' lines
+     meet, whichever way the arrow leaves it (the owner's word on the
+     placements of 30.11). Over it exactly when the arrow goes down; to
+     its side, still over the bar, when the arrow takes the place above;
+     and on a bar that stands upright, above the joint on the side the
+     arrow does not go. Not carried along the line, so it never drifts
+     onto one number's own stretch. Where the plate finally stands is
+     worked out below, once its size is known. */
+  const joint = sum && barJointNow && barJointNow.to === to ? mathJointOf(barJointNow, from) : null;
+  if(joint){ x = joint.at.x; y = joint.at.y - EDGE_NOTE_OFFSET; }
   /* The side it was asked for, and nothing else.
    *
    * A note that would have landed on an entry used to be tried further out
@@ -870,6 +852,7 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
      chart usually needs — something to sit on. */
   if(bg) plate.style.fill = bg;
   if(paint){
+    paint = ownGradientOf(paint);
     t.style.fill = paint;
     /* And so is the plate around them. The words already took the
        connector's ink; the border they sit in stayed the chart's default
@@ -943,7 +926,16 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
      owner's list of 11.11, on a short leg). The plate's reach towards the
      line is its half extent along the perpendicular. */
   let cxT = x, cyT = y;
-  if(pos !== 'on'){
+  if(joint){
+    /* It stood over the joint by the plate's own size, clear of the bar
+       and to one side of the arrow (the owner's word on 30.11)… */
+    /* …and since the owner's list of 1.12, ON the joint: the plate stands
+       where the arrow out of the sum leaves the bar, in the place of the
+       point it docks at. */
+    const J = joint.at;
+    cxT = J.x;
+    cyT = J.y;
+  } else if(pos !== 'on'){
     const plen = Math.hypot(px, py) || 1, ux = px / plen, uy = py / plen;
     const reach = Math.abs(ux) * pw / 2 + Math.abs(uy) * ph / 2;
     const want = Math.max(EDGE_NOTE_OFFSET, EDGE_NOTE_CLEAR + reach);
@@ -1090,7 +1082,7 @@ function drawNoteAlong(g, text, pts, f, m, px, py, pos, paint, bg, style){
   const measured = noteAlongMeasure(words, ink.t);
   const inkH = measured.ink;
   [ring, ink].forEach(w=> w.span.setAttribute('dy', ((inkH.up - inkH.down) / 2).toFixed(2)));
-  if(paint) ink.t.style.fill = paint;
+  if(paint) ink.t.style.fill = ownGradientOf(paint);
   if(bg) ring.t.style.stroke = bg;
   /* Held inside the line: a note slid near an end ran its words off it,
      and a path drops the letters it has no room for. */

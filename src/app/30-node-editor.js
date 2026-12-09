@@ -119,6 +119,23 @@ function nodeEditorBoxFor(t){
   }
   return turn ? Object.assign({turn, outer}, outer) : outer;
 }
+/* The toolbar's height is part of where the field goes — the field stands
+   under it — and it can change after the field was placed: a face
+   arriving widens the font's name, the row no longer fits, and the tick
+   goes down to a second row. The field went down with it, a row below the
+   words it was covering, and the caret blinked under the text (the
+   owner's screenshot of 5.12). So a toolbar that changes height places
+   the editor again. */
+let nodeEditorBarH = 0;
+if(typeof ResizeObserver === 'function'){
+  const bar = document.getElementById('nodeEditorBar');
+  if(bar) new ResizeObserver(()=>{
+    const h = bar.getBoundingClientRect().height;
+    if(Math.abs(h - nodeEditorBarH) < 0.5) return;
+    nodeEditorBarH = h;
+    if(nodeEditorTarget && !nodeEditor.hidden) positionNodeEditor();
+  }).observe(bar);
+}
 function positionNodeEditor(){
   const box = nodeEditorBoxFor(nodeEditorTarget);
   if(!box){ closeNodeEditor(true); return; }
@@ -210,7 +227,14 @@ function positionNodeEditor(){
      drawing's own line and hangs over the box, above and below alike. */
   const fitted = rec.surface.getBoundingClientRect();
   const padY = Math.max(0, (hBox - fitted.height) / 2);
-  const padX = wraps ? 0 : Math.max(0, (w - fitted.width) / 2);
+  /* An empty field has no words to centre, only a caret, and what it
+     measures as is the browser's idea of an empty line — a width that is
+     not the caret's, so the caret stood off the middle of a wide box
+     (the owner's screenshot of 1.12, evening). Empty, the field is the
+     box's width with no padding across, and the caret goes where the
+     field's own alignment puts it. */
+  const empty = !rec.surface.textContent.replace(/\u200b/g, '') && !rec.surface.querySelector('img, video, .sticker-glyph');
+  const padX = wraps || empty ? 0 : Math.max(0, (w - fitted.width) / 2);
   surf.padding = padY.toFixed(2) + 'px ' + padX.toFixed(2) + 'px';
   // The padding is inside the ceiling's box, so the ceiling makes room for it.
   if(remark) surf.maxWidth = (fitW * vs + edgePx + 2 * padX).toFixed(2) + 'px';
@@ -220,10 +244,12 @@ function positionNodeEditor(){
   const hang = Math.max(0, (fitted.height - hBox) / 2);
   if(!wraps){
     surf.minWidth = w + 'px';
+    if(empty){ surf.width = w + 'px'; surf.maxWidth = ''; }
     if(!remark && fitted.width > w && fitted.width - w < 4*vs) surf.width = w + 'px';
   }
   const bar = document.getElementById('nodeEditorBar');
   const barH = bar ? bar.getBoundingClientRect().height : 0;
+  nodeEditorBarH = barH;
   const gap = 4;
   /* Vertically CENTRED on the entry, because that is where the entry
      writes its words. A field pinned to the top of the box would put what
@@ -407,6 +433,106 @@ function alignEditorOnInk(){
   nodeEditor.style.left = (parseFloat(nodeEditor.style.left) + dx).toFixed(3) + 'px';
   nodeEditor.style.top = (parseFloat(nodeEditor.style.top) + dy).toFixed(3) + 'px';
   seatLinesOnPixels(rec.surface, drawn);
+  seatInlinesOnDrawing(rec.surface, drawn);
+}
+/* What is not a letter stands where the drawing has it too (the owner's
+ * list of 24.11: "once and for all").
+ *
+ * With every line seated, the letters agree to the device pixel — and a
+ * sticker and a reading still did not, by a pixel this way or that,
+ * depending on the zoom: the field lays a picture out on a whole pixel
+ * and a reading at a height worked out from the face, where the drawing
+ * puts each at the fraction its arithmetic gives. Worked out again here
+ * the same way would only be a third place for the two to differ. So
+ * each is measured against the one the drawing made — the n-th sticker
+ * against the n-th, a reading's first letter's pen and baseline against
+ * the drawing's — and moved the rest of the way by a translation, which
+ * lays nothing out again. More than a few pixels apart is not this, and
+ * is left alone. */
+function seatInlinesOnDrawing(surface, drawn){
+  if(!surface || !drawn || !drawn.length) return;
+  const near = (dx, dy)=> Math.abs(dx) <= 4 && Math.abs(dy) <= 4;
+  const holders = [...new Set(drawn.map(e=> e.parentNode).filter(Boolean))];
+  const drawnStickers = holders.flatMap(h=> [...h.querySelectorAll(':scope > .sticker-glyph, :scope > .sticker-missing')]);
+  const typedStickers = [...surface.querySelectorAll('.sticker-inline, .sticker-missing-inline')].filter(e=> !e.closest('rt'));
+  typedStickers.forEach(e=> e.style.removeProperty('translate'));
+  if(drawnStickers.length === typedStickers.length){
+    typedStickers.forEach((e, i)=>{
+      const a = drawnStickers[i].getBoundingClientRect(), b = e.getBoundingClientRect();
+      if(!a.width || !b.width) return;
+      const dx = (a.left + a.width/2) - (b.left + b.width/2), dy = (a.top + a.height/2) - (b.top + b.height/2);
+      if(near(dx, dy) && (Math.abs(dx) > 0.02 || Math.abs(dy) > 0.02)) e.style.translate = `${dx.toFixed(3)}px ${dy.toFixed(3)}px`;
+    });
+  }
+  const annos = drawn.flatMap(e=> [...e.querySelectorAll('tspan.ruby-anno')])
+    .filter(t=> !(t.parentElement && t.parentElement.closest('.ruby-anno')));
+  const rts = [...surface.querySelectorAll('rt')];
+  rts.forEach(rt=> rt.style.removeProperty('translate'));
+  if(!rts.length || annos.length !== rts.length) return;
+  /* A reading is text, and text in the field is painted a pixel from where
+     its geometry says (see seatLinesOnPixels) — so a reading is seated by
+     where it stands from its own word, as the drawing has it, and the word
+     carries the line's correction to both. The letters of the two sides
+     are paired in order, as the lines' are. */
+  const drawnLetters = [];
+  drawn.flatMap(e=> [...e.querySelectorAll('tspan')])
+    .filter(e=> !e.querySelector('tspan') && !e.closest('.ruby-anno') && !e.classList.contains('text-gap'))
+    .forEach(el=>{ const t = el.textContent; for(let i = 0; i < t.length; i++) if(/\S/.test(t[i])) drawnLetters.push({el, i, ch: t[i]}); });
+  const typedAt = new Map();
+  {
+    const w = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+    let tn, k = 0;
+    while((tn = w.nextNode())){
+      if(tn.parentElement && tn.parentElement.closest('rt')) continue;
+      const t = tn.textContent;
+      for(let j = 0; j < t.length; j++) if(/\S/.test(t[j])){ if(!typedAt.has(tn)) typedAt.set(tn, []); typedAt.get(tn).push({j, k: k++}); }
+    }
+  }
+  const penOf = (el, i)=>{ const m = el.getScreenCTM(), p = el.getStartPositionOfChar(i); return new DOMPoint(p.x, p.y).matrixTransform(m); };
+  const firstLetter = (root, skip)=>{
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let tn;
+    while((tn = w.nextNode())){
+      if(skip && skip.contains(tn)) continue;
+      const j = tn.textContent.search(/\S/);
+      if(j >= 0) return {tn, j};
+    }
+    return null;
+  };
+  /* Where a typed letter stands: its pen across, its baseline down — the
+     baseline from an empty mark set just before the text it is in. */
+  const htmlPen = (tn, j)=>{
+    const rg = document.createRange();
+    rg.setStart(tn, j); rg.setEnd(tn, j + 1);
+    const left = rg.getBoundingClientRect().left;
+    const mark = document.createElement('span');
+    mark.style.cssText = 'display:inline-block;width:0;height:0;';
+    tn.parentNode.insertBefore(mark, tn);
+    const base = mark.getBoundingClientRect().bottom;
+    mark.remove();
+    return {x: left, y: base};
+  };
+  const was = seatingReadings;
+  seatingReadings = true;
+  try{
+    rts.forEach((rt, i)=>{
+      const a = annos[i], at = a.textContent.search(/\S/);
+      const r = firstLetter(rt), w = firstLetter(rt.parentElement, rt);
+      if(at < 0 || !r || !w || r.tn.textContent[r.j] !== a.textContent[at]) return;
+      const slot = (typedAt.get(w.tn) || []).find(x=> x.j === w.j);
+      const d = slot && drawnLetters[slot.k];
+      if(!d || d.ch !== w.tn.textContent[w.j]) return;
+      try{
+        const A = penOf(a, at), D = penOf(d.el, d.i);
+        const R = htmlPen(r.tn, r.j), W = htmlPen(w.tn, w.j);
+        const dx = (A.x - D.x) - (R.x - W.x), dy = (A.y - D.y) - (R.y - W.y);
+        if(near(dx, dy) && (Math.abs(dx) > 0.02 || Math.abs(dy) > 0.02)) rt.style.translate = `${dx.toFixed(3)}px ${dy.toFixed(3)}px`;
+      }catch(err){ /* a letter the drawing cannot place: the reading stands as worked out */ }
+    });
+  } finally {
+    if(surface._sizesWatcher) surface._sizesWatcher.takeRecords();
+    seatingReadings = was;
+  }
 }
 /* Across a line, the field's letters and the drawing's can drift apart
  * as the line goes on (the owner's screenshots of 23.11, a phone: the
@@ -624,11 +750,16 @@ function holdPageZoom(on){
    all; everything else that carries text does. */
 function nodeTakesInlineEditor(n){
   if(!n || readOnlyView) return false;
+  /* A lever has no words, and a result's are worked out (the owner's
+     list of 29.11, evening). */
+  if(n.lever || n.math === 'result') return false;
   return (n.shape || '') !== 'image';
 }
 function openNodeEditor(id, opts){
   const n = nodes.get(id);
   if(!n || !nodeTakesInlineEditor(n)) return false;
+  // Picking an entry for a scenario is not writing in it.
+  if(scnPickSwallows()) return false;
   /* A portrait's words live on its card, so the card has to be up before
      there is anywhere to put the field. */
   if((n.shape || '') === 'ellipse' && !bioCardLayer.querySelector(
@@ -638,8 +769,24 @@ function openNodeEditor(id, opts){
   return openTextEditorOn({kind:'entry', id, tab: shownTabOf(id)}, opts);
 }
 /* And the same field on a connector's note. */
+/* A sum's connector says how its number is counted and nothing else, so
+   its note is not written but picked (the owner's list of 1.12): a list
+   of the operators under it, as the style bar's border list is. */
+const MATH_OP_PICKS = ['+', '−', '×', '÷', '^', '%'];
+const MATH_OP_TITLES = {'+': 'Add', '−': 'Take away', '×': 'Multiply', '÷': 'Divide', '^': 'Raise to the power', '%': 'The remainder'};
+function openMathOpDrop(from, to){
+  const g = document.querySelector(`.edge-note[data-from="${CSS.escape(from)}"][data-to="${CSS.escape(to)}"]`);
+  if(!g) return false;
+  const now = mathOpOf(edgeStyleFor(from, to).note) || '+';
+  openBarDrop(g, MATH_OP_PICKS.map(v=> [v, v, MATH_OP_TITLES[v]]), now, v=>{
+    if(v === now) return;
+    applyEdit(()=> setEdgeStyleOverride(from, to, Object.assign({}, edgeStyleFor(from, to), {note: v})));
+  });
+  return true;
+}
 function openEdgeNoteEditor(from, to, opts){
   if(readOnlyView) return false;
+  if(isMathEdge(from, to)) return openMathOpDrop(from, to);
   const st = edgeStyleFor(from, to);
   /* Words, or a note that has just been asked for and has none yet — which
      is the only way a first note is ever written, since the field is where
@@ -692,12 +839,51 @@ function openTextEditorOn(target, opts){
     holdPageZoom(true);
     rec.surface.focus({preventScroll:true});
     try{
-      const sel = window.getSelection(), r = document.createRange();
-      r.selectNodeContents(rec.surface); r.collapse(false);
+      const sel = window.getSelection();
+      const r = (opts && opts.at && caretInFieldAt(rec.surface, opts.at.clientX, opts.at.clientY)) || caretAtEndOf(rec.surface);
       sel.removeAllRanges(); sel.addRange(r);
     }catch(e){}
   }
   return true;
+}
+/* Where a double click asked for the caret (the owner's list of 8.12).
+ *
+   The field stands on the words it covers, letter on letter, so the
+   point that was clicked on the drawing is the same point in the field:
+   the caret goes between the letters there, into a reading only if the
+   reading is what was clicked. It used to go to the end of the words,
+   whatever was pressed — and where the words ended in a reading, the end
+   was inside the reading, so the caret opened in the little text over a
+   word (n28 on the owner's chart). Null when the point is not on the
+   field's words, and the end is used. */
+function caretInFieldAt(surface, x, y){
+  if(!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  let r = null;
+  if(document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
+  else if(document.caretPositionFromPoint){
+    const p = document.caretPositionFromPoint(x, y);
+    if(p){ r = document.createRange(); r.setStart(p.offsetNode, p.offset); }
+  }
+  if(!r || !surface.contains(r.startContainer)) return null;
+  r.collapse(true);
+  return r;
+}
+/* The end of the words, but never inside a reading: a field that ends in
+   one has its end after the whole reading, on the line its word is on. */
+function caretAtEndOf(surface){
+  const r = document.createRange();
+  r.selectNodeContents(surface); r.collapse(false);
+  // Into the last line, then after its last reading if it ends in one.
+  let host = surface;
+  while(host.lastChild && /^(DIV|P)$/.test(host.lastChild.nodeName)) host = host.lastChild;
+  let last = host.lastChild;
+  while(last && last.nodeType === 1 && last.nodeName !== 'RUBY' && last.lastChild) last = last.lastChild;
+  const ruby = last && (last.nodeType === 1 ? last : last.parentNode).closest('ruby');
+  if(ruby && surface.contains(ruby)){
+    r.setStart(ruby.parentNode, [...ruby.parentNode.childNodes].indexOf(ruby) + 1);
+    r.collapse(true);
+  }
+  return r;
 }
 /* The field is set in the face, size, alignment and ink of whatever it is
    open on, so what is being typed looks like what it will be. */
@@ -765,22 +951,11 @@ function seatFieldReadings(surface){
     rubies.forEach(ruby=>{
       const rt = ruby.querySelector('rt');
       if(!rt) return;
-      /* A reading inside an underlined or struck run is drawn with the
-         run's rule (the reading's runs start from the run's look, see
-         parseMarkupInto), but a rule is not inherited in CSS — it is
-         painted by the box that carries it, and never across a box taken
-         out of the line, which the reading now is. So the field wore the
-         rule under the word and none under the reading the chart
-         underlines. It is put on the reading here, from the nearest run
-         that has each. */
-      let under = null, strike = null;
-      for(let e = ruby.parentElement; e && e !== surface; e = e.parentElement){
-        if(!under) under = underOfEl(e);
-        if(!strike) strike = strikeOfEl(e);
-      }
-      const lines = [under ? 'underline' : '', strike ? 'line-through' : ''].filter(Boolean);
-      rt.style.textDecorationLine = lines.join(' ');
-      rt.style.textDecorationStyle = lines.length ? (LINE_STYLES[under || strike] || LINE_STYLES.solid).css : '';
+      /* A reading takes no rule from the run it sits in (the owner's list
+         of 25.11), as the chart draws it: whatever rule it has is its own,
+         on the runs inside it. */
+      rt.style.removeProperty('text-decoration-line');
+      rt.style.removeProperty('text-decoration-style');
       /* The height is rubyRise's, asked of the same letters at the same
          sizes: the word's tallest letter run by run, RUBY_PAD at the size
          the unit is set in, and the reading's depth at its largest run.
@@ -799,7 +974,7 @@ function seatFieldReadings(surface){
       const up = Math.max(0, ...baseTexts.map(t=>{
         const pcs = getComputedStyle(t.parentElement);
         return inkReach(t.textContent, {bold: parseInt(pcs.fontWeight, 10) >= 600,
-          italic: pcs.fontStyle === 'italic', fontSize: sizeOf(t.parentElement),
+          italic: pcs.fontStyle === 'italic', caps: /small-caps/.test(pcs.fontVariantCaps || ''), fontSize: sizeOf(t.parentElement),
           family: pcs.fontFamily}).up;
       }));
       const anno = Math.max(own * RUBY_SCALE, ...texts(rt).map(t=> sizeOf(t.parentElement)));
@@ -837,6 +1012,7 @@ function syncNodeEditorLook(){
   if(nodeEditorTarget.kind === 'note'){
     rec.surface.style.fontFamily = EDGE_NOTE_FAMILY;
     rec.surface.style.fontSize = (EDGE_NOTE_FS * vs).toFixed(2) + 'px';
+    rec.surface.style.setProperty('--vs', String(vs));
     rec.surface.dataset.lineH = (EDGE_NOTE_LINE_H * vs).toFixed(2);
     rec.surface.style.lineHeight = rec.surface.dataset.lineH + 'px';
     /* …in the connector's ink, which the note is drawn in: the field
@@ -844,6 +1020,7 @@ function syncNodeEditorLook(){
        list of 3.11). A line in two colours writes its note in a gradient,
        which a field cannot wear; it takes the first. */
     rec.surface.style.color = noteInkOf(nodeEditorTarget.from, nodeEditorTarget.to);
+    rec.surface.style.setProperty('--rt-ink', rec.surface.style.color || 'var(--ink)');
     return finishNodeEditorLook(rec);
   }
   const n = nodes.get(nodeEditorTarget.id);
@@ -853,6 +1030,7 @@ function syncNodeEditorLook(){
              : isCalloutNode(n) ? EDGE_NOTE_FS : NODE_FS;
   rec.surface.style.fontFamily = fontFamilyFor(n.font);
   rec.surface.style.fontSize = (size * vs).toFixed(2) + 'px';
+  rec.surface.style.setProperty('--vs', String(vs));
   rec.surface.dataset.lineH = (LINE_H * (size / NODE_FS) * vs).toFixed(2);
   rec.surface.style.lineHeight = rec.surface.dataset.lineH + 'px';
   /* …and the ink: the entry's own, or the one it inherits — a callout
@@ -860,6 +1038,11 @@ function syncNodeEditorLook(){
      no words yet, the field used to show the default ink until the words
      were saved and drawn (the owner's list of 28.10). */
   rec.surface.style.color = n.labelInk || '';
+  rec.surface.style.setProperty('--rt-ink', n.labelInk || 'var(--ink)');
+  rec.surface.style.setProperty('--rt-face', fontFamilyFor(n.font));
+  /* Where the drawing shows through the field, its caret is all that is
+     seen of the field's ink, so the caret wears it. */
+  rec.surface.style.caretColor = n.labelInk || '';
   return finishNodeEditorLook(rec);
 }
 function noteInkOf(from, to){
@@ -882,13 +1065,19 @@ function noteInkOf(from, to){
   const colourOf = (st)=> st.getAttribute('stop-color') || getComputedStyle(st).stopColor || '';
   const num = (k)=> parseFloat(grad.getAttribute(k));
   const x1 = num('x1'), y1 = num('y1'), x2 = num('x2'), y2 = num('y2');
-  if(stops.length < 2 || grad.getAttribute('gradientUnits') !== 'userSpaceOnUse' ||
-     ![x1, y1, x2, y2].every(Number.isFinite)) return colourOf(stops[0]);
-  let bb;
-  try{ bb = t.getBBox(); }catch(e){ return colourOf(stops[0]); }
-  const mx = bb.x + bb.width / 2, my = bb.y + bb.height / 2;
-  const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
-  const u = L2 > 0 ? Math.max(0, Math.min(1, ((mx - x1) * (x2 - x1) + (my - y1) * (y2 - y1)) / L2)) : 0;
+  if(stops.length < 2) return colourOf(stops[0]);
+  /* A note wears the line's colours across itself now (ownGradientOf, the
+     owner's comment on the 1.12 previews), so the field over it takes the
+     colour its own sweep has in its middle. */
+  let u = 0.5;
+  if(grad.getAttribute('gradientUnits') === 'userSpaceOnUse'){
+    if(![x1, y1, x2, y2].every(Number.isFinite)) return colourOf(stops[0]);
+    let bb;
+    try{ bb = t.getBBox(); }catch(e){ return colourOf(stops[0]); }
+    const mx = bb.x + bb.width / 2, my = bb.y + bb.height / 2;
+    const L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+    u = L2 > 0 ? Math.max(0, Math.min(1, ((mx - x1) * (x2 - x1) + (my - y1) * (y2 - y1)) / L2)) : 0;
+  }
   const at = stops.map(st=> (parseFloat(st.getAttribute('offset')) || 0) / 100);
   let k = 0;
   while(k < stops.length - 2 && u > at[k + 1]) k++;
@@ -934,6 +1123,11 @@ function commitNodeEditorText(){
        state: the chart may still differ from what was saved. */
     const kept = edgeStyleFor(t.from, t.to);
     if((kept.note || '') === text){ refreshSaveUI(); return; }
+    /* A sum's connector says only how its number is put to the rest. */
+    if(isMathEdge(t.from, t.to) && text.trim() && !mathOpOf(text)){
+      flashStatus('Here only an operator: + − × ÷ ^ %');
+      return;
+    }
     if(!nodeEditorUndoPushed){ pushUndo(); nodeEditorUndoPushed = true; }
     /* commitEntry, not applyEdit: the snapshot was taken once, before the
        first keystroke reached the chart, and a second one here would be of
@@ -957,6 +1151,12 @@ function commitNodeEditorText(){
   const current = k !== null ? (n.langTabs[k].text || '') : (n.label || '');
   const was = labelPreview && labelPreview.id === id ? labelPreview.original : current;
   if(was === text) return;
+  /* A number holds a number and nothing else; anything more is not
+     written into the chart, and goes when the field is closed. */
+  if(n.math === 'number' && k === null && mathNumberOf(text) === null){
+    flashStatus('A math entry holds only a number');
+    return false;
+  }
   if(!nodeEditorUndoPushed){ pushUndo(); nodeEditorUndoPushed = true; }
   commitEntry(()=>{
     const found = workingEntry(id);
@@ -983,10 +1183,18 @@ function commitNodeEditorText(){
        typing and an Enter both threw the hand-set size away, and the box
        jumped to the size and the place an unsized box takes (the owner's
        list of 7.11). */
-    found.entry[1] = text;
+    setField(found.entry, 'label', text);
     putEntry(found.index, found.entry, entryOpts(found.entry));
   });
-  if(labelPreview && labelPreview.id === id) labelPreview.original = text;
+  if(labelPreview && labelPreview.id === id){
+    labelPreview.original = text;
+    /* The commit drew the entry from the chart, and the chart has no line
+       opened at the end and not yet written on — only the preview holds
+       that one, nor a space at the end of a line. Drawn without them the
+       box went back to one line under a field of two, after any pause in
+       the typing on an empty last line (the owner's video of 7.12). */
+    if(previewedLabel(labelPreview.input) !== text) renderLabelPreview();
+  }
 }
 function queueNodeEditorCommit(){
   if(nodeEditorCommitTimer) clearTimeout(nodeEditorCommitTimer);
@@ -999,9 +1207,16 @@ function closeNodeEditor(keep){
   if(nodeEditorSeat) nodeEditorSeat.textContent = '';
   if(nodeEditorStretch) nodeEditorStretch.textContent = '';
   const wasNote = nodeEditorTarget.kind === 'note';
-  if(keep !== false) commitNodeEditorText();
-  endLabelPreview(keep !== false);
+  /* A number's field holding more than a number is not written, so what
+     the preview drew goes back to the words the chart has. */
+  const took = keep !== false && commitNodeEditorText() !== false;
+  endLabelPreview(took);
   nodeEditor.hidden = true;
+  /* The field goes with the editor, focus and all. Hidden, it could keep
+     the focus — the browser lets go of it only when it next lays the page
+     out — and while it held it the page's shortcuts took it for typing:
+     Ctrl+S straight after Esc saved nothing. */
+  if(nodeEditor.contains(document.activeElement)) document.activeElement.blur();
   veilDrawnWords(null);
   holdPageZoom(false);
   nodeEditorTarget = null;
@@ -1028,6 +1243,22 @@ setRichEnter('nodeEditorText', ()=> closeNodeEditor(true), {breaks: true});
  * makes; the drawing itself is not touched, and what an edit keeps or
  * redraws (drawOrKeep) is as it was. */
 var nodeEditorVeil = null;
+/* An entry's own words, though, are shown as the chart draws them, and
+ * the field only holds the caret and the selection over them (the owner's
+ * list of 24.11: the field "slightly differs from what is drawn — once and
+ * for all"). Every pass of seating the field on the drawing brought it to
+ * within a device pixel, and a pixel is what a browser's two ways of
+ * painting differ by: an HTML line, a picture in it and a rule under it
+ * land on whole pixels, the drawing on the fractions its arithmetic gives,
+ * and which way each rounds depends on the zoom and the screen. Shown
+ * through, the words being written ARE the drawing — the typing redraws
+ * the entry every frame (beginLabelPreview) — so a rule, a sticker or a
+ * reading cannot stand anywhere else. A note is not redrawn as it is
+ * typed, and a language tab's field is not seated on its drawing, so
+ * those still show the field's own words. */
+function inkFromDrawing(t){
+  return !!t && t.kind === 'entry' && t.tab == null;
+}
 function veilDrawnWords(t){
   if(!nodeEditorVeil){
     if(!t) return;
@@ -1035,7 +1266,10 @@ function veilDrawnWords(t){
     nodeEditorVeil.id = 'nodeEditorVeil';
     document.head.appendChild(nodeEditorVeil);
   }
+  nodeEditor.classList.toggle('ink-from-drawing', !!t && inkFromDrawing(t));
   if(!t){ nodeEditorVeil.textContent = ''; return; }
+  /* …unless the drawing is what is shown (inkFromDrawing). */
+  if(inkFromDrawing(t)){ nodeEditorVeil.textContent = ''; return; }
   const words = ' :is(.node-label-text, .edge-note-text, .sticker-glyph, .sticker-missing, .text-underline)';
   const on = t.kind === 'note'
     ? [`.edge-note[data-from="${cssEscape(t.from)}"][data-to="${cssEscape(t.to)}"]`]
@@ -1067,6 +1301,16 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
   const rec = richFields.get('nodeEditorText');
   if(!rec) return;
   rec.surface.addEventListener('input', ()=>{
+    /* A number is counted as it is typed (the owner's list of 30.11):
+       its sums change with each digit, not once the typing pauses. What
+       is not yet a number — a lone minus — waits as any typing does. */
+    const t = nodeEditorTarget, n = t && t.kind !== 'note' && nodes.get(t.id);
+    if(n && n.math === 'number' && t.tab == null && mathNumberOf(nodeEditorText.value) !== null){
+      if(nodeEditorCommitTimer){ clearTimeout(nodeEditorCommitTimer); nodeEditorCommitTimer = 0; }
+      commitNodeEditorText();
+      requestAnimationFrame(positionNodeEditor);
+      return;
+    }
     queueNodeEditorCommit();
     // The entry is growing under the field, so the field follows it.
     requestAnimationFrame(positionNodeEditor);
@@ -1082,6 +1326,8 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
       if(!nodeEditorTarget || nodeEditorTarget.kind !== 'note') return;
       const t = nodeEditorTarget;
       const kept = edgeStyleFor(t.from, t.to);
+      // A sum's connector shows only an operator, even half typed.
+      if(isMathEdge(t.from, t.to) && nodeEditorText.value.trim() && !mathOpOf(nodeEditorText.value)) return;
       /* The preview writes into EDGE_STYLES, which is a saved region, so
          the chart as it was has to be on the undo stack before the first
          letter lands in it — otherwise the snapshot the commit takes is of
@@ -1104,7 +1350,7 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
  * sticker or a citation closed the field first — and the insert then
  * landed in a field that was no longer open. The names are the ones the
  * pickers actually wear. */
-const NODE_EDITOR_SATELLITES = '#nodeEditor, .sticker-picker, #stickerPicker, #refPicker, #mediaPicker, .mini-toolbar';
+const NODE_EDITOR_SATELLITES = '#nodeEditor, .sticker-picker, #stickerPicker, #refPicker, #mediaPicker, .mini-toolbar, .tb-drop';
 /* …and a press on the thing being written in is writing in it. The field
    is laid over the entry's words but not over every pixel of the entry —
    it is aligned to the ink — so a press on the words a hair off the field

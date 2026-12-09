@@ -49,6 +49,7 @@ function applyRunStyle(t, w, skipSize){
   const bits = [];
   if(w.font) bits.push('font-family:' + fontFamilyFor(w.font));
   if(w.color) bits.push('fill:' + w.color);
+  if(w.caps) bits.push('font-variant:small-caps');
   /* A rule under the words or through them. Both lines at once is a
      legitimate thing to ask for, so they are written as one declaration —
      `text-decoration-line` takes them together — and the style follows the
@@ -246,15 +247,15 @@ const inkCtx = (()=>{
    face itself: a capital or an l reaches higher than an a, a y lower. The
    fallback is the face's usual proportions. */
 const inkReachCache = new Map();
-function inkReach(text, {bold, italic, fontSize, family}={}){
+function inkReach(text, {bold, italic, fontSize, family, caps}={}){
   const size = fontSize || NODE_FS;
   const face = family || "'IBM Plex Sans',sans-serif";
-  const key = text + '\u0000' + (bold?1:0) + (italic?1:0) + size + '\u0000' + face;
+  const key = text + '\u0000' + (bold?1:0) + (italic?1:0) + (caps?1:0) + size + '\u0000' + face;
   const hit = inkReachCache.get(key);
   if(hit) return hit;
   let up = size * 0.75, down = size * 0.21;
   if(inkCtx && text){
-    inkCtx.font = `${italic ? 'italic ' : ''}${bold ? 700 : 500} ${size}px ${face}`;
+    inkCtx.font = `${italic ? 'italic ' : ''}${caps ? 'small-caps ' : ''}${bold ? 700 : 500} ${size}px ${face}`;
     const m = inkCtx.measureText(text);
     if(Number.isFinite(m.actualBoundingBoxAscent)){ up = Math.max(0, m.actualBoundingBoxAscent); down = Math.max(0, m.actualBoundingBoxDescent); }
   }
@@ -268,7 +269,7 @@ function inkReach(text, {bold, italic, fontSize, family}={}){
    unit is set in. */
 function rubyRise(baseRuns, annoRuns, own, family){
   const reach = (runs, scale, side)=> Math.max(0, ...(runs || []).filter(t=> t.type === 'plain' && t.text).map(t=>
-    inkReach(t.text, {bold: !!t.bold, italic: !!t.italic, fontSize: (t.size || own) * scale,
+    inkReach(t.text, {bold: !!t.bold, italic: !!t.italic, caps: !!t.caps, fontSize: (t.size || own) * scale,
                       family: t.font ? fontFamilyFor(t.font) : family})[side]));
   /* The reading's own depth is its size's, not its letters': measured,
      a reading with a "у" in it stood higher than one beside it without,
@@ -332,7 +333,12 @@ function faceOf(e){
              (cs.dominantBaseline === 'auto' || cs.dominantBaseline === '') &&
              (cs.alignmentBaseline === 'auto' || cs.alignmentBaseline === 'baseline' || cs.alignmentBaseline === '')
   };
-  face.font = `${face.style} ${face.weight} ${face.size * INK_SCALE}px ${face.family}`;
+  /* Small capitals are asked for as the canvas's own variant: asked in
+     small letters, a run in them closed its box on ink narrower or wider
+     than the one drawn, and on a face whose small capitals are wider the
+     words stood out past the border (the owner's list of 30.11, evening). */
+  face.caps = /small-caps/.test(cs.fontVariantCaps || cs.fontVariant || '');
+  face.font = `${face.style} ${face.caps ? 'small-caps ' : ''}${face.weight} ${face.size * INK_SCALE}px ${face.family}`;
   if(faceCache.size >= MEASURE_CACHE_MAX) faceCache.clear();
   faceCache.set(key, face);
   return face;
@@ -409,12 +415,16 @@ function inkBoxOf(txtEl, beside){
    that is handled by clearing it when they land, below. */
 const measureCache = new Map();
 const MEASURE_CACHE_MAX = 6000;
-function measureText(text, {bold, italic, fontSize, family}={}){
+/* `caps` measures a word in small capitals, which are wider than the
+   small letters they stand for: measured without, the words after them
+   were set over the gap before them (the owner's list of 30.11). */
+function measureText(text, {bold, italic, fontSize, family, caps}={}){
   const size = fontSize || NODE_FS;
   const face = family || "'IBM Plex Sans',sans-serif";
-  const key = text + '\u0000' + (bold?1:0) + (italic?1:0) + size + '\u0000' + face;
+  const key = text + '\u0000' + (bold?1:0) + (italic?1:0) + (caps?1:0) + size + '\u0000' + face;
   const hit = measureCache.get(key);
   if(hit !== undefined) return hit;
+  measureEl.setAttribute('font-variant', caps ? 'small-caps' : 'normal');
   measureEl.setAttribute('font-size', size);
   measureEl.setAttribute('font-weight', bold ? '700' : '500');
   measureEl.setAttribute('font-style', italic ? 'italic' : 'normal');
@@ -470,7 +480,8 @@ function widthsMoved(){
   for(const [key, w] of measureCache){
     const b = key.lastIndexOf('\u0000'), a = key.lastIndexOf('\u0000', b - 1);
     const text = key.slice(0, a), style = key.slice(a + 1, b), face = key.slice(b + 1);
-    measureEl.setAttribute('font-size', style.slice(2));
+    measureEl.setAttribute('font-size', style.slice(3));
+    measureEl.setAttribute('font-variant', style[2] === '1' ? 'small-caps' : 'normal');
     measureEl.setAttribute('font-weight', style[0] === '1' ? '700' : '500');
     measureEl.setAttribute('font-style', style[1] === '1' ? 'italic' : 'normal');
     measureEl.setAttribute('font-family', face);
@@ -509,7 +520,7 @@ function layoutLine(textEl, words, centerX, baselineY, fontOpts){
     ? runsWidth(w.baseRuns, w.size || fontSize, family)
     : w.type==='ref'
     ? measureText(refMarkText(w.key), {fontSize:(w.size || fontSize || NODE_FS)*REF_FS_SCALE, family, bold: refBold(), italic: refItalic()})
-    : measureText(w.text, {bold: !!w.bold, italic: !!w.italic,
+    : measureText(w.text, {bold: !!w.bold, italic: !!w.italic, caps: !!w.caps,
                            fontSize: w.size || fontSize,
                            family: w.font ? fontFamilyFor(w.font) : family}));
   // Glued word-fragments (the character-split CJK/long-run fallback in
@@ -594,16 +605,16 @@ function layoutLine(textEl, words, centerX, baselineY, fontOpts){
          The base sits on the line and the annotation is centred over it,
          and each of them is laid out run by run — so an annotation can be
          coloured, emboldened or set in another face without the word
-         underneath it changing, and the other way round. Both start from
-         the look of the run the whole unit sits in, which is what keeps a
-         reading inside a bold phrase bold unless it is told otherwise. */
+         underneath it changing, and the other way round. The word starts
+         from the look of the run the whole unit sits in; the reading from
+         its size alone (25.11). */
       const own = w.size || fontSize || NODE_FS;
       const drawRow = (runs, startX, y, scale, cls)=>{
         let cx2 = startX;
         (runs || []).forEach(t=>{
           if(t.type !== 'plain') return;
           const size = (t.size || own) * scale;
-          const tw = measureText(t.text, {bold: !!t.bold, italic: !!t.italic,
+          const tw = measureText(t.text, {bold: !!t.bold, italic: !!t.italic, caps: !!t.caps,
             fontSize: t.size || own,
             family: t.font ? fontFamilyFor(t.font) : family}) * scale;
           const el2 = el('tspan', {x: cx2.toFixed(2), y: y.toFixed(2)}, textEl);

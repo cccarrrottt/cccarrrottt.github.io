@@ -89,23 +89,9 @@ function renderMediaPicker(){
       b.appendChild(img);
     }
     b.onclick = (ev)=>{ ev.stopPropagation(); insertMedia(m.key); };
-    /* Removing one is the same gesture the sticker library uses, and it
-       leaves the token behind: re-adding the picture brings the figure
-       back where it was, exactly as a sticker does. */
-    const del = document.createElement('span');
-    del.className = 'media-pick-del';
-    del.textContent = '×';
-    del.title = 'Remove this figure from the chart';
-    del.onclick = (ev)=>{
-      ev.stopPropagation();
-      if(readOnlyView) return;
-      applyMediaEdit(()=>{
-        const i = MEDIA.findIndex(x=> x.key === m.key);
-        if(i >= 0) MEDIA.splice(i, 1);
-      });
-      renderMediaPicker();
-    };
-    b.appendChild(del);
+    /* No × here (the owner's list of 1.12, evening): the picker places a
+       picture or a video, and taking one off the chart is My files' to do,
+       where every file is kept. */
     mediaPickerGrid.appendChild(b);
   });
 }
@@ -376,10 +362,13 @@ if(mediaFile) mediaFile.addEventListener('change', async ()=>{
     /* Which of the two it is, guessed from the address. A link has no MIME
        type until it is fetched, and guessing wrong only means the figure
        is drawn with the wrong element, which the reader can see at once. */
-    const kind = /\.(mp4|webm|ogv|ogg|mov|m4v)(\?|#|$)/i.test(url) ? 'video' : 'image';
-    const name = (url.split(/[\/?#]/).filter(Boolean).pop() || 'figure').slice(0, 40);
+    /* A clip on YouTube and the like is kept as the address of that site's
+       player for it (the owner's list of 5.12), and drawn in a frame. */
+    const emb = videoEmbedOf(url);
+    const kind = emb ? 'embed' : /\.(mp4|webm|ogv|ogg|mov|m4v)(\?|#|$)/i.test(url) ? 'video' : 'image';
+    const name = emb ? emb.site : (url.split(/[\/?#]/).filter(Boolean).pop() || 'figure').slice(0, 40);
     const key = uniqueMediaKey(name);
-    applyMediaEdit(()=> MEDIA.push({key, name, kind, src: safeUrl(url)}));
+    applyMediaEdit(()=> MEDIA.push({key, name, kind, src: emb ? emb.src : safeUrl(url)}));
     mediaLinkInput.value = '';
     const surface = mediaPickerTarget;
     renderMediaPicker();
@@ -407,7 +396,8 @@ function addMediaButton(bar){
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'tb-media-btn';
-  btn.textContent = '▣';
+  /* The Media panel's own mark (the owner's list of 1.12, evening). */
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="1.5"/><path d="M7 4.5v15M17 4.5v15M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg>';
   btn.title = 'Place a picture or a video in this comment';
   btn.addEventListener('click', ev=>{
     ev.stopPropagation();
@@ -421,6 +411,18 @@ function wireStickerButtons(){
   document.querySelectorAll('.mini-toolbar').forEach(bar=>{
     addFontButton(bar); addLineButtons(bar); addStickerButton(bar); addRefButton(bar);
     addMediaButton(bar);
+    /* In the order a word processor has them (the owner's list of 24.11):
+       the face and the size first, then bold, italic and the two rules,
+       then the rest. They are made after the buttons the page writes,
+       so they are put in their places here. */
+    const first = bar.querySelector('[data-wrap]');
+    if(first) ['.tb-face-btn', '.tb-size-field', '.tb-size-reset'].forEach(q=>{
+      const e = bar.querySelector(q);
+      if(e) bar.insertBefore(e, first);
+    });
+    const italic = bar.querySelector('[data-wrap="italic"]');
+    const lines = bar.querySelector('.tb-line-group');
+    if(italic && lines) italic.after(lines);
   });
 }
 wireStickerButtons();

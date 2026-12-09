@@ -28,7 +28,7 @@
    token is parsed everywhere and rendered only where there is a document
    to put it in — see tokenizeLabel, which drops it for every other reader.
    ------------------------------------------------------------------ */
-const MEDIA_KINDS = new Set(['image', 'video']);
+const MEDIA_KINDS = new Set(['image', 'video', 'embed']);
 /* A picture or a clip kept BESIDE the page rather than inside it.
  *
  * Embedded, the chart's pictures were most of the page — 1.2 MB of one
@@ -146,6 +146,46 @@ async function inlineMediaRefs(text){
   for(const ref of refs){ const uri = await mediaRefData(ref); if(uri) got.set(ref, uri); }
   return String(text).replace(MEDIA_REF_IN_TEXT, r => got.get(r) || r);
 }
+/* ---- Video from elsewhere (the owner's list of 5.12: "Добавь возможность
+ * вставки видео с YouTube и других сторонних ресурсов").
+ *
+ * A link to a clip on one of these is kept as the address of the site's
+ * own player for it, and shown in a frame. Only these: the site's policy
+ * lets a frame come from them and nowhere else (site_policy, build.py,
+ * keeps the same list). */
+const VIDEO_EMBEDS = [
+  // YouTube, without its cookies until the clip is played.
+  {re: /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i,
+   src: id=> 'https://www.youtube-nocookie.com/embed/' + id, thumb: id=> 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg', name: 'YouTube'},
+  {re: /^https?:\/\/(?:www\.)?vimeo\.com\/(?:video\/)?(\d+)/i, src: id=> 'https://player.vimeo.com/video/' + id, name: 'Vimeo'},
+  {re: /^https?:\/\/player\.vimeo\.com\/video\/(\d+)/i, src: id=> 'https://player.vimeo.com/video/' + id, name: 'Vimeo'},
+  {re: /^https?:\/\/(?:www\.)?rutube\.ru\/(?:video|play\/embed)\/([0-9a-f]{32})/i, src: id=> 'https://rutube.ru/play/embed/' + id, name: 'Rutube'},
+  {re: /^https?:\/\/(?:www\.)?dailymotion\.com\/(?:embed\/)?video\/([a-z0-9]+)/i, src: id=> 'https://www.dailymotion.com/embed/video/' + id, name: 'Dailymotion'},
+  {re: /^https?:\/\/(?:www\.)?(?:vk\.com|vkvideo\.ru)\/video(-?\d+)_(\d+)/i, src: (o, id)=> `https://vkvideo.ru/video_ext.php?oid=${o}&id=${id}`, name: 'VK Video'}
+];
+/* What a link to a clip elsewhere is, or null: the player's address, a
+   still for My files where the site gives one, and the site's name. */
+function videoEmbedOf(url){
+  const u = String(url || '').trim();
+  for(const e of VIDEO_EMBEDS){
+    const m = e.re.exec(u);
+    if(m) return {src: e.src(m[1], m[2]), thumb: e.thumb ? e.thumb(m[1]) : null, site: e.name};
+  }
+  return null;
+}
+/* …and back, from the player's address a figure keeps. */
+function embedOfSrc(src){
+  const s = String(src || '');
+  for(const e of VIDEO_EMBEDS){
+    const probe = e.src('\u0000', '\u0001');
+    const head = probe.slice(0, probe.indexOf('\u0000'));
+    if(head && s.startsWith(head)){
+      const yt = /youtube-nocookie\.com\/embed\/([\w-]{11})/.exec(s);
+      return {src: s, thumb: yt && e.thumb ? e.thumb(yt[1]) : null, site: e.name};
+    }
+  }
+  return null;
+}
 function sanitizeMedia(list){
   const seen = new Set(), out = [];
   (Array.isArray(list) ? list : []).forEach(m=>{
@@ -154,6 +194,8 @@ function sanitizeMedia(list){
     if(!key || !/^[A-Za-z0-9_-]+$/.test(key) || seen.has(key)) return;
     const src = typeof m.src === 'string' ? m.src.trim() : '';
     if(!mediaSrcOk(src)) return;
+    // A frame is let in only from the players VIDEO_EMBEDS names.
+    if(m.kind === 'embed' && !embedOfSrc(src)) return;
     seen.add(key);
     out.push({key, name: typeof m.name === 'string' ? m.name : key,
               kind: MEDIA_KINDS.has(m.kind) ? m.kind : 'image', src});
@@ -262,7 +304,18 @@ function mediaFigureHtml(key, width){
            ` title="This figure is no longer in the chart">\u25a2 figure</span>`;
   }
   const cap = escapeHtml(m.name || key);
-  const inner = m.kind === 'video'
+  /* A clip on another site plays in that site's own player, in a frame
+     only the hosts VIDEO_EMBEDS names may fill (embedOfSrc says no to any
+     other address, whoever wrote it into the chart). */
+  const emb = m.kind === 'embed' ? embedOfSrc(m.src) : null;
+  if(m.kind === 'embed' && !emb){
+    return `<span class="media-missing" data-media="${escapeHtml(key)}" contenteditable="false">\u25a2 ${cap}</span>`;
+  }
+  const inner = emb
+    ? `<span class="rich-embed"><iframe src="${escapeHtml(emb.src)}" title="${cap}" loading="lazy"` +
+      ` allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen` +
+      ` referrerpolicy="strict-origin-when-cross-origin"></iframe></span>`
+    : m.kind === 'video'
     ? `<video src="${escapeHtml(m.src)}" controls preload="metadata" playsinline></video>`
     : `<img src="${escapeHtml(m.src)}" alt="${cap}">`;
   const w = clampFigureWidth(width);
@@ -323,7 +376,7 @@ function refTitle(key){
  * back as `[[**base**|**anno**]]`, then `[[****base****|…]]`, growing
  * without limit for as long as the label was edited. */
 function rubyHalfRuns(unit, runs){
-  const OWN = ['bold','italic','color','font','size','under','strike'];
+  const OWN = ['bold','italic','color','font','size','under','strike','caps'];
   return (runs || []).map(rt=>{
     const c = Object.assign({}, rt);
     OWN.forEach(k=>{ if(unit[k] !== undefined && c[k] === unit[k]) delete c[k]; });
@@ -351,7 +404,7 @@ function runToHtml(t){
       t.type === 'sticker' ? stickerImgHtml(t.key) :
       t.type === 'ruby'
         ? `<ruby>${runsToHtml(rubyHalfRuns(t, t.baseRuns))}` +
-          `<rt>${runsToHtml(rubyHalfRuns(t, t.annoRuns))}</rt></ruby>` :
+          `<rt>${runsToHtml(t.annoRuns)}</rt></ruby>` :
       escapeHtml(t.text);
     /* A figure takes no run dressing at all. Bold, a colour or a face on
        a paragraph says nothing about a picture inside it, and a size
@@ -364,14 +417,22 @@ function runToHtml(t){
         : inner;
     }
     let html = inner;
-    if(t.under || t.strike){
+    /* A box paints one kind of rule, so a run both underlined and struck
+       in two kinds is two boxes, one inside the other: as one it wore the
+       underline's kind through its strike as well (the owner's list of
+       25.11). Of the same kind, it is one box, as it always was. */
+    const ruled = (lines, kind, attrs, inner)=>
+      `<span style="text-decoration-line:${lines};text-decoration-style:${(LINE_STYLES[kind] || LINE_STYLES.solid).css}"${attrs}>${inner}</span>`;
+    if(t.under && t.strike && t.under !== t.strike){
+      html = ruled('line-through', t.strike, ` data-strike="${escapeHtml(t.strike)}"`, html);
+      html = ruled('underline', t.under, ` data-under="${escapeHtml(t.under)}"`, html);
+    } else if(t.under || t.strike){
       const lines = [t.under ? 'underline' : '', t.strike ? 'line-through' : ''].filter(Boolean);
-      const key = t.under || t.strike;
-      const css = (LINE_STYLES[key] || LINE_STYLES.solid).css;
-      html = `<span style="text-decoration-line:${lines.join(' ')};text-decoration-style:${css}"` +
+      html = ruled(lines.join(' '), t.under || t.strike,
              `${t.under ? ` data-under="${escapeHtml(t.under)}"` : ''}` +
-             `${t.strike ? ` data-strike="${escapeHtml(t.strike)}"` : ''}>${html}</span>`;
+             `${t.strike ? ` data-strike="${escapeHtml(t.strike)}"` : ''}`, html);
     }
+    if(t.caps) html = `<span style="font-variant:small-caps" data-caps="1">${html}</span>`;
     if(t.italic) html = `<i>${html}</i>`;
     if(t.bold) html = `<b>${html}</b>`;
     if(t.size) html = `<span style="font-size:${t.size}px" data-size="${t.size}">${html}</span>`;

@@ -28,8 +28,14 @@ function styleBarFree(n){
 }
 function openStyleBar(target){
   if(readOnlyView) return;
+  if(writingElsewhere(target.kind === 'node' ? target.id : null,
+                      target.kind === 'note' ? target : null)) return;
   if(typeof nodeDragState !== 'undefined' && nodeDragState && nodeDragState.moved) return;
   clearTimeout(styleBarTimer);
+  /* A pinned bar is not taken by whatever the pointer passes over. */
+  const held = styleBarTarget;
+  if(held && styleBarHeld() && [target.kind, target.id, target.from, target.to].join('\u0001') !==
+     [held.kind, held.id, held.from, held.to].join('\u0001')) return;
   /* On a line the bar stays where it first came up while the pointer runs
      along the same line: following it would move the buttons out from
      under the hand that is going for them. */
@@ -79,11 +85,14 @@ function syncStyleBarRows(){
   const rows = {};
   styleBar.querySelectorAll('.style-bar-group').forEach(r=> rows[r.dataset.group] = r);
   rows.decor.hidden = !decorOn;
+  rows.borderW.hidden = true;
   const isLink = t.kind === 'node' && isLinkNode(n);
-  rows.linkInk.hidden = rows.linkGoes.hidden = !isLink;
+  rows.linkInk.hidden = rows.linkGoes.hidden = rows.linkMark.hidden = !isLink;
   if(isLink){
     const input = rows.linkGoes.querySelector('input');
     if(document.activeElement !== input) input.value = n.link || '';
+    const markIn = rows.linkMark.querySelector('input');
+    if(document.activeElement !== markIn) markIn.value = n.linkMark || '';
   }
   const light = (row, value, off)=>{
     /* A greyed button still shows whether it is pressed. Greying says
@@ -109,12 +118,18 @@ function syncStyleBarRows(){
      picture have no border of their own to outline, no corners, and
      nothing a connector could meet. */
   rows.stack.hidden = !styleBarFree(n);
+  rows.lever.hidden = !(t.kind === 'node' && n && (n.lever || n.switch));
+  if(!rows.lever.hidden && typeof buildSwitchMenu === 'function'){
+    const inline = rows.lever.querySelector('.lever-inline');
+    // Not while one of its fields is being typed in: rebuilt, it lost the caret.
+    if(inline && !inline.contains(document.activeElement)) buildSwitchMenu(n.id, inline);
+  }
   rows.align.hidden = !(t.kind === 'node' && textAlignable(n));
   if(!rows.align.hidden) light(rows.align, n.align || 'center');
   if(!rows.stack.hidden){
     rows.border.hidden = rows.frame.hidden = rows.corners.hidden = true;
     rows.leader.hidden = rows.leaderForm.hidden = true;
-    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = true;
+    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = true;
     rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = rows.cardBg.hidden = true;
     light(rows.stack, (n.z || 0) < 0 ? 'behind' : '');
     styleBar.hidden = false;
@@ -125,7 +140,7 @@ function syncStyleBarRows(){
     rows.align.hidden = true;
     rows.border.hidden = rows.frame.hidden = rows.corners.hidden = true;
     rows.leader.hidden = rows.leaderForm.hidden = true;
-    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = true;
+    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = true;
     rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = rows.cardBg.hidden = true;
     light(rows.decor, decorStyleOf(decorOn));
     styleBar.hidden = false;
@@ -133,7 +148,7 @@ function syncStyleBarRows(){
     return;
   }
   rows.leader.hidden = rows.leaderForm.hidden = !callout;
-  rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = t.kind !== 'edge';
+  rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = t.kind !== 'edge';
   rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = t.kind !== 'note';
   rows.cardBg.hidden = !(n && isCalloutNode(n) && !(n.leader && n.leader.shelf));
   const showHex = (row, v)=>{
@@ -146,6 +161,7 @@ function syncStyleBarRows(){
     rows.border.hidden = rows.frame.hidden = true;
     rows.corners.hidden = false;
     light(rows.edgeLine, style.sinusoid ? 'sinusoid' : style.dash);
+    light(rows.edgeW, String(style.weight || 1));
     /* A curve and a straight line have no elbows, and a wave is drawn
        through them; the corners are greyed where they would change
        nothing. */
@@ -164,7 +180,7 @@ function syncStyleBarRows(){
     light(rows.endOut, endOut);
     [[rows.endIn, STYLE_BAR_END_IN], [rows.endOut, STYLE_BAR_END_OUT]].forEach(([row, list])=>{
       row.querySelectorAll('button[data-value]').forEach(b=>{
-        const own = list.find(e=> e[0] === b.dataset.value)[2];
+        const own = list.find(e=> idOf(e) === b.dataset.value)[2];
         b.title = member && row === rows.endOut ? STYLE_BAR_END_BAR[b.dataset.value] : own;
       });
     });
@@ -181,16 +197,24 @@ function syncStyleBarRows(){
     rows.border.hidden = false;
     rows.frame.hidden = true;
     const shape = n.shape || '';
-    const portrait = shape === 'ellipse';
+    const portrait = shape === 'ellipse' || shape === 'link';
     /* A callout on a shelf has no card: its words and its line are all
        there is, and the line's look is chosen on the line. */
     if(isCalloutNode(n) && n.leader && n.leader.shelf) rows.border.hidden = rows.corners.hidden = true;
+    /* A link is drawn as its own arrow-ended plate and its corners do not
+       follow the button: it was a button that did nothing (the owner's
+       list of 1.12, evening). */
+    if(isLink) rows.corners.hidden = true;
     /* The ripple is drawn only where WAVY_BORDER_SHAPES does not refuse it
        — a portrait ripples by a way of its own (isWavyPortrait) — and a
        rippled box keeps its rounded corners whatever is chosen, so the
        buttons are greyed where they would change nothing, rather than left
        to look as if they had been ignored. */
     light(rows.border, borderStyleOf(n), (v)=> v === 'wavy' && !portrait && WAVY_BORDER_SHAPES.includes(shape));
+    /* A double border's rails and a ripple's band have weights of their
+       own, so the weight is greyed under them, and kept for when they go. */
+    rows.borderW.hidden = rows.border.hidden || isArr;
+    light(rows.borderW, String(n.borderW || NODE_BORDER_W));
     light(rows.corners, n.square ? '' : 'round',
           ()=> portrait ? isWavyPortrait(n) : (isWavyBorder(n) || SQUARE_CORNER_SHAPES.includes(shape)));
     if(isLink) showHex(rows.linkInk, n.ownColors && n.ownColors.length ? n.ownColors[0] : '');
@@ -311,11 +335,36 @@ function positionStyleBar(){
   const room = host.width - styleBar.offsetWidth - 4;
   styleBar.style.left = Math.max(4, Math.min(left, room)) + 'px';
   styleBar.style.top = (above >= 4 ? above : bottom + 6) + 'px';
+  styleBar.classList.toggle('bar-under', !(above >= 4));
   keepClearOfEntryPanel(styleBar);
+  /* The unseen strip that carries the hand across the gap stood over an
+     entry's corner grips: the bar starts at the entry's left edge, the
+     strip ran eight pixels past it, and the top-left grip, half of it
+     outside the box, was the strip's wherever the hand came from (the
+     owner's list of 4.12). Over an entry the strip runs between its
+     corners and stops a grip's reach short of each. */
+  let bl = '', br = '';
+  if(t.kind === 'node' || t.kind === 'decor'){
+    const n = nodes.get(t.id);
+    const sr = svg.getBoundingClientRect();
+    const barLeft = host.left + parseFloat(styleBar.style.left);
+    const reach = (RESIZE_DOT_HIT + 1.5) * vs;
+    const nl = sr.left + n.x * vs + vx, nr = sr.left + (n.x + n.w) * vs + vx;
+    bl = (nl + reach - barLeft) + 'px';
+    br = (barLeft + styleBar.offsetWidth - (nr - reach)) + 'px';
+  }
+  styleBar.style.setProperty('--bridge-l', bl);
+  styleBar.style.setProperty('--bridge-r', br);
 }
 function applyStyleBar(group, value){
   const t = styleBarTarget;
   if(!t) return;
+  if(t.kind === 'node' && group === 'lever'){
+    const b = styleBar.querySelector('.style-bar-group[data-group="lever"] button');
+    const r = b.getBoundingClientRect();
+    openSwitchMenu(r.left, r.bottom + 4, t.id);
+    return;
+  }
   if(t.kind === 'decor'){
     applyEdit(()=>{
       const found = workingEntry(t.id);
@@ -365,6 +414,10 @@ function applyStyleBar(group, value){
         if(value === 'left' || value === 'right') opts.align = value; else delete opts.align;
       } else if(group === 'border'){
         if(value === 'solid') delete opts.border; else opts.border = value;
+      } else if(group === 'borderW'){
+        // The stock weight is the absence of the field.
+        if(+value === NODE_BORDER_W || !BORDER_WEIGHTS.includes(+value)) delete opts.borderW;
+        else opts.borderW = +value;
       } else if(group === 'corners'){
         // A toggle. Square is the default, so it is the absence of the flag.
         if(opts.square === false) delete opts.square; else opts.square = false;
@@ -391,7 +444,9 @@ function applyStyleBar(group, value){
     applyEdit(()=> edgeGroupFor(t.from, t.to).forEach(({from, to})=>{
       const kept = edgeStyleFor(from, to);
       const change = {};
-      if(group === 'edgeLine'){
+      if(group === 'edgeW'){
+        change.weight = EDGE_WEIGHTS.includes(+value) ? +value : undefined;
+      } else if(group === 'edgeLine'){
         change.sinusoid = value === 'sinusoid' || undefined;
         change.dash = value === 'sinusoid' ? 'solid' : value;
       } else if(group === 'corners'){
@@ -431,4 +486,71 @@ function applyStyleBar(group, value){
     });
   }
   syncStyleBar();
+}
+
+/* One of the bar's menus, dropped on its own from something that is not
+   the bar: a sum's operator, the maker's border (the owner's comments on
+   the 1.12 previews: a list there looks as the bar's border list does).
+   It is the bar's own list, in a bar of its own laid over the page, and
+   it goes with a pick, Escape, or a press anywhere else. */
+let barDrop = null;
+function closeBarDrop(){
+  if(!barDrop) return;
+  barDrop.remove();
+  barDrop = null;
+  document.removeEventListener('pointerdown', barDropAway, true);
+  document.removeEventListener('keydown', barDropKey, true);
+}
+function barDropAway(ev){ if(barDrop && !barDrop.contains(ev.target) && ev.target !== barDrop.anchor) closeBarDrop(); }
+function barDropKey(ev){ if(ev.key === 'Escape'){ ev.stopPropagation(); closeBarDrop(); } }
+function openBarDrop(anchor, list, cur, pick){
+  const again = barDrop && barDrop.anchor === anchor;
+  closeBarDrop();
+  if(again || !anchor || !anchor.isConnected) return null;
+  const bar = document.createElement('div');
+  bar.className = 'style-bar bar-drop';
+  bar.anchor = anchor;
+  const row = document.createElement('div');
+  row.className = 'style-bar-group style-bar-drop open';
+  const opts = document.createElement('div');
+  opts.className = 'style-bar-drop-list';
+  list.forEach(([v, glyph, title])=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.value = v;
+    if(glyph.startsWith('<svg')) b.innerHTML = glyph; else b.textContent = glyph;
+    b.title = title;
+    b.setAttribute('translate', 'no');
+    b.classList.toggle('on', v === cur);
+    b.addEventListener('click', ev=>{ ev.stopPropagation(); closeBarDrop(); pick(v); });
+    opts.appendChild(b);
+  });
+  row.appendChild(opts);
+  bar.appendChild(row);
+  document.body.appendChild(bar);
+  const r = anchor.getBoundingClientRect();
+  const h = opts.offsetHeight, w = opts.offsetWidth;
+  const below = window.innerHeight - r.bottom - 8 >= h;
+  bar.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
+  bar.style.top = (below ? r.bottom + 2 : Math.max(6, r.top - h - 6)) + 'px';
+  barDrop = bar;
+  document.addEventListener('pointerdown', barDropAway, true);
+  document.addEventListener('keydown', barDropKey, true);
+  return bar;
+}
+/* A menu that floats over the chart stands clear of the entry's own
+   panel (the owner's list of 3.11): on a phone the panel is a sheet from
+   the bottom, with its handle, and a bar or a menu placed under an entry
+   low on the screen came down over it — the sheet could not be taken
+   hold of, nor its fields reached. Moved up off a sheet, or left off a
+   drawer at the side, by as much as it overlaps; positions are in the
+   same frame before and after, so a difference is all it needs. */
+function keepClearOfEntryPanel(elm){
+  const d = document.getElementById('detail');
+  if(!elm || !d || !d.classList.contains('open') || elm.hidden) return;
+  const r = elm.getBoundingClientRect(), p = d.getBoundingClientRect();
+  if(!r.width || !(r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom)) return;
+  const sheet = p.left <= 1 && p.right >= window.innerWidth - 1;
+  if(sheet) elm.style.top = Math.max(4, (parseFloat(elm.style.top) || 0) - (r.bottom - p.top + 6)) + 'px';
+  else elm.style.left = Math.max(4, (parseFloat(elm.style.left) || 0) - (r.right - p.left + 6)) + 'px';
 }

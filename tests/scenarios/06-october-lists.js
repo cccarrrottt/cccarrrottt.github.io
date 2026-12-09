@@ -780,7 +780,8 @@
     out.ends = {rule: cs.borderLeftWidth, pad: cs.paddingLeft,
                 face: styleBar.querySelector('[data-group="endIn"] .style-bar-drop-face').textContent,
                 none: endOut.querySelector('[data-value="none"]').textContent};
-    const line = styleBar.querySelector('[data-group="corners"]');
+    // The corners stand with the line since the owner's list of 8.12; the ends begin a group of their own.
+    const line = styleBar.querySelector('[data-group="endIn"]');
     out.otherRule = getComputedStyle(line).borderLeftWidth;
     closeStyleBar();
     // A picture's menu: a cross takes the picture off, and no Delete.
@@ -990,7 +991,7 @@
     return {shown: !m.hidden, acts: [...m.querySelectorAll('button')].filter(b=> !b.hidden).map(b=> b.dataset.act),
             sel: selectedId, box: m.getBoundingClientRect().toJSON()}; });
   check('a right click on an entry picks it and offers Cut, Copy, Paste and Delete at the pointer',
-        m1.shown && m1.sel === 'rc_a' && m1.acts.join() === 'cut,copy,paste,delete' &&
+        m1.shown && m1.sel === 'rc_a' && m1.acts.join() === 'cut,copy,paste,template,delete' &&
         Math.abs(m1.box.left - r.a.x) < 8 && Math.abs(m1.box.top - r.a.y) < 8, JSON.stringify(m1));
   await page.keyboard.press('Escape');
   await page.evaluate(()=>{ selectNode('rc_a'); multiSelection.add('rc_a'); multiSelection.add('rc_b'); });
@@ -1270,14 +1271,20 @@
                           note:'a long note that goes round the corner', noteAlong:true, noteAt:0.98});
       });
       await wait(300);
-      /* A callout on a connector that runs through two colours is drawn
-         in the one its leader has — the colour at its anchor. */
+      /* A callout on a connector that runs through two colours: its
+         leader is the colour the line has at its anchor, and its card
+         wears both colours swept across itself (the owner's list of 1.12
+         and the comment on its preview; until then the card took the
+         leader's one colour). */
       const lead = document.querySelector('.callout-leader[data-id="ev_k"] .leader-line');
       const frame = document.querySelector('.node[data-id="ev_k"] rect[stroke]');
       out.leader = lead && lead.getAttribute('stroke');
       out.frame = frame && frame.getAttribute('stroke');
-      out.cardMatches = !!out.leader && /^#/.test(out.leader) && out.leader === out.frame &&
-                        out.leader !== '#2f9a4a' && out.leader !== '#2b54c8';
+      { const ref = /#([^"')]+)/.exec(out.frame || '');
+        const own = ref && document.getElementById(ref[1]);
+        out.cardMatches = !!out.leader && /^#/.test(out.leader) && out.leader !== '#2f9a4a' && out.leader !== '#2b54c8' &&
+                          !!own && own.getAttribute('gradientUnits') !== 'userSpaceOnUse' &&
+                          [...own.querySelectorAll('stop')].map(st=> st.getAttribute('stop-color')).join() === '#2f9a4a,#2b54c8'; }
       /* Words along a square-elbowed line turn its corners round, and a
          note slid to an end keeps all its words on the line. */
       const tp = document.querySelector('.edge-note[data-from="ev_c"] textPath');
@@ -1329,7 +1336,7 @@
     }
     return out;
   });
-  check('a callout on a two-colour connector is drawn in its leader\'s colour', q.cardMatches, JSON.stringify(q));
+  check('a callout on a two-colour connector has its leader in the colour at its anchor and its card in both colours of its own (1.12)', q.cardMatches, JSON.stringify(q));
   check('words along a square-elbowed line turn its corners round', q.alongRound, JSON.stringify(q));
   check('and a note slid to an end keeps all its words on the line', q.alongHeld, JSON.stringify(q));
   check('a press on the words being written in stays in the field', q.editorKept, JSON.stringify(q));
@@ -1606,7 +1613,7 @@
     const beforeStyles = EDGE_STYLES.map(x=> JSON.parse(JSON.stringify(x)));
     const out = {};
     try{
-      out.owners = chartJsonText(chartJsonOf(chartDataOnly()));
+      out.owners = chartText(chartJsonOf(chartDataOnly()));
       applyEdit(()=>{
         workingNodes.push(['js_a', 'A {{u:solid|thing}}', null, 'from', 'A note', null,
           {pos:[4000, 3000], tags:['x'], colors:['#cc2222'], bg:['#ffffff'], border:'dashed', square:true,
@@ -1623,11 +1630,14 @@
                           note:'on it', notePos:'on', noteAt:0.3, bends:[[4100, 2950]], bendSides:['right', 'left'],
                           color:'#123456', fromSide:'right', toSide:'left', fromRing:1, square:false});
       });
-      const text = chartJsonText(chartJsonOf(chartDataOnly()));
+      const text = chartText(chartJsonOf(chartDataOnly()));
       out.full = text;
       out.oneToALine = text.split('\n').filter(l=> /^    \{"id":/.test(l)).length === workingNodes.length;
       // As the page would write it: the same chart is the same file.
-      const norm = ()=> chartDataOnly();
+      /* The file, not the page's own list: since 8.12 a split is kept in a
+         list of its own, so it comes back after the entries, and the file
+         it writes is the same. */
+      const norm = ()=> chartText(chartJsonOf(chartDataOnly()));
       const wanted = norm();
       applyEdit(()=>{ workingNodes.length = 0; workingNodes.push(['zz', 'Empty']); EDGE_STYLES.length = 0; });
       importChartFromText(text);
@@ -1653,7 +1663,7 @@
         JSON.stringify(errsOwners && errsOwners.slice(0, 3).map(e => [e.dataPath, e.message, JSON.stringify(e.dataPath.split(/[.[\]]+/).filter(Boolean).reduce((o, k) => o && o[k], owners))])));
   check('and so is one with every kind of thing a chart holds', okFull, JSON.stringify(errsFull && errsFull.slice(0, 3)));
   check('it names its schema and its form, at the top', full.$schema === 'https://cccarrrottt.github.io/chart.schema.json' &&
-        full.format === 4 && !('format' in full.settings), JSON.stringify({s: full.$schema, f: full.format}));
+        full.format === 6 && !('format' in full.settings), JSON.stringify({s: full.$schema, f: full.format}));
   check('one entry to a line, so two exports compare line by line', r.oneToALine);
   check('Import reads it back to the same chart', r.back, JSON.stringify(r.diff));
   check('a JSON chart from a newer page is refused', /newer version/.test(r.newer), r.newer);
@@ -1687,7 +1697,7 @@
   await p.goto(`http://127.0.0.1:${PORT}/${PAGE}`, {waitUntil: 'load'});
   const opened = await p.waitForFunction(() => typeof rebuildChart === 'function' && document.querySelectorAll('#nodeLayer .node').length === 2,
                                          null, {timeout: 8000}).then(() => true, () => false);
-  const got = opened ? await p.evaluate(() => ({colour: nodes.get('oa').color, image: nodes.get('ob').image})) : null;
+  const got = opened ? await p.evaluate(() => { const id = o => (SETTINGS.formerIds || {})[o] || o; return {colour: nodes.get(id('oa')).color, image: nodes.get(id('ob')).image}; }) : null;
   check('a chart with a coloured tag and a picture from a web address opens, and draws both',
         opened && errs.length === 0 && got.colour === '#cc2222' && got.image === 'https://pictures.example/p.png',
         JSON.stringify({opened, errs, got}));
@@ -3139,7 +3149,9 @@
       });
       applyEdit(()=>{ const f = workingEntry('ol_b'); f.entry[2] = 'ol_a'; putEntry(f.index, f.entry, entryOpts(f.entry)); });
       rebuildChart();
-      const inkOf = (id)=>{ openNodeEditor(id, {focus:false}); const c = getComputedStyle(richFields.get('nodeEditorText').surface).color; closeNodeEditor(false); return c; };
+      const inkOf = (id)=>{ openNodeEditor(id, {focus:false}); const cs = getComputedStyle(richFields.get('nodeEditorText').surface);
+        /* Seen through to the drawing (24.11), the field's ink is its caret's. */
+        const c = document.getElementById('nodeEditor').classList.contains('ink-from-drawing') ? cs.caretColor : cs.color; closeNodeEditor(false); return c; };
       out.inks = [inkOf('ol_e'), inkOf('ol_k')];
       vs = 3; applyTransform(); rebuildChart();
       openNodeEditor('ol_r', {focus:false});
@@ -3280,8 +3292,15 @@
     /* Each shape is read a frame after the move: a carry moves the entries
        at once and redraws their lines in the next frame (queueDragRedraw),
        before anything is painted. Read in between, the arrow looked a step
-       behind its merge — on a slow load, about every other run. */
-    const nextFrame = ()=> page.evaluate(()=> new Promise(ok=> requestAnimationFrame(()=> requestAnimationFrame(ok))));
+       behind its merge — on a slow load, about every other run. And a
+       redraw that cost more than DRAG_REDRAW_BUDGET puts the next one off
+       by as long (queueDragRedraw), on purpose: on four shards at once the
+       first, cold one does, so the read waits until no redraw is owed. */
+    const nextFrame = ()=> page.evaluate(()=> new Promise(ok=>{
+      const settled = ()=> requestAnimationFrame(()=> requestAnimationFrame(()=>
+        (dragRedrawFrame || dragRedrawTimer) ? settled() : ok()));
+      settled();
+    }));
     for(let i = 1; i <= 6; i++){ await page.mouse.move(a.x + i * 31, a.y + i * 13); await nextFrame(); during.push(await shapeOf()); }
     await page.mouse.up();
     await new Promise(ok=> setTimeout(ok, 150));
@@ -3520,10 +3539,14 @@
       rebuildChart();
       openEdgeStylePopover('to_x', 'to_y', {clientX:500, clientY:400, stopPropagation(){}});
       await wait(120);
-      const marks = [...bendLayer.querySelectorAll('.bend-mark')].map(c=> [+c.getAttribute('cx'), +c.getAttribute('cy')]);
-      const grips = [...bendLayer.querySelectorAll('.bend-end .bend-hit')].map(c=> [+c.getAttribute('cx'), +c.getAttribute('cy')]);
-      r.gripGap = Math.min(...grips.flatMap(g=> marks.map(m=> Math.hypot(g[0] - m[0], g[1] - m[1]))));
-      r.gripCount = grips.length;
+      /* The end is its own grip now (28.11), so a corner beside the port is
+         kept reachable by standing OVER the end's grip: what is under the
+         pointer on the corner's dot is the corner. */
+      const kids = [...bendLayer.children];
+      const lastEnd = Math.max(...kids.map((k, i)=> k.classList.contains('bend-end') ? i : -1));
+      const firstMark = kids.findIndex(k=> k.querySelector('.bend-mark'));
+      r.markOverGrip = firstMark > lastEnd;
+      r.gripCount = bendLayer.querySelectorAll('.bend-end .bend-hit').length;
       closeEdgePopover();
       openEdgeStylePopover('to_a', 'to_m', {clientX:500, clientY:400, stopPropagation(){}});
       await wait(120);
@@ -3720,8 +3743,8 @@
       deselect(); rebuildChart();
     });
   }
-  check('a connector\'s end grip stands clear of a corner set beside its port',
-        out.gripCount === 2 && out.gripGap >= 2 * 4.2 + 4 - 0.01, JSON.stringify({gap: out.gripGap, n: out.gripCount}));
+  check('a corner set beside a port stays over the end\'s grip, so it is the one taken hold of',
+        out.gripCount === 2 && out.markOverGrip, JSON.stringify({over: out.markOverGrip, n: out.gripCount}));
   check('a merge\'s lineage and its arrow have a grip at their entry\'s end, and the arrow\'s end is carried to another port',
         out.memberEnds === 'from' && out.arrowEnds === 'to' && out.arrowMoved[1] === out.arrowMoved[2],
         JSON.stringify({m: out.memberEnds, a: out.arrowEnds, moved: out.arrowMoved}));
@@ -3819,15 +3842,19 @@
                         multiLang:true, langTabs:[{tag:'JP',text:'a'}]}]); });
       rebuildChart();
       selectNode('o31_l');
-      const chip = document.querySelector('.node[data-id="o31_l"] .lang-chip-bg');
-      r.chipGlow = chip ? getComputedStyle(chip).filter : 'none';
+      /* Since 25.11 the glow is one halo round the outline and its tabs
+         together, traced at the back of the entry (drawSelectionHalo). */
+      const haloOf = (id)=>{
+        const h = document.querySelector(`.node[data-id="${id}"] > .node-halo`);
+        return h && h.querySelector('g') ? getComputedStyle(h).filter : 'none';
+      };
+      r.chipGlow = haloOf('o31_l');
       deselect();
       applyEdit(()=>{ workingNodes.push(['o31_k','Beast Wars',null,null,null,null,{pos:[X + 300, Y + 900],
                         link:'https://example.com/'}]); });
       rebuildChart();
       selectNode('o31_k');
-      const tab = document.querySelector('.node[data-id="o31_k"] .node-link-bg');
-      r.linkGlow = tab ? getComputedStyle(tab).filter : 'none';
+      r.linkGlow = haloOf('o31_k');
       deselect();
 
       /* 5. A rule runs across the spaces it was put on. */
@@ -3904,8 +3931,8 @@
         out.arrow.side0 === 'top' && out.arrow.side === 'left' && out.arrow.pin === 'bottom,left', JSON.stringify(out.arrow));
   check('a card\'s picture comes in at its heading\'s width',
         Math.abs(out.card[0] - out.card[1]) < 0.01 && Math.abs(out.card[2] - out.card[1]) < 0.01, JSON.stringify(out.card));
-  check('a picked entry\'s chips glow with its border', /drop-shadow/.test(out.chipGlow), out.chipGlow);
-  check('…and so does its link\'s tab', /drop-shadow/.test(out.linkGlow), out.linkGlow);
+  check('a picked entry\'s chips glow with its border, as one shape', /sel-halo/.test(out.chipGlow), out.chipGlow);
+  check('…and so does its link\'s tab', /sel-halo/.test(out.linkGlow), out.linkGlow);
   check('a rule runs across the spaces it was put on, as one line',
         out.rules[0] === 1 && out.rules[1] === 1 && out.rules[2] !== null && out.rules[2] < 1, JSON.stringify(out.rules));
   check('two entries one over the other keep their ends at their middles, whatever their words',

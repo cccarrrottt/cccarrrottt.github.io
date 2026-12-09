@@ -31,6 +31,15 @@ const STUB = 18;               // how far a connector runs straight out of its p
    and measured: at twenty-six the step is drawn, at twenty-four the wrap
    comes back. */
 const MIN_SIDE_GAP = 26;
+/* The least run the stretch into an entry needs when it carries a head
+   and turns before it: the head, the corner behind it, and a head's
+   length of plain line between them, so the head is seen to sit ON a line
+   rather than to be all of it (the owner's list of 28.11). A step between
+   two entries that are not in line needs a full run-out from the source
+   as well, so a gap shallower than Z_GAP is joined by an L where there is
+   room for one (autoSides). */
+const ARROW_LEG = 2 * 9.5 + 6;   // 2 × ARROW_LEN + EDGE_CORNER_R
+const Z_GAP = STUB + ARROW_LEG;
 const PENALTY_NODE = 1000;     // crossing a node box: never acceptable if avoidable
 const PENALTY_OVERLAP = 240;   // sharing a lane with an already-drawn connector
 const PENALTY_BEND = 22;       // each extra corner
@@ -200,7 +209,7 @@ function tidyPoints(pts){
  * For every archetype but one that is the port itself and this does
  * nothing. A pocket reality's border ripples, so the line has to reach a
  * little further out at a crest and stop a little shorter at a trough —
- * see wavyDropAt, which works out which by how much. Moving the endpoint
+ * see sinkEnds, which works out which by how much. Moving the endpoint
  * ALONG the port's own normal keeps the route square, because the segment
  * that ends there is the run-out and the run-out is along that normal. */
 /* How far a headless line is pushed PAST the ripple, into the entry.
@@ -454,9 +463,15 @@ function barOfMid(mid){
   if(Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) > 0.5) return {axis:'y', v:a.y};
   return null;
 }
-function joinCandidates(s1, s2, extraLanes, remembered){
+function joinCandidates(s1, s2, extraLanes, remembered, hold){
   const mx = (s1.x+s2.x)/2, my = (s1.y+s2.y)/2;
   const list = [];
+  /* Before even the remembered bar: the step whose bar runs at the end of
+     the source's run-out, for two ports facing each other (see
+     orthPointsAvoiding). Where it is clear it is the one drawn, so the
+     source's stub never grows while the far entry moves. */
+  if(hold === 'v') list.push([s1, {x:s2.x, y:s1.y}, s2]);
+  else if(hold === 'h') list.push([s1, {x:s1.x, y:s2.y}, s2]);
   /* First of all: exactly where the bar was. Offered before every stock
      shape so that where it scores the same as one of them — which is the
      usual case, since it IS one of them, one frame older — it is the one

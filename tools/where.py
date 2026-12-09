@@ -10,7 +10,7 @@ service and what the service is told — takes its answers from here.
 WHY
 
 The platform is meant to be forked: somebody forks the repository, gives it
-their keys, and gets a site of their own. Until 0.28.0 the fork also had to
+their keys, and gets a site of their own. Until 0.32.0 the fork also had to
 write its own addresses into src/app/00-config.js and worker/wrangler.toml,
 and every "Sync fork" afterwards met our lines in both. Nearly everything in
 those two files can be known from where the copy runs, so it is worked out
