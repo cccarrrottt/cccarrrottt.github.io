@@ -1,0 +1,4 @@
+{
+  "//": "The chart's core is an ES module: the write service imports it as one, and the page takes its exports off (build.py, part_text).",
+  "type": "module"
+}

@@ -11,10 +11,10 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.30.9';
+const APP_VERSION = '0.31.1';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
-  {v:'0.30.9', date:'2026-12-08', title:'A point on the line', notes:[
+  {v:'0.31.1', date:'2026-12-09', title:'A point on the line', notes:[
 'A split is a point on its connector, not an entry: the chart\'s file keeps splits in a list of their own (form 6, older files open as before), and a split no longer wears an entry\'s style bar, opens no entry panel and has nothing to cut, copy or paste — held, it offers a new line out of it and Delete, which joins its line again.',
 'A space typed at the end of an entry\'s words is drawn, so the box grows with it.',
 'On the style bar the border\'s line, weight and corners stand side by side, as do a connector\'s line and weight and its two ends. Weights go up to ×3 by halves, ×2.5 among them, and stay inside their buttons. The corners\' button is a drawing: a sharp corner, and a round one while it is pressed. The quarter turn is a drawing too.',
@@ -22,9 +22,21 @@ const VERSION_LOG = [
 'A double click in an entry puts the caret where it was clicked; a reading over the words is written in only when that is what was clicked.',
 'Changing an entry\'s language tab is animated: the tabs swell and settle and the words come in.',
 'A character\'s card grows to a long word in it, and an empty language tab makes a small card. A portrait is taken a little wider than the part chosen, so a thin border leaves no gap round it.',
+'Ctrl+S pressed straight after Esc in an entry\'s words saves them: the closed field no longer keeps the keys.',
 'With a thing in focus, a double click on the ground of its style bar holds the bar open — its frame turns orange — until it is double-clicked again or the focus moves.',
 'A switch\'s bar is the range in one field, with its dash put in by itself, the step, and a square for each position with its value on it. A step of nought, or one that runs past the range, is put to the nearest that fits, and a switch is always square.',
-'The custom node maker has a Multi-connecting switch: off, an entry of that kind takes one connector and no more.',
+'The custom node maker has a Multi-connecting switch: on, an entry of that kind can be joined to the same entry more than once, each connector a line of its own with its own look and its own way, side by side rather than one over another. Two plain entries are still joined once.',
+]},
+  {v:'0.31.0', date:'2026-12-08', title:'In parts', notes:[
+'A clip from MEGA plays in Safari and can be wound on: the service answers it a part at a time, as it does the other drives\' clips, rather than whole — which Safari would not play at all, and which held a large file twice over in the service\'s memory.',
+'A drive\'s SVG is no longer passed on as a picture: from the service\'s own address it could run as the service. Every file the service passes on now carries a policy that lets nothing in it run.',
+'A lever answers the arrow keys, Home and End, and a switch or a lever pressed from the keyboard keeps the focus, so it can be pressed again.',
+'On the owner\'s device, an editor kept for editing with no signal is let go two releases later, as the program is, instead of every release leaving one behind for good.',
+'Each save in About\'s history of edits can be looked at as the chart it was: “look” opens it in a tab of its own, read-only, with what has changed since marked on it — gone since in red, added since as a dashed green box, changed in amber, only moved in blue — and Then and Now to flip between the two.',
+'A reader\'s press on a switch, a lever or a scenario\'s step with a number draws only the entries it changed, rather than the whole chart again: at 600 entries, 6 ms in place of 126.',
+'The reader\'s page is lighter again (207 KB to download rather than 217): more of the editing waits until the owner or an editor signs in.',
+'An empty folder in MEGA\'s picker says it is empty, rather than showing the owner what MEGA sent.',
+'Behind the page: the chart\'s file and what a chart that counts comes to are one piece of code shared by the page and the write service; inside the page an entry has its fields named; the write service is in files by what they do; every comment that names something in the code is checked against it; and twenty checks press the page as a person does, in Safari\'s engine too.',
 ]},
   {v:'0.30.8', date:'2026-12-07', title:'In its own face', notes:[
 'Writing in an entry set in another face, the box grows with every new line, the caret stays on it, and the box does not shrink back after a pause in the typing. A face, a size or a colour given to the whole text is put inside each line rather than round all of them, and an empty last line is no longer saved with the words.',
@@ -1107,8 +1119,12 @@ function extractRegion(src, name){
    JSON of src/chart.json, which Save sends, Export as JSON hands over, and
    chart.schema.json describes. `writeChart` puts that file into a copy of
    this page, where the build put src/chart.json. */
+/* The chart as values, for a draft, the outbox or localStorage to keep:
+   its entries as the file's records, since an Entry kept by the browser's
+   own copying (IndexedDB) would come back a plain object with its options
+   one level down. */
 function chartData(){
-  return {v:1, nodes: workingNodes, edgeStyles: EDGE_STYLES,
+  return {v:1, nodes: workingNodes.map(recordOfEntry), edgeStyles: EDGE_STYLES,
           stickers: STICKERS, media: MEDIA, comments: COMMENTS,
           tagCats: TAG_CATS, refs: REFS, settings: SETTINGS};
 }
@@ -1130,7 +1146,7 @@ function writeChartParts(){
     SETTINGS:   serializeSettings(SETTINGS)
   };
 }
-function chartFileText(){ return chartJsonText(chartJsonOf(chartDataOnly())); }
+function chartFileText(){ return chartText(chartJsonOf(chartDataOnly())); }
 /* Where the chart stands in a page: the content of its one JSON script
    element. Written in pieces for the reason PAGE_BEGIN_MARK is — whole, the
    tag would stand in this program too, and on the site's page the program

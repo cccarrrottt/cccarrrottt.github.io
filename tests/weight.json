@@ -1,0 +1,77 @@
+{
+  "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
+  "reader": 211190,
+  "page": 21054,
+  "ledger": [
+    {
+      "date": "2026-11-21",
+      "version": "0.26.0",
+      "reader": 194000,
+      "page": null,
+      "why": "the editor split: LAZY_PARTS went to editor.<hash>.js"
+    },
+    {
+      "date": "2026-11-23",
+      "version": "0.27.2",
+      "reader": 206000,
+      "page": 21500,
+      "why": "the ceiling as first set, after 18b/25b/34b/37b went lazy (213 → 203 KB)"
+    },
+    {
+      "date": "2026-11-28",
+      "version": "0.29.0",
+      "reader": 208000,
+      "page": 21500,
+      "why": "the owner's list of 28.11: the history as a wiki's list, a phone without hover rules, the router's room for a head"
+    },
+    {
+      "date": "2026-11-29",
+      "version": "0.30.0",
+      "reader": 212000,
+      "page": 21500,
+      "why": "the evening list of 29.11: a lever, numbers that add up, small capitals; the calculator's precedence and short ids"
+    },
+    {
+      "date": "2026-11-30",
+      "version": "0.30.1",
+      "reader": 213000,
+      "page": 21500,
+      "why": "the list of 30.11: a lever as sketched, a result placed by room, small capitals measured, an area kept whole"
+    },
+    {
+      "date": "2026-12-05",
+      "version": "0.30.7",
+      "reader": 217000,
+      "page": 21500,
+      "why": "the list of 5.12: a window for a picture or a clip, YouTube clips, links shown about a link, language tabs, weights"
+    },
+    {
+      "date": "2026-12-08",
+      "version": "0.31.0",
+      "reader": 206584,
+      "page": 21054,
+      "why": "the third review, item 1: editing code moved out of the reader's program to twelve lazy parts (16b, 21b, 22b, 24b, 34c, 15b, 18c, 17b, 42b, 26b, 11b, 36b); the reckoner and readerTurned added. The ceiling became this record (item 15)."
+    },
+    {
+      "date": "2026-12-08",
+      "version": "0.31.0",
+      "reader": 207369,
+      "page": 21054,
+      "why": "the third review, item 8: an entry in the page is an Entry with its fields named, read through accessors (idOf, optsOf, setField…); +0.8 KB for the class and the calls"
+    },
+    {
+      "date": "2026-12-08",
+      "version": "0.31.0",
+      "reader": 209182,
+      "page": 21054,
+      "why": "the third review, item 14: a save from the history drawn as it stood, with the difference since marked (openLookBack, 48-history.js) — a reader's feature, so in the reader's program; +1.8 KB"
+    },
+    {
+      "date": "2026-12-09",
+      "version": "0.31.1",
+      "reader": 211190,
+      "page": 21054,
+      "why": "0.31.1, the owner's list of 8.12: a reader draws a switch as the sketch drew it (one square per position with its value), splits read from a list of their own, lines cut under their heads, an entry's language tabs animated, and a connector drawn again between the same two entries (A~~2) found and lit with its entry"
+    }
+  ]
+}

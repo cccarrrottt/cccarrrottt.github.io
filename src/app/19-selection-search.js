@@ -223,7 +223,8 @@ function paintSelectionHighlight(id, opts){
   const held = isArrayNode(n) ? arrayMembersDeep(n) : null;
   qEdges(DIMMABLE_EDGE_PARTS).forEach(p=>{
     if(p.classList.contains('callout-leader')) return;
-    const src = p.dataset.from, dst = p.dataset.to;
+    /* A connector drawn again from an entry ("A~~2") is lit with A. */
+    const end = p.dataset.from, src = baseIdOf(end), dst = p.dataset.to;
     /* An amalgam's beads and its merged arrow name the entry they feed but
        no single source — the whole point is that they belong to the merge
        rather than to any one lineage. Judged by their source they matched
@@ -233,7 +234,7 @@ function paintSelectionHighlight(id, opts){
     /* A callout selected lights the one connector it is about — the two
        entries it joins are in `related` for exactly this. */
     const aboutMe = isCalloutNode(n) && n.leader &&
-      src === n.leader.from && dst === n.leader.to;
+      end === n.leader.from && dst === n.leader.to;
     /* …except a joint bead, which belongs to the two lineages it joins.
        Following the merge, every dot on the bar stayed lit when ONE parent
        was picked out — dots between two other lineages, on stretches of
@@ -248,7 +249,7 @@ function paintSelectionHighlight(id, opts){
       : dst===id || pair.includes(id) || via.includes(id));
     const lit = pair ? pairLit || !!(sum && !multi && sum.has(dst))
       : multi ? (src ? related.has(src) && related.has(dst) : related.has(dst)) ||
-                pickedAbout.has(src + '\u0000' + dst)
+                pickedAbout.has(end + '\u0000' + dst)
       : src===id || dst===id || aboutMe || (!src && related.has(dst)) ||
         !!(held && held.has(src) && held.has(dst)) ||
         !!(sum && sum.has(dst) && (!src || sum.has(src)));
@@ -1102,6 +1103,47 @@ function rebuildChart(){
   textViewChanged();
   dropOrphanFloaters();
   showChartWords();
+}
+/* What a reader has turned — a switch pressed, a lever moved, a number a
+   scenario set — drawn without drawing the chart again. The reckoner
+   (src/core/reckon.js) says what each entry now is; the entries whose look
+   that changes are drawn afresh, the connectors after them, and nothing
+   else. A press used to be rebuildChart: at 600 entries 126 ms, most of it
+   drawing six hundred entries and the drawers' lists to find them the same
+   (tools/bench-reader-click.js). An entry that comes out another size —
+   a pill's words of another width, a sum with more digits — moves what is
+   round it, and that is a chart drawn again, as before. */
+function readerTurned(ids){
+  const was = new Map(), inkWas = new Map();
+  const sig = n=> JSON.stringify([n.switch, n.lever && n.lever.at, n.colors, n.label, n.mathValue]);
+  nodes.forEach((n, id)=>{ was.set(id, sig(n)); inkWas.set(id, JSON.stringify([n.color, n.colors])); });
+  (ids || []).forEach(id=>{
+    const n = nodes.get(id), i = workingIndex(id);
+    if(!n || i < 0) return;
+    const fresh = entryModelOf(workingNodes[i]);
+    ['switch', 'lever', 'colors', 'color', 'label'].forEach(k=>{ n[k] = fresh[k]; });
+  });
+  settleMath();
+  const changed = [...nodes.keys()].filter(id=> was.get(id) !== sig(nodes.get(id)));
+  if(!changed.length) return;
+  const box = n=> [n.x, n.y, n.w, n.h].join();
+  const boxes = new Map(changed.map(id=> [id, box(nodes.get(id))]));
+  renderNodes({only: changed});
+  if(changed.some(id=> boxes.get(id) !== box(nodes.get(id)))){ rebuildChart(); return; }
+  const turned = new Set(changed);
+  /* A connector wears the colour of the entry it runs into, and a merge
+     its lineages'; one whose entries kept their colour is as it was, and
+     is not drawn again (33 of the 42 ms a press still cost at 600). */
+  if(changed.some(id=> inkWas.get(id) !== JSON.stringify([nodes.get(id).color, nodes.get(id).colors]))){
+    structEdges.forEach(e=>{ if(turned.has(e.to)) e.color = nodes.get(e.to).color; });
+    redrawEdges();
+  }
+  applyVisibility();
+  if(selectedId && turned.has(selectedId)) selectNode(selectedId, {keepEditForm:true, keepSelection:true});
+  paintMultiSelection();
+  if(bioCardNodeId && turned.has(bioCardNodeId)) drawBioCard();
+  /* A sum's words are in the drawers' lists and the text version too. */
+  if(changed.some(id=> nodes.get(id).math)){ buildSideTabs(); textViewChanged(); }
 }
 /* Whatever floats over the chart for one thing goes when that thing does.
    Each of these used to be shut by the one path that deleted — the Delete

@@ -132,6 +132,14 @@ function historyRow(c){
     a('diff', historyRepoUrl() + '/commit/' + sha, 'What this edit changed, on GitHub');
     links.appendChild(document.createTextNode(' | '));
     a('since', historyRepoUrl() + '/compare/' + sha + '...main', 'Everything changed from this version to now, on GitHub');
+    links.appendChild(document.createTextNode(' | '));
+    /* …and the chart itself as that save left it, on this page, with
+       what has changed since marked on it (openLookBack, below). */
+    const look = document.createElement('a');
+    look.className = 'history-look';
+    look.href = lookBackHref(sha); look.target = '_blank'; look.rel = 'noopener';
+    look.textContent = 'look'; look.title = 'This version drawn, with what has changed since marked on it';
+    links.appendChild(look);
     li.appendChild(links);
     text(')');
   }
@@ -213,3 +221,197 @@ historyOverlay.addEventListener('click', e=>{ if(e.target === historyOverlay) cl
 new MutationObserver(()=>{
   if(!historyOverlay.classList.contains('open')) historyToggle.setAttribute('aria-expanded', 'false');
 }).observe(historyOverlay, {attributes: true, attributeFilter: ['class']});
+
+/* =========================================================================
+   THE CHART AS IT STOOD, AND WHAT HAS CHANGED SINCE
+   -------------------------------------------------------------------------
+   Each save in the history opens, in a tab of its own, as the chart it
+   was (the third review's item 14, 8.12): this page with `#at=<commit>`
+   in its address, read-only, drawing the src/chart.json of that commit
+   in place of its own, with the difference marked on it — what that save
+   had and is gone now in red, what has been added since as a dashed green
+   box where it stands now, what changed in amber and what only moved in
+   blue. "Now" on its bar draws today's chart with the same marks turned
+   round, and the two can be flipped between, which is how a picture's
+   difference is looked at; the connectors and settings are drawn as they
+   were but not marked. GitHub's own diff of the file is still a link away
+   in the history, for the lines themselves.
+
+   A tab of its own, so the owner's page — an unsaved edit, a draft, the
+   outbox — is never the page that looks back: this one asks nobody who
+   it is (checkSiteOwner), offers no draft (lookForDraft), never becomes
+   an editor (markEditable) and keeps nothing when it is closed.
+   ========================================================================= */
+/* Which commit this page is looking back at, from its address: a
+   function, so the parts before this one can ask it while the page opens. */
+function lookBackSha(){
+  const m = /(?:^#|&)at=([0-9a-f]{7,40})(?=&|$)/.exec(location.hash || '');
+  return m ? m[1] : null;
+}
+function lookBackHref(sha){
+  return location.href.split('#')[0] + '#at=' + sha;
+}
+const lookBack = {sha: null, data: {then: null, now: null}, geo: {then: null, now: null}, showing: 'now', bar: null, layer: null};
+/* The file as that commit had it, from GitHub's API as anyone reads it —
+   the history's own host, so the site's policy already lets it in. */
+async function fetchChartAt(sha){
+  const url = 'https://api.github.com/repos/' + SITE_REPO + '/contents/src/chart.json?ref=' + encodeURIComponent(sha);
+  const res = await fetch(url, {headers: {Accept: 'application/vnd.github.raw+json'}});
+  if(!res.ok) throw new Error('GitHub answered ' + res.status);
+  return res.text();
+}
+/* A file read as Import reads it (chartOfText, then the same cleaning),
+   into the shape putChartData takes. */
+function lookBackDataOf(text){
+  const c = chartOfText(text);
+  if(!c.nodes || !c.nodes.length) throw new Error('no chart in that version');
+  const settings = Object.assign({}, c.settings || {});
+  if(typeof settings.format === 'number' && settings.format > DATA_FORMAT) throw new Error('that version is newer than this page');
+  return {
+    nodes: c.nodes.map(it=> recordOfEntry(entryInMemory(it))),
+    edgeStyles: c.edgeStyles || [], stickers: sanitizeStickers(c.stickers || []),
+    media: sanitizeMedia(c.media || []), comments: c.comments || [],
+    tagCats: sanitizeTagCats(c.tagCats || []), refs: sanitizeRefs(c.refs || []), settings
+  };
+}
+/* Where each entry is drawn: its box, as the model laid it out. */
+function lookBackGeometry(){
+  const m = new Map();
+  nodes.forEach((n, id)=>{ if(Number.isFinite(n.x) && Number.isFinite(n.w)) m.set(id, {x: n.x, y: n.y, w: n.w, h: n.h}); });
+  return m;
+}
+/* What happened to each entry between the two versions, by its id: only
+   in one, changed, or only moved (the same record but for `pos`). */
+function lookBackDifference(shown, other){
+  const recs = data=> new Map(data.nodes.map(r=> [idOf(r), r]));
+  const a = recs(shown), b = recs(other);
+  const plain = r=> JSON.stringify(Object.assign({}, r, {pos: undefined}));
+  const out = {only: [], changed: [], moved: [], missing: []};
+  a.forEach((r, id)=>{
+    const o = b.get(id);
+    if(!o) out.only.push(id);
+    else if(JSON.stringify(r) !== JSON.stringify(o)) (plain(r) === plain(o) ? out.moved : out.changed).push(id);
+  });
+  b.forEach((r, id)=>{ if(!a.has(id)) out.missing.push(id); });
+  return out;
+}
+const LOOK_BACK_PAD = 6;
+function drawLookBack(){
+  const which = lookBack.showing, other = which === 'then' ? 'now' : 'then';
+  const diff = lookBackDifference(lookBack.data[which], lookBack.data[other]);
+  if(!lookBack.layer){
+    lookBack.layer = document.createElementNS(NS, 'g');
+    lookBack.layer.id = 'lookBackLayer';
+  }
+  // Last in the drawing, over every entry, and never in the way of a press.
+  viewport.appendChild(lookBack.layer);
+  lookBack.layer.textContent = '';
+  /* Red for what one version has and the other has not, green for what
+     the other has: which is "gone" and which "added" turns with the view. */
+  const onlyKind = which === 'then' ? 'gone' : 'added', missingKind = which === 'then' ? 'added' : 'gone';
+  const box = (g, kind, ghost)=>{
+    if(!g) return;
+    const r = document.createElementNS(NS, 'rect');
+    r.setAttribute('x', g.x - LOOK_BACK_PAD); r.setAttribute('y', g.y - LOOK_BACK_PAD);
+    r.setAttribute('width', g.w + 2 * LOOK_BACK_PAD); r.setAttribute('height', g.h + 2 * LOOK_BACK_PAD);
+    r.setAttribute('rx', 6);
+    r.setAttribute('class', 'look-back-mark ' + kind + (ghost ? ' ghost' : ''));
+    lookBack.layer.appendChild(r);
+  };
+  const here = lookBack.geo[which], there = lookBack.geo[other] || new Map();
+  diff.only.forEach(id=> box(here.get(id), onlyKind));
+  diff.changed.forEach(id=> box(here.get(id), 'changed'));
+  diff.moved.forEach(id=> box(here.get(id), 'moved'));
+  diff.missing.forEach(id=> box(there.get(id), missingKind, true));
+  const count = {gone: 0, added: 0, changed: diff.changed.length, moved: diff.moved.length};
+  count[onlyKind] += diff.only.length;
+  count[missingKind] += diff.missing.length;
+  lookBack.bar.querySelectorAll('[data-count]').forEach(el=>{ el.textContent = count[el.dataset.count]; });
+  lookBack.bar.querySelectorAll('[data-show]').forEach(b=> b.setAttribute('aria-pressed', b.dataset.show === which ? 'true' : 'false'));
+  return count;
+}
+/* One version or the other in the page, drawn, with its marks. */
+function showLookBack(which){
+  lookBack.showing = which;
+  putChartData(JSON.parse(JSON.stringify(lookBack.data[which])));
+  rebuildChart();
+  lookBack.geo[which] = lookBackGeometry();
+  /* The other's boxes are the ones the dashed marks need: drawn once,
+     unseen, the first time they are asked for. */
+  const other = which === 'then' ? 'now' : 'then';
+  if(!lookBack.geo[other]){
+    putChartData(JSON.parse(JSON.stringify(lookBack.data[other])));
+    rebuildChart();
+    lookBack.geo[other] = lookBackGeometry();
+    putChartData(JSON.parse(JSON.stringify(lookBack.data[which])));
+    rebuildChart();
+  }
+  return drawLookBack();
+}
+function lookBackBar(sha){
+  const bar = document.createElement('div');
+  bar.id = 'lookBackBar';
+  bar.className = 'look-back-bar';
+  bar.setAttribute('role', 'status');
+  const say = document.createElement('span');
+  say.className = 'look-back-say';
+  say.textContent = 'The chart as it stood after a save';
+  const code = document.createElement('code');
+  code.setAttribute('translate', 'no');
+  code.textContent = ' ' + sha.slice(0, 7);
+  say.appendChild(code);
+  bar.appendChild(say);
+  const flip = document.createElement('span');
+  flip.className = 'look-back-flip';
+  [['then', 'Then'], ['now', 'Now']].forEach(([k, label])=>{
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.show = k; b.textContent = label;
+    b.title = k === 'then' ? 'The chart as this save left it' : 'The chart as it is now';
+    b.onclick = ()=>{ if(lookBack.data.then) showLookBack(k); };
+    flip.appendChild(b);
+  });
+  bar.appendChild(flip);
+  const key = document.createElement('span');
+  key.className = 'look-back-key';
+  [['gone', 'gone since'], ['added', 'added since'], ['changed', 'changed'], ['moved', 'moved']].forEach(([k, label])=>{
+    const i = document.createElement('span');
+    i.className = 'look-back-item ' + k;
+    const n = document.createElement('b'); n.dataset.count = k; n.textContent = '…';
+    i.appendChild(n);
+    i.appendChild(document.createTextNode(' ' + label));
+    key.appendChild(i);
+  });
+  bar.appendChild(key);
+  const back = document.createElement('a');
+  back.className = 'look-back-out';
+  back.href = location.href.split('#')[0];
+  back.textContent = 'Back to the chart';
+  bar.appendChild(back);
+  document.body.appendChild(bar);
+  return bar;
+}
+async function openLookBack(){
+  const sha = lookBackSha();
+  if(!sha) return;
+  lookBack.sha = sha;
+  document.body.classList.add('looking-back');
+  markReadOnly();
+  lookBack.bar = lookBackBar(sha);
+  lookBack.data.now = JSON.parse(JSON.stringify(chartData()));
+  lookBack.geo.now = lookBackGeometry();
+  try{
+    lookBack.data.then = lookBackDataOf(await fetchChartAt(sha));
+  }catch(e){
+    lookBack.bar.querySelector('.look-back-say').textContent =
+      'That version of the chart could not be read from GitHub just now. This is the chart as it is.';
+    lookBack.bar.classList.add('failed');
+    return;
+  }
+  showLookBack('then');
+}
+/* A tab opened on another version, or this one told to look at one. */
+window.addEventListener('hashchange', ()=>{
+  const sha = lookBackSha();
+  if(sha && sha !== lookBack.sha) location.reload();
+});
+openLookBack();

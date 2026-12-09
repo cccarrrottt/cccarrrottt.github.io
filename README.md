@@ -1,6 +1,6 @@
 # Rhizome Project
 
-**Version 0.30.9** — see `CHANGELOG.md`, and the version history at the foot of
+**Version 0.31.1** — see `CHANGELOG.md`, and the version history at the foot of
 the chart's own About panel (both are generated from `VERSION_LOG` in
 `src/app/20-about.js`, which is the single source of truth).
 
@@ -66,7 +66,7 @@ dist/          GENERATED — not in the repository, see "The repository" below
 
 ## One scope, many files
 
-`src/app/` holds 58 files, one per subsystem. They are **not modules**. The
+`src/app/` holds 70 files, one per subsystem or one half of it. They are **not modules**. The
 page is a single scope, and the build assembles it by writing those files out
 one after another in the order `APP_PARTS` (in `build.py`) declares — exactly
 as the single `app.js` used to read top to bottom. Nothing has its own scope,
@@ -444,11 +444,11 @@ Each entry in `src/chart.json` is a record with its fields named:
 
 `parent` is one id or a list of them, and the entry's options — position,
 colours, tags, link, picture — stand beside the fields rather than in a
-nested object. `format` is the number of the form (4; the list by
+nested object. `format` is the number of the form (5; the list by
 position that charts were written in before is 1, and is still read). A
 file from a page that writes a higher number is refused at import rather
-than half-read. Inside the page an entry is still the positional list, so
-nothing but reading and writing the file changed.
+than half-read. Inside the page an entry has its fields named too (an
+`Entry`, read through `idOf`, `optsOf` and the rest; see CLAUDE.md).
 
 ## Pictures beside the page
 
@@ -771,7 +771,7 @@ That needs a sign-in that outlives a day without signal. GitHub expires the
 token inside a session after eight hours, so the session also carries
 GitHub's refresh token, and the write service trades it for a new pair when
 the token has run out, handing the page a new session with its answer. A
-session not used for 30 days runs out (`SESSION_DAYS` in `worker/index.js`);
+session not used for 30 days runs out (`SESSION_DAYS` in `worker/config.js`);
 changing `SESSION_SECRET` ends every session at once. This is why the app's
 *Expire user authorization tokens* must stay on — without it GitHub hands no
 refresh token.
@@ -863,7 +863,7 @@ Both cost real bugs in this codebase, and both look fine in the source:
     node tests/regression.js          # against dist/nexus.html
     node tests/regression.js src      # against the split sources
 
-The browser suite is 182 named scenarios, and they are independent of one
+The browser suite is 206 named scenarios, and they are independent of one
 another — checked rather than assumed, by running it in shards and confirming
 the shards print exactly the checks one whole run prints. So it need not be
 waited through:
@@ -877,7 +877,7 @@ An `--only` that matches nothing exits 2, not 0: a mistyped scenario name
 used to look exactly like a run that passed.
 
 `tests/regression.js` is the harness; the scenarios themselves are in
-`tests/scenarios/`, eight files in the order they run, each by the stretch
+`tests/scenarios/`, nine files in the order they run, each by the stretch
 of the project's history its checks come from.
 
     node tests/snapshots.js              the look, compared by the pixel

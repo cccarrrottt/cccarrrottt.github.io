@@ -135,18 +135,6 @@ function siteError(code, message, body){
 const SITE_REGION_WORDS = {nodes: 'entries', edgeStyles: 'connector styles', stickers: 'stickers', media: 'pictures',
                            comments: 'comments', tagCats: 'tag categories', refs: 'references', settings: 'the chart\u2019s settings',
                            format: 'the chart\u2019s form'};
-function siteConflictWords(conflicts){
-  if(!Array.isArray(conflicts) || !conflicts.length) return '';
-  const names = conflicts.slice(0, 4).map(c=>{
-    if(!c.item) return SITE_REGION_WORDS[c.region] || c.region;
-    if(c.region === 'nodes'){
-      const n = nodes.get(c.item);
-      return '\u201c' + (n ? stripMarkup(n.label) : c.item).slice(0, 40) + '\u201d';
-    }
-    return '\u201c' + c.item + '\u201d';
-  });
-  return names.join(', ') + (conflicts.length > 4 ? ' and ' + (conflicts.length - 4) + ' more' : '');
-}
 /* The chart as the service merged it. Through applyEdit, as an import is:
    one step of undo, and undoing it is an edit like any other. The paths
    the save lifted its own pictures to are given their bytes back, because
@@ -165,7 +153,7 @@ function keptChart(kept){
   if(typeof kept.chart === 'string') return kept.chart;
   if(kept.parts && typeof kept.parts === 'object'){
     try{
-      return chartJsonText(chartJsonOf(REGION_NAMES.map(name=>
+      return chartText(chartJsonOf(REGION_NAMES.map(name=>
         `/* @@EDIT:${name}:START@@ */\n${kept.parts[name] || ''}\n/* @@EDIT:${name}:END@@ */`).join('\n')));
     }catch(e){ return null; }
   }
@@ -265,6 +253,9 @@ function loadEditorParts(){
    page a reader — an unreachable service included, since the only thing
    an editor could do without it is lose work at Save. */
 async function checkSiteOwner(){
+  /* A tab looking back at an older version is nobody's editor, and the
+     owner's page beside it is the one with the session's business. */
+  if(lookBackSha()) return false;
   if(!ON_SITE || !SITE_API || !siteSession()) return false;
   const kept = await readOutbox();
   if(kept && kept.data && keptChart(kept)) takeOutbox(kept);
@@ -596,62 +587,6 @@ async function loadFaults(){
   try{ answer = await siteRequest('/faults'); }catch(e){}
   if(!answer || !answer.res.ok || !answer.body || answer.body.kept !== true) return hide();
   paintFaults(Array.isArray(answer.body.faults) ? answer.body.faults : []);
-}
-/* The browser and the system, from what the browser says it is: enough to
-   tell "only on iPhones" from "everywhere", which is the question. */
-function browserOfUa(ua){
-  ua = String(ua || '');
-  const b = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
-    : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'a browser';
-  const o = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows'
-    : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
-  return o ? `${b} on ${o}` : b;
-}
-function paintFaults(list){
-  aboutFaults.hidden = false;
-  aboutFaults.textContent = '';
-  const head = document.createElement('h3');
-  head.textContent = list.length ? 'What broke in readers’ browsers' : 'Nothing has broken in readers’ browsers';
-  if(list.length > 1){
-    const all = document.createElement('button');
-    all.type = 'button'; all.className = 'editor-btn';
-    all.textContent = 'Clear all';
-    all.title = 'Take every fault off the list';
-    all.onclick = ()=> dropFaults({all: true});
-    head.appendChild(all);
-  }
-  aboutFaults.appendChild(head);
-  for(const f of list){
-    const item = document.createElement('div');
-    item.className = 'fault-item';
-    const msg = document.createElement('div');
-    msg.className = 'fault-msg';
-    msg.textContent = f.message || f.kind || 'A fault with no message';
-    const drop = document.createElement('button');
-    drop.type = 'button'; drop.className = 'fault-drop';
-    drop.textContent = '✕';
-    drop.title = 'Dealt with: take it off the list';
-    drop.setAttribute('aria-label', 'Take it off the list');
-    drop.onclick = ()=> dropFaults({key: f.key});
-    const meta = document.createElement('div');
-    meta.className = 'fault-meta';
-    const times = Number(f.count) || 1;
-    const where = f.file ? `${String(f.file).split('/').pop()}:${f.line || 0}:${f.col || 0}` : '';
-    meta.textContent = [times === 1 ? 'once' : `${times} times`,
-      'last ' + String(f.last || '').slice(0, 10), browserOfUa(f.ua),
-      f.version ? 'version ' + f.version : '', where].filter(Boolean).join(' · ');
-    item.append(msg, drop, meta);
-    if(f.stack){
-      const more = document.createElement('details');
-      const sum = document.createElement('summary');
-      sum.textContent = 'Where it was thrown';
-      const pre = document.createElement('pre');
-      pre.textContent = f.stack;
-      more.append(sum, pre);
-      item.appendChild(more);
-    }
-    aboutFaults.appendChild(item);
-  }
 }
 async function dropFaults(what){
   try{

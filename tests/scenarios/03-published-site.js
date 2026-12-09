@@ -35,9 +35,9 @@
   const dataRaw = FIXTURE_RAW;
   const dataSha = require('crypto').createHash('sha1')
     .update(Buffer.concat([Buffer.from(`blob ${dataRaw.length}\0`), dataRaw])).digest('hex');
-  /* The service's own writer, so what the page sends can be held to what
-     the service would commit (chartText, worker/index.js). */
-  const {chartText} = await import(require('url').pathToFileURL(path.join(ROOT, 'worker', 'index.js')).href);
+  /* The chart's core, which the service writes what it commits with, so
+     what the page sends can be held to that (chartText, src/core/chart.js). */
+  const {chartText} = await import(require('url').pathToFileURL(path.join(ROOT, 'src', 'core', 'chart.js')).href);
   const chartEdited = (text, fn) => { const ch = JSON.parse(text); fn(ch); return chartText(ch); };
 
   /* The write service, as the page sees it. */
@@ -1143,6 +1143,16 @@
     const letGo = !(await keptPicture());
     check('a picture is kept while a page names it, and the page before; then it is let go',
           namedStill && sparedOnce && letGo, JSON.stringify({namedStill, sparedOnce, letGo}));
+    /* The editor's file and the version log are named by the program, not
+       the page, so they go by age: the newest two of each are kept, and
+       a release's leaves no third behind (7.12). */
+    const editors = [5, 6, 7].map(n => 'editor.' + String(n).repeat(16) + '.js');
+    editors.forEach(n => { files['/' + n] = Buffer.from('/* ' + n + ' */'); });
+    for(const n of editors){ await p.evaluate(src => fetch(src).then(r => r.text()), n); await wait(150); }
+    const keptEditors = await p.evaluate(async (name) => (await (await caches.open(name)).keys())
+      .map(k => new URL(k.url).pathname.slice(1)).filter(n => /^editor\./.test(n)).sort(), cacheName);
+    check('of the editor\'s files fetched, the newest and the one before are kept, and no more',
+          keptEditors.join() === editors.slice(1).join(), JSON.stringify(keptEditors));
     up = false;
     await p.reload({waitUntil: 'load'}).catch(e => errs.push('reload: ' + e.message));
     const offlineAfter = await p.waitForFunction(() => typeof rebuildChart === 'function', null, {timeout: 8000}).then(() => true, () => false);

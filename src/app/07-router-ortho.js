@@ -209,7 +209,7 @@ function tidyPoints(pts){
  * For every archetype but one that is the port itself and this does
  * nothing. A pocket reality's border ripples, so the line has to reach a
  * little further out at a crest and stop a little shorter at a trough —
- * see wavyDropAt, which works out which by how much. Moving the endpoint
+ * see sinkEnds, which works out which by how much. Moving the endpoint
  * ALONG the port's own normal keeps the route square, because the segment
  * that ends there is the run-out and the run-out is along that normal. */
 /* How far a headless line is pushed PAST the ripple, into the entry.

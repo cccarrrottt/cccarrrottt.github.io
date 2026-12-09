@@ -3003,7 +3003,7 @@
       const label0 = await p3.evaluate(() => workingNodes[0][1]);
       await p3.evaluate(() => applyEdit(() => { workingNodes[0][1] = '__KEPT__'; }));
       await wait(1300);
-      const kept = await p3.evaluate(async () => { const d = await readDraft(); return !!d && d.data.nodes[0][1]; });
+      const kept = await p3.evaluate(async () => { const d = await readDraft(); return !!d && labelOf(d.data.nodes[0]); });
       /* A crash: the page goes with nothing asked and nothing saved. */
       await p3.reload({waitUntil:'networkidle'});
       await wait(1200);
