@@ -231,47 +231,6 @@ document.addEventListener('focusout', ev=>{
     if(!hexFieldEnteredEmpty.has(f)) f.dispatchEvent(new Event('input', {bubbles: true}));
   }
 }, true);
-function openHexBox(anchor, o){
-  if(!anchor || !anchor.isConnected) return null;
-  const box = document.createElement('input');
-  box.type = 'text';
-  box.className = 'hex-box';
-  box.maxLength = 9;
-  box.spellcheck = false;
-  box.value = o.value || '';
-  box.placeholder = o.placeholder || '';
-  if(o.title) box.title = o.title;
-  const show = ()=>{
-    const v = box.value.trim();
-    box.classList.toggle('bad', !!v && !HEX_RE.test(v));
-    box.style.setProperty('--swatch', HEX_RE.test(v) ? v : (o.swatch || 'transparent'));
-  };
-  show();
-  anchor.replaceWith(box);
-  let done = false;
-  const finish = keep=>{
-    if(done) return;
-    done = true;
-    if(openHexBox.current && openHexBox.current.box === box) openHexBox.current = null;
-    const v = hexFieldValue(box.value);
-    if(box.isConnected) box.replaceWith(anchor);
-    if(keep && (v === '' || HEX_RE.test(v))) o.onCommit(v || null);
-    else if(o.onCancel) o.onCancel();
-  };
-  box.addEventListener('mousedown', ev=> ev.stopPropagation());
-  box.addEventListener('click', ev=> ev.stopPropagation());
-  box.addEventListener('input', show);
-  box.addEventListener('keydown', ev=>{
-    ev.stopPropagation();
-    if(ev.key === 'Enter'){ ev.preventDefault(); finish(true); }
-    if(ev.key === 'Escape'){ ev.preventDefault(); finish(false); }
-  });
-  box.addEventListener('blur', ()=> finish(true));
-  openHexBox.current = {box, close: keep=> finish(keep)};
-  box.focus();
-  box.select();
-  return box;
-}
 /* The square in front of a field that stays. `fallback` is what the square
    shows while the field is empty — a colour that is inherited, say; with
    none it is the dashed square of "no colour". `onEnter` is for a field
@@ -847,4 +806,45 @@ function readHex(input){
   const ok = HEX_RE.test(v);
   input.classList.toggle('bad', v !== '' && !ok);
   return ok ? v : null;
+}
+function openHexBox(anchor, o){
+  if(!anchor || !anchor.isConnected) return null;
+  const box = document.createElement('input');
+  box.type = 'text';
+  box.className = 'hex-box';
+  box.maxLength = 9;
+  box.spellcheck = false;
+  box.value = o.value || '';
+  box.placeholder = o.placeholder || '';
+  if(o.title) box.title = o.title;
+  const show = ()=>{
+    const v = box.value.trim();
+    box.classList.toggle('bad', !!v && !HEX_RE.test(v));
+    box.style.setProperty('--swatch', HEX_RE.test(v) ? v : (o.swatch || 'transparent'));
+  };
+  show();
+  anchor.replaceWith(box);
+  let done = false;
+  const finish = keep=>{
+    if(done) return;
+    done = true;
+    if(openHexBox.current && openHexBox.current.box === box) openHexBox.current = null;
+    const v = hexFieldValue(box.value);
+    if(box.isConnected) box.replaceWith(anchor);
+    if(keep && (v === '' || HEX_RE.test(v))) o.onCommit(v || null);
+    else if(o.onCancel) o.onCancel();
+  };
+  box.addEventListener('mousedown', ev=> ev.stopPropagation());
+  box.addEventListener('click', ev=> ev.stopPropagation());
+  box.addEventListener('input', show);
+  box.addEventListener('keydown', ev=>{
+    ev.stopPropagation();
+    if(ev.key === 'Enter'){ ev.preventDefault(); finish(true); }
+    if(ev.key === 'Escape'){ ev.preventDefault(); finish(false); }
+  });
+  box.addEventListener('blur', ()=> finish(true));
+  openHexBox.current = {box, close: keep=> finish(keep)};
+  box.focus();
+  box.select();
+  return box;
 }

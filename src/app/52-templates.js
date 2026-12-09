@@ -30,7 +30,7 @@ function setPorts(id, ports){
 }
 function buildPortsMenu(id){
   const w = workingEntry(id);
-  const now = (w && cleanPorts(w.entry[6] && w.entry[6].ports)) || null;
+  const now = (w && cleanPorts(optsOf(w.entry) && optsOf(w.entry).ports)) || null;
   portsMenu.textContent = '';
   const head = document.createElement('div');
   head.className = 'bg-menu-head';
@@ -127,10 +127,9 @@ function dropTemplate(tid){
 }
 function addFromTemplate(t, at){
   if(readOnlyView) return null;
-  const id = newEntryId(new Set(workingNodes.map(it=> it[0])));
+  const id = newEntryId(new Set(workingNodes.map(it=> idOf(it))));
   const spot = at || emptySpotNearCentre(undefined);
-  applyEdit(()=> workingNodes.push([id, '', undefined, undefined, undefined, undefined,
-                                    Object.assign(JSON.parse(JSON.stringify(t.opts || {})), {pos: [spot.x, spot.y]})]));
+  applyEdit(()=> workingNodes.push(newEntry({id, label: ''}, Object.assign(JSON.parse(JSON.stringify(t.opts || {})), {pos: [spot.x, spot.y]}))));
   selectNode(id);
   openNodeEditor(id);
   return id;
@@ -463,9 +462,10 @@ function buildMaker(){
     unit.textContent = 'cells of the grid';
     sr.appendChild(unit);
   }
-  /* Whether it may be joined more than once (the owner's list of 8.12):
-     on, as every entry is; off, it takes one connector and no more. */
-  section('Multi-connecting', d.opts.single !== true, on=> makerSet('single', on ? undefined : true))
+  /* Whether it may be joined to the same entry more than once (the
+     owner's word of 9.12): off, as every entry is, two entries are joined
+     by one connector; on, by as many as are drawn (joinsAgain). */
+  section('Multi-connecting', d.opts.multi === true, on=> makerSet('multi', on ? true : undefined))
     .classList.add('maker-multi-switch');
   /* Its ports, side by side, once asked for: a count on any side fixes
      every side, the rest at none. */

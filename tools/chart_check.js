@@ -8,7 +8,7 @@
  * so this is what that push IS checked by, in seconds:
  *
  *   - the file reads as a chart, by the same reader the write service
- *     takes a save with (readChart, worker/index.js), so the two cannot
+ *     takes a save with (readChart, src/core/chart.js), so the two cannot
  *     disagree about what a chart is;
  *   - it is what src/site/chart.schema.json describes.
  *
@@ -32,7 +32,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 (async () => {
-  const w = await import(path.join(ROOT, 'worker', 'index.js'));
+  const w = (await import(path.join(ROOT, 'worker', 'node.mjs'))).default;
   const text = fs.readFileSync(path.join(ROOT, 'src', 'chart.json'), 'utf8');
   let chart;
   try { chart = w.readChart(text); }

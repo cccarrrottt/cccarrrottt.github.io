@@ -1183,7 +1183,7 @@ function commitNodeEditorText(){
        typing and an Enter both threw the hand-set size away, and the box
        jumped to the size and the place an unsized box takes (the owner's
        list of 7.11). */
-    found.entry[1] = text;
+    setField(found.entry, 'label', text);
     putEntry(found.index, found.entry, entryOpts(found.entry));
   });
   if(labelPreview && labelPreview.id === id){
@@ -1212,6 +1212,11 @@ function closeNodeEditor(keep){
   const took = keep !== false && commitNodeEditorText() !== false;
   endLabelPreview(took);
   nodeEditor.hidden = true;
+  /* The field goes with the editor, focus and all. Hidden, it could keep
+     the focus — the browser lets go of it only when it next lays the page
+     out — and while it held it the page's shortcuts took it for typing:
+     Ctrl+S straight after Esc saved nothing. */
+  if(nodeEditor.contains(document.activeElement)) document.activeElement.blur();
   veilDrawnWords(null);
   holdPageZoom(false);
   nodeEditorTarget = null;

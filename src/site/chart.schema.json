@@ -57,7 +57,7 @@
         "id": {"$ref": "#/definitions/id"},
         "label": {"type": "string", "description": "What the entry says, in the page's markup ({{…}} stickers and readings, [[…]] links, citations)."},
         "parent": {
-          "description": "The entry or entries it descends from; a line is drawn from each.",
+          "description": "The entry or entries it descends from; a line is drawn from each. One named again, \"A~~2\", is a second line from A (0.31.1).",
           "oneOf": [{"$ref": "#/definitions/id"}, {"type": "array", "items": {"$ref": "#/definitions/id"}}]
         },
         "edgeLabel": {"type": "string", "description": "What the line from its parents says."},
@@ -132,7 +132,7 @@
                                                                                 "from": {"type": "number"}, "step": {"type": "number", "exclusiveMinimum": 0},
                                                                                 "inks": {"type": "array", "maxItems": 8, "items": {"anyOf": [{"$ref": "#/definitions/hex"}, {"type": "null"}]}}},
                    "description": "An entry that is 0 or 1: what it starts at, the words its pill shows at each, and the colour it wears at 1 (0.28.0). With a look it is a lever (0.30.0): an object with no words, of count positions, starting at at, wearing inks[k] at position k. Its positions stand for the values from, from + step, … (1, 2, … unless given; 0.30.3)."},
-        "single": {"const": true, "description": "Takes one connector and no more: made from a kind of the chart's own making with Multi-connecting off (0.30.9)."},
+        "multi": {"const": true, "description": "May be joined to the same entry more than once: made from a kind of the chart's own making with Multi-connecting on (0.31.1). A connector drawn again from an entry names it again in the parents and in its look, \"A~~2\", \"A~~3\"…"},
         "math": {"enum": ["number", "result"], "description": "A number to count with, or the result worked out from the numbers drawn into it, by the operators on their connectors (0.30.0)."},
         "ports": {"type": "object", "additionalProperties": false, "properties": {"top": {"type": "integer", "minimum": 0, "maximum": 16}, "right": {"type": "integer", "minimum": 0, "maximum": 16}, "bottom": {"type": "integer", "minimum": 0, "maximum": 16}, "left": {"type": "integer", "minimum": 0, "maximum": 16}},
                   "description": "How many ports each side has, evenly spaced; connectors meet the entry only there (0.28.0)."}

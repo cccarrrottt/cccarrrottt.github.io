@@ -189,219 +189,6 @@ function withoutBlockTailNewlines(root){
   });
   return copy;
 }
-function richHtmlToMarkup(root, opts){
-  const rubyHalf = !!(opts && opts.rubyHalf);
-  if(root && root.nodeType === 1 && !(opts && opts.raw)) root = withoutBlockTailNewlines(root);
-  let out = '';
-  const pending = [];   // opened, nothing written inside yet
-  const active = [];    // opened and committed
-  /* Closed, but the close not yet written.
-   *
-   * The editor gives every run its own wrappers, so a bold sentence is a
-   * row of separate <b> elements — one per run — and writing each close
-   * the moment it was reached produced `**Bold ****[[…]]**** tail**`.
-   * Four asterisks in a row is not two closes and two opens to the
-   * grammar; it is a run of four, and what came back was plain text with
-   * the reading in it destroyed. A whole label could be wrecked by typing
-   * one character into it.
-   *
-   * So a close waits. If the very next thing opened is the same wrapper,
-   * with nothing written between, then it never closed at all and both
-   * marks disappear — which is also what the reader means by one bold
-   * phrase rather than three touching ones. */
-  const closing = [];   // in the order the closes must be written
-
-  function settle(){
-    while(closing.length) out += closing.shift().close;
-  }
-  function flushPending(){
-    /* A deferred close cancels against a matching re-open. The one that
-       can cancel is the LAST close due — the outermost — because
-       everything closed inside it has to be written first either way. */
-    while(pending.length && closing.length){
-      const open = pending[0], shut = closing[closing.length - 1];
-      if(open.open !== shut.open || open.close !== shut.close) break;
-      closing.pop();
-      pending.shift();
-      active.push(shut);
-    }
-    settle();
-    while(pending.length){
-      const f = pending.shift();
-      out += f.open;
-      active.push(f);
-    }
-  }
-  function writeText(t){
-    if(t === '') return;
-    flushPending();
-    out += t;
-  }
-  function pushFmt(open, close){ pending.push({open, close}); }
-  function popFmt(){
-    // Closing the innermost wrapper: if it never got any text, it simply
-    // never existed.
-    if(pending.length){ pending.pop(); return; }
-    const f = active.pop();
-    if(f) closing.push(f);
-  }
-  function writeAtomic(tok){
-    /* A sticker or a citation now sits INSIDE the wrappers that are open
-       around it, and has to: that `{{z:20|…}}` is the only way either of
-       them is ever made bigger, and stepping out of it — which is what
-       this did — was exactly why the size picker offered a change that
-       never arrived on the chart.
-       It was safe to step out only while the grammar was flat, when a
-       wrapper's body stopped at the first `}` and `{{#c23b22|Word{{r:bw}}}}`
-       fell through as literal text. Bodies are matched by brace depth now,
-       so the nesting reads back the way it was written. */
-    flushPending();
-    out += tok;
-  }
-
-  function walk(node, state){
-    node.childNodes.forEach(child=>{
-      /* Typed text is DATA, so anything in it that the markup would read
-         as a mark is escaped on the way out. Without this, typing an
-         ordinary "2 * 3 = 6 and 4 * 5 = 20" stored those asterisks raw and
-         the chart rendered the middle of the sentence in italics with both
-         of them swallowed — formatting the reader never asked for, out of
-         a sentence they simply typed. */
-      if(child.nodeType === 3){
-        let t = escapeMarkup(child.nodeValue);
-        if(rubyHalf) t = t.replace(/([|\]])/g, '\\$1');
-        writeText(t);
-        return;
-      }
-      if(child.nodeType !== 1) return;
-      const tag = child.tagName;
-      if(tag === 'BR'){ writeText('\n'); return; }
-      /* A sticker in the editor is an <img> carrying its key — or, when
-         its picture has been removed from the library, a placeholder
-         carrying the same key. Either way the key is what round-trips. */
-      if(child.dataset && child.dataset.sticker){
-        writeAtomic(`{{s:${child.dataset.sticker}}}`);
-        return;
-      }
-      if(tag === 'IMG') return;         // any other picture is not ours
-      /* A citation is one atomic chip carrying its key. Its visible text is
-         the current number, which is exactly why the KEY round-trips —
-         reading the "[3]" back would freeze a position that is only true
-         until the list is reordered. */
-      if(child.dataset && child.dataset.ref){
-        writeAtomic(`{{r:${child.dataset.ref}}}`);
-        return;
-      }
-      /* A figure — or the placeholder left where one used to be — is one
-         atomic token carrying its key, exactly like a citation, plus the
-         width it has been dragged to if it has been dragged to one. */
-      if(child.dataset && child.dataset.media){
-        const w = clampFigureWidth(child.dataset.w);
-        writeAtomic(`{{m:${child.dataset.media}${w ? '@' + w : ''}}}`);
-        return;
-      }
-      if(tag === 'RUBY'){
-        /* Both halves are markup of their own, so both are serialised by
-           the same writer that produced them — an annotation set in red
-           over a plain word comes back as red over plain, rather than as
-           two bare strings that lost whatever was done to them.
-         *
-           A reading is written as `[[base|annotation]]`, so neither half
-           may hold a bare `|` or `]`: the scanner that finds the divider
-           and the end stops at the first of either, and a base with a
-           bracket in it came back as the literal characters
-           `[[Ark]2|reading]]` printed on the chart, the reading gone. Both
-           are ordinary editable text, so that is one keystroke away. */
-        const rt = child.querySelector('rt');
-        const holder = document.createElement('span');
-        Array.from(child.childNodes).forEach(c=>{
-          if(c.nodeType === 1 && c.tagName === 'RT') return;
-          holder.appendChild(c.cloneNode(true));
-        });
-        const base = richHtmlToMarkup(holder, {rubyHalf:true}).trim();
-        const anno = rt ? richHtmlToMarkup(rt, {rubyHalf:true}).replace(/[\u200b\ufeff]/g, '').trim() : '';
-        /* A reading just made and still empty is written as one, with
-           nothing in it but a zero-width space, while it is being typed:
-           the entry drawn from the field then makes room over its line
-           at once (the owner's list of 29.11 — the entry did not grow
-           when Ruby was pressed, so there was nowhere to see the reading
-           appear). Left empty, it goes before the field is (dropEmptyReadings). */
-        const waiting = !anno && rt && rt.dataset && rt.dataset.fresh;
-        if(base) writeText(anno ? `[[${base}|${anno}]]` : waiting ? `[[${base}|\u200b]]` : base);
-        return;
-      }
-      if(tag === 'RT') return;               // handled by its <ruby>
-      /* A divider is a line of its own, and what follows it starts the
-         next one. */
-      if(child.classList && child.classList.contains('note-rule')){
-        if(out !== '' && !out.endsWith('\n')) writeText('\n');
-        const kind = LINE_STYLES[child.dataset.line] ? child.dataset.line : 'solid';
-        const title = String(child.dataset.title || '').replace(/\n/g, ' ').trim();
-        writeAtomic(`{{hr:${kind}${title ? '|' + escapeMarkup(title) : ''}}}`);
-        writeText('\n');
-        return;
-      }
-      // Block-level children start a new line, except the very first one.
-      // An item of a list is a line that starts with its list's mark.
-      const isBlock = /^(DIV|P|LI|UL|OL)$/.test(tag);
-      if(isBlock && out !== '' && !out.endsWith('\n')) writeText('\n');
-      if(tag === 'LI'){
-        const owner = child.parentElement && child.parentElement.closest('ul,ol');
-        writeAtomic(owner && owner.tagName === 'OL' ? '{{ol}}' : '{{ul}}');
-      }
-      const bold = !state.bold && isBoldEl(child);
-      const italic = !state.italic && isItalicEl(child);
-      const color = !state.color && colorOfEl(child);
-      const font = !state.font && fontKeyOfEl(child);
-      const size = !state.size && sizeOfEl(child);
-      const under = !state.under && underOfEl(child);
-      const strike = !state.strike && strikeOfEl(child);
-      const caps = !state.caps && capsOfEl(child);
-      if(bold) pushFmt('**', '**');
-      if(italic) pushFmt('*', '*');
-      if(color) pushFmt(`{{${color}|`, '}}');
-      if(font) pushFmt(`{{f:${font}|`, '}}');
-      if(size) pushFmt(`{{z:${size}|`, '}}');
-      if(under) pushFmt(`{{u:${under}|`, '}}');
-      if(strike) pushFmt(`{{t:${strike}|`, '}}');
-      if(caps) pushFmt('{{c|', '}}');
-      walk(child, {caps: state.caps || caps, bold: state.bold || bold, italic: state.italic || italic,
-                   color: state.color || !!color, font: state.font || !!font,
-                   size: state.size || !!size,
-                   under: state.under || !!under, strike: state.strike || !!strike});
-      if(caps) popFmt();
-      if(strike) popFmt();
-      if(under) popFmt();
-      if(size) popFmt();
-      if(font) popFmt();
-      if(color) popFmt();
-      if(italic) popFmt();
-      if(bold) popFmt();
-    });
-  }
-  walk(root, {bold:false, italic:false, color:false, font:false, size:false,
-              under:false, strike:false, caps:false});
-  settle();
-  // Anything still open never received text.
-  for(let i = active.length - 1; i >= 0; i--) out += active[i].close;
-  /* The browser's own bookkeeping blocks — the empty <div><br></div> a
-     contenteditable starts life with, and whatever it leaves at the end —
-     should not become blank lines in the saved value. */
-  /* …and that includes the ones inside a run. A face, a colour or a size
-     put on the whole field wraps everything in it, so the line an Enter
-     opened at the end came out as `{{f:plex|words\n}}`: past the trim
-     above, saved with the chart, and drawn as nothing — the box stayed one
-     line while the field had two and the caret went down under the box
-     (the owner's video of 7.12). The breaks at the end come off however
-     many runs close after them, and so does a run left holding nothing
-     on a last line of its own (a rule's title is not such a run). */
-  out = out.replace(/^\n+/, '');
-  for(let was = null; was !== out; ){
-    was = out;
-    out = out.replace(/(?:\n|\{\{(?!hr)[^{}|\n]+\|\}\})+((?:\}\})*)$/, '$1');
-  }
-  return out;
-}
 
 /* Typing inside a reading goes where the caret is.
  *
@@ -748,87 +535,6 @@ function closeRulePanel(){
   el.remove();
   if(rule) rule.classList.remove('picked');
 }
-function openRulePanel(surface, rule){
-  closeRulePanel();
-  rule.classList.add('picked');
-  const el = document.createElement('div');
-  el.className = 'rule-panel';
-  const changed = ()=> surface.dispatchEvent(new Event('input', {bubbles:true}));
-  const kinds = document.createElement('div');
-  kinds.className = 'rule-kinds';
-  Object.keys(LINE_STYLES).forEach(k=>{
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = LINE_STYLES[k].label;
-    b.title = k;
-    b.dataset.line = k;
-    b.classList.toggle('on', (rule.dataset.line || 'solid') === k);
-    b.addEventListener('mousedown', ev=> ev.preventDefault());
-    b.addEventListener('click', ev=>{
-      ev.stopPropagation();
-      rule.dataset.line = k;
-      kinds.querySelectorAll('button').forEach(x=> x.classList.toggle('on', x === b));
-      changed();
-    });
-    kinds.appendChild(b);
-  });
-  const del = document.createElement('button');
-  del.type = 'button';
-  del.className = 'rule-del';
-  del.textContent = 'Remove the line';
-  del.addEventListener('mousedown', ev=> ev.preventDefault());
-  del.addEventListener('click', ev=>{ ev.stopPropagation(); removeNoteRule(surface, rule); });
-  el.append(kinds, del);
-  document.body.appendChild(el);
-  const box = rule.getBoundingClientRect();
-  const w = 220;
-  el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, box.left + box.width / 2 - w / 2)) + 'px';
-  el.style.top = Math.min(window.innerHeight - 120, box.bottom + 6) + 'px';
-  rulePanel = {el, rule, surface};
-}
-/* A divider's title, typed where it stands, over the line at its left
-   (the owner's note of 19.11): a double click on the divider. Enter or
-   leaving keeps it, Escape puts back what was there, and a title typed
-   away to nothing is no title. */
-function nameNoteRule(surface, rule){
-  closeRulePanel();
-  const was = rule.dataset.title || '';
-  let t = rule.querySelector('.note-rule-title');
-  if(!t){ t = document.createElement('span'); t.className = 'note-rule-title'; rule.insertBefore(t, rule.firstChild); }
-  t.contentEditable = 'plaintext-only';
-  t.classList.add('naming');
-  t.spellcheck = false;
-  t.focus();
-  try{ const r = document.createRange(); r.selectNodeContents(t); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); }catch(e){}
-  const changed = ()=> surface.dispatchEvent(new Event('input', {bubbles:true}));
-  let done = false;
-  const finish = keep=>{
-    if(done) return;
-    done = true;
-    t.removeEventListener('keydown', onKey);
-    t.removeEventListener('blur', onBlur);
-    t.removeEventListener('input', onInput);
-    t.contentEditable = 'false';
-    t.removeAttribute('contenteditable');
-    t.classList.remove('naming');
-    const v = keep ? (t.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) : was;
-    rule.dataset.title = v;
-    if(v) t.textContent = v; else t.remove();
-    changed();
-    const next = rule.nextElementSibling;
-    if(next){ surface.focus({preventScroll:true}); placeCaret(next, false); }
-  };
-  function onInput(ev){ ev.stopPropagation(); rule.dataset.title = (t.textContent || '').replace(/\s+/g, ' ').trim(); changed(); }
-  function onKey(ev){
-    ev.stopPropagation();
-    if(ev.key === 'Enter'){ ev.preventDefault(); finish(true); }
-    else if(ev.key === 'Escape'){ ev.preventDefault(); finish(false); }
-  }
-  function onBlur(){ finish(true); }
-  t.addEventListener('keydown', onKey);
-  t.addEventListener('blur', onBlur);
-  t.addEventListener('input', onInput);
-}
 function removeNoteRule(surface, rule){
   closeRulePanel();
   const next = rule.nextElementSibling;
@@ -922,4 +628,217 @@ function makeRichDocument(textarea){
       changed();
     }
   });
+}
+function richHtmlToMarkup(root, opts){
+  const rubyHalf = !!(opts && opts.rubyHalf);
+  if(root && root.nodeType === 1 && !(opts && opts.raw)) root = withoutBlockTailNewlines(root);
+  let out = '';
+  const pending = [];   // opened, nothing written inside yet
+  const active = [];    // opened and committed
+  /* Closed, but the close not yet written.
+   *
+   * The editor gives every run its own wrappers, so a bold sentence is a
+   * row of separate <b> elements — one per run — and writing each close
+   * the moment it was reached produced `**Bold ****[[…]]**** tail**`.
+   * Four asterisks in a row is not two closes and two opens to the
+   * grammar; it is a run of four, and what came back was plain text with
+   * the reading in it destroyed. A whole label could be wrecked by typing
+   * one character into it.
+   *
+   * So a close waits. If the very next thing opened is the same wrapper,
+   * with nothing written between, then it never closed at all and both
+   * marks disappear — which is also what the reader means by one bold
+   * phrase rather than three touching ones. */
+  const closing = [];   // in the order the closes must be written
+
+  function settle(){
+    while(closing.length) out += closing.shift().close;
+  }
+  function flushPending(){
+    /* A deferred close cancels against a matching re-open. The one that
+       can cancel is the LAST close due — the outermost — because
+       everything closed inside it has to be written first either way. */
+    while(pending.length && closing.length){
+      const open = pending[0], shut = closing[closing.length - 1];
+      if(open.open !== shut.open || open.close !== shut.close) break;
+      closing.pop();
+      pending.shift();
+      active.push(shut);
+    }
+    settle();
+    while(pending.length){
+      const f = pending.shift();
+      out += f.open;
+      active.push(f);
+    }
+  }
+  function writeText(t){
+    if(t === '') return;
+    flushPending();
+    out += t;
+  }
+  function pushFmt(open, close){ pending.push({open, close}); }
+  function popFmt(){
+    // Closing the innermost wrapper: if it never got any text, it simply
+    // never existed.
+    if(pending.length){ pending.pop(); return; }
+    const f = active.pop();
+    if(f) closing.push(f);
+  }
+  function writeAtomic(tok){
+    /* A sticker or a citation now sits INSIDE the wrappers that are open
+       around it, and has to: that `{{z:20|…}}` is the only way either of
+       them is ever made bigger, and stepping out of it — which is what
+       this did — was exactly why the size picker offered a change that
+       never arrived on the chart.
+       It was safe to step out only while the grammar was flat, when a
+       wrapper's body stopped at the first `}` and `{{#c23b22|Word{{r:bw}}}}`
+       fell through as literal text. Bodies are matched by brace depth now,
+       so the nesting reads back the way it was written. */
+    flushPending();
+    out += tok;
+  }
+
+  function walk(node, state){
+    node.childNodes.forEach(child=>{
+      /* Typed text is DATA, so anything in it that the markup would read
+         as a mark is escaped on the way out. Without this, typing an
+         ordinary "2 * 3 = 6 and 4 * 5 = 20" stored those asterisks raw and
+         the chart rendered the middle of the sentence in italics with both
+         of them swallowed — formatting the reader never asked for, out of
+         a sentence they simply typed. */
+      if(child.nodeType === 3){
+        let t = escapeMarkup(child.nodeValue);
+        if(rubyHalf) t = t.replace(/([|\]])/g, '\\$1');
+        writeText(t);
+        return;
+      }
+      if(child.nodeType !== 1) return;
+      const tag = child.tagName;
+      if(tag === 'BR'){ writeText('\n'); return; }
+      /* A sticker in the editor is an <img> carrying its key — or, when
+         its picture has been removed from the library, a placeholder
+         carrying the same key. Either way the key is what round-trips. */
+      if(child.dataset && child.dataset.sticker){
+        writeAtomic(`{{s:${child.dataset.sticker}}}`);
+        return;
+      }
+      if(tag === 'IMG') return;         // any other picture is not ours
+      /* A citation is one atomic chip carrying its key. Its visible text is
+         the current number, which is exactly why the KEY round-trips —
+         reading the "[3]" back would freeze a position that is only true
+         until the list is reordered. */
+      if(child.dataset && child.dataset.ref){
+        writeAtomic(`{{r:${child.dataset.ref}}}`);
+        return;
+      }
+      /* A figure — or the placeholder left where one used to be — is one
+         atomic token carrying its key, exactly like a citation, plus the
+         width it has been dragged to if it has been dragged to one. */
+      if(child.dataset && child.dataset.media){
+        const w = clampFigureWidth(child.dataset.w);
+        writeAtomic(`{{m:${child.dataset.media}${w ? '@' + w : ''}}}`);
+        return;
+      }
+      if(tag === 'RUBY'){
+        /* Both halves are markup of their own, so both are serialised by
+           the same writer that produced them — an annotation set in red
+           over a plain word comes back as red over plain, rather than as
+           two bare strings that lost whatever was done to them.
+         *
+           A reading is written as `[[base|annotation]]`, so neither half
+           may hold a bare `|` or `]`: the scanner that finds the divider
+           and the end stops at the first of either, and a base with a
+           bracket in it came back as the literal characters
+           `[[Ark]2|reading]]` printed on the chart, the reading gone. Both
+           are ordinary editable text, so that is one keystroke away. */
+        const rt = child.querySelector('rt');
+        const holder = document.createElement('span');
+        Array.from(child.childNodes).forEach(c=>{
+          if(c.nodeType === 1 && c.tagName === 'RT') return;
+          holder.appendChild(c.cloneNode(true));
+        });
+        const base = richHtmlToMarkup(holder, {rubyHalf:true}).trim();
+        const anno = rt ? richHtmlToMarkup(rt, {rubyHalf:true}).replace(/[\u200b\ufeff]/g, '').trim() : '';
+        /* A reading just made and still empty is written as one, with
+           nothing in it but a zero-width space, while it is being typed:
+           the entry drawn from the field then makes room over its line
+           at once (the owner's list of 29.11 — the entry did not grow
+           when Ruby was pressed, so there was nowhere to see the reading
+           appear). Left empty, it goes before the field is (dropEmptyReadings). */
+        const waiting = !anno && rt && rt.dataset && rt.dataset.fresh;
+        if(base) writeText(anno ? `[[${base}|${anno}]]` : waiting ? `[[${base}|\u200b]]` : base);
+        return;
+      }
+      if(tag === 'RT') return;               // handled by its <ruby>
+      /* A divider is a line of its own, and what follows it starts the
+         next one. */
+      if(child.classList && child.classList.contains('note-rule')){
+        if(out !== '' && !out.endsWith('\n')) writeText('\n');
+        const kind = LINE_STYLES[child.dataset.line] ? child.dataset.line : 'solid';
+        const title = String(child.dataset.title || '').replace(/\n/g, ' ').trim();
+        writeAtomic(`{{hr:${kind}${title ? '|' + escapeMarkup(title) : ''}}}`);
+        writeText('\n');
+        return;
+      }
+      // Block-level children start a new line, except the very first one.
+      // An item of a list is a line that starts with its list's mark.
+      const isBlock = /^(DIV|P|LI|UL|OL)$/.test(tag);
+      if(isBlock && out !== '' && !out.endsWith('\n')) writeText('\n');
+      if(tag === 'LI'){
+        const owner = child.parentElement && child.parentElement.closest('ul,ol');
+        writeAtomic(owner && owner.tagName === 'OL' ? '{{ol}}' : '{{ul}}');
+      }
+      const bold = !state.bold && isBoldEl(child);
+      const italic = !state.italic && isItalicEl(child);
+      const color = !state.color && colorOfEl(child);
+      const font = !state.font && fontKeyOfEl(child);
+      const size = !state.size && sizeOfEl(child);
+      const under = !state.under && underOfEl(child);
+      const strike = !state.strike && strikeOfEl(child);
+      const caps = !state.caps && capsOfEl(child);
+      if(bold) pushFmt('**', '**');
+      if(italic) pushFmt('*', '*');
+      if(color) pushFmt(`{{${color}|`, '}}');
+      if(font) pushFmt(`{{f:${font}|`, '}}');
+      if(size) pushFmt(`{{z:${size}|`, '}}');
+      if(under) pushFmt(`{{u:${under}|`, '}}');
+      if(strike) pushFmt(`{{t:${strike}|`, '}}');
+      if(caps) pushFmt('{{c|', '}}');
+      walk(child, {caps: state.caps || caps, bold: state.bold || bold, italic: state.italic || italic,
+                   color: state.color || !!color, font: state.font || !!font,
+                   size: state.size || !!size,
+                   under: state.under || !!under, strike: state.strike || !!strike});
+      if(caps) popFmt();
+      if(strike) popFmt();
+      if(under) popFmt();
+      if(size) popFmt();
+      if(font) popFmt();
+      if(color) popFmt();
+      if(italic) popFmt();
+      if(bold) popFmt();
+    });
+  }
+  walk(root, {bold:false, italic:false, color:false, font:false, size:false,
+              under:false, strike:false, caps:false});
+  settle();
+  // Anything still open never received text.
+  for(let i = active.length - 1; i >= 0; i--) out += active[i].close;
+  /* The browser's own bookkeeping blocks — the empty <div><br></div> a
+     contenteditable starts life with, and whatever it leaves at the end —
+     should not become blank lines in the saved value. */
+  /* …and that includes the ones inside a run. A face, a colour or a size
+     put on the whole field wraps everything in it, so the line an Enter
+     opened at the end came out as `{{f:plex|words\n}}`: past the trim
+     above, saved with the chart, and drawn as nothing — the box stayed one
+     line while the field had two and the caret went down under the box
+     (the owner's video of 7.12). The breaks at the end come off however
+     many runs close after them, and so does a run left holding nothing
+     on a last line of its own (a rule's title is not such a run). */
+  out = out.replace(/^\n+/, '');
+  for(let was = null; was !== out; ){
+    was = out;
+    out = out.replace(/(?:\n|\{\{(?!hr)[^{}|\n]+\|\}\})+((?:\}\})*)$/, '$1');
+  }
+  return out;
 }

@@ -6,7 +6,7 @@ been had.
 
 ## The one rule that everything else follows from
 
-`src/app/` holds 58 files. **They are not modules.** The page is a single
+`src/app/` holds 70 files. **They are not modules.** The page is a single
 scope, and `build.py` assembles it by writing those files out one after
 another in the order `APP_PARTS` declares. Nothing imports anything. A name
 defined in part 32 is visible in part 07.
@@ -30,16 +30,45 @@ So:
   separate scripts, start-up reaches for hundreds of names whose part has not
   run yet. It therefore needs an HTTP server; for double-click use, build
   `dist/nexus.html`.
+- One part is not in `src/app/`: the chart's core, `src/core/chart.js`,
+  first in `APP_PARTS` as `'../core/chart.js'`. It is what a chart is as a
+  file — `CHART_KEYS`, `chartText`, `ENTRY_FIELDS`, `entryOfRecord`,
+  `recordOfEntry` — and the write service imports it as an ES module
+  (`worker/chart.js`), so the page and the service write the file with one
+  function rather than two the suite held together. In the page its
+  `export`s are taken off (`part_text`, `build.py`, and the loader in
+  `src/index.html`) and nothing else; it may not `import`, and nothing in
+  it may need a page or a service. Something both sides need about the
+  file belongs there; what only one needs does not, since the reader
+  downloads all of it.
+- Beside it is the reckoner, `src/core/reckon.js`, under the same rules:
+  what a chart that counts comes to — a switch, a lever, a sum, a
+  scenario's question — from the chart and what a reader has done to it
+  (`switchFlips`, `switchSteps`, `mathSets`). The page draws what it says;
+  `tests/reckon.js` asks it in Node in milliseconds. A reader's press is
+  `readerTurned` (`19-selection-search.js`), which draws only the entries
+  the reckoning changed, not `rebuildChart`.
 
 ## How an entry is written
 
 In `src/chart.json` an entry is a record with its fields named —
 `{id, label, parent, edgeLabel, note, shape, …}`, every option beside them —
-and the file's `format` says so (inside the page, `SETTINGS.format`; `DATA_FORMAT`, `02-model.js`). Inside the page
-it is still the list it always was, `[id, label, parent, edgeLabel, note,
-shape, opts]`, because every part reads it that way; `entryOfRecord` and
-`recordOfEntry` are the only two places that know both. A list found in a
-file is still read, so older saves, exports and pulls open as before; a
+and the file's `format` says so (inside the page, `SETTINGS.format`;
+`DATA_FORMAT`, `02-model.js`). Inside the page it has its fields named
+too (0.31.0): an `Entry` (the chart's core, `src/core/chart.js`), read
+and written through `idOf`, `labelOf`, `parentOf`, `noteOf`, `shapeOf`,
+`optsOf`, `ownOpts`, `entryField` and `setField`, made by `newEntry` and
+`entryInMemory`, written out by `recordOfEntry` — and `JSON.stringify` of
+one is its record, so a snapshot or a comparison cannot tell. Code reads
+an entry through those, never by place. A list is still an entry
+wherever it comes from — a file from before records, a draft or an
+outbox an older page kept, a test that writes one — and every one of
+those functions takes it; an Entry still answers `[0]`…`[6]` for the
+same reason, so older code and the suite's thousand lists keep working.
+What a page keeps of a chart (`chartData`: a draft, the outbox) holds the
+records, since the browser's own copying would keep an Entry as a plain
+object. A list found in a file is still read, so older saves, exports
+and pulls open as before; a
 file whose `format` is higher than the page's is refused at import.
 
 The number also says which `MIGRATIONS` (`02-model.js`) a chart still
@@ -57,7 +86,7 @@ contents" writes and Import reads; `src/site/chart.schema.json` (published
 at the site's root) describes it. A field added to an entry or a connector
 belongs in the schema too; `tools/chart_check.js` holds the owner's chart to
 it and the suite a chart of every kind. A new part at the top of the file
-also belongs in `CHART_KEYS` (`worker/index.js`), which refuses a save with
+also belongs in `CHART_KEYS` (`worker/chart.js`), which refuses a save with
 a part it does not know. Import still reads the `@@EDIT@@` regions of a file
 from before 0.23.0 (`chartOfText`), and a page from then still opens.
 
@@ -91,7 +120,7 @@ bring a second home for the chart back without bringing all of that back too.
 
 ## Before you say anything is done
 
-Six checks, and all six have to be green:
+Seven checks, and all seven have to be green:
 
 ```bash
 python3 build.py
@@ -99,6 +128,7 @@ node tools/chart_check.js        # ~instant: the chart reads, and fits its schem
 python3 tests/build_guard.py     # ~seconds
 python3 tools/lint.py            # ~seconds, and tools/tdz.js with it
 node tests/worker.js             # ~instant, the write service
+node tests/reckon.js             # ~instant, the reckoner
 node tests/regression.js         # ~6 minutes, against dist
 node tests/regression.js src     # ~6 minutes, against src
 node tests/snapshots.js          # ~10s, the look, by the pixel
@@ -124,7 +154,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 182 named scenarios, and they do not depend on one another —
+The suite is 206 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -162,15 +192,19 @@ takes about six minutes; the shards are for when you want the answer now. CI
 runs the shards.
 
 `tests/regression.js` is the harness — the server, the browser, `check`,
-the flags — and the scenarios are in `tests/scenarios/`, eight files by
+the flags — and the scenarios are in `tests/scenarios/`, nine files by
 the stretch of the suite's history they come from, run in the order
 `SCENARIO_FILES` gives (the order they always ran in). Each is run by a
 direct `eval` inside the harness's `main()`, so it sees the one scope the
 scenarios were written against; they were moved there without a byte of
 a body changed (24.11.2026), and a file the list does not name stops the
 suite. Adding behaviour means adding a named check inside the scenario it
-belongs to, in its file, or a new scenario at the end of the newest
-file. When a claim turns out to be wrong — including
+belongs to, in its file, or a new scenario at the end of
+`08-late-november.js`. The ninth, `09-by-hand.js`, is of another kind:
+its scenarios (`--only=hands-on`) work the page only as a person does —
+locators, clicks, the wheel, a drag, the keyboard — on the main paths of
+a reader and the owner, and CI runs them in WebKit too. A control or a
+key on such a path that is new or moved belongs there as well. When a claim turns out to be wrong — including
 one this file makes — the fix is a check that would have caught it, not a
 note.
 
@@ -195,7 +229,7 @@ Things that follow, and are pinned in the suite ("the page on the published
 site") and `build_guard`:
 
 - **The hidden controls are not the security.** Every reader can fetch
-  the editor's code. The write service (`worker/index.js`) is what refuses:
+  the editor's code. The write service (`worker/`, routed in `index.js`) is what refuses:
   session sealed with `SESSION_SECRET`, login in `OWNERS` (or `EDITORS`,
   whose saves keep the repository's settings but for the notes in the
   margin), session handed only to `ALLOWED_ORIGINS`, and the commit made
@@ -283,7 +317,7 @@ site") and `build_guard`:
   parser ends it there. The build refuses it and names the part.
 - **A save made on an older chart is merged, not refused.** The service
   reads the `chart.json` the save was made on (its base, by blob id) and
-  merges the three as values (`mergeCharts`, `worker/index.js`): a list
+  merges the three as values (`mergeCharts`, `worker/merge.js`): a list
   record by record, each named as `CHART_LISTS` says (an entry by its id, a
   connector style by its two ends), and the settings field by field. Only
   what both changed differently is a 409, with the colliding items named,
@@ -301,8 +335,7 @@ site") and `build_guard`:
   base after a save is what lets two saves in a row work before the site
   has rebuilt.
 - **What the page sends is the file, as the service writes it** —
-  `chartJsonText` in the page and `chartText` in the service write the same
-  bytes, one item to a line, and the suite holds them to each other — but
+  both write it with the core's `chartText`, one item to a line — but
   for each embedded picture past 2 KB, which goes as its path,
   `media/<sha256>.<ext>`, with the file beside it (`liftMedia`,
   `04-assets.js`). The service writes what it commits itself, so a commit
@@ -365,7 +398,12 @@ field's pages and a double line's gap (`--field`), the picture lies on
 the field, filling it or repeated (`syncBackdrop`, `10-decor.js`); it is
 set from Background in the menu over open paper (`49-background.js`).
 About's "History of edits" lists the commits of `src/chart.json` from
-GitHub's API (`48-history.js`), with links to each change on GitHub.
+GitHub's API (`48-history.js`), with links to each change on GitHub,
+and "look" opens a save as the chart it was (`openLookBack`): the page
+with `#at=<commit>`, in a tab of its own so the owner's page is never the
+one looking back, read-only for everybody (`lookBackSha` stops
+`checkSiteOwner`, `markEditable` and `lookForDraft`), with what has
+changed since marked over the drawing.
 
 ## Notes in the margin
 
@@ -387,7 +425,7 @@ the page (`FontFace`) the first time something is set in it.
 ## The owner's cloud drives
 
 Google Drive and Yandex Disk, through the write service (`CLOUDS` in
-`worker/index.js`, `45-clouds.js`). The owner's grant to a drive lives in
+`worker/clouds/`, `45-clouds.js`). The owner's grant to a drive lives in
 the owner's session beside the GitHub token, and a GitHub renewal carries
 it on. A picked file is shared by link and named by the service's address
 (`/cloud/<drive>/file…`), which answers readers without the owner's
@@ -396,7 +434,12 @@ for an address carrying the service's mark of what it names (`fileMark`,
 from `SESSION_SECRET`, given out by pick), or the service would pass on
 any file anyone has shared by link. The service still stores nothing. A drive whose Secrets are missing is not offered
 (`/me` says which are ready), and the page shows drives only to the owner
-on the site.
+on the site. Every file it passes on answers a Range with that part
+(MEGA's too: CTR decrypts from any block, `megaDecryptStream`, at most
+`MEGA_PART` an answer, so a free plan's 10 ms of CPU holds), is never
+an SVG (`kindOfMime`; Google and Yandex call one an image), and carries a
+sandboxing policy (`PASSED_ON`): it is answered from the service's own
+address, where anything that ran would run as the service.
 
 With `GOOGLE_PICKER_KEY` and `GOOGLE_APP_ID` set (`pickerReady`), Google
 Drive is connected for `drive.file` and picked in Google's Picker, in a
@@ -408,7 +451,11 @@ go, and the owner connects again.
 
 MEGA has no OAuth, so it has a picker of its own (`/cloud/mega/picker`,
 `megaPickerPage`): the service's page in the same frame, running megajs
-pinned by its hash, where the owner signs in. The password never leaves
+pinned by its hash, where the owner signs in. Its address carries only
+the site that frames it; the ticket, which carries the owner's MEGA
+session, comes to it by postMessage from that site, and the session by a
+POST only the frame's own origin may make (`/cloud/mega/open`), so
+neither is in an address or the page. The password never leaves
 that page; what comes back to the service (`/cloud/mega/seal`) is MEGA's
 session — key and sid — sealed into the owner's session and the keep like
 a drive's grant, and Sign out ends it at MEGA (`sml`). A picked file comes
@@ -459,8 +506,14 @@ What they decided, which is what a change has to know:
   measurement, not an argument about the shape of the code.
 - **Snapshots of entries are by content** (`HEAVY_STRING` lifts long
   strings out of what undo and `isDirty` serialize), not by region.
-- **What a reader downloads has a ceiling** in `tests/build_guard.py`, and
-  `tools/bench-reader-code.js` says what a reader runs.
+- **What a reader downloads is a rule, not a ceiling**: `tests/weight.json`
+  records it with a ledger of every change and why, and `build_guard`
+  holds the site to the record both ways (`tools/weight.py`): heavier
+  than it by more than half a kilobyte is red until the change pays for
+  itself (editing code to `LAZY_PARTS`) or records why, and lighter is red
+  until recorded, so what came off stays off. The ceiling it replaced was
+  raised 206 → 217 KB in ten days. `tools/bench-reader-code.js` says what
+  a reader runs, and so what could go lazy.
 
 ### How much of the program a reader runs, and the editor beside it
 
@@ -581,6 +634,12 @@ and one scenario is twenty seconds.
 
 - Comments explain **why**, in prose, and are expected to be worth reading.
   Match the existing voice rather than adding `// set x to 1`.
+- **A comment says what is true now.** One that tells how a thing came to
+  be is welcome, but in the past tense, beside what holds today; a change
+  that makes a comment untrue changes the comment in the same commit. A
+  name a comment cites — `(drawOrKeep)`, "see refill", `` `CHART_KEYS` `` —
+  must be one the code still has: `tools/comments.js`, run by `lint.py`,
+  refuses one it does not.
 - Review work is not delegated to subagents.
 - A message containing **"код 1"** means: run a full review → critique →
   optimise cycle over the codebase.

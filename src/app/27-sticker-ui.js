@@ -433,7 +433,7 @@ function removeChartFile(f){
   const used = t=> typeof t === 'string' && tokens.some(re=>{ re.lastIndex = 0; return re.test(t); });
   applyEdit(()=>{
     workingNodes.slice().forEach(it=>{
-      const found = workingEntry(it[0]);
+      const found = workingEntry(idOf(it));
       if(!found) return;
       const e = found.entry, opts = entryOpts(e);
       let changed = false;
@@ -536,8 +536,8 @@ function fontWearers(key){
   const run = '{{f:' + key + '|';
   const ids = [];
   workingNodes.forEach(e=>{
-    const o = e[6] || {};
-    if(o.font === key || JSON.stringify(e).indexOf(run) >= 0) ids.push(e[0]);
+    const o = optsOf(e) || {};
+    if(o.font === key || JSON.stringify(e).indexOf(run) >= 0) ids.push(idOf(e));
   });
   const notes = EDGE_STYLES.filter(s=> typeof s.note === 'string' && s.note.indexOf(run) >= 0).length;
   return {ids, notes};

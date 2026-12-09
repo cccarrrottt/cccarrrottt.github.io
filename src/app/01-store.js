@@ -225,7 +225,7 @@ function carryOverKey(oldKey, newKey){
    stops on its first line. */
 const CHART_ELEMENT_ID = 'chart-data';
 /* The chart in a file as plain values, from the JSON this page writes
-   (chartJsonText). The form is said once, at the top, rather than inside
+   (chartText). The form is said once, at the top, rather than inside
    the settings as the regions of an older file say it: it is about the
    whole file. Inside the page it stands in SETTINGS.format, where it always
    has. */
