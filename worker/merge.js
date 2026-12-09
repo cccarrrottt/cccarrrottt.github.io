@@ -1,4 +1,4 @@
-import {CHART_KEYS, CHART_LISTS, isRecord, itemName} from './chart.js';
+import {CHART_KEYS, CHART_LISTS, isRecord, itemName, baseIdOf} from './chart.js';
 import {httpError} from './http.js';
 
 /* ---- two saves made on one chart ------------------------------------- */
@@ -128,13 +128,19 @@ export function mergeCharts(base, theirs, mine){
    an empty end is a bar's, and names nothing. */
 export function namesIn(chart){
   const ids = new Set(), refs = [];
-  const say = (region, item, to) => { if(typeof to === 'string' && to) refs.push({region, item, to}); };
+  // A connector drawn again from one entry names it again ("A~~2"), and is a name of A.
+  const say = (region, item, to) => { if(typeof to === 'string' && to) refs.push({region, item, to: baseIdOf(to)}); };
   for(const e of chart.nodes || []){
     if(!isRecord(e)) continue;
     if(typeof e.id === 'string') ids.add(e.id);
     [].concat(e.parent || []).forEach(p => say('nodes', e.id, p));
     if(Array.isArray(e.members)) e.members.forEach(m => say('nodes', e.id, m));
     if(isRecord(e.leader)){ say('nodes', e.id, e.leader.from); say('nodes', e.id, e.leader.to); }
+  }
+  for(const e of chart.splits || []){
+    if(!isRecord(e)) continue;
+    if(typeof e.id === 'string') ids.add(e.id);
+    say('splits', e.id, e.from);
   }
   for(const s of chart.edgeStyles || []){
     if(!isRecord(s)) continue;

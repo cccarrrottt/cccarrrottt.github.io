@@ -6,6 +6,19 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.31.1 — "A point on the line" (2026-12-09)
+
+- A split is a point on its connector, not an entry: the chart's file keeps splits in a list of their own (form 6, older files open as before), and a split no longer wears an entry's style bar, opens no entry panel and has nothing to cut, copy or paste — held, it offers a new line out of it and Delete, which joins its line again.
+- A space typed at the end of an entry's words is drawn, so the box grows with it.
+- On the style bar the border's line, weight and corners stand side by side, as do a connector's line and weight and its two ends. Weights go up to ×3 by halves, ×2.5 among them, and stay inside their buttons. The corners' button is a drawing: a sharp corner, and a round one while it is pressed. The quarter turn is a drawing too.
+- A faded connector, and a merge's beads while one is carried, no longer show the line through the arrowhead or the bead.
+- A double click in an entry puts the caret where it was clicked; a reading over the words is written in only when that is what was clicked.
+- Changing an entry's language tab is animated: the tabs swell and settle and the words come in.
+- A character's card grows to a long word in it, and an empty language tab makes a small card. A portrait is taken a little wider than the part chosen, so a thin border leaves no gap round it.
+- Ctrl+S pressed straight after Esc in an entry's words saves them: the closed field no longer keeps the keys.
+- With a thing in focus, a double click on the ground of its style bar holds the bar open — its frame turns orange — until it is double-clicked again or the focus moves.
+- A switch's bar is the range in one field, with its dash put in by itself, the step, and a square for each position with its value on it. A step of nought, or one that runs past the range, is put to the nearest that fits, and a switch is always square.
+- The custom node maker has a Multi-connecting switch: on, an entry of that kind can be joined to the same entry more than once, each connector a line of its own with its own look and its own way, side by side rather than one over another. Two plain entries are still joined once.
 ## 0.31.0 — "In parts" (2026-12-08)
 
 - A clip from MEGA plays in Safari and can be wound on: the service answers it a part at a time, as it does the other drives' clips, rather than whole — which Safari would not play at all, and which held a large file twice over in the service's memory.

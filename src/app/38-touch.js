@@ -190,7 +190,12 @@ function openTouchMenu(x, y, kind, byMouse){
     if(t && splitOffered(t.from, t.to)) offers.push('split');
   }
   /* A split, held on its own, offers a new line out of it. */
-  if((kind === true || kind === 'selection') && multiSelection.size <= 1 && isSplitNode(nodes.get(selectedId))) offers.push('branch');
+  /* …and nothing an entry is offered: it is a point on a line, not a
+     thing to cut, copy or paste (the owner's list of 8.12). Delete takes
+     it out and joins the line again. */
+  if((kind === true || kind === 'selection') && multiSelection.size <= 1 && isSplitNode(nodes.get(selectedId))){
+    offers = ['branch', 'delete'];
+  }
   /* One entry with a box, held on its own, may have its ports fixed, be
      made a switch or saved as a template (51-switch.js, 52-templates.js) —
      the last two while they are not SHELVED. */

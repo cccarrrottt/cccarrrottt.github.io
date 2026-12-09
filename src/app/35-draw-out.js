@@ -76,10 +76,15 @@ function connectNodes(sourceId, targetId, geom){
   const found = workingEntry(targetId);
   if(!found){ flashStatus('That entry could not be found.'); return; }
   const parents = resolveExplicitParents(found.entry);
-  if(parents.includes(sourceId)){ flashStatus('Those entries are already connected.'); return; }
   const refused = connectRefusal(sourceId, targetId);
   if(refused){ flashStatus(refused === 'itself' ? 'An entry is not connected to itself.' : refused); return; }
-  if(mathJoin(sourceId, targetId)) return;
+  /* Joined already, and of a kind that may be joined again: the new
+     connector is the source named again, and is a connector of its own —
+     its own look, its own route (nextJoinName). */
+  if(parents.some(p=> baseIdOf(p) === sourceId)){
+    if(!joinsAgain(sourceId, targetId)){ flashStatus('Those entries are already connected.'); return; }
+    sourceId = nextJoinName(sourceId, parents);
+  } else if(mathJoin(sourceId, targetId)) return;
   /* An amalgam is brought to its lineages every time one is drawn in.
    *
    * The bar spans the ground the lineages cover and the merged arrow
@@ -446,7 +451,7 @@ document.addEventListener('keydown', ev=>{ if(splitAiming && ev.key === 'Escape'
  * the entry does. Must run inside an edit that is already open. */
 function dropEdgesOnMissingRings(nodeId, rings){
   const doomed = EDGE_STYLES.filter(e=>
-    (e.from === nodeId && (e.fromRing || 0) >= rings) ||
+    (baseIdOf(e.from) === nodeId && (e.fromRing || 0) >= rings) ||
     (e.to   === nodeId && (e.toRing   || 0) >= rings));
   if(!doomed.length) return 0;
   doomed.forEach(e=>{
@@ -610,7 +615,7 @@ function deleteEdges(list){
 function closePopoverIfTouching(ids){
   if(!currentEdgeStyleTarget) return;
   const set = ids instanceof Set ? ids : new Set(ids);
-  if(set.has(currentEdgeStyleTarget.from) || set.has(currentEdgeStyleTarget.to)){
+  if(set.has(baseIdOf(currentEdgeStyleTarget.from)) || set.has(currentEdgeStyleTarget.to)){
     closeEdgePopover();
   }
 }
@@ -624,7 +629,7 @@ function deleteNodes(ids){
     workingNodes.forEach(it=>{
       if(doomed.has(idOf(it)) || mathKindOf(entryOpts(it), shapeOf(it)) !== 'result') return;
       const parents = resolveExplicitParents(it);
-      if(parents.some(p=> doomed.has(p)) && parents.filter(p=> !doomed.has(p)).length < 2){ doomed.add(idOf(it)); grew = true; }
+      if(parents.some(p=> doomed.has(baseIdOf(p))) && parents.filter(p=> !doomed.has(baseIdOf(p))).length < 2){ doomed.add(idOf(it)); grew = true; }
     });
   }
   closePopoverIfTouching(doomed);
@@ -632,17 +637,18 @@ function deleteNodes(ids){
      came out of it comes from what went into it, as it always did in the
      lineage (lineageParentsOf). */
   const handedOn = (id, seen)=>{
-    const e = workingNodes[workingIndex(id)];
+    const e = workingNodes[workingIndex(baseIdOf(id))];
     if(!e || (shapeOf(e) || '') !== 'split' || seen.has(id)) return [id];
     seen.add(id);
-    return resolveExplicitParents(e).flatMap(p=> doomed.has(p) ? handedOn(p, seen) : [p]);
+    return resolveExplicitParents(e).flatMap(p=> doomed.has(baseIdOf(p)) ? handedOn(p, seen) : [p]);
   };
   applyEdit(()=>{
     workingNodes.forEach((it,idx)=>{
       if(doomed.has(idOf(it))) return;
       const parents = resolveExplicitParents(it);
-      const remaining = [...new Set(parents.flatMap(p=> !doomed.has(p) ? [p] : handedOn(p, new Set())
-                                                          .filter(q=> !doomed.has(q) && q !== idOf(it))))];
+      // A connector drawn again from an entry ("A~~2") goes with it too.
+      const remaining = [...new Set(parents.flatMap(p=> !doomed.has(baseIdOf(p)) ? [p] : handedOn(p, new Set())
+                                                          .filter(q=> !doomed.has(baseIdOf(q)) && q !== idOf(it))))];
       if(remaining.length === parents.length && remaining.every((p, i)=> p === parents[i])) return;
       const out = entryInMemory(it);
       setField(out, 'parent', remaining.length===0 ? undefined : (remaining.length===1 ? remaining[0] : remaining));
@@ -653,7 +659,7 @@ function deleteNodes(ids){
       if(doomed.has(workingNodes[i][0])) workingNodes.splice(i,1);
     }
     for(let k=EDGE_STYLES.length-1;k>=0;k--){
-      if(doomed.has(EDGE_STYLES[k].from) || doomed.has(EDGE_STYLES[k].to)) EDGE_STYLES.splice(k,1);
+      if(doomed.has(baseIdOf(EDGE_STYLES[k].from)) || doomed.has(EDGE_STYLES[k].to)) EDGE_STYLES.splice(k,1);
     }
     pruneArrayMembers(doomed);
   });

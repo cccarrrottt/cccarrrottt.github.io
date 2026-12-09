@@ -1,6 +1,6 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 209182,
+  "reader": 211190,
   "page": 21054,
   "ledger": [
     {
@@ -65,6 +65,13 @@
       "reader": 209182,
       "page": 21054,
       "why": "the third review, item 14: a save from the history drawn as it stood, with the difference since marked (openLookBack, 48-history.js) — a reader's feature, so in the reader's program; +1.8 KB"
+    },
+    {
+      "date": "2026-12-09",
+      "version": "0.31.1",
+      "reader": 211190,
+      "page": 21054,
+      "why": "0.31.1, the owner's list of 8.12: a reader draws a switch as the sketch drew it (one square per position with its value), splits read from a list of their own, lines cut under their heads, an entry's language tabs animated, and a connector drawn again between the same two entries (A~~2) found and lit with its entry"
     }
   ]
 }

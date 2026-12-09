@@ -34,8 +34,23 @@ function openCropper(file, title, shape){
     probe.src = url;
   });
 }
+/* The part a person chooses is what they want to SEE inside the frame;
+   the frame's border then lies over its edge. Taken exactly, a thin
+   border (under one unit) left a gap between itself and the picture, and
+   the cure was resizing the picture by hand (the owner's list of 8.12).
+   So a portrait's crop is taken this much wider on every side — as far as the image
+   goes — and keeps its proportion. */
+const CROP_BLEED = 0.03;
+function bledCrop(crop, iw, ih){
+  const s = crop.s, t = crop.t || crop.s;
+  const dx = s * CROP_BLEED, dy = t * CROP_BLEED;
+  // As far as the image goes on its nearest side, the same share both ways.
+  const k = Math.max(0, Math.min(1, crop.x/dx, crop.y/dy, (iw - crop.x - s)/dx, (ih - crop.y - t)/dy));
+  if(!(k > 0)) return crop;
+  return {x: crop.x - dx*k, y: crop.y - dy*k, s: s + dx*k*2, t: t + dy*k*2};
+}
 // `crop` is a rect in the source image's own pixels, or null for all of it.
-function downscaleToDataURI(file, crop, max){
+function downscaleToDataURI(file, crop, max, bleed){
   return new Promise((resolve, reject)=>{
     const reader = new FileReader();
     reader.onerror = ()=> reject(new Error('could not read that file.'));
@@ -43,6 +58,7 @@ function downscaleToDataURI(file, crop, max){
       const img = new Image();
       img.onerror = ()=> reject(new Error('that file is not an image this browser can read.'));
       img.onload = ()=>{
+        if(crop && bleed) crop = bledCrop(crop, img.width, img.height);
         const sx = crop ? crop.x : 0, sy = crop ? crop.y : 0;
         const sw = crop ? crop.s : img.width, sh = crop ? (crop.t || crop.s) : img.height;
         const scale = Math.min(1, (max || BIO_IMAGE_MAX)/Math.max(sw, sh));

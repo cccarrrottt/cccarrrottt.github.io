@@ -515,6 +515,11 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           r.status + ' ' + JSON.stringify(body));
     r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.nodes.push({id: 'kid', label: 'Kid', parent: ID('uprising')}))});
     check('while one that hangs it somewhere still there is merged', r.status === 200 && gh.head !== headGone);
+    /* A connector drawn again from one entry names it again ("A~~2", the
+       owner's word of 9.12): a name of A, which is there, not a loose end. */
+    r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.nodes.push({id: 'twice', label: 'Twice', parent: [ID('uprising'), ID('uprising') + '~~2']}))});
+    body = await r.json();
+    check('and one joined twice to an entry still there is merged, its second connector no loose end', r.status === 200, r.status + ' ' + JSON.stringify(body));
   }
 
   /* Suggestions. A reader signs in by asking to; the same account through

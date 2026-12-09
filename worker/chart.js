@@ -18,12 +18,14 @@ import {enc} from './config.js';
    an entry as a record — is the chart's core, shared with the
    page (src/core/chart.js). What is the service's alone is below. */
 import {CHART_KEYS} from '../src/core/chart.js';
-export {CHART_KEYS, chartText} from '../src/core/chart.js';
+export {CHART_KEYS, chartText, baseIdOf} from '../src/core/chart.js';
 
 /* Every list of a chart is one of records, and each record is named by
    what CHART_LISTS says; that name is what a merge goes by. */
 export const CHART_LISTS = {
   nodes: e => e.id,
+  // Points on connectors, apart from the entries since form 6.
+  splits: e => e.id,
   edgeStyles: e => (typeof e.from === 'string' && typeof e.to === 'string') ? e.from + '\u0000' + e.to : null,
   stickers: e => e.key,
   media: e => e.key,

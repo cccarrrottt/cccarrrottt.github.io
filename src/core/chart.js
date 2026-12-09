@@ -26,7 +26,7 @@
    chart, it only reads, merges and writes what it was sent. */
 
 /* The parts of a chart, in the order the file is written. */
-export const CHART_KEYS = ['$schema', 'format', 'nodes', 'edgeStyles', 'stickers', 'media', 'comments', 'tagCats', 'refs', 'settings'];
+export const CHART_KEYS = ['$schema', 'format', 'nodes', 'splits', 'edgeStyles', 'stickers', 'media', 'comments', 'tagCats', 'refs', 'settings'];
 /* The file's text: the parts in their order, a list one record to a line,
    so a save of an unchanged chart is the same bytes and a save of one edit
    is a commit of one line. The page writes what it sends with this, and the
@@ -58,6 +58,19 @@ export function chartText(c){
    answers to its places, [0] to [6], for code that asks that way, and
    written out (JSON.stringify, a snapshot, a save) it is the file's record,
    so nothing that compares or keeps entries can tell the two apart. */
+/* Two entries joined more than once (the owner's word of 9.12: «one entry
+   may join the second several times», for a kind made with Multi-connecting
+   on). A connector is named everywhere by its two ends — its look in
+   edgeStyles, its drawing, its route — and an entry's parents are a list
+   of names, so a second connector from A into B is A named again: "A~~2",
+   then "A~~3", in B's parents and in that connector's look. Whatever
+   asks for the entry by such a name gets A (`nodes` in the page answers
+   it); what counts names, as a merge's loose ends do, counts A. */
+export const AGAIN = '~~';
+export function baseIdOf(p){
+  const i = typeof p === 'string' ? p.indexOf(AGAIN) : -1;
+  return i > 0 ? p.slice(0, i) : p;
+}
 export const ENTRY_FIELDS = ['id', 'label', 'parent', 'edgeLabel', 'note', 'shape'];
 const PLACES = ENTRY_FIELDS.concat(['opts']);
 export class Entry {

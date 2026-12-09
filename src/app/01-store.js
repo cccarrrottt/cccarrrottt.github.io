@@ -234,8 +234,30 @@ function chartOfJson(d){
   const list = v=> Array.isArray(v) ? v : null;
   const settings = (d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings)) ? Object.assign({}, d.settings) : {};
   if(typeof d.format === 'number') settings.format = d.format;
-  return {nodes: d.nodes, edgeStyles: list(d.edgeStyles), stickers: list(d.stickers), media: list(d.media),
+  /* A split is a point on a connector, not an entry (the owner's list of
+     8.12), and the file keeps it in a list of its own, `splits`, as
+     {id, from, pos, …}: where its line comes from, and where on the chart
+     it stands. Inside the page it is drawn and routed through as it
+     always was, so it joins the entries here, and splitRecordsOf takes it
+     out of them again when the file is written. */
+  const splits = Array.isArray(d.splits) ? d.splits.filter(x=> x && typeof x === 'object' && !Array.isArray(x)).map(entryRecordOfSplit) : [];
+  return {nodes: splits.length ? d.nodes.concat(splits) : d.nodes, edgeStyles: list(d.edgeStyles), stickers: list(d.stickers), media: list(d.media),
           comments: list(d.comments), tagCats: list(d.tagCats), refs: list(d.refs), settings};
+}
+// A split's record in the file, read as the entry the page draws it as…
+function entryRecordOfSplit(sp){
+  const rec = {id: sp.id, label: ''};
+  if(sp.from !== undefined && sp.from !== null) rec.parent = sp.from;
+  rec.shape = 'split';
+  Object.keys(sp).forEach(k=>{ if(k !== 'id' && k !== 'from' && !(k in rec)) rec[k] = sp[k]; });
+  return rec;
+}
+// …and written back: no words, no shape, its one line `from`.
+function splitRecordOf(rec){
+  const sp = {id: rec.id};
+  if(rec.parent !== undefined && rec.parent !== null) sp.from = Array.isArray(rec.parent) ? rec.parent[0] : rec.parent;
+  Object.keys(rec).forEach(k=>{ if(!['id', 'label', 'parent', 'shape', 'edgeLabel', 'note'].includes(k)) sp[k] = rec[k]; });
+  return sp;
 }
 const CHART_IN = (()=>{
   const el = document.getElementById(CHART_ELEMENT_ID);

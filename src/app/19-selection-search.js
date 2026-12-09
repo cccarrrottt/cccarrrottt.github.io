@@ -223,7 +223,8 @@ function paintSelectionHighlight(id, opts){
   const held = isArrayNode(n) ? arrayMembersDeep(n) : null;
   qEdges(DIMMABLE_EDGE_PARTS).forEach(p=>{
     if(p.classList.contains('callout-leader')) return;
-    const src = p.dataset.from, dst = p.dataset.to;
+    /* A connector drawn again from an entry ("A~~2") is lit with A. */
+    const end = p.dataset.from, src = baseIdOf(end), dst = p.dataset.to;
     /* An amalgam's beads and its merged arrow name the entry they feed but
        no single source — the whole point is that they belong to the merge
        rather than to any one lineage. Judged by their source they matched
@@ -233,7 +234,7 @@ function paintSelectionHighlight(id, opts){
     /* A callout selected lights the one connector it is about — the two
        entries it joins are in `related` for exactly this. */
     const aboutMe = isCalloutNode(n) && n.leader &&
-      src === n.leader.from && dst === n.leader.to;
+      end === n.leader.from && dst === n.leader.to;
     /* …except a joint bead, which belongs to the two lineages it joins.
        Following the merge, every dot on the bar stayed lit when ONE parent
        was picked out — dots between two other lineages, on stretches of
@@ -248,7 +249,7 @@ function paintSelectionHighlight(id, opts){
       : dst===id || pair.includes(id) || via.includes(id));
     const lit = pair ? pairLit || !!(sum && !multi && sum.has(dst))
       : multi ? (src ? related.has(src) && related.has(dst) : related.has(dst)) ||
-                pickedAbout.has(src + '\u0000' + dst)
+                pickedAbout.has(end + '\u0000' + dst)
       : src===id || dst===id || aboutMe || (!src && related.has(dst)) ||
         !!(held && held.has(src) && held.has(dst)) ||
         !!(sum && sum.has(dst) && (!src || sum.has(src)));
@@ -319,7 +320,7 @@ function selectNode(id, opts){
   if(isArrayNode(n)) opts = Object.assign({}, opts, {quiet: true});
   /* …and so is a link node, whose colour and destination are on its bar
      and which has no words, notes or lineage of its own to show. */
-  if(isLinkNode(n) || isBareSpecial(n)) opts = Object.assign({}, opts, {quiet: true});
+  if(isLinkNode(n) || isBareSpecial(n) || isSplitNode(n)) opts = Object.assign({}, opts, {quiet: true});
   // A picture or a loose block of text has no lineage, no tags and no note
   // — the entry panel would be almost entirely empty for it — so it is
   // selected (draggable, resizable, deletable) without opening one.

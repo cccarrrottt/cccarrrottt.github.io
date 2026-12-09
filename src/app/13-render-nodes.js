@@ -155,6 +155,8 @@ function drawLangChipRow(n, g, base, o){
          does what a press on that box does: opens it. */
       if(selectedId && selectedId !== n.id) return;
       ev.stopPropagation();
+      if(activeLangTab.get(n.id) === tabIdx || (activeLangTab.get(n.id) == null && tabIdx == null)) return;
+      const was = langChipsNow(n.id);
       activeLangTab.set(n.id, tabIdx);
       /* The chips change SIZE with the selection, so switching has to
          re-lay them out — toggling a class is no longer enough. */
@@ -168,6 +170,7 @@ function drawLangChipRow(n, g, base, o){
       if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId);
       paintMultiSelection();
       applyVisibility();
+      animateLangSwitch(n.id, was);
     });
     cursorX += chipW + CHIP_GAP;
   });
@@ -1182,6 +1185,9 @@ const drawOne = (n)=>{
   /* Placed as the turned box — where it stands is decided by the shape
      the reader sees, which is also how a turned entry has always been
      saved. Drawn upright below, at the same middle. */
+  /* A switch is always square (the owner's list of 8.12): the larger
+     side, whatever size it was given or grew to. */
+  if(n.lever){ w = h = Math.max(w, h); n.w = w; }
   if(turned){ [w, h] = [h, w]; n.w = w; }
   n.h = h;
   /* A hand-placed entry grows about its MIDDLE, not downward from its top.
@@ -1984,7 +1990,12 @@ const drawOne = (n)=>{
       const clip = el('clipPath', {id:clipId}, nodeDefs);
       // A rippled rim clips to its own ripple; the ring is drawn over the cut.
       if(isWavyPortrait(n)) el('path', {d: rippledCirclePath(cx, cy, r, rippleCount(r))}, clip);
-      else el('circle', {cx, cy, r:r-1}, clip);
+      /* Cut a quarter of the ring's width inside its middle, so the picture
+         always runs on under the ring. It was cut a whole unit in, and a
+         ring thinner than two left a pale hairline between itself and the
+         face (the owner's list of 8.12) — which is also why a picture is
+         taken a little wider than the part chosen for it (CROP_BLEED). */
+      else el('circle', {cx, cy, r: r - Math.min(1, borderWOf(n)/4)}, clip);
       const img = el('image', {
         x: cx-r, y: cy-r, width: r*2, height: r*2,
         'clip-path': `url(#${clipId})`,
@@ -2761,7 +2772,9 @@ const drawOne = (n)=>{
       paintMultiSelection();
       return;
     }
-    if(isCallout || isArray){
+    /* A split is picked up as a point on its line, with no entry's panel
+       (the owner's list of 8.12: it is not an entry). */
+    if(isCallout || isArray || isSplit){
       selectNode(n.id, {quiet:true});
       paintMultiSelection();
       /* No card on a click. All it held was a Delete, which the Delete key
@@ -2852,13 +2865,13 @@ const drawOne = (n)=>{
          the angle, the colour, the Delete — but the box that held a second
          copy of the words is gone from it. A picture has no words at all,
          so a double click on one opens its card at the file picker. */
-      if(!isImage && openNodeEditor(n.id)) return;
+      if(!isImage && openNodeEditor(n.id, {at: ev})) return;
       openFreeMenu(n.id, ev);
       return;
     }
     /* A callout is an entry, and its words are on the card it is drawn as
        — so they are written there, not in a panel beside it. */
-    if(isCallout && openNodeEditor(n.id)) return;
+    if(isCallout && openNodeEditor(n.id, {at: ev})) return;
     /* A portrait holds a PICTURE, not words. Its words are on the card
        beside it, and that is where a double click on the card opens them;
        a double click on the circle is a double click on an image, and what
@@ -2868,13 +2881,13 @@ const drawOne = (n)=>{
     /* A link node has no words either: where it goes is on its bar. */
     // One that goes nowhere yet is asked where it goes.
     if(isLinkNode){ selectNode(n.id); paintMultiSelection(); askWhereLinkGoes(n.id); return; }
-    /* A split has nothing to write and nothing to set but its colour,
-       which is on its bar; a double click picks it up, as one click does. */
-    if(isSplit){ selectNode(n.id); paintMultiSelection(); return; }
+    /* A split has nothing to write and nothing to set: it wears its
+       line's colour. A double click picks it up, as one click does. */
+    if(isSplit){ selectNode(n.id, {quiet: true}); paintMultiSelection(); return; }
     /* Everywhere else: on the entry itself, where the words are. The
        settings are the fallback for the one archetype that has no words to
        write — a picture — and for a reader who cannot write at all. */
-    if(openNodeEditor(n.id)) return;
+    if(openNodeEditor(n.id, {at: ev})) return;
     openEntrySettings(n.id);
   });
   if(isBio){
@@ -2964,3 +2977,51 @@ renderNodes();
 // clicking anywhere near the line (not just exactly on a thin stroke) opens
 // that edge's style popover. redrawEdges() is also called by the popover to
 // live-preview a change without touching node layout.
+
+/* A language tab is switched with a motion, not a cut (the owner's list
+ * of 8.12: "более живым").
+ *
+ * The row is laid out afresh on every switch — the tab picked is drawn
+ * larger than the rest — so each tab is carried from where it stood to
+ * where it stands now and from its old size to its new one, the picked one
+ * with a little overshoot, and the words come in from a few units below
+ * while the old ones are already gone. Every piece runs as a CSS
+ * animation of the drawing just made, which leaves the drawing itself as
+ * it is: nothing waits for it, and a redraw in the middle simply ends it. */
+function langChipGroupsOf(id){
+  const sel = `[data-id="${cssEscape(id)}"]`;
+  return [qNode('.node' + sel), bioCardLayer && bioCardLayer.querySelector('.bio-card-g' + sel)].filter(Boolean);
+}
+function langChipsNow(id){
+  const out = [];
+  langChipGroupsOf(id).forEach(g=> g.querySelectorAll('.lang-chips > .lang-chip').forEach(c=>{
+    const m = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(c.getAttribute('transform') || '');
+    const bg = c.querySelector('.lang-chip-bg');
+    out.push(m ? {x: +m[1], y: +m[2], w: bg ? +bg.getAttribute('data-w') : 0} : null);
+  }));
+  return out;
+}
+function animateLangSwitch(id, was){
+  if(!was || !was.length || typeof document.body.animate !== 'function') return;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let i = 0;
+  langChipGroupsOf(id).forEach(g=>{
+    g.querySelectorAll('.lang-chips > .lang-chip').forEach(c=>{
+      const from = was[i++];
+      const m = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(c.getAttribute('transform') || '');
+      const bg = c.querySelector('.lang-chip-bg');
+      const w = bg ? +bg.getAttribute('data-w') : 0;
+      if(!from || !m || !w || !from.w) return;
+      const k = from.w / w, to = `translate(${m[1]}px, ${m[2]}px)`;
+      const frames = c.classList.contains('active')
+        ? [{transform: `translate(${from.x}px, ${from.y}px) scale(${k})`},
+           {transform: `translate(${m[1]}px, ${m[2]}px) scale(1.08)`, offset: 0.65}, {transform: to + ' scale(1)'}]
+        : [{transform: `translate(${from.x}px, ${from.y}px) scale(${k})`}, {transform: to + ' scale(1)'}];
+      c.animate(frames, {duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)'});
+    });
+    g.querySelectorAll('.node-label-text').forEach(t=>{
+      t.animate([{opacity: 0, transform: 'translateY(3px)'}, {opacity: 1, transform: 'translateY(0)'}],
+                {duration: 220, easing: 'ease-out'});
+    });
+  });
+}

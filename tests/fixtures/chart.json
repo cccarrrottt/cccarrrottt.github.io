@@ -1,6 +1,6 @@
 {
   "$schema": "https://cccarrrottt.github.io/chart.schema.json",
-  "format": 5,
+  "format": 6,
   "nodes": [
     {"id":"n1","label":"{{#cc22cc|{{u:solid|Beast Wars: }}}}{{u:solid|[[Upris|{{z:20|readin}}g]]ing}}{{s:images}}{{u:solid|фыву}}","parent":["n30","n13"],"pos":[-39.88,-62.07],"colors":["#20242b"],"square":true},
     {"id":"n2","label":"Алпл\nBeast [[Wars:|reading]]Uprising","parent":"n1","pos":[353.4,42.57],"colors":["#20242b"],"border":"dashdot"},
@@ -31,7 +31,6 @@
     {"id":"n27","label":"","shape":"array","members":["n8","n7","n6"],"hatch":"diag-r","border":"dotted"},
     {"id":"n28","label":"The Transformers:\nThe [[Movie|reading]]","parent":"n43","pos":[-594.13,151.47],"card":true,"image":"media/c1944f79e0b5899c04a04d22d7d9779957c6de3a7a79ba7dc0ba8689cca86d7b.jpg","cardImgW":96.11,"cardImgH":135.93,"size":[97,100.7],"mediaType":"kind","mediaData":{"f1":"asd","f2":"asd","f3":"asd"},"cardCut":true},
     {"id":"n29","label":"Amalgam 3","parent":"n28","pos":[-576.58,317.23]},
-    {"id":"n30","label":"","parent":"n2","shape":"split","pos":[220.27,-52.67],"colors":["#20242b"],"size":[30.21,10.07]},
     {"id":"n31","label":"","shape":"link","pos":[453.42,425.86],"link":"https://cccarrrottt.github.io/#entry=n32"},
     {"id":"n32","label":"","shape":"link","pos":[132.49,199.86],"link":"https://cccarrrottt.github.io/#entry=n31"},
     {"id":"n33","label":"Xhjd","pos":[-80.56,173.72],"figure":{"name":"1000012144","d":"M51.8 36.4 L40.7 37 L35.2 37.7 L29.8 38.6 L24.5 39.9 L19.5 39.8 L15.6 36.2 L12.6 31.9 L11.5 27 L13.1 22 L15.9 17.6 L19.3 13.6 L20.2 9.8 L17.3 6.6 L20.2 2.3 L17.5 0 L12.6 2.3 L8.5 5.8 L5.2 9.9 L2.7 14.5 L1.1 19.4 L0.2 24.4 L0 29.6 L0.5 34.7 L1.8 39.7 L4.2 44.3 L7.5 48.4 L15.4 55.6 L16.3 65.8 L17 70.9 L18 76 L19.3 80.9 L21.2 85.8 L23.8 90.3 L27.5 94.2 L32.1 97 L37.3 98.7 L42.7 99.7 L48.2 100 L53.7 99.9 L59.2 99.4 L64.7 98.4 L69.9 96.8 L74.8 94.4 L78.9 90.9 L81.7 86.5 L83.1 81.6 L83.9 76.5 L84.3 71.3 L84.1 61.1 L84.4 56 L91.6 48.1 L94.8 43.9 L97.4 39.4 L99.2 34.6 L100 29.5 L99.6 24.4 L98.4 19.3 L96.6 14.5 L94 9.9 L90.8 5.8 L86.8 2.2 L81.8 0.2 L79.2 3.2 L82.3 7.4 L79.2 10.4 L81.2 14.8 L84.5 18.9 L87.1 23.4 L87.7 28.5 L86.4 33.5 L83.7 37.9 L79.1 40.2 L62.8 37.3 L57.3 36.7 L51.8 36.4 Z M34 70.4 L36.6 70.3 L39 71 L41.2 72.3 L42.9 74.1 L44.1 76.2 L45 78.4 L45.4 80.8 L45.3 83.2 L44.8 85.6 L43.6 87.7 L41.6 89.2 L39.1 89.9 L36.5 89.9 L34.1 89.2 L31.9 87.9 L30.2 86.1 L28.9 84 L28.1 81.7 L27.7 79.3 L27.7 76.9 L28.2 74.6 L29.4 72.5 L31.5 71.1 L34 70.4 M70 70.1 L67.4 70 L64.9 70.6 L62.7 71.9 L61 73.7 L59.8 75.8 L59 78.1 L58.6 80.5 L58.6 82.9 L59.1 85.2 L60.4 87.3 L62.4 88.8 L64.8 89.5 L67.4 89.5 L69.9 88.8 L72 87.5 L73.8 85.7 L75 83.7 L75.8 81.4 L76.2 79 L76.2 76.6 L75.7 74.2 L74.5 72.1 L72.4 70.7 L70 70.1"},"card":true,"size":[43.33,40.28],"image":"media/fe53274065c01cbe6cd539030d0f568ab07d501741942d633f23d9e08b36f540.jpg"},
@@ -47,6 +46,9 @@
     {"id":"n43","label":"Amalgam 3","pos":[-576.58,49.76]},
     {"id":"n44","label":"**Adjust:** fix ruby text indents","colors":["#22cc"],"pos":[483.36,201.4]},
     {"id":"n45","label":"**Adjust:** borders between fields in card layout","colors":["#22cc"],"pos":[483.48,161.82]}
+  ],
+  "splits": [
+    {"id":"n30","from":"n2","pos":[220.27,-52.67],"colors":["#20242b"],"size":[30.21,10.07]}
   ],
   "edgeStyles": [
     {"from":"n1","to":"n2","routing":"orthogonal","dash":"solid","arrow":true,"note":"гнгн","color":"#c22","colorFixed":true,"fromSide":"top","toSide":"top","noteFrame":false,"noteAlong":true},

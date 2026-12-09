@@ -839,12 +839,51 @@ function openTextEditorOn(target, opts){
     holdPageZoom(true);
     rec.surface.focus({preventScroll:true});
     try{
-      const sel = window.getSelection(), r = document.createRange();
-      r.selectNodeContents(rec.surface); r.collapse(false);
+      const sel = window.getSelection();
+      const r = (opts && opts.at && caretInFieldAt(rec.surface, opts.at.clientX, opts.at.clientY)) || caretAtEndOf(rec.surface);
       sel.removeAllRanges(); sel.addRange(r);
     }catch(e){}
   }
   return true;
+}
+/* Where a double click asked for the caret (the owner's list of 8.12).
+ *
+   The field stands on the words it covers, letter on letter, so the
+   point that was clicked on the drawing is the same point in the field:
+   the caret goes between the letters there, into a reading only if the
+   reading is what was clicked. It used to go to the end of the words,
+   whatever was pressed — and where the words ended in a reading, the end
+   was inside the reading, so the caret opened in the little text over a
+   word (n28 on the owner's chart). Null when the point is not on the
+   field's words, and the end is used. */
+function caretInFieldAt(surface, x, y){
+  if(!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  let r = null;
+  if(document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
+  else if(document.caretPositionFromPoint){
+    const p = document.caretPositionFromPoint(x, y);
+    if(p){ r = document.createRange(); r.setStart(p.offsetNode, p.offset); }
+  }
+  if(!r || !surface.contains(r.startContainer)) return null;
+  r.collapse(true);
+  return r;
+}
+/* The end of the words, but never inside a reading: a field that ends in
+   one has its end after the whole reading, on the line its word is on. */
+function caretAtEndOf(surface){
+  const r = document.createRange();
+  r.selectNodeContents(surface); r.collapse(false);
+  // Into the last line, then after its last reading if it ends in one.
+  let host = surface;
+  while(host.lastChild && /^(DIV|P)$/.test(host.lastChild.nodeName)) host = host.lastChild;
+  let last = host.lastChild;
+  while(last && last.nodeType === 1 && last.nodeName !== 'RUBY' && last.lastChild) last = last.lastChild;
+  const ruby = last && (last.nodeType === 1 ? last : last.parentNode).closest('ruby');
+  if(ruby && surface.contains(ruby)){
+    r.setStart(ruby.parentNode, [...ruby.parentNode.childNodes].indexOf(ruby) + 1);
+    r.collapse(true);
+  }
+  return r;
 }
 /* The field is set in the face, size, alignment and ink of whatever it is
    open on, so what is being typed looks like what it will be. */
@@ -1151,10 +1190,10 @@ function commitNodeEditorText(){
     labelPreview.original = text;
     /* The commit drew the entry from the chart, and the chart has no line
        opened at the end and not yet written on — only the preview holds
-       that one. Drawn without it the box went back to one line under a
-       field of two, after any pause in the typing on an empty last line
-       (the owner's video of 7.12). */
-    if(openLinesAtEnd(labelPreview.input) > 0) renderLabelPreview();
+       that one, nor a space at the end of a line. Drawn without them the
+       box went back to one line under a field of two, after any pause in
+       the typing on an empty last line (the owner's video of 7.12). */
+    if(previewedLabel(labelPreview.input) !== text) renderLabelPreview();
   }
 }
 function queueNodeEditorCommit(){
@@ -1173,6 +1212,11 @@ function closeNodeEditor(keep){
   const took = keep !== false && commitNodeEditorText() !== false;
   endLabelPreview(took);
   nodeEditor.hidden = true;
+  /* The field goes with the editor, focus and all. Hidden, it could keep
+     the focus — the browser lets go of it only when it next lays the page
+     out — and while it held it the page's shortcuts took it for typing:
+     Ctrl+S straight after Esc saved nothing. */
+  if(nodeEditor.contains(document.activeElement)) document.activeElement.blur();
   veilDrawnWords(null);
   holdPageZoom(false);
   nodeEditorTarget = null;

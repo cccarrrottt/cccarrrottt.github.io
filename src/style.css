@@ -3677,7 +3677,9 @@
   .crop-spacer{flex:1;}
 
   .amalgam-bead{pointer-events:none;}
-  .amalgam-bead-ground{fill:var(--paper);stroke:none;pointer-events:none;}
+  .amalgam-bead-ground{fill:var(--field,var(--paper));stroke:none;pointer-events:none;
+    transform-box:fill-box;transform-origin:center;transition:transform 90ms ease-out;}
+  .amalgam-bead-ground.bead-carried{transform:scale(1.6);}
 
   /* ---- callouts ------------------------------------------------------
      The card itself is an entry and is drawn as one; only the line joining
@@ -4264,6 +4266,8 @@
     box-shadow:var(--shadow);
   }
   .style-bar[hidden], .style-bar-group[hidden]{display:none;}
+  /* Pinned by a double click on its ground (the owner's list of 8.12). */
+  .style-bar.pinned{border-color:var(--accent,#e8590c);box-shadow:0 0 0 1px var(--accent,#e8590c),var(--shadow);}
   /* The gap between the bar and what it stands on is the bar's too (the
      owner's list of 30.11, evening): six pixels of bare chart, and a hand
      that crossed them over a connector's wide hit line, or a little too
@@ -4304,8 +4308,18 @@
   }
   .style-bar-group:not([hidden]) ~ .style-bar-drop .style-bar-drop-list{left:6px;}
   /* A connector's two ends are one pair, start and end: no rule between. */
-  .style-bar-group[data-group="endIn"]:not([hidden]) ~ .style-bar-group[data-group="endOut"]{padding-left:0;border-left:0;}
-  .style-bar-group[data-group="endIn"]:not([hidden]) ~ .style-bar-group[data-group="endOut"] .style-bar-drop-list{left:0;}
+  /* A family of controls — an outline's style, weight and corners; a
+     line's; a connector's two ends — stands together, no rule between. */
+  .style-bar-group:not([hidden]) ~ .style-bar-group.joins:not([hidden]){padding-left:0;border-left:0;}
+  .style-bar-group:not([hidden]) ~ .style-bar-group.joins.style-bar-drop:not([hidden]) .style-bar-drop-list{left:0;}
+  /* A weight reads as ×2.5 and the like: the face and its choices are as
+     wide as their words, not a square they spill out of. */
+  .style-bar [data-group="borderW"] button, .style-bar [data-group="edgeW"] button{width:auto;min-width:30px;padding:0 4px;}
+  .style-bar [data-group="borderW"] .style-bar-drop-face, .style-bar [data-group="edgeW"] .style-bar-drop-face{padding-right:10px;}
+  /* The corners' one button draws what the entry has: sharp out, round in. */
+  .corner-glyph .corner-round{display:none;}
+  button.on > .corner-glyph .corner-round, .style-bar-drop-face.on .corner-glyph .corner-round{display:inline;}
+  button.on > .corner-glyph .corner-sharp{display:none;}
   .style-bar-drop.open .style-bar-drop-list{display:flex;}
   .style-bar-drop.drop-up .style-bar-drop-list{top:auto;bottom:100%;margin-top:0;margin-bottom:4px;}
   .style-bar-drop.open .style-bar-drop-face{color:var(--ink);border-color:var(--accent);}
@@ -4316,6 +4330,9 @@
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';font-size:11px;line-height:1;
   }
   .style-bar button:hover:not(:disabled){color:var(--ink);border-color:var(--accent);}
+  /* A drawn glyph is centred on its button, both ways, not set on the
+     line a letter would stand on. */
+  .style-bar button > svg{display:block;margin:auto;}
   .style-bar .style-bar-link{display:inline-flex;align-items:center;justify-content:center;}
   .style-bar .style-bar-link.done{color:var(--accent);}
   .style-bar button.on{color:var(--accent-ink);background:var(--accent);border-color:var(--accent);}
@@ -4740,7 +4757,7 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-face:focus-visible .lever-knob{stroke:var(--accent);stroke-width:2;}
 /* A lever's range and step (51-switch.js): two numbers and one, small. */
 /* The switch's settings on its bar, in one row with the rest. */
-.lever-inline{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;}
+.lever-inline{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;}
 .lever-inline .bg-menu-row{display:flex;align-items:center;gap:4px;margin:0;}
 .lever-inline .bg-menu-label{flex:0 0 auto;font-size:10px;color:var(--ink-dim);}
 .lever-inline .lever-num-field{width:44px;}
@@ -4752,9 +4769,15 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 
 /* A lever's colours, put close (1.12): the values over their squares,
    the look and one way back at the end of the squares' line. */
-.lever-inks{display:grid;column-gap:4px;row-gap:3px;align-items:center;justify-items:center;margin-top:4px;}
+.lever-inks{display:flex;gap:4px;align-items:center;margin-top:4px;}
 .lever-ink-value{font-size:10px;color:var(--ink-dim);white-space:nowrap;}
 .lever-inks .swatch-chip{margin:0;}
+/* Each square carries the value it is worn at (the owner's list of 8.12). */
+.lever-inks .lever-ink{min-width:20px;width:auto;height:20px;padding:0 3px;box-sizing:border-box;
+  display:inline-flex;align-items:center;justify-content:center;
+  font:600 10px/1 Arial, Helvetica, sans-serif;white-space:nowrap;}
+.lever-inline .lever-range{width:64px;text-align:center;}
+.lever-inline .lever-step{width:44px;}
    it, only its list, where the thing it was dropped from is. */
 .style-bar.bar-drop{position:fixed;z-index:1200;padding:0;border:0;background:none;box-shadow:none;}
 .style-bar.bar-drop::before{display:none;}

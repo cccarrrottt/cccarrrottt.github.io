@@ -200,15 +200,38 @@ function carrySplitAlong(track, x, y){
    may. An entry in an array may not be joined to the array — the frame is
    drawn round it, and a line from inside the frame to the frame says
    nothing the frame does not — nor an array to what it holds; and two
-   entries already joined are not joined twice. */
+   entries already joined are not joined twice, unless one of them is of
+   a kind made with Multi-connecting on (joinsAgain). */
 function connectRefusal(fromId, toId){
   const from = nodes.get(fromId), to = nodes.get(toId);
   if(!from || !to) return 'That entry could not be found.';
   if(fromId === toId) return 'itself';
-  if((to.parents || []).includes(fromId)) return 'Those entries are already connected.';
+  if((to.parents || []).some(p=> baseIdOf(p) === fromId) && !joinsAgain(fromId, toId)) return 'Those entries are already connected.';
   if(isArrayNode(to) && arrayMembersDeep(to).has(fromId)) return 'An entry in an array is not connected to the array.';
   if(isArrayNode(from) && arrayMembersDeep(from).has(toId)) return 'An array is not connected to what it holds.';
   return null;
+}
+/* Whether one entry may be joined to another that it is joined to
+   already (the owner's word of 9.12: Multi-connecting lets «one entry
+   join the second several times»). Either end of a kind made with it on
+   will do; a sum's numbers and a merge's lineages are joined once. */
+function joinsAgain(fromId, toId){
+  const a = workingEntry(fromId), b = workingEntry(toId);
+  if(!a || !b) return false;
+  const oa = entryOpts(a.entry), ob = entryOpts(b.entry);
+  if(oa.math || ob.math || ob.merge === true) return false;
+  return oa.multi === true || ob.multi === true;
+}
+/* The name the next connector from `fromId` into an entry with these
+   parents goes by: the entry's own the first time, then "A~~2", "A~~3"…
+   — the first free one, so a connector taken away leaves its name to be
+   used again (AGAIN, the chart's core). */
+function nextJoinName(fromId, parents){
+  if(!parents.includes(fromId)) return fromId;
+  for(let k = 2; ; k++){
+    const name = fromId + AGAIN + k;
+    if(!parents.includes(name)) return name;
+  }
 }
 /* …and a connector with BOTH its entries carried is carried with them.
  *
