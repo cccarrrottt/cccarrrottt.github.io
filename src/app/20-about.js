@@ -11,9 +11,19 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.1';
+const APP_VERSION = '0.32.2';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.2', date:'2026-12-13', title:'Where it was drawn to', notes:[
+'A line drawn to or from an entry whose ports are fixed lands on the port it was drawn to — the one pointed at, or the nearest on that side — and stays there; the lines already on that entry keep the ports they were at, where they used to close up round the new one. Two lines put on one port share it.',
+'A split draws lines out of itself again: pulled off its line, rather than along it, the dot draws a new connector out of it, as a strip of an entry does. Carried along the line it still slides along it, and Ctrl still takes it anywhere.',
+'A split left with no line going on out of it, its last ones deleted, goes with them, in the same step of undo; and a split styled before its style bar went is drawn as a split now, the size it is and in its line\'s one colour.',
+'A picture in a set of picked entries is lit like the rest of the set.',
+'The step and range fields of a switch\'s lever are the height of the bar\'s buttons, small and written in the bar\'s own face.',
+'The owner\'s own kinds in the Node manager show their ✎ and × on a phone, where there is no pointer to bring them up.',
+'The alignment grid\'s key moved to the row of tools under the top bar, beside the guides and the hops.',
+'A portrait\'s card, lit when its entry is, is lit as one with its stub, round its border as it is drawn — double, wavy or dashed — rather than as a rectangle of its own.'
+]},
   {v:'0.32.1', date:'2026-12-13', title:'Lighter from the drives', notes:[
 'A picture added from Google Drive, Yandex Disk, Dropbox or MEGA is kept on the chart as a lighter copy — no longer than 2048 on its longer side, as WebP — made in the owner\'s browser as it is picked, with the file on the drive beside it as its original: opened with a double click, the picture shows the copy at once and then the original, as big as it is. A picture that moves, or one the copy would not make lighter, is kept as it is.',
 'A big picture on MEGA, which the service decrypts only a part at a time, is read in parts, so one past 4 MB can be put in; one that cannot be read is not put in, and says so.',

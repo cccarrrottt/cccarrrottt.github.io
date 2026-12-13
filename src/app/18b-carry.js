@@ -236,13 +236,18 @@ function turnEntryTo(id, deg){
   rebuildChart();
   refreshSaveUI();
 }
-function beginConnectorDrag(ev, n, side, ring, ringColor){
+function beginConnectorDrag(ev, n, side, ring, ringColor, port){
   if(ev.button !== 0 || readOnlyView) return;
   ev.stopPropagation();
   ev.preventDefault();
+  /* From an entry whose ports are fixed, the line leaves from the port
+     it was drawn from — the one pressed, or the nearest on that side —
+     and is kept there (13.12): it used to be dealt a port in turn with
+     the rest, and the ones already there moved to make room. */
+  const own = Number.isInteger(port) ? port : ownPortOnSide(n, side, clientToWorld(ev.clientX, ev.clientY));
   connectorDragState = {
-    from: n, fromSide: side, fromRing: ring || 0, color: ringColor || null,
-    start: portOnSide(n, side, 0, 1, ring || 0)
+    from: n, fromSide: side, fromRing: ring || 0, color: ringColor || null, fromPort: own,
+    start: own != null ? portOnSide(n, side, own, n.ports[side], 0) : portOnSide(n, side, 0, 1, ring || 0)
   };
   svg.classList.add('connector-dragging');
   // The rubber band wears the colour the finished connector will have.

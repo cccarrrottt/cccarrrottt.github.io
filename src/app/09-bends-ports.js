@@ -602,6 +602,20 @@ function sideWithPorts(n, side, other){
   });
   return best;
 }
+/* Which of an entry's own ports on `side` a point is nearest, or null
+   for an entry whose ports are not fixed there: where a connector drawn
+   to or from that side lands (the owner's list of 13.12). */
+function ownPortOnSide(n, side, w){
+  const k = n && n.ports && n.ports[side];
+  if(!k || !w) return null;
+  let best = 0, d = Infinity;
+  for(let i = 0; i < k; i++){
+    const p = portOnSide(n, side, i, k, 0);
+    const q = Math.hypot(p.x - w.x, p.y - w.y);
+    if(q < d){ d = q; best = i; }
+  }
+  return best;
+}
 function resolvePorts(edgesList, sideOverrides){
   const ends = [];   // one entry per edge end
   edgesList.forEach(e=>{
@@ -752,7 +766,10 @@ function resolvePorts(edgesList, sideOverrides){
          of them shared the side before. */
       const k = fixed[list[0].side] || 1;
       const pinned = new Map();
-      list.forEach(en=>{ if(Number.isInteger(en.port) && en.port < k && ![...pinned.values()].includes(en.port)) pinned.set(en, en.port); });
+      /* Two put on one port by hand share it, as fibres do: the second
+         was given the next free one, so a line drawn to an occupied port
+         landed somewhere else and moved the others round it (13.12). */
+      list.forEach(en=>{ if(Number.isInteger(en.port) && en.port < k) pinned.set(en, en.port); });
       pinned.forEach((i, en)=> seat(en, i, k));
       const rest = list.filter(en=> !pinned.has(en));
       const open = [...Array(k).keys()].filter(i=> ![...pinned.values()].includes(i));
