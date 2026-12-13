@@ -1153,6 +1153,19 @@ function isMergeNode(n){ return !!n && mergeShapeOk(n.shape) && mergeMembersOf(n
    the owner asked for in the move). */
 function mergePainted(n){ return isMergeNode(n) && !(n.ownColors && n.ownColors.length); }
 
+/* What a split is drawn from: where it stands and the one colour of its
+   line, and nothing else (the owner's list of 13.12). Its style bar was
+   taken away, but a dot styled before that kept its rings, its border,
+   its ground and its size — the look nobody could reach any more to
+   undo. Read here, so every way a chart comes in draws them alike. */
+function splitOwnOpts(opts){
+  if(!opts) return opts;
+  const out = {};
+  if(Array.isArray(opts.pos)) out.pos = opts.pos;
+  const c = hexColors(opts.colors);
+  if(c) out.colors = [c[0]];
+  return out;
+}
 /* The model of one entry, from the entry as the chart keeps it: what
    buildModel files under its id, and what a custom entry being made is
    drawn from (entryPreviewSvg, 52-templates.js) without being on the
@@ -1160,6 +1173,7 @@ function mergePainted(n){ return isMergeNode(n) && !(n.ownColors && n.ownColors.
 function entryModelOf(item){
   let id = idOf(item), label = labelOf(item), parent = parentOf(item), edgeLabel = entryField(item, 'edgeLabel'),
       note = noteOf(item), shape = shapeOf(item), opts = optsOf(item);
+  if(shape === 'split') opts = splitOwnOpts(opts);
   let parents;
   if(parent===undefined || parent===null){
     parents = [];

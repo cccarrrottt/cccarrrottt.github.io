@@ -100,6 +100,12 @@ function connectNodes(sourceId, targetId, geom){
      recentreAfterLoss), and it merged the next connectors drawn in at
      once; it is forgotten here instead, so a chart saved like that comes
      right too. */
+  /* Where every other line meets the two entries' own ports now, for
+     those that were only dealt theirs: said in so many words, so the
+     new line takes its port without the rest closing up round it. */
+  const portOk = (id, side, i)=>{ const m = nodes.get(id); return Number.isInteger(i) && !!(m && m.ports && m.ports[side] > i); };
+  const keepSeats = geom && (portOk(baseIdOf(sourceId), geom.fromSide, geom.fromPort) || portOk(targetId, geom.toSide, geom.toPort))
+    ? portsAsSeated([baseIdOf(sourceId), targetId]) : [];
   const stale = entryOpts(found.entry).merge === true && parents.length < 2;
   const willMerge = !stale && entryOpts(found.entry).merge === true && mergeShapeOk(shapeOf(found.entry));
   applyEdit(()=>{
@@ -124,6 +130,8 @@ function connectNodes(sourceId, targetId, geom){
         toSide: SIDES.includes(geom.toSide) ? geom.toSide : undefined,
         fromRing: geom.fromRing || undefined,
         toRing: geom.toRing || undefined,
+        fromPort: portOk(baseIdOf(sourceId), geom.fromSide, geom.fromPort) ? geom.fromPort : undefined,
+        toPort: portOk(targetId, geom.toSide, geom.toPort) ? geom.toPort : undefined,
         /* The RING, not the colour of the ring.
          *
          * A connector drawn out of a border used to record the colour that
@@ -139,6 +147,13 @@ function connectNodes(sourceId, targetId, geom){
       if(existing) EDGE_STYLES[EDGE_STYLES.indexOf(existing)] = entry;
       else EDGE_STYLES.push(entry);
     }
+    keepSeats.forEach(o=>{
+      let row = EDGE_STYLES.find(s=> s.from === o.from && s.to === o.to);
+      if(!row) EDGE_STYLES.push(row = {from: o.from, to: o.to});
+      row[o.which + 'Side'] = o.side;
+      row[o.which + 'Port'] = o.port;
+      delete row[o.which + 'Ring'];
+    });
     const look = splitBranchLook(sourceId, targetId);
     if(look){
       const row = EDGE_STYLES.find(s=> s.from === sourceId && s.to === targetId);
@@ -595,14 +610,43 @@ function deleteEdges(list){
     const e = workingEntry(id);
     return e && mathKindOf(entryOpts(e.entry), shapeOf(e.entry)) === 'result' && resolveExplicitParents(e.entry).length < 2;
   });
-  if(spent.length){
+  /* …and so does a split left with nothing going on out of it (the
+     owner's list of 13.12): a dot that continues no line is a dot on
+     nothing, and the stretch into it a line to nowhere. */
+  const bare = [...new Set(list.map(t=> baseIdOf(t.from)))].filter(id=>{
+    const e = workingEntry(id);
+    return e && shapeOf(e.entry) === 'split' && !splitChildrenOf(id).length;
+  });
+  if(spent.length || bare.length){
     const depth = undoStack.length;
-    deleteNodes(spent);
+    deleteNodes(spent.concat(bare));
     if(undoStack.length > depth) undoStack.pop();
   }
   return true;
 }
 
+/* The entries a split's lines go on to, as the chart now has them. */
+function splitChildrenOf(id){
+  return workingNodes.filter(it=> resolveExplicitParents(it).some(p=> baseIdOf(p) === id)).map(idOf);
+}
+/* Every end of a line on these entries' own ports, at the port it is
+   drawn at, that no hand has put there (fromPort/toPort unset). */
+function portsAsSeated(ids){
+  const seats = resolvePorts(structEdges);
+  const out = [];
+  structEdges.forEach(e=>{
+    const r = seats.get(e);
+    if(!r) return;
+    const style = edgeStyleFor(e.from, e.to);
+    ['from', 'to'].forEach(which=>{
+      const id = baseIdOf(e[which]), n = nodes.get(id);
+      if(!ids.includes(id) || !n || !n.ports || style[which + 'Port'] != null) return;
+      const at = ownPortAt(n, which === 'from' ? r.p1 : r.p2);
+      if(at) out.push({from: e.from, to: e.to, which, side: at.side, port: at.port});
+    });
+  });
+  return out;
+}
 // Removes a node entirely. Any other item that listed it as a parent loses
 // that connection, and any per-edge style that touched it goes too.
 // Deleting several at once, as one undo step: every parent link into any
@@ -630,6 +674,15 @@ function deleteNodes(ids){
       if(doomed.has(idOf(it)) || mathKindOf(entryOpts(it), shapeOf(it)) !== 'result') return;
       const parents = resolveExplicitParents(it);
       if(parents.some(p=> doomed.has(baseIdOf(p))) && parents.filter(p=> !doomed.has(baseIdOf(p))).length < 2){ doomed.add(idOf(it)); grew = true; }
+    });
+    /* A split whose every line out goes goes with them (13.12): see
+       deleteEdges. Only one that had a line among them — a chart's other
+       dots are not this deletion's business. */
+    workingNodes.forEach(it=>{
+      const id = idOf(it);
+      if(doomed.has(id) || shapeOf(it) !== 'split') return;
+      const out = splitChildrenOf(id);
+      if(out.length && out.every(c=> doomed.has(c))){ doomed.add(id); grew = true; }
     });
   }
   closePopoverIfTouching(doomed);

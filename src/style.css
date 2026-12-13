@@ -369,6 +369,10 @@
      paintBioCardDim. Written with both classes so it beats `.shown`, which
      is what puts the card at full strength in the first place. */
   .bio-card-g.dim, .bio-card-g.shown.dim{opacity:0.14;}
+  /* A picked character's line and card glow as one (drawOneBioCard). */
+  .bio-card-halo{display:none;pointer-events:none;}
+  .bio-card-g.focused > .bio-card-halo{display:inline;filter:url(#sel-halo);}
+  .bio-card-halo *{fill:#000 !important;stroke:#000 !important;opacity:1 !important;}
   .bio-card-g.flip{transform:translateX(6px);transform-origin:right center;}
   .bio-card-g.flip.shown{transform:translateX(0);}
   @media (prefers-reduced-motion: reduce){
@@ -653,7 +657,7 @@
   /* A card's picture is one of its fields, not a thing of its own: lit
      like a picture entry's, its glow ran across the rule into the heading
      under it (the owner's list of 1.11). The card is lit by its border. */
-  .node.node-card.selected > image{filter:none;}
+  .node.node-card.selected > image, .node.node-card.multi > image{filter:none;}
   /* Only outward: the card's outline over its bands, a figure's own lines
      and a link node's arrow are all inside the shape, and lit they put
      the glow in there too (the owner's list of 9.11). */
@@ -941,7 +945,7 @@
   .edge-note.edge-picked > .edge-note-plate:not(.bare), .edge-note.edge-picked > text:not(.edge-note-along-ring),
   .edge-note.edge-picked > .edge-note-along-frame,
   .callout-leader.focused .leader-line, .callout-leader.focused .leader-dot,
-  .node.selected > image, .bio-card-g.focused > rect,
+  .node.selected > image,
   .edge.edge-picked, .edge-arrow.edge-picked, .edge-arrow.bar-picked{
     filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95))
            drop-shadow(0 0 7px rgba(194,59,34,0.5));
@@ -1141,6 +1145,7 @@
      of them is lit with the same mark (see paintSelectionHighlight). */
   .node.multi > rect, .node.multi > polygon, .node.multi > ellipse,
   .node.multi > path, .node-bio.multi > circle, .node-bio.multi > .bio-ring,
+  .node.multi > image,
   .node-callout.lit > rect{
     filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95))
            drop-shadow(0 0 7px rgba(194,59,34,0.5));
@@ -4701,6 +4706,15 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .node-style-btn.tpl .tpl-edit{position:absolute;top:1px;left:3px;font-size:10px;line-height:1;opacity:0;color:var(--muted, #888);cursor:pointer;}
 .node-style-btn.tpl:hover .tpl-edit, .node-style-btn.tpl:focus-visible .tpl-edit{opacity:1;}
 .node-style-btn.tpl .tpl-edit:hover, .node-style-btn.tpl .tpl-drop:hover{color:var(--accent);}
+/* With no pointer to hover, a custom kind's pen and cross were never
+   shown, and so could not be found (the owner's list of 13.12): on a
+   touch screen they stand in the corners always, big enough for a
+   finger. */
+@media (hover: none), (pointer: coarse){
+  .node-style-btn.tpl .tpl-drop, .node-style-btn.tpl .tpl-edit{opacity:0.75;font-size:15px;padding:4px 5px;top:-2px;}
+  .node-style-btn.tpl .tpl-drop{right:-1px;}
+  .node-style-btn.tpl .tpl-edit{left:-1px;}
+}
 /* A drawn entry in a button or the maker answers nothing: it is a picture. */
 svg.entry-preview{pointer-events:none;overflow:visible;}
 /* The maker of a custom entry (52-templates.js): what is being made on
@@ -4788,8 +4802,14 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-inks .lever-ink{min-width:20px;width:auto;height:20px;padding:0 3px;box-sizing:border-box;
   display:inline-flex;align-items:center;justify-content:center;
   font:600 10px/1 Arial, Helvetica, sans-serif;white-space:nowrap;}
-.lever-inline .lever-range{width:64px;text-align:center;}
-.lever-inline .lever-step{width:44px;}
+/* As small as what they hold and as tall as the squares beside them, in
+   the bar's own face (the owner's list of 13.12: they were wider and
+   lower than anything else on a bar). */
+.lever-inline .lever-num-field{height:22px;box-sizing:border-box;padding:0 3px;font:11px/20px "IBM Plex Mono", monospace;
+  text-align:center;border-radius:4px;}
+.lever-inline .lever-range{width:46px;}
+.lever-inline .lever-step{width:30px;-moz-appearance:textfield;appearance:textfield;}
+.lever-inline .lever-step::-webkit-outer-spin-button, .lever-inline .lever-step::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
    it, only its list, where the thing it was dropped from is. */
 .style-bar.bar-drop{position:fixed;z-index:1200;padding:0;border:0;background:none;box-shadow:none;}
 .style-bar.bar-drop::before{display:none;}

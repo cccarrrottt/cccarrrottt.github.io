@@ -1890,9 +1890,12 @@
     out.imageGlows = glows(document.querySelector('.node[data-id="tw_i"] > image'));
     out.leaderLetGo = !glows(document.querySelector('.callout-leader[data-id="tw_c"] .leader-line'));
     selectNode('tw_p'); await wait(120);
-    out.cardGlows = glows(document.querySelector('.bio-card-g[data-id="tw_p"] > rect'));
+    /* The card glows as one, through the copy of its outline laid under
+       it while it is lit (13.12), not rect by rect. */
+    const halo = ()=> document.querySelector('.bio-card-g[data-id="tw_p"] > .bio-card-halo');
+    out.cardGlows = !!halo() && /url/.test(getComputedStyle(halo()).filter);
     deselect(); await wait(80);
-    out.cardLetGo = !glows(document.querySelector('.bio-card-g[data-id="tw_p"] > rect'));
+    out.cardLetGo = !halo() && !glows(document.querySelector('.bio-card-g[data-id="tw_p"] > rect'));
 
     /* Which pictures move, from their own bytes. */
     out.moves = [GIF, WEBP, APNG, STILL_WEBP, STILL_PNG].map(pictureMoves).join();
@@ -2155,12 +2158,13 @@
     const out = {};
     const X = 74000, Y = 74000;
     try{
-      /* Undo, redo, the guides and the hops (22.11, night): small, on the
-         toolbar's second row under the first (the owner's sketch of 22.11), for whoever edits —
-         a mouse included — and for nobody else. */
+      /* Undo, redo, the guides and the hops (22.11, night), and the grid
+         (13.12): small, on the toolbar's second row under the first (the
+         owner's sketch of 22.11), for whoever edits — a mouse included —
+         and for nobody else. */
       const first = document.getElementById('themeToggle').getBoundingClientRect();
       const tools = [...document.querySelectorAll('.topbar-tools button')].map(b=> b.getBoundingClientRect());
-      out.toolsUnderCounts = tools.length === 4 && tools.every(t=> t.top >= first.bottom - 0.5 && t.height > 0 && t.height <= 28) &&
+      out.toolsUnderCounts = tools.length === 5 && tools.every(t=> t.top >= first.bottom - 0.5 && t.height > 0 && t.height <= 28) &&
                              !!document.querySelector('.topbar-tools').closest('#toolRow');
       out.inTopbar = !!document.getElementById('guideToggle').closest('.topbar') &&
                      !!document.getElementById('touchTools').closest('.topbar');

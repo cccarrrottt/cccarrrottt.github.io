@@ -2059,7 +2059,7 @@ const drawOne = (n)=>{
         ? 'Go to ' + (stripMarkup((nodes.get(to.id) || {}).label || '') || to.id)
         : 'Goes nowhere yet — double-click to say where';
     } else if(isSplit){
-      el('title', {}, g).textContent = 'A split: connectors go on from here';
+      el('title', {}, g).textContent = 'A split: connectors go on from here — pull it off its line to draw one more';
       /* The dot is the size of a callout's point, too small to take hold
          of by itself; the hand gets the same pad the point has. */
       el('circle', {cx, cy, r: 8, class:'split-hit'}, g);
@@ -2536,7 +2536,7 @@ const drawOne = (n)=>{
                               'data-port': side + '-' + i}, catches);
           el('circle', {class:'node-handle-hit', cx: (+p.x).toFixed(2), cy: (+p.y).toFixed(2), r: PORT_CATCH_R}, hg);
           el('title', {}, hg).textContent = `Drag from this port to connect`;
-          hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, ringColors[0]));
+          hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, ringColors[0], i));
           hg.addEventListener('click', ev=> ev.stopPropagation());
           hg.addEventListener('mousemove', ev=> litPortNear(g, side, ev));
           hg.addEventListener('mouseleave', ()=> litPortNear(g, null));
