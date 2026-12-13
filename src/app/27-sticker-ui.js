@@ -237,6 +237,10 @@ function chartFiles(){
       if(texts.some(t=> typeof t === 'string' && (t.indexOf(token + '}}') >= 0 || t.indexOf(token + '@') >= 0))) owners.push(n.id);
     });
     add(m.src, m.kind === 'video' || m.kind === 'embed' ? m.kind : 'image', m.name || m.key, owners[0]);
+    // A drive's lighter copy knows its original, a clip its first frame.
+    const f = bySrc.get(m.src);
+    if(m.original) f.original = m.original;
+    if(m.poster) f.poster = m.poster;
     owners.slice(1).forEach(o=> add(m.src, null, null, o));
   });
   if(typeof legendIconFiles === 'function') legendIconFiles().forEach(f=> add(f.src, 'image', f.name, null));
@@ -319,7 +323,7 @@ function chartFileCell(f){
      (YouTube does), and by a play mark where it does not. */
   const emb = f.kind === 'embed' ? embedOfSrc(f.src) : null;
   const pic = document.createElement(f.kind === 'video' ? 'video' : (emb && !emb.thumb) ? 'div' : 'img');
-  if(f.kind === 'video'){ pic.preload = 'metadata'; pic.muted = true; pic.playsInline = true; pic.src = f.src; }
+  if(f.kind === 'video'){ pic.preload = 'metadata'; pic.muted = true; pic.playsInline = true; if(f.poster) pic.poster = f.poster; pic.src = f.src; }
   else if(emb && !emb.thumb){ pic.className = 'file-embed-blank'; }
   else { pic.alt = f.name || ''; pic.loading = 'lazy'; pic.src = emb ? emb.thumb : f.src; }
   const name = document.createElement('div');
@@ -333,7 +337,7 @@ function chartFileCell(f){
     cell.appendChild(play);
   }
   // From one of the owner's drives: its mark (45-clouds.js).
-  const cloud = cloudOfSrc(f.src);
+  const cloud = cloudOfSrc(f.original || f.src);
   if(cloud) cell.appendChild(cloudMarkEl(cloud));
   /* Its format, in the corner: a GIF said so before anything else did,
      and now every file does. */
@@ -411,7 +415,8 @@ function chartFileCell(f){
   cell.addEventListener('dblclick', ev=>{
     ev.stopPropagation(); ev.preventDefault();
     clearTimeout(pressTimer); pressTimer = null;
-    openMediaViewer({src: f.src, kind: f.kind === 'video' || f.kind === 'embed' ? f.kind : 'image', name: f.name});
+    openMediaViewer({src: f.src, kind: f.kind === 'video' || f.kind === 'embed' ? f.kind : 'image', name: f.name,
+                     original: f.original, poster: f.poster});
   });
   return cell;
 }

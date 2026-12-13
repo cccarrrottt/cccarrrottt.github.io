@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 211733,
-  "page": 21102,
+  "reader": 212523,
+  "page": 21103,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -79,6 +79,13 @@
       "reader": 211733,
       "page": 21102,
       "why": "0.32.0, the platform split from its chart: every page reads where the chart is kept (DATA_PLACE, settable from /me), knows a chart with no file yet (NO_CHART), and says whether a Save to another repository was published; the place chooser itself is an editing part (36c-place.js)"
+    },
+    {
+      "date": "2026-12-13",
+      "version": "0.32.1",
+      "reader": 212523,
+      "page": 21103,
+      "why": "0.32.1: a drive's picture opened shows its original, fetched in parts from MEGA (driveFileBytes, showOriginalIn), a clip's poster; and a press on a drawing whose entry is gone carries nothing"
     }
   ]
 }

@@ -464,9 +464,10 @@ function sendMegaLink(link){
       setStickerStatus('err', (body && body.error) || 'MEGA did not give the file.');
       return false;
     }
-    const r = addCloudMedia(body, {name: body.name});
-    setStickerStatus(r.kind, r.msg);
-    return r.kind !== 'err';
+    return addCloudMedia(body, {name: body.name}).then(r=>{
+      setStickerStatus(r.kind, r.msg);
+      return r.kind !== 'err';
+    });
   }).catch(()=>{ setStickerStatus('err', 'The write service could not be reached.'); return false; });
 }
 
@@ -560,7 +561,7 @@ async function pickCloudFile(item, cell){
   if(!cloudAt || readOnlyView) return;
   cell.disabled = true;
   setCloudStatus('', `Sharing ${item.name} by link…`);
-  const r = await shareCloudFile(cloudAt.name, item);
+  const r = await shareCloudFile(cloudAt.name, item, setCloudStatus);
   cell.disabled = false;
   if(r.added) cell.classList.add('picked');
   setCloudStatus(r.kind, r.msg);
@@ -568,7 +569,7 @@ async function pickCloudFile(item, cell){
 /* Shares one file by link and puts it in My files: the folders' click and
    the Picker's answer both come here. Says how it went rather than saying
    it, as the two show it in different places. */
-async function shareCloudFile(name, item){
+async function shareCloudFile(name, item, say){
   if(readOnlyView) return {kind: 'err', msg: ''};
   let answer;
   try{ answer = await cloudPost(`/cloud/${name}/pick`, {id: item.id}); }
@@ -576,13 +577,13 @@ async function shareCloudFile(name, item){
   const {res, body} = answer;
   if(!res.ok || !body || typeof body.src !== 'string' || cloudOfSrc(body.src) !== name || !mediaSrcOk(body.src))
     return {kind: 'err', msg: (body && body.error) || `${CLOUD_NAMES[name]} did not share the file.`};
-  return addCloudMedia(body, item);
+  return addCloudMedia(body, item, say);
 }
 /* A file a drive has given, into My files. Its format goes in its
    address (`fmt`), which says nothing of it otherwise, so My files can
    show it as it shows every other file's (the owner's list of 4.12);
    the service ignores what it does not ask for. */
-function addCloudMedia(body, item){
+async function addCloudMedia(body, item, say){
   const full = String(body.name || item.name || '');
   const shown = full || 'the file';
   /* A drive's name need not end in its format — Google Drive's often
@@ -592,11 +593,93 @@ function addCloudMedia(body, item){
   const src = ext && !/[?&]fmt=/.test(body.src) ? body.src + (body.src.indexOf('?') < 0 ? '?' : '&') + 'fmt=' + ext.toLowerCase() : body.src;
   /* Picked twice, it is still one file of the chart. */
   const bare = u=> String(u).replace(/[?&]fmt=[a-z0-9]+$/i, '');
-  if(MEDIA.some(m=> bare(m.src) === bare(src))) return {kind: 'ok', msg: `${shown} is in My files already.`};
+  const known = ()=> MEDIA.some(m=> bare(m.original || m.src) === bare(src));
+  if(known()) return {kind: 'ok', msg: `${shown} is in My files already.`};
+  const kind = body.kind === 'video' ? 'video' : 'image';
+  (say || setStickerStatus)('', kind === 'video' ? `Taking the first frame of ${shown}…` : `Making a lighter copy of ${shown}…`);
+  const light = await lighterCloudCopy(src, kind);
+  if(known()) return {kind: 'ok', msg: `${shown} is in My files already.`};
+  /* MEGA gives a big file only in parts, which a chart's picture cannot
+     ask for; with no copy there is nothing the chart could draw. */
+  if(kind === 'image' && !light.copy && cloudOfSrc(src) === 'mega' && Number(body.size) > CLOUD_WHOLE_MOST)
+    return {kind: 'err', msg: `${shown} is too big for MEGA to give whole, and no lighter copy of it could be made.`};
   const label = full.replace(/\.[a-z0-9]+$/i, '').slice(0, 40) || 'figure';
-  applyMediaEdit(()=> MEDIA.push({key: uniqueMediaKey(label), name: label, kind: body.kind === 'video' ? 'video' : 'image', src}));
+  const rec = {key: uniqueMediaKey(label), name: label, kind, src};
+  if(light.copy){ rec.src = light.copy; rec.original = src; }
+  if(light.poster) rec.poster = light.poster;
+  applyMediaEdit(()=> MEDIA.push(rec));
   renderStickerLibrary();
-  return {kind: 'ok', added: true, msg: `${shown} is in My files, and on its way to the chart with the next Save.`};
+  return {kind: 'ok', added: true, msg: light.copy
+    ? `${shown} is in My files as a lighter copy, the original kept on the drive for a closer look; on its way to the chart with the next Save.`
+    : `${shown} is in My files, and on its way to the chart with the next Save.`};
+}
+
+/* ---- a lighter copy of what a drive gives (the owner's choice of 9.12,
+ * "Копия + оригинал").
+ *
+ * A photograph straight off a phone is several megabytes, which a drive
+ * passes on slowly and MEGA not at all past what the service may decrypt
+ * in one answer. So a picture is drawn again here, in the owner's browser,
+ * no longer than CLOUD_COPY_SIDE on its longer side, and kept in the chart
+ * as a file of its own (Save lifts it into media/ like any other); the
+ * drive's address stays beside it as `original`, which the window a
+ * picture is opened in shows. A picture that moves is left as it is — a
+ * canvas keeps one frame — and so is one the copy would not make lighter.
+ * A clip is not drawn again: a browser has no way to make a smaller one
+ * worth having in reasonable time. It keeps its first frame as `poster`,
+ * shown before a byte of the clip has come. Anything that fails leaves
+ * the file as it would have been kept before. */
+const CLOUD_COPY_SIDE = 2048, CLOUD_POSTER_SIDE = 640, CLOUD_WHOLE_MOST = 4 * 1024 * 1024;
+async function lighterCloudCopy(src, kind){
+  try{
+    if(kind === 'video'){ const poster = await clipPosterOf(src); return poster ? {poster} : {}; }
+    const blob = await driveFileBytes(src);
+    if(!blob || animatedBytes(new Uint8Array(await blob.slice(0, 4096).arrayBuffer()))) return {};
+    const pic = await createImageBitmap(blob, {imageOrientation: 'from-image'});
+    const k = Math.min(1, CLOUD_COPY_SIDE / Math.max(pic.width, pic.height));
+    const copy = pictureAsData(pic, pic.width, pic.height, k, 0.85);
+    pic.close();
+    // Kept when it is smaller to look at, or a good deal smaller to carry.
+    return copy && (k < 1 || copy.length * 0.75 < blob.size * 0.8) ? {copy} : {};
+  }catch(e){ return {}; }
+}
+/* Drawn at `k` of its size, as WebP where the browser writes it, and as
+   JPEG — or PNG, when it is not opaque — where it does not (Safari). */
+function pictureAsData(pic, width, height, k, quality){
+  const w = Math.max(1, Math.round(width * k)), h = Math.max(1, Math.round(height * k));
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(pic, 0, 0, w, h);
+  const webp = cv.toDataURL('image/webp', quality);
+  if(/^data:image\/webp/.test(webp)) return webp;
+  const px = g.getImageData(0, 0, w, h).data;
+  for(let i = 3; i < px.length; i += 4) if(px[i] < 255) return cv.toDataURL('image/png');
+  return cv.toDataURL('image/jpeg', quality + 0.03);
+}
+function clipPosterOf(src){
+  return new Promise(done=>{
+    const v = document.createElement('video');
+    v.crossOrigin = 'anonymous'; v.muted = true; v.playsInline = true; v.preload = 'auto';
+    let over = false;
+    const end = got=>{
+      if(over) return;
+      over = true; clearTimeout(late);
+      v.removeAttribute('src'); v.load();
+      done(got);
+    };
+    const late = setTimeout(()=> end(null), 20000);
+    v.onerror = ()=> end(null);
+    v.onloadeddata = ()=>{ v.currentTime = Math.min(0.1, (v.duration || 0.2) / 2); };
+    v.onseeked = ()=>{
+      try{
+        const k = Math.min(1, CLOUD_POSTER_SIDE / Math.max(v.videoWidth, v.videoHeight));
+        end(v.videoWidth ? pictureAsData(v, v.videoWidth, v.videoHeight, k, 0.8) : null);
+      }catch(e){ end(null); }
+    };
+    v.src = src;
+  });
 }
 if(cloudOverlay){
   cloudOverlay.addEventListener('click', ev=> ev.stopPropagation());

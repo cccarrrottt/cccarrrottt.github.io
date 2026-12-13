@@ -259,7 +259,11 @@ export const kindOfMime = m => /^image\/svg/i.test(m || '') ? null : /^image\//.
 /* The headers every file passed on from a drive carries: anyone's page
    may draw it, and — should anything that runs ever get through — the
    policy's sandbox gives it no origin to run as. */
-export const PASSED_ON = {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff',
+/* Any page may read what it is passed on — and the part of a file it
+   asked for, which the page reads Content-Range to know (the owner's
+   choice of 9.12: a picture from a drive is fetched in parts and made
+   into a lighter copy, and MEGA answers no more than MEGA_PART at once). */
+export const PASSED_ON = {'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff',
                    'Content-Security-Policy': "default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; sandbox"};
 
 export async function cloudTicket(env, request, ctx, name){

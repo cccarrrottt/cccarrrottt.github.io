@@ -1223,6 +1223,51 @@ mediaViewer.innerHTML = '<div class="media-viewer-stage"></div><div class="media
   '<button type="button" class="media-viewer-close" aria-label="Close">✕</button>';
 document.body.appendChild(mediaViewer);
 let mediaView = null;
+/* A file from one of the owner's drives, as bytes. MEGA's is decrypted
+   by the service a part at a time (a free plan's CPU, worker/clouds/mega.js),
+   so one past a part is asked for part by part and put together here;
+   the others come whole. `wanted` is asked between parts, so a window
+   closed meanwhile stops the asking. */
+const DRIVE_PART = 2 * 1024 * 1024, DRIVE_MOST = 64 * 1024 * 1024;
+async function driveFileBytes(src, wanted){
+  if(!/\/cloud\/mega\/file\b/.test(src)){
+    const r = await fetch(src);
+    if(!r.ok) throw new Error('the drive did not give the file');
+    return r.blob();
+  }
+  const parts = [];
+  let at = 0, total = Infinity, type = '';
+  while(at < total){
+    const r = await fetch(src, {headers: {Range: `bytes=${at}-${at + DRIVE_PART - 1}`}});
+    if(r.status === 200 && !at) return r.blob();
+    const whole = /\/(\d+)$/.exec(r.headers.get('Content-Range') || '');
+    if(r.status !== 206 || !whole) throw new Error('the drive did not give the file');
+    total = Number(whole[1]);
+    if(total > DRIVE_MOST) throw new Error('the file is too big to be fetched here');
+    type = type || r.headers.get('Content-Type') || '';
+    const b = await r.arrayBuffer();
+    if(!b.byteLength) throw new Error('the drive did not give the file');
+    parts.push(b);
+    at += b.byteLength;
+    if(wanted && !wanted()) return null;
+  }
+  return new Blob(parts, {type});
+}
+/* A picture kept on the chart as a lighter copy is opened as it is on the
+   drive (9.12): the copy at once, the original in its place once it has
+   come, so the window never waits empty. */
+function showOriginalIn(img, original){
+  const view = mediaView;
+  const swap = url=>{
+    if(mediaView !== view || !img.isConnected){ if(/^blob:/.test(url)) URL.revokeObjectURL(url); return; }
+    const pic = new Image();
+    pic.onload = ()=>{ if(mediaView === view && img.isConnected){ img.src = url; view.blob = /^blob:/.test(url) ? url : null; } };
+    pic.src = url;
+  };
+  if(/\/cloud\/mega\/file\b/.test(original)){
+    driveFileBytes(original, ()=> mediaView === view).then(b=>{ if(b) swap(URL.createObjectURL(b)); }).catch(()=>{});
+  } else swap(original);
+}
 function openMediaViewer(m){
   if(!m || typeof m.src !== 'string' || !m.src) return;
   const stage = mediaViewer.querySelector('.media-viewer-stage');
@@ -1237,6 +1282,8 @@ function openMediaViewer(m){
     shown.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
   } else if(m.kind === 'video'){
     shown = document.createElement('video');
+    const poster = m.poster || (mediaOfSrc(m.src) || {}).poster;
+    if(poster) shown.poster = poster;
     shown.src = m.src; shown.controls = true; shown.autoplay = true; shown.playsInline = true;
   } else {
     shown = document.createElement('img');
@@ -1245,7 +1292,9 @@ function openMediaViewer(m){
   }
   stage.appendChild(shown);
   mediaViewer.querySelector('.media-viewer-name').textContent = m.name || '';
-  mediaView = {el: shown, k: 1, x: 0, y: 0, drag: null, still: m.kind !== 'video' && m.kind !== 'embed'};
+  mediaView = {el: shown, k: 1, x: 0, y: 0, drag: null, still: m.kind !== 'video' && m.kind !== 'embed', blob: null};
+  const original = m.kind === 'image' || !m.kind ? (m.original || (mediaOfSrc(m.src) || {}).original) : null;
+  if(original) showOriginalIn(shown, original);
   paintMediaView();
   mediaViewer.hidden = false;
   mediaViewer.querySelector('.media-viewer-close').focus({preventScroll: true});
@@ -1255,6 +1304,7 @@ function closeMediaViewer(){
   mediaViewer.hidden = true;
   // A clip stops with the window: it was not asked to go on playing unseen.
   mediaViewer.querySelector('.media-viewer-stage').textContent = '';
+  if(mediaView && mediaView.blob) URL.revokeObjectURL(mediaView.blob);
   mediaView = null;
 }
 function paintMediaView(){

@@ -34,7 +34,7 @@ const BROWSER = {
   setTimeout: 'readonly', clearTimeout: 'readonly',
   setInterval: 'readonly', clearInterval: 'readonly',
   requestAnimationFrame: 'readonly', cancelAnimationFrame: 'readonly',
-  Image: 'readonly', Blob: 'readonly', URL: 'readonly', FileReader: 'readonly',
+  Image: 'readonly', createImageBitmap: 'readonly', Blob: 'readonly', URL: 'readonly', FileReader: 'readonly',
   XMLSerializer: 'readonly', DOMParser: 'readonly', CSS: 'readonly',
   Event: 'readonly', MouseEvent: 'readonly', KeyboardEvent: 'readonly',
   HTMLCanvasElement: 'readonly', MediaRecorder: 'readonly',

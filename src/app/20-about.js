@@ -11,9 +11,15 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.0';
+const APP_VERSION = '0.32.1';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.1', date:'2026-12-13', title:'Lighter from the drives', notes:[
+'A picture added from Google Drive, Yandex Disk, Dropbox or MEGA is kept on the chart as a lighter copy — no longer than 2048 on its longer side, as WebP — made in the owner\'s browser as it is picked, with the file on the drive beside it as its original: opened with a double click, the picture shows the copy at once and then the original, as big as it is. A picture that moves, or one the copy would not make lighter, is kept as it is.',
+'A big picture on MEGA, which the service decrypts only a part at a time, is read in parts, so one past 4 MB can be put in; one that cannot be read is not put in, and says so.',
+'A clip added from a drive keeps its first frame, shown in My files, on the chart and in the window before the clip has come.',
+'A press on an entry\'s drawing that outlived the entry, or on a set naming such an entry, threw in readers\' browsers (the faults list of 1.12 and 8.12); it now carries only what the chart still holds.'
+]},
   {v:'0.32.0', date:'2026-12-09', title:'Where it lives', notes:[
 'A fork of the platform publishes itself without a file of ours changed: CI works out where the copy lives from where it runs (tools/where.py) — the Pages address, the write service on the fork\'s own Cloudflare account, the repository, and its owner as the one who may edit — and writes that into the page in place of the original\'s addresses. Repository variables (RHIZOME_SITE, RHIZOME_API, RHIZOME_DATA, RHIZOME_OWNERS, RHIZOME_EDITORS) say otherwise where needed, and a fork does not copy them, so it can never inherit the original\'s service, owner or chart.',
 'The chart can be kept in another repository than the site\'s: `data` (owner/name/path/chart.json@branch) says where, Save commits there, the history of edits is that file\'s, and suggestions are that repository\'s issues. Without it the chart is src/chart.json, as it always was; the original site changes nothing.',

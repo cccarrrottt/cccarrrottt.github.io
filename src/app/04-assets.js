@@ -197,8 +197,17 @@ function sanitizeMedia(list){
     // A frame is let in only from the players VIDEO_EMBEDS names.
     if(m.kind === 'embed' && !embedOfSrc(src)) return;
     seen.add(key);
-    out.push({key, name: typeof m.name === 'string' ? m.name : key,
-              kind: MEDIA_KINDS.has(m.kind) ? m.kind : 'image', src});
+    const kept = {key, name: typeof m.name === 'string' ? m.name : key,
+                  kind: MEDIA_KINDS.has(m.kind) ? m.kind : 'image', src};
+    /* A picture from a drive is kept lighter, with the file as it is on
+       the drive beside it (9.12); a clip from one keeps its first frame.
+       Each on the terms of its own kind: the original is only ever a
+       drive's address, the frame only ever a picture. */
+    const original = typeof m.original === 'string' ? m.original.trim() : '';
+    if(kept.kind === 'image' && original && mediaSrcOk(original) && /^https:/i.test(original)) kept.original = original;
+    const poster = typeof m.poster === 'string' ? m.poster.trim() : '';
+    if(kept.kind === 'video' && poster && pictureSrcOk(poster)) kept.poster = poster;
+    out.push(kept);
   });
   return out;
 }
@@ -277,6 +286,14 @@ function rebuildMediaMap(){
 }
 rebuildMediaMap();
 function mediaOf(key){ return mediaMap.get(key) || null; }
+/* The record a picture is shown from, by its address: a portrait or a
+   card's picture keeps the address alone, and opening it wants the
+   original its record names. */
+function mediaOfSrc(src){
+  if(!src) return null;
+  for(const m of mediaMap.values()) if(m.src === src) return m;
+  return null;
+}
 function uniqueMediaKey(base){
   let k = String(base || 'fig').toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
             .replace(/^-+|-+$/g, '').slice(0, 24) || 'fig';
@@ -316,7 +333,7 @@ function mediaFigureHtml(key, width){
       ` allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen` +
       ` referrerpolicy="strict-origin-when-cross-origin"></iframe></span>`
     : m.kind === 'video'
-    ? `<video src="${escapeHtml(m.src)}" controls preload="metadata" playsinline></video>`
+    ? `<video src="${escapeHtml(m.src)}"${m.poster ? ` poster="${escapeHtml(m.poster)}"` : ''} controls preload="metadata" playsinline></video>`
     : `<img src="${escapeHtml(m.src)}" alt="${cap}">`;
   const w = clampFigureWidth(width);
   /* The width is written on the element AND kept on a data attribute. The
