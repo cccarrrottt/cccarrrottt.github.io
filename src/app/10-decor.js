@@ -225,7 +225,8 @@ var alignGridReady = true;
 // zoom, and drops the fine lines once they would read as a solid wash.
 function syncAlignGrid(){
   if(!alignGridReady) return;
-  const showing = alignGridOn;
+  // Its key is on the row of editing tools, which a reader has not got.
+  const showing = alignGridOn && !readOnlyView;
   alignGrid.style.display = showing ? '' : 'none';
   if(!showing) return;
   const s = (typeof vs === 'number' && vs > 0) ? vs : 1;
@@ -401,7 +402,7 @@ function setAlignGrid(on){
   alignGridOn = !!on;
   try{ localStorage.setItem(ALIGN_GRID_KEY, alignGridOn ? '1' : '0'); }catch(e){}
   const btn = document.getElementById('gridToggle');
-  if(btn) btn.classList.toggle('active', alignGridOn);
+  if(btn) btn.setAttribute('aria-pressed', alignGridOn ? 'true' : 'false');
   syncAlignGrid();
 }
 function hexLuminance(hex){

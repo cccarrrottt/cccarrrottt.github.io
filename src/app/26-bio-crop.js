@@ -74,8 +74,32 @@ function paintBioCardDim(){
     try{ node = qNode(`.node[data-id="${cssEscape(g.dataset.id || '')}"]`); }catch(e){}
     g.classList.toggle('dim', !!(node && node.classList.contains('dim')));
     // …and lit when it is: a picked portrait's card is the portrait's words.
-    g.classList.toggle('focused', !!(node && node.classList.contains('selected')));
+    const lit = !!(node && node.classList.contains('selected'));
+    g.classList.toggle('focused', lit);
+    seatCardHalo(g, lit);
   });
+}
+/* Lit as one thing with its line (the owner's list of 13.12): each rail
+   and the line used to glow on its own and a rippled frame not at all,
+   so a picked character read as three lit pieces, the card's glow a
+   plain box whatever its border. A trace of the line and the frame, as
+   drawn, glows behind them by the filter a picked entry's outline glows
+   by (drawSelectionHalo), and they themselves do not. Only while the
+   card is lit, so the card's own drawing is all a card holds otherwise. */
+function seatCardHalo(g, on){
+  const had = g.querySelector(':scope > .bio-card-halo');
+  if(!on){ if(had) had.remove(); return; }
+  if(had) return;
+  const halo = document.createElementNS(NS, 'g');
+  halo.setAttribute('class', 'bio-card-halo');
+  halo.setAttribute('aria-hidden', 'true');
+  [...g.children].forEach(p=>{
+    if(!/^(rect|path|line)$/i.test(p.tagName) || p.classList.contains('bio-stub-gap')) return;
+    const c = p.cloneNode(false);
+    ['class', 'style', 'id', 'filter'].forEach(a=> c.removeAttribute(a));
+    halo.appendChild(c);
+  });
+  g.insertBefore(halo, g.firstChild);
 }
 // Builds the card with the node renderer's own primitives.
 function drawOneBioCard(n, already){

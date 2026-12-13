@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 212523,
-  "page": 21103,
+  "reader": 213101,
+  "page": 21128,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -86,6 +86,13 @@
       "reader": 212523,
       "page": 21103,
       "why": "0.32.1: a drive's picture opened shows its original, fetched in parts from MEGA (driveFileBytes, showOriginalIn), a clip's poster; and a press on a drawing whose entry is gone carries nothing"
+    },
+    {
+      "date": "2026-12-13",
+      "version": "0.32.2",
+      "reader": 213101,
+      "page": 21128,
+      "why": "0.32.2, the owner's list of 13.12: a portrait card's halo (seatCardHalo), a split's look read from its line alone (splitOwnOpts), a fixed port found for a line drawn to it (ownPortOnSide), a split pulled off its line (pullOffSplit)"
     }
   ]
 }

@@ -40,12 +40,9 @@
       <svg class="theme-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M6 6l1.5 1.5m9 9L18 18M6 18l1.5-1.5m9-9L18 6"/></svg>
       <svg class="theme-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
     </button>
-    <!-- The alignment grid and the patches: two keys of their own, as
-         large as the rest (the owner's word of 22.11: as halves of one
-         key their marks could not be read). -->
-    <button class="icon-btn" id="gridToggle" title="Alignment grid — ruled in the same steps entries snap to">
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><line x1="9.2" y1="3.5" x2="9.2" y2="20.5"/><line x1="14.8" y1="3.5" x2="14.8" y2="20.5"/><line x1="3.5" y1="9.2" x2="20.5" y2="9.2"/><line x1="3.5" y1="14.8" x2="20.5" y2="14.8"/></svg>
-    </button>
+    <!-- The patches: a key of its own, as large as the rest (the owner's
+         word of 22.11). The alignment grid went down to the tools that
+         change the chart, beside the guides and the hops (13.12). -->
     <button class="icon-btn" id="lodToggle" title="Patches from far away — past a point, entries are drawn as a patch per tag, then per category">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3.5 3.5 8 12 12.5 20.5 8z"/><path d="M3.5 12 12 16.5 20.5 12"/><path d="M3.5 16 12 20.5 20.5 16"/></svg>
     </button>
@@ -94,7 +91,7 @@
     </button>
       <button class="owner-btn" id="ownerBtn" hidden aria-label="Sign in" title="Sign in with GitHub: anyone may suggest a change, and the owner edits."></button>
     </div>
-    <!-- The second row: undo, redo, the guides and the hops, then the hand tools —
+    <!-- The second row: undo, redo, the guides, the hops and the grid, then the hand tools —
          the pencil, the eraser, the eyedropper and the style brush. -->
     <div class="toolrow" id="toolRow">
       <div class="topbar-tools">
@@ -109,6 +106,10 @@
         <button type="button" class="guide-toggle" id="hopsToggle" aria-pressed="true"
                 title="Hops: where two connectors cross, the level one arches over" aria-label="Hops">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 16H9.1c0-2.4 1.2-3.7 2.9-3.7s2.9 1.3 2.9 3.7H22.5"/><path d="M12 22V7.6"/><path d="M9.5 8.2 12 2.6l2.5 5.6z" fill="currentColor" stroke-width="1"/></svg>
+        </button>
+        <button type="button" class="guide-toggle" id="gridToggle" aria-pressed="false"
+                title="Alignment grid — ruled in the same steps entries snap to" aria-label="Alignment grid">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><line x1="9.2" y1="3.5" x2="9.2" y2="20.5"/><line x1="14.8" y1="3.5" x2="14.8" y2="20.5"/><line x1="3.5" y1="9.2" x2="20.5" y2="9.2"/><line x1="3.5" y1="14.8" x2="20.5" y2="14.8"/></svg>
         </button>
       </div>
       <span class="toolrow-sep" aria-hidden="true"></span>
