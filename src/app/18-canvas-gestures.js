@@ -831,6 +831,12 @@ function calloutDragAnchor(st){
 }
 function beginNodeDrag(ev, n, g){
   if(ev.button !== 0 || readOnlyView) return;
+  /* A drawing whose entry is no longer in the model is nothing to carry.
+     Readers' browsers met exactly that (the fault list of 1.12 and 8.12:
+     "reading 'x'" in dragPiece): a press on an entry's drawing that
+     outlived the entry, whose handler still held it, picked up a name the
+     model had no entry for. */
+  if(!n || !nodes.has(n.id)) return;
   // The chips and link badge riding on the node are their own controls.
   if(ev.target.closest('.lang-chip, a, .node-handle, .node-resize')) return;
   /* While one entry is open, another entry cannot be carried.
@@ -852,9 +858,10 @@ function beginNodeDrag(ev, n, g){
   // Dragging any member of a multi-selection moves the whole set, keeping
   // their relative positions.
   /* …and carrying an array carries what is in it. */
+  // Only what the model holds: a name in the set it no longer has carries nothing.
   const group = withArrayMembers((multiSelection.size > 1 && multiSelection.has(n.id))
     ? Array.from(multiSelection)
-    : [n.id]);
+    : [n.id]).filter(id=> nodes.has(id));
   /* Where in the card the press landed, so a swung callout keeps that
      point under the pointer instead of snapping its middle to it. */
   const grabAt = clientToWorld(ev.clientX, ev.clientY);

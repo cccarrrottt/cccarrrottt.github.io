@@ -4,6 +4,7 @@ import {MAX_BODY} from './config.js';
 import {appReady, appToken, checkMedia, commitData, currentData, readBlob} from './github.js';
 import {httpError, readJson} from './http.js';
 import {mergeCharts, mergeLeftLooseEnds, same} from './merge.js';
+import {askToPublish, dataOf, livePlace, sameRepo} from './place.js';
 
 /* What a save changed, as the first line of its commit. Every commit used
    to say "Save the chart from the site", so About's history of edits was a
@@ -91,6 +92,8 @@ export async function save(env, request, ctx){
   let mine;
   try{ mine = readChart(body.chart); }
   catch(e){ throw httpError(400, `the save is not the chart: ${e.message}.`); }
+  const site = env;
+  env = await livePlace(env, s.gh);
   // An editor's save is the app's to write, when the app can (appToken).
   const writer = s.editor && appReady(env) ? await appToken(env) : s.gh;
   const now = await currentData(env, writer);
@@ -141,6 +144,11 @@ export async function save(env, request, ctx){
     if(next === file && !media.length) return say({sha: now.sha, unchanged: true, merged: true, chart: merged});
   }
   const done = await commitData(env, writer, now, next, s.login, media, file);
+  /* Kept in the site's own repository, the commit is a push there and
+     publishes itself. Kept anywhere else, nothing in the site's repository
+     moved, so the site is asked to publish again; `published` says
+     whether it agreed. */
+  if(!sameRepo(dataOf(env).repo, site.REPO)) done.published = await askToPublish(site, s.gh);
   return say(merged ? Object.assign(done, {merged: true, chart: merged}) : done);
 }
 
