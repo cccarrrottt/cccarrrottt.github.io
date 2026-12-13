@@ -4477,3 +4477,109 @@
           r.alone === 'ok' && r.aloneState, JSON.stringify(r));
     check('…and a set naming such an entry is carried without it', r.set === 'ok' && r.carried === r.a, JSON.stringify(r));
   });
+
+  /* The owner's list of 13.12. */
+  await scenario("13.12: a port drawn to is kept, a split draws out and goes when empty, and the looks", async () => {
+    const r = await page.evaluate(async () => {
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const out = {};
+      const mid = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+      const mouse = (target, type, [x, y]) => target.dispatchEvent(new MouseEvent(type,
+        {bubbles: true, cancelable: true, button: 0, buttons: type === 'mouseup' ? 0 : 1, clientX: x, clientY: y}));
+      const node = id => document.querySelector(`.node[data-id="${CSS.escape(id)}"]`);
+
+      /* 1: a line drawn from a port of its own leaves from that port, and
+         the lines already there stay where they were. */
+      applyEdit(() => {
+        workingNodes.push(['q1A', 'A', null, null, null, null, {pos: [20000, 20000], ports: {right: 3}, size: [120, 120]}]);
+        workingNodes.push(['q1B', 'B', 'q1A', null, null, null, {pos: [20400, 19880]}]);
+        workingNodes.push(['q1C', 'C', 'q1A', null, null, null, {pos: [20400, 20200]}]);
+        workingNodes.push(['q1D', 'D', null, null, null, null, {pos: [20400, 20040]}]);
+      });
+      await wait(60);
+      centreViewOn(20250, 20060, 1); await wait(60);
+      const starts = () => ['q1B', 'q1C', 'q1D'].map(t => { const r = drawnRoutes.get(calloutEdgeKey('q1A', t)); return r ? r.pts[0].y : null; });
+      const before = starts();
+      nodeControlsOn('q1A');
+      const catchAt = document.querySelector('.node[data-id="q1A"] .port-catch[data-port="right-1"]');
+      mouse(catchAt, 'mousedown', mid(catchAt.querySelector('circle')));
+      mouse(window, 'mousemove', mid(node('q1D')));
+      mouse(window, 'mouseup', mid(node('q1D')));
+      await wait(80);
+      const after = starts();
+      out.ports = {before, after, middle: 20060};
+      out.portKept = after[0] === before[0] && after[1] === before[1] && after[2] === 20060;
+      out.portPinned = (EDGE_STYLES.find(s => s.from === 'q1A' && s.to === 'q1D') || {}).fromPort === 1;
+
+      /* 2: a split pulled off its line draws a line out of it… */
+      applyEdit(() => {
+        workingNodes.push(['q2A', 'A', null, null, null, null, {pos: [22000, 20000]}]);
+        workingNodes.push(['q2B', 'B', 'q2A', null, null, null, {pos: [22500, 20000]}]);
+        workingNodes.push(['q2C', 'C', null, null, null, null, {pos: [22250, 20250]}]);
+      });
+      await wait(60);
+      centreViewOn(22300, 20100, 1); await wait(60);
+      const dot = splitEdgeAt('q2A', 'q2B', 0.5); await wait(80);
+      const at = mid(node(dot));
+      mouse(node(dot), 'mousedown', at);
+      mouse(window, 'mousemove', [at[0] + 1, at[1] + 8]);
+      out.drawing = !!connectorDragState;
+      mouse(window, 'mousemove', mid(node('q2C')));
+      mouse(window, 'mouseup', mid(node('q2C')));
+      await wait(80);
+      out.drawnOut = workingEntry('q2C').entry[2] === dot;
+      // …and carried along it, it still goes along it.
+      const at2 = mid(node(dot));
+      mouse(node(dot), 'mousedown', at2);
+      mouse(window, 'mousemove', [at2[0] + 30, at2[1] + 1]);
+      out.slides = !connectorDragState && !!nodeDragState;
+      mouse(window, 'mouseup', [at2[0] + 30, at2[1] + 1]);
+      await wait(60);
+      // …a split styled before its style bar went is drawn as a split.
+      applyEdit(() => { const f = workingEntry(dot); putEntry(f.index, f.entry, Object.assign({}, entryOpts(f.entry),
+        {colors: ['#ff0000', '#00ff00'], border: 'double', bg: ['#0000ff'], size: [60, 60], borderW: 3})); });
+      await wait(60);
+      const m = nodes.get(dot);
+      out.plain = m.w === SPLIT_SIZE && m.colors.length === 1 && m.colors[0] === '#ff0000' && !m.border && !m.bg && !m.borderW;
+      // …and with every line out of it gone, it goes, as one step.
+      deleteEdges([{from: dot, to: 'q2B'}, {from: dot, to: 'q2C'}]); await wait(60);
+      out.gone = !workingEntry(dot) && !EDGE_STYLES.some(s => s.to === dot || s.from === dot);
+      undoLastEdit(); await wait(60);
+      out.back = !!workingEntry(dot) && workingEntry('q2C').entry[2] === dot;
+
+      /* 3: a picture in a set is lit. */
+      applyEdit(() => { workingNodes.push(['q3I', '', null, null, null, 'image', {pos: [24000, 20000], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', size: [80, 60]}]); });
+      await wait(60);
+      setSelection(['q3I', 'q2A'], 'q2A'); await wait(40);
+      out.imageLit = getComputedStyle(document.querySelector('.node[data-id="q3I"] > image')).filter.includes('drop-shadow');
+      deselect();
+
+      /* 6: the grid's key is in the row of tools, by the hops. */
+      const grid = document.getElementById('gridToggle');
+      out.gridInRow = !!grid.closest('.topbar-tools') && grid.previousElementSibling && grid.previousElementSibling.id === 'hopsToggle';
+
+      /* 7: a portrait's card, lit, is lit as one, round its border as drawn. */
+      applyEdit(() => { workingNodes.push(['q7P', 'Face', null, null, 'Words', 'ellipse', {pos: [25000, 20000], bioCard: true, border: 'double'}]); });
+      await wait(60);
+      openBioCard('q7P', true); await wait(60);
+      selectNode('q7P'); await wait(60);
+      const card = document.querySelector('.bio-card-g[data-id="q7P"]');
+      out.cardFocused = card && card.classList.contains('focused');
+      out.cardHalo = card && !!card.querySelector(':scope > .bio-card-halo') &&
+                     getComputedStyle(card.querySelector(':scope > .bio-card-halo')).filter.includes('url');
+      deselect(); await wait(40);
+      out.cardUnlit = !document.querySelector('.bio-card-halo');
+      closeBioCard();
+      return out;
+    });
+    check('a line drawn from a port of an entry\'s own leaves from that port, and those already there stay put (13.12)',
+          r.portKept && r.portPinned, JSON.stringify(r.ports));
+    check('a split pulled off its line draws a line out of it (13.12)', r.drawing && r.drawnOut, JSON.stringify([r.drawing, r.drawnOut]));
+    check('…carried along its line, it still goes along it', r.slides);
+    check('…one styled before its style bar went is drawn as a split, in its first colour', r.plain);
+    check('…and with every line out of it deleted, it goes too, in the same step of undo', r.gone && r.back, JSON.stringify([r.gone, r.back]));
+    check('a picture in a set of picked entries is lit (13.12)', r.imageLit);
+    check('the grid\'s key stands in the row of tools beside the hops (13.12)', r.gridInRow);
+    check('a portrait\'s card lit is lit as one, round its border (13.12)', r.cardFocused && r.cardHalo && r.cardUnlit,
+          JSON.stringify([r.cardFocused, r.cardHalo, r.cardUnlit]));
+  });
