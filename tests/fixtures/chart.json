@@ -1,6 +1,6 @@
 {
   "$schema": "https://cccarrrottt.github.io/chart.schema.json",
-  "format": 6,
+  "format": 7,
   "nodes": [
     {"id":"n1","label":"{{#cc22cc|{{u:solid|Beast Wars: }}}}{{u:solid|[[Upris|{{z:20|readin}}g]]ing}}{{s:images}}{{u:solid|фыву}}","parent":["n30","n13"],"pos":[-39.88,-62.07],"colors":["#20242b"],"square":true},
     {"id":"n2","label":"Алпл\nBeast [[Wars:|reading]]Uprising","parent":"n1","pos":[353.4,42.57],"colors":["#20242b"],"border":"dashdot"},

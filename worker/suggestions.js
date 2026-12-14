@@ -40,7 +40,7 @@ export function readSuggestion(issue){
 
 export async function suggestions(env, request, ctx){
   const s = await session(env, request, ctx, 'reader');
-  env = await livePlace(env, s.gh);
+  env = await livePlace(env, s.gh, !s.owner);
   const out = [];
   for(let n = 1; n <= SUGGESTION_PAGES; n++){
     const got = await gh(s.gh, `/repos/${dataOf(env).repo}/issues?state=open&per_page=100&page=${n}`, undefined,
@@ -56,7 +56,7 @@ export async function suggestions(env, request, ctx){
 
 export async function suggest(env, request, ctx){
   const s = await session(env, request, ctx, 'reader');
-  env = await livePlace(env, s.gh);
+  env = await livePlace(env, s.gh, !s.owner);
   const body = await readJson(request, MAX_SMALL_BODY, 'the suggestion');
   const text = body && typeof body.text === 'string' ? body.text.trim() : '';
   if(!body || SUGGESTION_KINDS.indexOf(body.kind) < 0) throw httpError(400, 'a suggestion is a correction, an addition or a deletion.');
@@ -93,7 +93,7 @@ export async function withinSuggestionLimits(env, s){
 
 export async function resolve(env, request, ctx){
   const s = await session(env, request, ctx, 'owner');
-  env = await livePlace(env, s.gh);
+  env = await livePlace(env, s.gh, !s.owner);
   const body = await readJson(request, MAX_SMALL_BODY, 'the request');
   const number = body && Number(body.number);
   if(!Number.isInteger(number) || number < 1) throw httpError(400, 'which suggestion?');

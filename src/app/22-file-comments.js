@@ -1164,7 +1164,7 @@ function scheduleDraft(){
     return;
   }
   clearTimeout(draftTimer);
-  draftTimer = setTimeout(writeDraftNow, DRAFT_DELAY);
+  draftTimer = setTimeout(()=> writeDraftNow(), DRAFT_DELAY);
 }
 /* The last edit before the page goes away is written at once rather than
    left on the timer: a tab being closed or hidden gives the page a moment,
@@ -1215,15 +1215,6 @@ function draftDb(){
     }catch(e){ resolve(null); }
   });
   return draftDbPromise;
-}
-function writeDraftNow(){
-  clearTimeout(draftTimer);
-  draftTimer = 0;
-  if(!draftLooked) return;
-  if(readOnlyView || !isDirty()){ dropDraft(); return; }
-  /* Handed over as it is: the store takes its own copy at the moment of
-     the put, so a later edit cannot reach into the kept one. */
-  draftDo('readwrite', st=> st.put({at: Date.now(), base: draftBase, data: chartData()}, STORE_KEY));
 }
 /* The putting back itself, with no undo step and no redraw — for the one
    caller that is not an edit: a Save kept on this device and not yet sent

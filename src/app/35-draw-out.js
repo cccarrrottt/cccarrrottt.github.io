@@ -591,6 +591,19 @@ function unmergeEdge(from, to){
    parent off an entry rewrites that entry for the next. */
 function deleteEdges(list){
   if(!list.every(t=> workingEntry(t.to))){ setStyleStatus('err', 'That node could not be found.'); return false; }
+  /* The line into a split is what the split divides (the owner's list of
+     14.12): with it gone the dot divides nothing, so it goes, and every
+     line out of it with it — and of a split further along, the same. */
+  list = list.slice();
+  for(let k = 0; k < list.length; k++){
+    const e = workingEntry(list[k].to);
+    if(!e || shapeOf(e.entry) !== 'split') continue;
+    splitChildrenOf(list[k].to).forEach(c=>{
+      resolveExplicitParents(workingEntry(c).entry).filter(p=> baseIdOf(p) === list[k].to).forEach(p=>{
+        if(!list.some(t=> t.from === p && t.to === c)) list.push({from: p, to: c});
+      });
+    });
+  }
   applyEdit(()=>{
     list.forEach(({from: sourceId, to: targetId})=>{
       const found = workingEntry(targetId);
@@ -682,7 +695,12 @@ function deleteNodes(ids){
       const id = idOf(it);
       if(doomed.has(id) || shapeOf(it) !== 'split') return;
       const out = splitChildrenOf(id);
-      if(out.length && out.every(c=> doomed.has(c))){ doomed.add(id); grew = true; }
+      if(out.length && out.every(c=> doomed.has(c))){ doomed.add(id); grew = true; return; }
+      /* …and one whose line in comes from an entry that goes (14.12):
+         it would divide nothing. Its lines out go with it, not on to an
+         entry that is gone. */
+      const into = resolveExplicitParents(it);
+      if(into.length && into.every(p=> doomed.has(baseIdOf(p)))){ doomed.add(id); grew = true; }
     });
   }
   closePopoverIfTouching(doomed);

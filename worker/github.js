@@ -41,12 +41,12 @@ export async function currentData(env, token){
   const dir = await walk(commit.tree.sha, d.media);
   // The pictures there, by name, with git's id for each, so a move can
   // take them along (place).
-  const media = new Map();
+  const media = new Map(), sizes = new Map();
   if(dir){
     const tree = await gh(token, `/repos/${d.repo}/git/trees/${dir}`);
-    (tree.tree || []).forEach(e => media.set('media/' + e.path, e.sha));
+    (tree.tree || []).forEach(e => { media.set('media/' + e.path, e.sha); sizes.set('media/' + e.path, +e.size || 0); });
   }
-  return {head: ref.object.sha, tree: commit.tree.sha, sha, media};
+  return {head: ref.object.sha, tree: commit.tree.sha, sha, media, sizes};
 }
 
 /* The pictures a save brings, checked: each one named for what its bytes
@@ -131,14 +131,20 @@ export async function appJwt(env){
   return head + '.' + b64url(sig);
 }
 export async function appToken(env){
+  return appTokenFor(env, dataOf(env).repo, {contents: 'write'});
+}
+/* A token of the app's installation on one repository. `permissions`
+   narrows it to those; without them it has what the installation was
+   given, on that repository alone. */
+export async function appTokenFor(env, repo, permissions){
   let jwt;
   try{ jwt = await appJwt(env); }
   catch(e){ throw httpError(503, 'GITHUB_APP_PRIVATE_KEY is not a private key this service can read.'); }
   const refused = 'the app is not installed on the repository, or may not write its contents.';
-  const inst = await gh(jwt, `/repos/${dataOf(env).repo}/installation`, undefined, refused);
-  const name = dataOf(env).repo.split('/')[1];
+  const inst = await gh(jwt, `/repos/${repo}/installation`, undefined, refused);
+  const name = repo.split('/')[1];
   const got = await gh(jwt, `/app/installations/${inst.id}/access_tokens`, {method: 'POST',
-    body: JSON.stringify({repositories: [name], permissions: {contents: 'write'}})}, refused);
+    body: JSON.stringify(Object.assign({repositories: [name]}, permissions ? {permissions} : {}))}, refused);
   if(!got || typeof got.token !== 'string') throw httpError(502, 'GitHub did not hand the app a token.');
   return got.token;
 }
@@ -147,13 +153,17 @@ export async function appToken(env){
    a chart with its pictures inside could run past a megabyte, which that
    endpoint will not take, and the ref update is a fast-forward only —
    a push that landed in between makes it fail rather than be overwritten. */
+/* `text` null commits the pictures alone, leaving chart.json as it is (a
+   move in parts, place). A picture given by `sha` is a blob the repository
+   has already — a move within one repository — and is named, not sent. */
 export async function commitData(env, token, now, text, login, media, was, title){
   const d = dataOf(env);
-  const blob = await gh(token, `/repos/${d.repo}/git/blobs`, {method: 'POST', body: JSON.stringify({content: text, encoding: 'utf-8'})});
-  const entries = [{path: d.path, mode: '100644', type: 'blob', sha: blob.sha}];
+  const blob = text === null ? null
+    : await gh(token, `/repos/${d.repo}/git/blobs`, {method: 'POST', body: JSON.stringify({content: text, encoding: 'utf-8'})});
+  const entries = blob ? [{path: d.path, mode: '100644', type: 'blob', sha: blob.sha}] : [];
   for(const f of media || []){
-    const b = await gh(token, `/repos/${d.repo}/git/blobs`, {method: 'POST', body: JSON.stringify({content: f.b64, encoding: 'base64'})});
-    entries.push({path: d.dir + f.ref, mode: '100644', type: 'blob', sha: b.sha});
+    const sha = f.sha || (await gh(token, `/repos/${d.repo}/git/blobs`, {method: 'POST', body: JSON.stringify({content: f.b64, encoding: 'base64'})})).sha;
+    entries.push({path: d.dir + f.ref, mode: '100644', type: 'blob', sha});
   }
   const tree = await gh(token, `/repos/${d.repo}/git/trees`, {method: 'POST', body: JSON.stringify({
     base_tree: now.tree, tree: entries
@@ -172,5 +182,5 @@ export async function commitData(env, token, now, text, login, media, was, title
   if(!res.ok) throw httpError(res.status === 403 ? 403 : 502, `GitHub answered ${res.status} to the branch update.`);
   // `over`: the chart.json this one replaced, so a page that was told of that
   // one a moment ago knows it has been overtaken by its own save.
-  return {sha: blob.sha, commit: commit.sha, over: now.sha};
+  return {sha: blob ? blob.sha : now.sha, commit: commit.sha, over: now.sha};
 }

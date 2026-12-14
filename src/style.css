@@ -137,7 +137,9 @@
   /* The top bar has grown a couple of buttons; the wordmark holds its own
      line rather than wrapping the strapline under itself. */
   .brand{display:flex;flex-direction:column;line-height:1;margin-right:4px;flex:0 0 auto;white-space:nowrap;}
-  @media (max-width: 1180px){ .brand .sub{display:none;} }
+  /* The line under the wordmark shows at every width now (the owner's
+     list of 14.12); where the bar is short of room it is cut, not hidden. */
+  @media (max-width: 1180px){ .brand .sub{max-width:220px;overflow:hidden;text-overflow:ellipsis;} }
   .brand .mark{
     font-family:'Big Shoulders Display',sans-serif,'Noto Color Emoji';
     font-weight:800;
@@ -146,6 +148,7 @@
     text-transform:uppercase;
   }
   .brand .mark span{color:var(--accent);}
+  .brand .sub[hidden]{display:none;}
   .brand .sub{
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';
     font-size:10px;
@@ -1320,6 +1323,13 @@
   .amalgam-bar-hit.across-y{cursor:ns-resize;}
   .amalgam-bar-hit.across-x{cursor:ew-resize;}
   .split-hit{fill:transparent;stroke:none;pointer-events:all;}
+  /* A split's ports come out round it as it is pointed at (14.12). */
+  .split-port-dot{fill:var(--paper);stroke:var(--ink);stroke-width:0.9;opacity:0;transition:opacity .15s ease, transform .15s ease;
+    transform-box:fill-box;transform-origin:center;}
+  .node-split:hover .split-port-dot, body.touch-input .node-split.selected .split-port-dot,
+  svg.connector-dragging .node-split .split-port-dot{opacity:1;}
+  .split-port:hover .split-port-dot{transform:scale(1.5);}
+  body.read-only .split-ports{display:none;}
   .amalgam-junction-hit{fill:transparent;stroke:none;pointer-events:all;cursor:move;}
   .amalgam-junction-hit.along-x{cursor:ew-resize;}
   .amalgam-junction-hit.along-y{cursor:ns-resize;}
@@ -2360,6 +2370,17 @@
   }
   .add-fab-styles .node-style-btn{box-shadow:var(--shadow);background:var(--panel);}
   .add-fab-styles [hidden]{display:none;}
+  /* Too many for the room above the + (fitAddFabColumn): first the
+     captions go, then the column breaks into columns growing leftward
+     (direction: the first grid column is the one by the corner). */
+  .add-fab-styles.compact{gap:4px;}
+  .add-fab-styles.compact .node-style-btn{width:44px;padding:3px 2px;}
+  .add-fab-styles.compact .node-style-btn .node-style-cap{display:none;}
+  .add-fab-styles.compact .node-style-icon{width:32px;height:24px;}
+  .add-fab-styles.compact .add-fab-more{width:44px;}
+  .add-fab-styles.columns{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;
+    direction:rtl;justify-items:end;align-items:end;align-content:end;column-gap:4px;}
+  .add-fab-styles.columns > *{direction:ltr;}
   /* The "...", flat, at the foot of the column (the owner's list of 29.11,
      evening): the card of special kinds and templates. */
   .add-fab-more{
@@ -2500,17 +2521,12 @@
   .figure-template .node-style-cap{
     display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
-  .figure-template-drop{
-    position:absolute;top:1px;right:3px;font-size:11px;line-height:1;color:var(--ink-faint);
-    display:none;
-  }
-  .figure-template:hover .figure-template-drop, body.touch-input .figure-template-drop{display:block;}
-  .figure-template-drop:hover{color:var(--accent);}
+  /* Its cross is a corner button as a kind's is (see .tpl-drop). */
   /* While an entry is drawn with the template the × is greyed, but it
      still answers: pressed, it says why it stays and shows the nearest
      entry drawn with it (20.11). */
-  .figure-template-drop.worn{opacity:0.45;color:var(--ink-faint);}
-  .figure-template-drop.worn:hover{opacity:0.8;color:var(--danger,#c23b22);}
+  .figure-template .figure-template-drop.worn{color:var(--ink-faint);border-style:dashed;}
+  .figure-template .figure-template-drop.worn:hover{color:var(--danger,#c23b22);border-color:var(--danger,#c23b22);}
   /* An entry shown for a moment — lit and let go, outward only. */
   .node.beacon{animation:node-beacon 1.6s ease-out;}
   @keyframes node-beacon{
@@ -2655,6 +2671,10 @@
     background:transparent;border:1px solid var(--line);border-radius:4px;padding:5px 7px;resize:vertical;}
   .about-body p.about-chart-hint{font-size:11.5px;line-height:1.5;margin:0;}
   body.read-only .about-chart-edit{display:none;}
+  .about-tagline-field{display:flex;flex-direction:column;gap:3px;margin:0 0 8px;}
+  .about-tagline-field .rich-surface{font-size:13px;color:var(--ink);padding:4px 6px;border:1px solid var(--line);
+    border-radius:4px;background:var(--panel);min-height:0 !important;}
+  .tagline-bar .tb-media-btn, .tagline-bar .tb-ref-btn{display:none;}
   /* A comment read at full size. The card's own type, so the note looks
      like a page rather than like a widened form field, and the figures get
      the whole column. */
@@ -4400,7 +4420,7 @@
        language, the account and Save on the right; the wordmark and the
        search over them, the toolbar under them, its whole width. A grid,
        so the right-hand column stays a column whichever keys there are. */
-    .topbar{display:grid;grid-template-columns:repeat(5, 34px) minmax(0, 1fr) auto;gap:6px;padding:7px 10px;align-items:center;}
+    .topbar{display:grid;grid-template-columns:repeat(var(--keys, 5), 34px) minmax(0, 1fr) auto;gap:6px;padding:7px 10px;align-items:center;}
     /* The bar is put away in two steps while the chart is carried up, and
        comes back when it is carried down (followWithPhoneBar): its upper
        keys and the account first, then the toolbar. The wordmark and the
@@ -4431,17 +4451,22 @@
     .topbar.folding > .toolrow{position:absolute;grid-column:auto;left:0;right:0;bottom:0;width:auto;margin:0;z-index:1;}
     .brand{grid-row:1;grid-column:1 / span 4;margin-right:2px;min-width:0;}
     .brand .mark{font-size:19px;}
+    /* Under the wordmark, small, on up to two lines of the brand's width. */
+    .brand .sub{font-size:7.5px;letter-spacing:0.6px;line-height:1.15;margin-top:1px;max-width:none;
+      white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+    .brand .sub[hidden]{display:none;}
     .search-wrap{grid-row:1;grid-column:5 / -1;min-width:0;}
     .search-wrap input{font-size:16px;padding:6px 8px 6px 28px;}
     .search-wrap svg{top:9px;}
     .topbar > .icon-btn{width:34px;height:34px;}
     /* The gap between the keys and the account, held so the keys keep to
-       five a row rather than spilling into it. */
-    .topbar::after{content:'';grid-row:2 / 4;grid-column:6 / 7;}
+       their columns rather than spilling into it. How many columns
+       (--keys) is as many as fit beside the account (fitPhoneKeys). */
+    .topbar::after{content:'';grid-row:2 / 4;grid-column:-3 / -2;}
     /* The right-hand column: the language and the way in or out, and
        under them Save — or, for a reader, the badge. */
     .tb-account{grid-row:2;grid-column:-2 / -1;flex-direction:row;justify-self:end;}
-    .owner-face{grid-row:2;grid-column:6 / 7;justify-self:end;margin-left:0;}
+    .owner-face{grid-row:2;grid-column:-3 / -2;justify-self:end;margin-left:0;}
     .save-btn, .view-badge{grid-row:3;grid-column:-2 / -1;justify-self:end;margin-left:0;}
     /* On the site a reader has both the badge and the owner's way in, and
        beside the buttons there is room for one. The badge goes: no Save
@@ -4457,15 +4482,15 @@
        to make room. A refusal, which is a sentence, keeps its own row. */
     .save-state.show:not(.err){grid-row:3;grid-column:-2 / -1;justify-self:end;max-width:92px;
       padding:3px 8px;gap:5px;line-height:1.15;border-radius:10px;}
-    .save-state.show:not(.err) ~ .save-btn{grid-column:6 / 7;}
+    .save-state.show:not(.err) ~ .save-btn{grid-column:-3 / -2;}
     /* Signed in with a face: the face, with its way out, at the right
        edge, Save at its left, and how the chart stands under the two, to
        the right (the owner's list of 29.11). The language, when there is
        a choice of one, steps left of Save. */
     .topbar:has(> .owner-face:not([hidden])) > .owner-face{grid-row:2;grid-column:-2 / -1;justify-self:end;align-self:center;}
-    .topbar:has(> .owner-face:not([hidden])) > .save-btn{grid-row:2;grid-column:6 / 7;justify-self:end;}
-    .topbar:has(> .owner-face:not([hidden])) > .tb-account{grid-row:2;grid-column:6 / 7;justify-self:end;margin-right:40px;}
-    .topbar:has(> .owner-face:not([hidden])) > .save-state.show:not(.err){grid-row:3;grid-column:6 / -1;max-width:none;}
+    .topbar:has(> .owner-face:not([hidden])) > .save-btn{grid-row:2;grid-column:-3 / -2;justify-self:end;}
+    .topbar:has(> .owner-face:not([hidden])) > .tb-account{grid-row:2;grid-column:-3 / -2;justify-self:end;margin-right:40px;}
+    .topbar:has(> .owner-face:not([hidden])) > .save-state.show:not(.err){grid-row:3;grid-column:-3 / -1;max-width:none;}
     .topbar-stats{display:none;}
     /* The tools are a toolbar of their own, as on a wide screen: the
        bar's last row, its whole width, under a hairline (the owner's word
@@ -4701,20 +4726,30 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .fixed-port.near{transform:scale(1.7);}
 .fixed-port.near{stroke:var(--accent);display:inline !important;}
 .node-style-btn.tpl{position:relative;}
-.node-style-btn.tpl .tpl-drop{position:absolute;top:1px;right:3px;font-size:11px;line-height:1;opacity:0;color:var(--muted, #888);cursor:pointer;}
-.node-style-btn.tpl:hover .tpl-drop, .node-style-btn.tpl:focus-visible .tpl-drop{opacity:1;}
-.node-style-btn.tpl .tpl-edit{position:absolute;top:1px;left:3px;font-size:10px;line-height:1;opacity:0;color:var(--muted, #888);cursor:pointer;}
-.node-style-btn.tpl:hover .tpl-edit, .node-style-btn.tpl:focus-visible .tpl-edit{opacity:1;}
-.node-style-btn.tpl .tpl-edit:hover, .node-style-btn.tpl .tpl-drop:hover{color:var(--accent);}
-/* With no pointer to hover, a custom kind's pen and cross were never
-   shown, and so could not be found (the owner's list of 13.12): on a
-   touch screen they stand in the corners always, big enough for a
-   finger. */
-@media (hover: none), (pointer: coarse){
-  .node-style-btn.tpl .tpl-drop, .node-style-btn.tpl .tpl-edit{opacity:0.75;font-size:15px;padding:4px 5px;top:-2px;}
-  .node-style-btn.tpl .tpl-drop{right:-1px;}
-  .node-style-btn.tpl .tpl-edit{left:-1px;}
+/* A tile's pen and cross are the small round buttons in its corners that
+   My files has (.sticker-del), in every menu of tiles — a kind of one's
+   own, a figure of one's own (the owner's list of 14.12: they had grown
+   to a finger's size on a phone and stood over the picture). Shown with
+   the pointer on the tile, and always where there is no pointer. */
+.node-style-btn.tpl .tpl-drop, .node-style-btn.tpl .tpl-edit, .figure-template .figure-template-drop{
+  position:absolute;top:3px;width:16px;height:16px;padding:0;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid var(--line);border-radius:50%;background:var(--panel);
+  color:var(--ink-dim);font-size:9px;line-height:1;cursor:pointer;z-index:1;
+  opacity:0;transition:opacity .15s ease, color .15s ease, border-color .15s ease;
 }
+.node-style-btn.tpl .tpl-drop, .figure-template .figure-template-drop{right:3px;}
+.node-style-btn.tpl .tpl-edit{left:3px;}
+.node-style-btn.tpl:hover .tpl-drop, .node-style-btn.tpl:focus-visible .tpl-drop,
+.node-style-btn.tpl:hover .tpl-edit, .node-style-btn.tpl:focus-visible .tpl-edit,
+.figure-template:hover .figure-template-drop{opacity:1;}
+.node-style-btn.tpl .tpl-edit:hover, .node-style-btn.tpl .tpl-drop:hover,
+.figure-template .figure-template-drop:hover{color:var(--accent);border-color:var(--accent);}
+@media (hover: none), (pointer: coarse){
+  .node-style-btn.tpl .tpl-drop, .node-style-btn.tpl .tpl-edit, .figure-template .figure-template-drop{opacity:1;}
+}
+body.touch-input .node-style-btn.tpl .tpl-drop, body.touch-input .node-style-btn.tpl .tpl-edit,
+body.touch-input .figure-template .figure-template-drop{opacity:1;}
 /* A drawn entry in a button or the maker answers nothing: it is a picture. */
 svg.entry-preview{pointer-events:none;overflow:visible;}
 /* The maker of a custom entry (52-templates.js): what is being made on
@@ -4722,7 +4757,10 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .maker-sheet{width:min(420px, 92vw);display:flex;flex-direction:column;}
 .maker-stage{height:160px;margin:10px 14px 0;display:flex;align-items:center;justify-content:center;
   background:var(--field, var(--panel-2));border:1px solid var(--line);border-radius:6px;overflow:hidden;}
-.maker-stage svg.entry-preview{max-width:90%;max-height:136px;width:auto;height:auto;overflow:visible;}
+/* The picture is fitted to the stage, which a phone's sheet may make
+   shorter than 160: sized by the stage, its viewBox keeps the shape. */
+.maker-stage{flex:0 1 160px;min-height:72px;}
+.maker-stage svg.entry-preview{width:90%;height:calc(100% - 16px);max-height:136px;overflow:visible;}
 .maker-fields{display:flex;flex-direction:column;gap:8px;padding:12px 14px 4px;overflow:auto;min-height:0;}
 .maker-row{flex-wrap:wrap;}
 .maker-name{flex:1 1 auto;min-width:0;font:inherit;font-size:12px;padding:3px 6px;border:1px solid var(--line);
@@ -4791,7 +4829,6 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-inline .switch-off{margin-top:0;}
 .lever-num-field{width:56px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;
   background:var(--panel);color:var(--ink);}
-.lever-range-dash{font-size:11px;color:var(--ink-faint);}
 
 /* A lever's colours, put close (1.12): the values over their squares,
    the look and one way back at the end of the squares' line. */
@@ -4807,9 +4844,12 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
    lower than anything else on a bar). */
 .lever-inline .lever-num-field{height:22px;box-sizing:border-box;padding:0 3px;font:11px/20px "IBM Plex Mono", monospace;
   text-align:center;border-radius:4px;}
-.lever-inline .lever-range{width:46px;}
-.lever-inline .lever-step{width:30px;-moz-appearance:textfield;appearance:textfield;}
-.lever-inline .lever-step::-webkit-outer-spin-button, .lever-inline .lever-step::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.lever-inline .lever-from, .lever-inline .lever-to, .lever-inline .lever-step{width:30px;}
+/* The dash between the range's two fields and the "; " before the step
+   stand outside every field (the owner's list of 14.12), close to the
+   numbers they join. */
+.lever-sep{font:11px/1 "IBM Plex Mono", monospace;color:var(--ink-dim);margin:0 -4px;white-space:pre;}
+.lever-sep.semi{margin:0 0 0 -5px;}
    it, only its list, where the thing it was dropped from is. */
 .style-bar.bar-drop{position:fixed;z-index:1200;padding:0;border:0;background:none;box-shadow:none;}
 .style-bar.bar-drop::before{display:none;}
@@ -4915,3 +4955,52 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .look-back-mark.changed{stroke:#d97706;} .look-back-mark.moved{stroke:#2563eb;stroke-dasharray:2 4;}
 .look-back-mark.ghost{stroke-dasharray:8 5;fill:rgba(22,163,74,.06);}
 .look-back-mark.ghost.gone{fill:rgba(217,45,32,.06);}
+
+/* One weight for every symbol on a control (the owner's list of 14.12).
+   Each icon was drawn on a grid of its own at a stroke of its own, and
+   came out anywhere from two thirds of a pixel to two; stroked in screen
+   pixels instead, whatever its grid and size, every one is the same.
+   The letters that stood for symbols are drawings now (53-glyphs.js).
+   A preview of an entry (entry-preview) shows the entry's own border,
+   which is its look, not a symbol, and keeps it. */
+:root{--glyph-stroke:1.4px;}
+:is(button, [role="button"], .icon-btn, .guide-toggle, .icon-action, .files-head, .legend-group-fold,
+    .tpl-drop, .tpl-edit, .style-bar, .bar-drop, .add-fab, .node-style-btn, .detail-link)
+  svg:not(.entry-preview) :is(path, line, circle, rect, polyline, polygon, ellipse):not([stroke="none"]){
+  vector-effect:non-scaling-stroke;stroke-width:var(--glyph-stroke);
+}
+.ui-glyph-text{display:none;}
+.ui-glyph{width:1em;height:1em;display:inline-block;vertical-align:-0.14em;overflow:visible;
+  fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;}
+
+/* Every control eases from one look to the next (the owner's list of
+   14.12): a button lit, picked, pointed at or put out changes its colours
+   over a moment rather than at once. Under :where(), so a rule of any
+   weight that times its own transition — a turn, a slide — keeps it. */
+:where(button, [role="button"], .icon-btn, .guide-toggle, .icon-action, .node-style-btn, .add-fab-more,
+       .add-fab-customize, .add-fab-preset, .chip, .tag-chip, .lang-option, .editor-btn, .tpl-drop, .tpl-edit,
+       .figure-template-drop, .sticker-del, .style-bar-drop-face, input[type="checkbox"]){
+  transition:background-color .16s ease, border-color .16s ease, color .16s ease,
+             box-shadow .16s ease, opacity .16s ease, filter .16s ease;
+}
+:where(button, [role="button"], .icon-btn) :where(svg, svg *){
+  transition:fill .16s ease, stroke .16s ease, color .16s ease, opacity .16s ease;
+}
+/* …and a menu that drops unfolds from its face instead of appearing:
+   the style bar's lists, the one dropped over the page, the file and
+   language popovers, the tags', the picture's and the background's. */
+@keyframes menu-drop{ from{opacity:0;transform:translateY(-4px) scale(0.98);} to{opacity:1;transform:none;} }
+@keyframes menu-rise{ from{opacity:0;transform:translateY(4px) scale(0.98);} to{opacity:1;transform:none;} }
+.style-bar-drop.open .style-bar-drop-list, .style-bar.bar-drop .style-bar-drop-list,
+.file-popover.open, .free-menu.open, .tag-menu:not([hidden]), .bg-menu:not([hidden]),
+.key-icon-menu, .key-add-menu{
+  animation:menu-drop .15s cubic-bezier(.2,.8,.2,1);transform-origin:top left;
+}
+.style-bar-drop.drop-up .style-bar-drop-list, .touch-menu:not([hidden]){
+  animation-name:menu-rise;transform-origin:bottom left;
+}
+@media (prefers-reduced-motion: reduce){
+  :where(button, [role="button"], .icon-btn, .node-style-btn){transition:none;}
+  .style-bar-drop-list, .file-popover, .free-menu, .tag-menu, .bg-menu, .touch-menu,
+  .key-icon-menu, .key-add-menu{animation:none !important;}
+}

@@ -805,10 +805,11 @@ const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
  * property of the entry the lineages join rather than a kind of entry (see
  * migrateAmalgams), 4 a split the size of a callout's point (see
  * migrateSplitDots), 5 ids of the form n1, n2… (see migrateShortIds), 6
- * splits in a list of their own rather than among the entries. The
+ * splits in a list of their own rather than among the entries, 7 a
+ * lever whose step may be negative (0.32.3). The
  * steps are MIGRATIONS, below. A file from a page with a higher number is refused at
  * import rather than half-read. */
-const DATA_FORMAT = 6;
+const DATA_FORMAT = 7;
 let workingNodes = NODES.map(entryInMemory);
 
 /* Charts saved before the hub and the local multiverse became tags.
@@ -984,7 +985,12 @@ const MIGRATIONS = [
      file is read and written in its two places, chartOfJson and
      chartJsonOf — so there is nothing to move here; the number says the
      file has the list, and a page from before it refuses such a file. */
-  {upTo: 5, run(){ return 0; }}
+  {upTo: 5, run(){ return 0; }},
+  /* A lever whose positions run down, its step negative (the owner's list
+     of 14.12). Nothing older needs changing; the number is what a page
+     from before it reads, and refuses the file rather than count such a
+     lever up by one where the chart says down (the fourth review). */
+  {upTo: 6, run(){ return 0; }}
 ];
 /* An entry's id is what everything that points at it holds — a parent, a
  * connector's two ends, a callout's anchor, a merge's lineages, an array's

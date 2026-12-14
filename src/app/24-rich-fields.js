@@ -468,29 +468,6 @@ function makeRichField(textarea){
    dashes it was typed as again.
    ------------------------------------------------------------------ */
 const richDocFields = new Set();
-/* The browser's list commands leave lists wherever they like — inside the
-   line they were made from, with a stray break after. A list is a line of
-   the document's own here, so it is lifted to the top. */
-function tidyNoteLists(surface){
-  // Moving a node takes the caret out of it, so where it was is put back.
-  const sel = window.getSelection();
-  const r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-  const at = r && [r.startContainer, r.startOffset, r.endContainer, r.endOffset];
-  let moved = false;
-  surface.querySelectorAll(':scope > div > ul, :scope > div > ol').forEach(list=>{
-    const host = list.parentNode;
-    if([...host.childNodes].every(c=> c === list || (c.nodeType === 1 && c.tagName === 'BR') ||
-                                     (c.nodeType === 3 && !c.nodeValue.trim()))){
-      host.replaceWith(list);
-      moved = true;
-    }
-  });
-  if(moved && at && surface.contains(at[0]) && surface.contains(at[2])){
-    const back = document.createRange();
-    back.setStart(at[0], at[1]); back.setEnd(at[2], at[3]);
-    sel.removeAllRanges(); sel.addRange(back);
-  }
-}
 function noteLineOf(surface, node){
   let n = node;
   while(n && n.parentNode !== surface) n = n.parentNode;

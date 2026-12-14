@@ -60,6 +60,7 @@ const KNOWN = {
   openCropper: EDITING, downscaleToDataURI: EDITING,
   carriedRoute: 'heldRoute, which answers null unless dragRouteHold, which only carrying an entry sets',
   siteConflictWords: 'a Save refused for a conflict, which only an editor makes',
+  figureTemplateOfSvg: 'an SVG chosen for a template, from the + menu\'s file input, which only the editor opens',
   anchorFractionAt: 'a callout\'s anchor carried, which beginAnchorDrag (lazy) alone begins'
 };
 

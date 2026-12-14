@@ -92,8 +92,42 @@ function openAddFab(){
   addFab.classList.add('open');
   syncSpecialPicks();
   syncTemplatePicks();
+  fitAddFabColumn();
   addFabBtn.setAttribute('aria-expanded', 'true');
 }
+/* The column fits the room above the + (the owner's list of 14.12): with
+   many kinds and templates picked it ran off the top of the screen, and on
+   a phone under the toolbars. So it is made smaller a step at a time, only
+   as far as it has to be — first its captions go, the pictures standing
+   closer, and then, if it still does not fit, it breaks into columns that
+   grow to the left. They are filled from the + upwards, so the column by
+   the corner is the column's own foot as it always was, the "..." last,
+   and what does not fit goes on to the left. The room is the chart's own
+   box, which the toolbars stand outside. */
+function fitAddFabColumn(){
+  const col = addFabStyles;
+  col.classList.remove('compact', 'columns');
+  col.style.gridTemplateRows = '';
+  [...col.children].forEach(c=>{ c.style.gridRow = ''; c.style.gridColumn = ''; });
+  const host = addFab.offsetParent;
+  if(!host) return;
+  const room = addFab.getBoundingClientRect().top - host.getBoundingClientRect().top - 12;
+  if(col.scrollHeight <= room) return;
+  col.classList.add('compact');
+  if(col.scrollHeight <= room) return;
+  const items = [...col.children].filter(c=> !c.hidden);
+  if(!items.length) return;
+  const gap = parseFloat(getComputedStyle(col).rowGap) || 0;
+  const tall = Math.max(...items.map(c=> c.getBoundingClientRect().height));
+  const rows = Math.max(1, Math.floor((room - 8 + gap) / (tall + gap)));
+  col.classList.add('columns');
+  col.style.gridTemplateRows = `repeat(${rows}, auto)`;
+  items.reverse().forEach((c, k)=>{
+    c.style.gridColumn = String(1 + Math.floor(k / rows));
+    c.style.gridRow = String(rows - k % rows);
+  });
+}
+window.addEventListener('resize', ()=>{ if(addFab.classList.contains('open')) fitAddFabColumn(); });
 /* One new entry of the given style, empty, on the clear ground nearest the
    middle of what is on show. An entry with nothing in it is a perfectly
    good entry — a placeholder, a spacer, a box that will hold a picture —
@@ -354,7 +388,7 @@ function buildFigureMenu(){
     b.dataset.template = String(i);
     const x = document.createElement('span');
     x.className = 'figure-template-drop' + (t.worn ? ' worn' : '');
-    x.textContent = '×';
+    x.textContent = '✕';
     x.title = t.worn
       ? `${t.worn} ${t.worn === 1 ? 'entry is' : 'entries are'} drawn with it — it stays while any is`
       : 'Take this template out of the menu';
@@ -630,7 +664,7 @@ function buildSpecialsMenu(){
     b.appendChild(cap);
     const x = document.createElement('span');
     x.className = 'tpl-drop';
-    x.textContent = '×';
+    x.textContent = '✕';
     x.title = 'Forget this template';
     /* Asked first (the owner's list of 1.12, evening — "защита от дурака"):
        a template goes with everything about it, and Undo is the only way
@@ -945,4 +979,112 @@ function addEntryOfFigure(fig, at){
   selectNode(id);
   openNodeEditor(id);
   return id;
+}
+/* An SVG made into a figure template, which only the one editing does
+   (moved here from 34-add-node.js in the fourth review, 14.12). */
+function figureTemplateOfSvg(text, name){
+  const SVG = 'http://www.w3.org/2000/svg';
+  let doc;
+  try{ doc = new DOMParser().parseFromString(text, 'image/svg+xml'); }catch(e){ return null; }
+  const root = doc && doc.documentElement;
+  if(!root || root.localName !== 'svg' || doc.querySelector('parsererror')) return null;
+  const host = document.createElementNS(SVG, 'svg');
+  host.setAttribute('style', 'position:absolute;left:-9999px;top:0;width:10px;height:10px;visibility:hidden;');
+  const copy = (from, to)=>{
+    Array.from(from.children).forEach(c=>{
+      const tag = c.localName;
+      let made = null;
+      if(tag === 'g' || tag === 'svg') made = document.createElementNS(SVG, 'g');
+      else if(FIGURE_SVG_TAGS.includes(tag)) made = document.createElementNS(SVG, tag);
+      if(!made) return;
+      FIGURE_SVG_ATTRS.forEach(a=>{
+        const v = c.getAttribute(a);
+        if(v != null && v.length < 20000) made.setAttribute(a, v);
+      });
+      if(tag === 'svg'){
+        const x = parseFloat(c.getAttribute('x')) || 0, y = parseFloat(c.getAttribute('y')) || 0;
+        made.removeAttribute('x'); made.removeAttribute('y');
+        if(x || y) made.setAttribute('transform', `translate(${x},${y})`);
+      }
+      to.appendChild(made);
+      if(tag === 'g' || tag === 'svg') copy(c, made);
+    });
+  };
+  copy(root, host);
+  document.body.appendChild(host);
+  const runs = [];
+  try{
+    const hostM = host.getScreenCTM();
+    const inv = hostM ? hostM.inverse() : null;
+    host.querySelectorAll(FIGURE_SVG_TAGS.join(',')).forEach(el=>{
+      let len = 0;
+      try{ len = el.getTotalLength(); }catch(e){ return; }
+      if(!(len > 0)) return;
+      const elM = el.getScreenCTM();
+      const m = (elM && inv) ? inv.multiply(elM) : null;
+      const steps = Math.min(600, Math.max(24, Math.round(len / 2)));
+      const step = len / steps;
+      let run = [], prev = null;
+      for(let i = 0; i <= steps; i++){
+        let p = el.getPointAtLength(Math.min(len, i * step));
+        if(m) p = p.matrixTransform(m);
+        /* A jump much longer than a step is the pen lifted: a new run. */
+        if(prev && Math.hypot(p.x - prev.x, p.y - prev.y) > step * 4){
+          if(run.length >= 2) runs.push(run);
+          run = [];
+        }
+        run.push({x: p.x, y: p.y});
+        prev = p;
+      }
+      if(run.length >= 2) runs.push(run);
+    });
+  } finally {
+    host.remove();
+  }
+  if(!runs.length) return null;
+  const all = runs.flat();
+  const x0 = Math.min(...all.map(p=> p.x)), x1 = Math.max(...all.map(p=> p.x));
+  const y0 = Math.min(...all.map(p=> p.y)), y1 = Math.max(...all.map(p=> p.y));
+  if(!(x1 - x0 > 0) || !(y1 - y0 > 0)) return null;
+  const area = r=> Math.abs(r.reduce((s, p, i)=>{ const q = r[(i + 1) % r.length]; return s + p.x * q.y - q.x * p.y; }, 0)) / 2;
+  runs.sort((a, b)=> area(b) - area(a));
+  if(area(runs[0]) <= 0) return null;
+  const num = v=> String(Math.round(v * 10) / 10);
+  /* Points closer together than a tenth of a unit say nothing more, and
+     nor does a point on the straight line between its neighbours: a
+     rectangle sampled every two pixels is four corners. */
+  const d = runs.map((r, k)=>{
+    const out = [];
+    simplifyRun(r.map(p=> ({x: (p.x - x0) / (x1 - x0) * 100, y: (p.y - y0) / (y1 - y0) * 100})), 0.15).forEach(p=>{
+      const q = {x: num(p.x), y: num(p.y)};
+      const last = out[out.length - 1];
+      if(!last || last.x !== q.x || last.y !== q.y) out.push(q);
+    });
+    return 'M' + out.map(q=> q.x + ' ' + q.y).join(' L') + (k === 0 ? ' Z' : '');
+  }).join(' ');
+  if(!parseFigurePath(d)) return null;
+  return {name: String(name || 'Template').replace(/\.svg$/i, '').trim().slice(0, 60) || 'Template', d,
+          ar: figureAspectOf((x1 - x0) / (y1 - y0))};
+}
+/* Ramer–Douglas–Peucker: the fewest of a run's points that keep it within
+   `tol` of where it was. */
+function simplifyRun(pts, tol){
+  if(pts.length < 3) return pts;
+  const keep = new Array(pts.length).fill(false);
+  keep[0] = keep[pts.length - 1] = true;
+  const stack = [[0, pts.length - 1]];
+  while(stack.length){
+    const [i, j] = stack.pop();
+    const a = pts[i], b = pts[j];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    let far = -1, at = -1;
+    for(let k = i + 1; k < j; k++){
+      const p = pts[k];
+      const dist = len ? Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / len
+                       : Math.hypot(p.x - a.x, p.y - a.y);
+      if(dist > far){ far = dist; at = k; }
+    }
+    if(far > tol){ keep[at] = true; stack.push([i, at], [at, j]); }
+  }
+  return pts.filter((p, k)=> keep[k]);
 }

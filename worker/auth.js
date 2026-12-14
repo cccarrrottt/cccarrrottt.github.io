@@ -131,7 +131,7 @@ export async function callback(env, url){
 export async function me(env, request, ctx){
   const s = await session(env, request, ctx, 'reader');
   if(!s.owner && !s.editor) return {owner: false, login: s.login};
-  env = await livePlace(env, s.gh);
+  env = await livePlace(env, s.gh, !s.owner);
   const now = await currentData(env, s.gh);
   // `media`: this service takes pictures as files beside the chart.
   /* `clouds`: the drives this service is set up for, and which of them

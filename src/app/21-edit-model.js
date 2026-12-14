@@ -300,62 +300,10 @@ function putEntry(index, entry, opts){
 
 
 
-async function saveNow(){
-  if(!isDirty()) return;
-  setSaveState('busy', 'Saving...');
-  saveBtn.disabled = true;
-  try{
-    if(ON_SITE) await saveToSite();
-    else saveToBrowser();
-  }catch(e){
-    const code = e && e.code;
-    /* Nothing in this page reloads, so saying it is about to was a
-       message describing something that would never happen — and it wore
-       the BUSY style, which reads as "in progress" rather than "your work
-       is still unsaved". The reader is told what actually happened and
-       what to do about it, and the Save button comes back enabled. */
-    if(code==='conflict'){
-      /* On the site the service merges what it can (worker/index.js); a
-         refusal there means both saves changed the same thing, and says
-         which. */
-      const what = siteConflictWords(e.conflicts);
-      setSaveState('err', what
-        ? `A newer save changed ${what} too \u2014 export your copy, then reload and make your change again`
-        : 'The repository has a newer chart than this page — export your copy, then reload once the site has caught up');
-    }
-    /* The one refusal that is fixed without losing anything: signing in
-       again happens in a popup, so the edit is still here to save. */
-    else if(code === 'signed_out'){
-      siteOwner = null;
-      siteEditor = false;
-      updateOwnerBtn();
-      setSaveState('err', 'Your sign-in has expired — press Sign in, then Save again');
-    }
-    /* A chart with no home yet: the place is being chosen in About, and
-       Save there sends it. Nothing went wrong. */
-    else if(code === 'no_place'){
-      setSaveState('ok', 'Choose where the chart is kept, then Save');
-    }
-    else if(isReadOnlyError(e)){
-      markReadOnly();
-      setSaveState('err', 'This chart is read-only for you');
-    }
-    /* Say what actually went wrong. "Save failed: request failed" told the
-       reader nothing they could act on, and a chart too big to send needs
-       something taken out of it, which only naming it says. The code is
-       named either way, so a report of one is diagnosable. */
-    else if(code === 'too_large'){
-      setSaveState('err', 'Too large to save — ' + heaviestPartOfChart() +
-                          ' Export keeps the whole thing as a file.');
-    }
-    else {
-      setSaveState('err', 'Save failed' + (code ? ` (${code})` : '') + ': ' +
-                          (e && e.message ? e.message : 'unknown error'));
-    }
-    saveBtn.disabled = false;
-  }
-}
-saveBtn.onclick = saveNow;
+/* Called through, not handed over: on the site saveNow is in the
+   editor's file, and until it comes the name is an empty stand-in that
+   the file then replaces — a handler holding the stand-in would keep it. */
+saveBtn.onclick = ()=> saveNow();
 
 
 /* ---------------------------------------------------------------------

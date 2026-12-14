@@ -965,3 +965,80 @@ function dropHoverOnTouch(){
   });
 }
 dropHoverOnTouch();
+
+/* ---- The phone's bar takes as many keys a row as it has room for ----
+   The owner's list of 14.12: the keys stood five to a row whatever was
+   beside them, so My files, Suggestions and Export went down to a row of
+   their own while the first row had room, and a key put away left a hole
+   the rest did not close. The grid's key columns are now as many as fit
+   beside what stands at the right of that row (the language, the account,
+   Save), counted again whenever the screen or a key changes. Five stays
+   the least, since the wordmark and the search are laid out over five. */
+const PHONE_KEYS_LEAST = 5;
+function fitPhoneKeys(){
+  const bar = document.querySelector('.topbar');
+  if(!bar) return;
+  if(!phoneSheet.matches){
+    if(bar.style.getPropertyValue('--keys')) bar.style.removeProperty('--keys');
+    return;
+  }
+  /* Not while the bar is folding away or folded (followWithPhoneBar):
+     its keys are put out of sight then, not out of the bar, and counting
+     them would lay the bar out again under a finger carrying the chart. */
+  if(bar.matches('.slid, .gone, .folding, .slid2, .gone2')) return;
+  const keys = [...bar.children].filter(k=> k.classList.contains('icon-btn') && k.offsetParent !== null);
+  const most = Math.max(PHONE_KEYS_LEAST, keys.length);
+  const set = n=>{ if(bar.style.getPropertyValue('--keys') !== String(n)) bar.style.setProperty('--keys', String(n)); };
+  /* What stands at the right of the keys' first row, wherever the
+     account's layout put it. */
+  const wallOf = top=> Math.min(bar.getBoundingClientRect().right - 6,
+    ...[...bar.children].filter(c=> !c.classList.contains('icon-btn') && c.offsetParent !== null
+      && !c.matches('.brand, .search-wrap, .toolrow, .topbar-stats, .save-state'))
+      .map(c=> c.getBoundingClientRect())
+      .filter(r=> r.width && Math.abs(r.top - top) < 30)
+      .map(r=> r.left));
+  /* n keys fit when the n-th of them ends short of the wall — and the
+     grid as a whole is still inside the bar: the account's column is as
+     wide as its widest row, Save's and the state's below included, and a
+     grid too wide runs off the screen rather than overlapping. */
+  const fits = n=>{
+    const row = keys.slice(0, n);
+    if(!row.length) return true;
+    const top = row[0].getBoundingClientRect().top;
+    return Math.max(...row.map(k=> k.getBoundingClientRect().right)) <= wallOf(top) - 6 && bar.scrollWidth <= bar.clientWidth + 1;
+  };
+  /* Worked out from one look at the bar as it stands — a key's width,
+     the gap, the wall — rather than by laying the bar out again for every
+     count from the most down (the fourth review, 14.12: on a slow phone
+     each of those was a layout of the whole bar). The guess is then
+     checked once, and only if it does not fit is a count lower tried. */
+  let n = most;
+  if(keys.length > 1){
+    const a = keys[0].getBoundingClientRect(), b = keys[1].getBoundingClientRect();
+    const pitch = Math.abs(b.top - a.top) < 4 ? b.left - a.left : a.width + (parseFloat(getComputedStyle(bar).columnGap) || 0);
+    if(pitch > 0) n = Math.max(PHONE_KEYS_LEAST, Math.min(most, Math.floor((wallOf(a.top) - 6 - a.left + (pitch - a.width)) / pitch)));
+  }
+  for(; n > PHONE_KEYS_LEAST; n--){
+    set(n);
+    if(fits(n)) return;
+  }
+  set(PHONE_KEYS_LEAST);
+}
+{
+  const bar = document.querySelector('.topbar');
+  let queued = false;
+  const later = ()=>{ if(queued) return; queued = true; requestAnimationFrame(()=>{ queued = false; fitPhoneKeys(); }); };
+  if(bar){
+    /* A key shown or put away (hidden, or a style that hides it) — not
+       the bar's own classes, which fold it, nor its own style, which is
+       where the count is written. */
+    new MutationObserver(list=>{ if(list.some(m=> m.target !== bar)) later(); })
+      .observe(bar, {attributes: true, subtree: true, childList: true, attributeFilter: ['hidden', 'style']});
+    /* …and once it has unfolded, counted again. */
+    new MutationObserver(()=>{ if(!bar.matches('.slid, .gone, .folding, .slid2, .gone2')) later(); })
+      .observe(bar, {attributes: true, attributeFilter: ['class']});
+  }
+  window.addEventListener('resize', later);
+  phoneSheet.addEventListener('change', later);
+  later();
+}

@@ -1564,6 +1564,29 @@
         out.offline = document.getElementById('historyNote').hidden === false && !document.querySelectorAll('#historyList li').length &&
                       document.getElementById('historyAll').getAttribute('href') === 'https://github.com/' + SITE_REPO + '/commits/main/src/chart.json';
         closeHistory();
+        /* …and past a move (the fourth review, 14.12): the file's first
+           commit at its place says where it came from, and the history
+           goes on there. */
+        const seenUrls = [];
+        window.fetch = async (url)=>{
+          seenUrls.push(String(url));
+          const old = /\/repos\/someone\/old\//.test(String(url));
+          return new Response(JSON.stringify(old
+            ? [{sha: 'e'.repeat(40), commit: {message: 'Chart: 1 entry added\n\nSaved by someone through the chart\'s own Save button.', committer: {date: '2026-11-01T10:00:00Z'}}, author: {login: 'someone'}}]
+            : [{sha: 'a'.repeat(40), commit: {message: 'Chart: 1 entry changed\n\nSaved by someone through the chart\'s own Save button.', committer: {date: '2026-12-02T10:00:00Z'}}, author: {login: 'someone'}},
+               {sha: 'd'.repeat(40), commit: {message: 'Chart: moved here from someone/old/data/chart.json@trunk\n\nMoved by someone from the chart\'s own page.', committer: {date: '2026-12-01T10:00:00Z'}}, author: {login: 'someone'}}]),
+            {status: 200, headers: {'Content-Type': 'application/json'}});
+        };
+        document.getElementById('historyToggle').click();
+        await wait(150);
+        const rows = [...document.querySelectorAll('#historyList .history-item')];
+        const last = rows[rows.length - 1];
+        out.historyMove = {n: rows.length, move: !!document.querySelector('#historyList .history-move'),
+                           asked: seenUrls.some(u=> u.includes('/repos/someone/old/commits?path=data/chart.json&sha=trunk')),
+                           version: last && last.querySelector('.history-version').getAttribute('href'),
+                           look: last && last.querySelector('.history-look').getAttribute('href'),
+                           more: document.getElementById('historyMore').hidden};
+        closeHistory();
       } finally { window.fetch = realFetch; }
       /* 8. The field's ground: a colour and a picture, offered over open
          paper, kept with the chart and undone as edits. */
@@ -1610,6 +1633,11 @@
         /\/blob\/a{40}\/src\/chart\.json .*\/commit\/a{40} .*\/compare\/a{40}\.\.\.main/.test(r.history.links) && r.history.more &&
         r.history.delta === '(+2)' && r.history.days === 2, JSON.stringify(r.history));
   check('…and with no way to GitHub it says so and still offers the history there', r.offline, JSON.stringify(r));
+  check('…and goes on past a move, at the place the chart was moved from, its links and "look" naming that place',
+        r.historyMove && r.historyMove.n === 3 && r.historyMove.move && r.historyMove.asked
+        && r.historyMove.version === 'https://github.com/someone/old/blob/' + 'e'.repeat(40) + '/data/chart.json'
+        && /#at=e{40}&in=someone%2Fold%2Fdata%2Fchart\.json%40trunk$/.test(r.historyMove.look) && r.historyMove.more,
+        JSON.stringify(r.historyMove));
   check('open paper offers the field\'s ground, a colour on the pages and in a double line\'s gap, kept with the chart', r.bgOffered && r.bgColor, JSON.stringify(r));
   check('…a picture laid to fill the field, or repeated, and both undone as edits', r.bgPicture && r.bgTile && r.bgUndone && r.bgGone, JSON.stringify(r));
   });
@@ -2567,7 +2595,7 @@
       const hover = await pp.evaluate(()=>{
         let left = 0, kept = 0;
         const walk = list=>{ for(const r of list.cssRules){ if(r.cssRules && !r.selectorText) walk(r);
-          else if(r.selectorText){ if(r.selectorText.includes(':hover')) left++; if(/touch-input \.figure-template-drop/.test(r.selectorText)) kept++; } } };
+          else if(r.selectorText){ if(r.selectorText.includes(':hover')) left++; if(/touch-input( \.figure-template)? \.figure-template-drop/.test(r.selectorText)) kept++; } } };
         [...document.styleSheets].forEach(s=>{ try{ walk(s); }catch(e){} });
         return {left, kept};
       });
@@ -3256,10 +3284,11 @@
          positions, and the block writes the value. */
       buildLeverMenu(lv);
       const put = (cls, v)=>{ const b = document.querySelector('#switchMenu .' + cls); b.value = String(v); b.dispatchEvent(new Event('change')); };
-      /* Since 8.12 the range is one field, its dash put in by itself. */
-      out.fields = !!document.querySelector('#switchMenu .lever-range') && !!document.querySelector('#switchMenu .lever-step') &&
+      /* Since 14.12 the range is two fields, the dash between them. */
+      out.fields = !!document.querySelector('#switchMenu .lever-from') && !!document.querySelector('#switchMenu .lever-to') && !!document.querySelector('#switchMenu .lever-step') &&
                    !document.querySelector('#switchMenu .lever-count, #switchMenu .lever-start, #switchMenu select.lever-look');
-      put('lever-range', '0-2');
+      put('lever-from', 0);
+      put('lever-to', 2);
       put('lever-step', 0.5);
       const L = nodes.get(lv).lever;
       out.range = [L.from, L.step, L.count];
@@ -3338,9 +3367,12 @@
       mk2.querySelector('.maker-figure[data-value="decision"]').click();
       const face = mk2.querySelector('.maker-border .style-bar-drop-face');
       face.click();
+      const dashedPicture = barDrop.querySelector('button[data-value="dashed"]').innerHTML;
       barDrop.querySelector('button[data-value="dashed"]').click();
       mk2.querySelector('.maker-corners button').click();
-      out.outlineDrops = !mk2.querySelector('select') && face.textContent === '╌╌' &&
+      /* The face shows the dashed line's picture (drawn since 14.12, where it was ╌╌). */
+      out.outlineDrops = !mk2.querySelector('select') && !!face.querySelector('svg') &&
+                         face.innerHTML === dashedPicture &&
                          makerDraft.opts.figure === 'decision' && makerDraft.opts.border === 'dashed' && makerDraft.opts.square === false;
       closeMaker();
 
@@ -4105,7 +4137,6 @@
       out.bled = bled.x < 100 && bled.s > 200 && Math.abs(bled.s - bled.t) < 1e-9 && edge.x === 0 && edge.s === 200;
       // 9: a step that does not fit the range is put to the nearest that does.
       out.laid = [leverLaid(1, 3, 0), leverLaid(1, 3, 1), leverLaid(-7, 2, 4), leverLaid(5, 1, 2)].map(l=> [l.from, l.step, l.count].join('/')).join(' ');
-      out.parts = [leverRangeParts('2-7'), leverRangeParts('-1--2'), leverRangeParts('3–4')].map(p=> p.join('|')).join(' ');
       applyEdit(()=>{
         workingNodes.push(['l8a', 'A', null, null, null, null, {pos: [0, 0]}]);
         workingNodes.push(['l8b', 'B', 'l8a', null, null, null, {pos: [0, 300]}]);
@@ -4166,8 +4197,8 @@
     check('…and the corners\' button is a drawing of a sharp and a round corner (8.12)', r.cornerSvg);
     check('the caret put at the end of a line ending in a reading is after it, not in it (8.12)', r.caretOutOfRuby);
     check('a portrait is taken a little wider than chosen, and no wider than the picture (8.12)', r.bled);
-    check('a switch\'s step is never nought and always fits its range (8.12)', r.laid === '1/1/3 1/1/3 -7/4.5/3 1/2/3', r.laid);
-    check('…its range is two numbers with the dash between, however it was typed (8.12)', r.parts === '2|7 -1|-2 3|4', r.parts);
+    check('a switch\'s step is never nought and always fits its range, and runs down a range written from its larger end (8.12, 14.12)',
+          r.laid === '1/1/3 1/1/3 -7/4.5/3 5/-2/3', r.laid);
     check('…and it is always square (8.12)', r.leverSquare);
     check('a split is kept in a list of its own in the file, and read back as the point it is (8.12)', r.splitApart && r.splitRead, JSON.stringify([r.splitApart, r.splitRead]));
     check('…with no bar of an entry\'s, and nothing to copy (8.12)', !r.splitBar && r.splitCopied === false, JSON.stringify([r.splitBar, r.splitCopied]));
@@ -4364,6 +4395,11 @@
     const gif = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', '6e0523cdee2b91dd3614a252a3b474e4473e1359acafa5b6de3daa574299b9ec.gif'));
     const clip = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', 'daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm'));
     const asked = [];
+    /* Broken00 is answered 502 on purpose, below, and Chromium writes a
+       failed fetch to the console: it is this scenario's own answer, not
+       an error of the page's. It reached the console in some orders of
+       the suite and not others, so it is taken out by what it is. */
+    const errorsBefore = errors.length;
     await page.route(API + '/cloud/**', async r => {
       const u = new URL(r.request().url());
       const range = r.request().headers()['range'] || '';
@@ -4419,6 +4455,7 @@
       closeMediaViewer();
       return out;
     }, API);
+    for(let i = errors.length - 1; i >= errorsBefore; i--) if(/status of 502/.test(errors[i])) errors.splice(i, 1);
     const parts = asked.filter(a => /^BigPic00 bytes=/.test(a)).length;
     check('a picture from a drive is kept on the chart as a copy no longer than 2048 on its longer side, the drive\'s file beside it as its original (9.12)',
           r.big.added && /^data:image\/webp/.test(r.copyType) && r.side === 2048 && /\/cloud\/mega\/file\?id=BigPic00.*&fmt=png$/.test(r.original || ''),
@@ -4520,8 +4557,12 @@
       await wait(60);
       centreViewOn(22300, 20100, 1); await wait(60);
       const dot = splitEdgeAt('q2A', 'q2B', 0.5); await wait(80);
-      const at = mid(node(dot));
-      mouse(node(dot), 'mousedown', at);
+      /* (14.12: from a port of its own, as an entry's, no longer by
+         pulling the dot itself across its line.) */
+      nodeControlsOn(dot);
+      const port = document.querySelector(`.node[data-id="${dot}"] .split-port[data-side="bottom"] .node-handle-hit`);
+      const at = mid(port);
+      mouse(port, 'mousedown', at);
       mouse(window, 'mousemove', [at[0] + 1, at[1] + 8]);
       out.drawing = !!connectorDragState;
       mouse(window, 'mousemove', mid(node('q2C')));
@@ -4574,7 +4615,7 @@
     });
     check('a line drawn from a port of an entry\'s own leaves from that port, and those already there stay put (13.12)',
           r.portKept && r.portPinned, JSON.stringify(r.ports));
-    check('a split pulled off its line draws a line out of it (13.12)', r.drawing && r.drawnOut, JSON.stringify([r.drawing, r.drawnOut]));
+    check('a line is drawn out of a split from a port beside it (14.12)', r.drawing && r.drawnOut, JSON.stringify([r.drawing, r.drawnOut]));
     check('…carried along its line, it still goes along it', r.slides);
     check('…one styled before its style bar went is drawn as a split, in its first colour', r.plain);
     check('…and with every line out of it deleted, it goes too, in the same step of undo', r.gone && r.back, JSON.stringify([r.gone, r.back]));
@@ -4582,4 +4623,157 @@
     check('the grid\'s key stands in the row of tools beside the hops (13.12)', r.gridInRow);
     check('a portrait\'s card lit is lit as one, round its border (13.12)', r.cardFocused && r.cardHalo && r.cardUnlit,
           JSON.stringify([r.cardFocused, r.cardHalo, r.cardUnlit]));
+  });
+
+  await scenario("14.12: a split's ports, the lever's two ends, one stroke, the + column, the bar, a card's chips and the line under the name", async () => {
+    const r = await page.evaluate(async () => {
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const out = {};
+
+      /* 1: a split has four ports, takes no second line in, and goes with
+         everything out of it when the line into it is deleted. */
+      applyEdit(() => {
+        workingNodes.push(['r1A', 'A', null, null, null, null, {pos: [30000, 30000]}]);
+        workingNodes.push(['r1B', 'B', 'r1A', null, null, null, {pos: [30500, 30000]}]);
+        workingNodes.push(['r1C', 'C', null, null, null, null, {pos: [30250, 30250]}]);
+        workingNodes.push(['r1D', 'D', null, null, null, null, {pos: [30250, 29750]}]);
+      });
+      await wait(60);
+      const dot = splitEdgeAt('r1A', 'r1B', 0.5); await wait(80);
+      connectNodes(dot, 'r1C'); await wait(60);
+      nodeControlsOn(dot);
+      out.ports = document.querySelectorAll(`.node[data-id="${dot}"] .split-port`).length;
+      out.refused = typeof connectRefusal(  'r1D', dot) === 'string';
+      deleteEdges([{from: 'r1A', to: dot}]); await wait(60);
+      out.gone = !workingEntry(dot) && !EDGE_STYLES.some(s => s.from === dot || s.to === dot) &&
+                 workingEntry('r1B').entry[2] !== dot && workingEntry('r1C').entry[2] !== dot;
+      undoLastEdit(); await wait(60);
+      out.back = !!workingEntry(dot) && workingEntry('r1B').entry[2] === dot && workingEntry('r1C').entry[2] === dot;
+
+      /* 2: the lever's range is two fields, the dash between them, "; "
+         before the step; from more to less runs down. */
+      const lv = addEntryOfStyle('switch', {x: 31000, y: 30000}); await wait(60);
+      buildLeverMenu(lv);
+      const seps = [...document.querySelectorAll('#switchMenu .lever-sep')].map(e => e.textContent.trim());
+      out.seps = seps;
+      const put = (cls, v)=>{ const b = document.querySelector('#switchMenu .' + cls); b.value = String(v); b.dispatchEvent(new Event('change')); };
+      put('lever-from', 3); put('lever-to', 1); await wait(40);
+      out.down = JSON.stringify(leverLaid(entryOpts(workingEntry(lv).entry).switch));
+      closeSwitchMenu && closeSwitchMenu();
+
+      /* 3: every symbol on a control is drawn, at one stroke. */
+      const glyphs = [...document.querySelectorAll('[data-glyph] svg.ui-glyph path')].slice(0, 12);
+      const widths = new Set(glyphs.map(p => getComputedStyle(p).strokeWidth));
+      out.glyphs = [glyphs.length, [...widths]];
+      const close = document.getElementById('aboutClose');
+      out.closeText = close.textContent.trim();
+      /* A control named by nothing else is called what it does, not by
+         its character (the fourth review: "multiplication x"). */
+      const bare = document.createElement('button'); bare.textContent = '✕';
+      document.body.appendChild(bare); drawGlyph(bare);
+      out.glyphName = [bare.getAttribute('aria-label'),
+                       [...document.querySelectorAll('[data-glyph]')].filter(e=> UI_GLYPHS[e.getAttribute('aria-label')]).length];
+      bare.remove();
+
+      /* 4/5: the + column, too long for the room above it, goes compact
+         and then into columns, the "..." still nearest the +. */
+      const keys = NODE_STYLE_PICKS.filter(p => p.special).map(p => p.value);
+      for(let i = 0; i < 12; i++){
+        applyEdit(() => { workingNodes.push(['r5T' + i, 'T' + i, null, null, null, null, {pos: [32000 + i * 200, 30000]}]); });
+        await wait(20); saveAsTemplate('r5T' + i); await wait(20);
+      }
+      nodeTemplates().forEach(t => keys.push('tpl:' + t.id));
+      localStorage.setItem('rhizome.addKinds', JSON.stringify(keys));
+      openAddFab(); await wait(60);
+      const col = document.getElementById('addFabStyles');
+      const room = addFab.offsetParent.getBoundingClientRect().top;
+      out.fab = {cls: col.className, top: col.getBoundingClientRect().top, room,
+                 moreLast: (()=>{ const m = document.getElementById('addFabMore').getBoundingClientRect();
+                                  return [...col.children].filter(c => !c.hidden).every(c => c === document.getElementById('addFabMore') || c.getBoundingClientRect().bottom <= m.top + 1 || c.getBoundingClientRect().right <= m.left + 1); })()};
+      closeAddFab();
+      /* …and a template's pencil and cross in the node manager are the
+         small round corner buttons My files has. */
+      openSpecialsMenu(); await wait(60);
+      const tile = document.querySelector('#specialsOverlay .node-style-btn.tpl');
+      const pen = tile && tile.querySelector('.tpl-edit'), x = tile && tile.querySelector('.tpl-drop');
+      out.corner = pen && x ? [pen.getBoundingClientRect().width, x.getBoundingClientRect().width, getComputedStyle(x).position] : null;
+      document.getElementById('specialsOverlay').classList.remove('open');
+      localStorage.removeItem('rhizome.addKinds');
+
+      /* 8/9: a box with more chips than room is widened to hold them, a
+         turned one too; a portrait's card is as wide as its first tab and
+         its chips light with it. */
+      const tabs = ['JP','RU','DE','FR','IT','ES','CN','KR'].map(t => ({tag: t, text: 'x'}));
+      applyEdit(() => {
+        workingNodes.push(['r9A', 'A', null, null, null, null, {pos: [34000, 30000], multiLang: true, langTabs: tabs}]);
+        workingNodes.push(['r9B', 'B', null, null, null, null, {pos: [34000, 30200], multiLang: true, langTabs: tabs, rot: 90}]);
+        workingNodes.push(['r9P', 'Face', null, null, null, 'ellipse', {pos: [34400, 30000], bioCard: true, multiLang: true,
+          langTabs: [{tag: 'JP', text: 'A much longer text in the second tab than the first'}]}]);
+      });
+      await wait(80);
+      const span = id => { const n = nodes.get(id); return round2(langChipsSpan(n, n.langTabs) + 4); };
+      out.wide = nodes.get('r9A').w >= span('r9A') - 0.01;
+      out.turned = nodes.get('r9B').h >= span('r9B') - 0.01;
+      openBioCard('r9P', true); await wait(60);
+      const boxW = () => +((document.querySelector('.bio-card-g[data-id="r9P"]') || {dataset: {}}).dataset.box || '0 0 0').split(' ')[2];
+      const w0 = boxW();
+      activeLangTab.set('r9P', 0); rebuildChart(); await wait(60); openBioCard('r9P', true); await wait(60);
+      out.cardW = [w0, boxW()];
+      selectNode('r9P'); await wait(60);
+      out.chipsLit = document.querySelectorAll('.bio-card-g[data-id="r9P"] > .bio-card-halo g > *').length >= 2;
+      deselect(); closeBioCard(); activeLangTab.delete('r9P');
+
+      /* 10: the line under the name is the chart's, written with a
+         toolbar, and it shows. */
+      document.getElementById('aboutToggle').click(); await wait(80);
+      document.getElementById('aboutChartEdit').open = true;
+      const f = document.getElementById('chartTaglineField');
+      const rec = richFields.get(f.id);
+      rec.surface.focus(); document.execCommand('insertText', false, 'Mapped by hand');
+      const tn = document.createTreeWalker(rec.surface, NodeFilter.SHOW_TEXT).nextNode();
+      const rg = document.createRange(); rg.setStart(tn, 7); rg.setEnd(tn, 14);
+      getSelection().removeAllRanges(); getSelection().addRange(rg);
+      document.querySelector('#chartTaglineBar [data-wrap="bold"]').click(); await wait(20);
+      rec.surface.blur(); await wait(60);
+      out.tagline = [SETTINGS.tagline, document.getElementById('brandTagline').innerHTML];
+      undoLastEdit(); await wait(60);
+      out.taglineBack = SETTINGS.tagline === undefined && document.getElementById('brandTagline').hidden &&
+                        !document.getElementById('brandTagline').textContent;
+      document.getElementById('aboutClose').click();
+      return out;
+    });
+    check('a split has four ports of its own (14.12)', r.ports === 4, String(r.ports));
+    check('…takes no second line in', r.refused);
+    check('…and goes with every line out of it when the line into it is deleted, in one step of undo', r.gone && r.back, JSON.stringify([r.gone, r.back]));
+    check('the lever\'s range is two fields with the dash between them, "; " before the step', JSON.stringify(r.seps) === '["–",";"]', JSON.stringify(r.seps));
+    check('…and from 3 to 1 it steps down', /"step":-1/.test(r.down) || /-1/.test(r.down), r.down);
+    check('every symbol on a control is drawn, at one stroke, and still reads as its character', r.glyphs[0] > 0 && r.glyphs[1].length === 1 && r.closeText === '✕',
+          JSON.stringify([r.glyphs, r.closeText]));
+    check('…and a control with no name of its own is called what it does', r.glyphName[0] === 'Close' && r.glyphName[1] === 0, JSON.stringify(r.glyphName));
+    check('the + column too long for its room goes compact and into columns, never over the top, "..." nearest the +',
+          /compact/.test(r.fab.cls) && r.fab.top >= r.fab.room - 1 && r.fab.moreLast, JSON.stringify(r.fab));
+    check('a template\'s pencil and cross in the node manager are small round corner buttons', r.corner && r.corner[0] <= 17 && r.corner[1] <= 17 && r.corner[2] === 'absolute',
+          JSON.stringify(r.corner));
+    check('a box is widened to hold all its chips, a turned one too', r.wide && r.turned, JSON.stringify([r.wide, r.turned]));
+    check('a portrait\'s card keeps its first tab\'s width whichever tab is shown', r.cardW[0] > 0 && Math.abs(r.cardW[0] - r.cardW[1]) < 0.01, JSON.stringify(r.cardW));
+    check('…and its chips light with it', r.chipsLit);
+    check('the line under the name is the chart\'s, dressed, and a chart with none has no line at all, not the platform\'s',
+          r.tagline[0] === 'Mapped **by hand**' && /<b>by hand<\/b>/.test(r.tagline[1]) && r.taglineBack, JSON.stringify(r.tagline));
+
+    /* 7: on a phone, the bar's first row takes as many keys as fit. */
+    await page.setViewportSize({width: 390, height: 844});
+    await page.waitForTimeout(250);
+    const bar = await page.evaluate(()=>{
+      SETTINGS.tagline = 'A line of its own'; showTagline();
+      const top = document.querySelector('.topbar');
+      const keys = [...top.children].filter(k => k.classList.contains('icon-btn') && k.offsetParent !== null);
+      const firstRow = keys.filter(k => Math.abs(k.getBoundingClientRect().top - keys[0].getBoundingClientRect().top) < 4).length;
+      return {keys: keys.length, firstRow, over: top.scrollWidth - top.clientWidth,
+              sub: getComputedStyle(document.getElementById('brandTagline')).display};
+    });
+    await page.evaluate(()=>{ delete SETTINGS.tagline; showTagline(); });
+    await page.setViewportSize({width: 1500, height: 950});
+    await page.waitForTimeout(200);
+    check('on a phone the bar\'s first row takes more than five keys when they fit, and nothing runs off it', bar.firstRow > 5 && bar.over <= 1, JSON.stringify(bar));
+    check('…and the line under the name shows there', bar.sub !== 'none', bar.sub);
   });
