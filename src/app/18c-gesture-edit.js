@@ -207,6 +207,9 @@ function connectRefusal(fromId, toId){
   if(!from || !to) return 'That entry could not be found.';
   if(fromId === toId) return 'itself';
   if((to.parents || []).some(p=> baseIdOf(p) === fromId) && !joinsAgain(fromId, toId)) return 'Those entries are already connected.';
+  /* A split goes on from the one line it stands on: a second line into
+     it would make it a meeting of two, which a merge is for. */
+  if(isSplitNode(to) && (to.parents || []).length) return 'A split goes on from one line: draw out of it instead.';
   if(isArrayNode(to) && arrayMembersDeep(to).has(fromId)) return 'An entry in an array is not connected to the array.';
   if(isArrayNode(from) && arrayMembersDeep(from).has(toId)) return 'An array is not connected to what it holds.';
   return null;

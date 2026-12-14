@@ -94,6 +94,21 @@ function seatCardHalo(g, on){
   halo.setAttribute('class', 'bio-card-halo');
   halo.setAttribute('aria-hidden', 'true');
   [...g.children].forEach(p=>{
+    /* The chips light with the card they stand on, as they do on any
+       other entry (the owner's list of 14.12): their grounds, each where
+       its chip stands. */
+    if(p.classList.contains('lang-chips')){
+      const copy = document.createElementNS(NS, 'g');
+      p.querySelectorAll('.lang-chip-bg').forEach(bg=>{
+        const c = bg.cloneNode(false);
+        ['class', 'style', 'id', 'filter'].forEach(a=> c.removeAttribute(a));
+        const at = bg.parentNode.getAttribute('transform');
+        if(at) c.setAttribute('transform', at);
+        copy.appendChild(c);
+      });
+      if(copy.firstChild) halo.appendChild(copy);
+      return;
+    }
     if(!/^(rect|path|line)$/i.test(p.tagName) || p.classList.contains('bio-stub-gap')) return;
     const c = p.cloneNode(false);
     ['class', 'style', 'id', 'filter'].forEach(a=> c.removeAttribute(a));
@@ -120,25 +135,46 @@ function drawOneBioCard(n, already){
      pixel of chart it is covering. */
   /* The words of the language tab being shown, as on any other entry. */
   const shownText = n.multiLang ? textForActive(n, activeLangTab.get(n.id)) : n.label;
-  let w = autoNodeWidth([shownText || ''], fontSize, fontFamily, NODE_MAX_LINES, BOXW);
+  /* As wide as its FIRST tab's words make it, whichever tab is shown (the
+     owner's list of 14.12): the card changed its width at every press of
+     a chip, and the chips, standing on it, moved under the finger. The
+     other tabs are written into that width, a line more or less. */
+  const firstText = n.multiLang ? (n.label || '') : shownText;
+  let w = autoNodeWidth([firstText || shownText || ''], fontSize, fontFamily, NODE_MAX_LINES, BOXW);
   /* Wrapped once, at the width the label was found to fit, and the box
      then closed onto what that wrap made. Folding it a second time at the
      closed box's own measure could only break a line the first wrap did
      not, and leave the box too narrow for the line it had broken. */
-  const fit = { maxWidth: w - 16, fontSize, family: fontFamily };
-  const maxChars = Math.max(8, Math.round((w - 16) / (fontSize*0.55)));
-  const block = measureTextBlock(shownText, maxChars, lineH, fontScale,
+  let fit = { maxWidth: w - 16, fontSize, family: fontFamily };
+  let maxChars = Math.max(8, Math.round((w - 16) / (fontSize*0.55)));
+  let block = measureTextBlock(shownText, maxChars, lineH, fontScale,
                                  {fontSize, family: fontFamily}, fit);
   /* Closed onto the words — and opened to them where a word is wider
      than the width it was wrapped to. A word with no space in it cannot be
      broken, so the line ran out past both sides of a card that had kept
      to its wrap width (the owner's list of 8.12). */
-  if(block.width > 0) w = round2(block.width + BIO_CARD_INSET*2);
+  const firstBlock = firstText === shownText ? block
+    : measureTextBlock(firstText, maxChars, lineH, fontScale, {fontSize, family: fontFamily}, fit);
+  /* The tab shown is written into the width the first tab's words
+     closed on, not the wider one they were wrapped at: only a word too
+     long to break makes it wider. */
+  if(firstText !== shownText && firstBlock.width > 0){
+    fit = { maxWidth: firstBlock.width + 0.5, fontSize, family: fontFamily };
+    maxChars = Math.max(1, Math.round(firstBlock.width / (fontSize*0.55)));
+    block = measureTextBlock(shownText, maxChars, lineH, fontScale, {fontSize, family: fontFamily}, fit);
+  }
+  if(firstBlock.width > 0 || block.width > 0)
+    w = round2(Math.max(firstBlock.width, block.width) + BIO_CARD_INSET*2);
   /* An empty card — a language tab with nothing written in it yet — is a
      small one, a line high, not a card as wide as a paragraph with
      nothing in it (the same list). */
   const blank = !(block.width > 0);
-  if(blank) w = round2(Math.max(NODE_FIT_MINH * 2, BIO_CARD_INSET * 2 + fontSize * 2));
+  if(blank && !(firstBlock.width > 0)) w = round2(Math.max(NODE_FIT_MINH * 2, BIO_CARD_INSET * 2 + fontSize * 2));
+  /* …and never narrower than its row of chips (the owner's list of
+     14.12): standing out past the card's end, the last of them was over
+     the paper. */
+  if(n.multiLang && Array.isArray(n.langTabs) && n.langTabs.length)
+    w = Math.max(w, round2(langChipsSpan(n, n.langTabs) + 4));
   /* The same arithmetic the width already uses, and the same an ordinary
      entry uses for both: the ink, plus the entry padding, never below the
      minimum. It used to carry eight extra pixels of floor and twelve of

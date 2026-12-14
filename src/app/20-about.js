@@ -11,9 +11,21 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.2';
+const APP_VERSION = '0.32.3';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.3', date:'2026-12-14', title:'One line out, many shown', notes:[
+'A split has ports of its own, as an entry has: four small rings round the dot, which show when it is pointed at (on a phone, when it is picked), and a line drawn out of a port goes on from the split. The dot itself is what carries it along its line; pulling it off the line no longer draws.',
+'A split goes on from one line, so it takes no second one in; and deleting the line into it deletes the whole of it — the dot and every line out of it — in one step of undo, since a dot divides nothing on its own.',
+'A switch\'s lever has its range in two fields, where it starts and where it ends, with the dash between them and a semicolon before the step. A range that starts higher than it ends steps down.',
+'Every symbol on the page\'s buttons and menus — the crosses, the arrows of undo and reset, the pencil, the folding triangles, the style bar\'s pictures — is drawn at one weight of line, small enough to tell apart.',
+'The window that makes a custom entry fits its picture to its stage on a phone, and the outline\'s menu there shows its picture rather than its code. In the Node manager, and on the figures\' tiles, the pencil and the cross are the small round buttons in the corners that My files has.',
+'The + menu, given more kinds than the room above it holds, draws them smaller without their names and then in columns to its left, so none goes off the screen or under a phone\'s bars.',
+'A button that changes its look — lit, picked, pointed at — changes it over a moment, and a menu that drops unfolds from where it was opened.',
+'On a phone the top bar\'s first row takes as many keys as fit beside the account and Save, and a key that is not there leaves no gap: My files, Suggestions and Export stand by the scenario studio.',
+'A portrait\'s card is as wide as its first tab\'s words, whichever tab is shown, and never narrower than its row of chips; its chips light with it. Any entry is widened to hold all its chips, a turned one too.',
+'The line under the wordmark shows on a phone too, and is the chart\'s: written in About this chart, with bold, italic, a colour and a face, as an entry\'s words are. Left empty, it is the page\'s own line.'
+]},
   {v:'0.32.2', date:'2026-12-13', title:'Where it was drawn to', notes:[
 'A line drawn to or from an entry whose ports are fixed lands on the port it was drawn to — the one pointed at, or the nearest on that side — and stays there; the lines already on that entry keep the ports they were at, where they used to close up round the new one. Two lines put on one port share it.',
 'A split draws lines out of itself again: pulled off its line, rather than along it, the dot draws a new connector out of it, as a strip of an entry does. Carried along the line it still slides along it, and Ctrl still takes it anywhere.',
@@ -931,6 +943,7 @@ function showChartWords(){
     box.innerHTML = (title ? `<h3 class="about-chart-title">${escapeHtml(title)}</h3>` : '') +
       (about ? `<div class="about-chart-text">${markupToRichHtml(about)}</div>` : '');
   }
+  showTagline();
   /* What is being typed is left alone: a rebuild while the field is in
      the hand would put back the value it had before the keystroke. */
   [['chartTitleField', 'title'], ['chartDescField', 'description'], ['chartAboutField', 'about']].forEach(([id, key])=>{
@@ -952,6 +965,41 @@ function showChartWords(){
     showChartWords();
   });
 });
+/* The line under the wordmark (the owner's list of 14.12): the chart's
+   own words now, settings.tagline, in the markup an entry's words are
+   written in — bold, italic, a colour, a face — and set in About, where
+   it is written with the same toolbar an entry's words are. A chart that
+   says nothing keeps the line the page has always had, in the page's own
+   words (so it is translated); one that wrote its own is never. It shows
+   on a phone too, under the wordmark, small. */
+const TAGLINE_DEFAULT = 'A cartography of crossed realities';
+function showTagline(){
+  const sub = document.getElementById('brandTagline');
+  const own = SETTINGS && typeof SETTINGS.tagline === 'string' ? SETTINGS.tagline : null;
+  if(sub){
+    if(own === null){ sub.textContent = TAGLINE_DEFAULT; sub.removeAttribute('translate'); }
+    else { sub.innerHTML = inlineToHtml(own); sub.setAttribute('translate', 'no'); }
+    sub.hidden = own !== null && !own.trim();
+  }
+  /* The field is a rich one only once part 24 has made it so
+     (taglineFieldReady, set where it is made, in 25-figures.js). */
+  if(!taglineFieldReady) return;
+  const f = document.getElementById('chartTaglineField');
+  const rec = f && richFields.get(f.id);
+  if(f && !(rec && rec.surface.contains(document.activeElement))) setRichValue(f, own === null ? '' : own);
+}
+var taglineFieldReady = false;
+/* Taken when the field is left, or on Enter, as one edit. Emptied, the
+   chart's line goes and the page's comes back. */
+function takeTagline(){
+  const f = document.getElementById('chartTaglineField');
+  if(!f) return;
+  const v = f.value.replace(/\s+$/, '');
+  const was = SETTINGS && typeof SETTINGS.tagline === 'string' ? SETTINGS.tagline : '';
+  if(v === was) return;
+  applyEdit(()=>{ if(v.trim()) SETTINGS.tagline = v; else delete SETTINGS.tagline; });
+  showChartWords();
+}
 chartWordsReady = true;
 showChartWords();
 

@@ -6,6 +6,19 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.32.3 — "One line out, many shown" (2026-12-14)
+
+- A split has ports of its own, as an entry has: four small rings round the dot, which show when it is pointed at (on a phone, when it is picked), and a line drawn out of a port goes on from the split. The dot itself is what carries it along its line; pulling it off the line no longer draws.
+- A split goes on from one line, so it takes no second one in; and deleting the line into it deletes the whole of it — the dot and every line out of it — in one step of undo, since a dot divides nothing on its own.
+- A switch's lever has its range in two fields, where it starts and where it ends, with the dash between them and a semicolon before the step. A range that starts higher than it ends steps down.
+- Every symbol on the page's buttons and menus — the crosses, the arrows of undo and reset, the pencil, the folding triangles, the style bar's pictures — is drawn at one weight of line, small enough to tell apart.
+- The window that makes a custom entry fits its picture to its stage on a phone, and the outline's menu there shows its picture rather than its code. In the Node manager, and on the figures' tiles, the pencil and the cross are the small round buttons in the corners that My files has.
+- The + menu, given more kinds than the room above it holds, draws them smaller without their names and then in columns to its left, so none goes off the screen or under a phone's bars.
+- A button that changes its look — lit, picked, pointed at — changes it over a moment, and a menu that drops unfolds from where it was opened.
+- On a phone the top bar's first row takes as many keys as fit beside the account and Save, and a key that is not there leaves no gap: My files, Suggestions and Export stand by the scenario studio.
+- A portrait's card is as wide as its first tab's words, whichever tab is shown, and never narrower than its row of chips; its chips light with it. Any entry is widened to hold all its chips, a turned one too.
+- The line under the wordmark shows on a phone too, and is the chart's: written in About this chart, with bold, italic, a colour and a face, as an entry's words are. Left empty, it is the page's own line.
+
 ## 0.32.2 — "Where it was drawn to" (2026-12-13)
 
 - A line drawn to or from an entry whose ports are fixed lands on the port it was drawn to — the one pointed at, or the nearest on that side — and stays there; the lines already on that entry keep the ports they were at, where they used to close up round the new one. Two lines put on one port share it.

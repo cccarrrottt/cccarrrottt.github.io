@@ -92,8 +92,42 @@ function openAddFab(){
   addFab.classList.add('open');
   syncSpecialPicks();
   syncTemplatePicks();
+  fitAddFabColumn();
   addFabBtn.setAttribute('aria-expanded', 'true');
 }
+/* The column fits the room above the + (the owner's list of 14.12): with
+   many kinds and templates picked it ran off the top of the screen, and on
+   a phone under the toolbars. So it is made smaller a step at a time, only
+   as far as it has to be — first its captions go, the pictures standing
+   closer, and then, if it still does not fit, it breaks into columns that
+   grow to the left. They are filled from the + upwards, so the column by
+   the corner is the column's own foot as it always was, the "..." last,
+   and what does not fit goes on to the left. The room is the chart's own
+   box, which the toolbars stand outside. */
+function fitAddFabColumn(){
+  const col = addFabStyles;
+  col.classList.remove('compact', 'columns');
+  col.style.gridTemplateRows = '';
+  [...col.children].forEach(c=>{ c.style.gridRow = ''; c.style.gridColumn = ''; });
+  const host = addFab.offsetParent;
+  if(!host) return;
+  const room = addFab.getBoundingClientRect().top - host.getBoundingClientRect().top - 12;
+  if(col.scrollHeight <= room) return;
+  col.classList.add('compact');
+  if(col.scrollHeight <= room) return;
+  const items = [...col.children].filter(c=> !c.hidden);
+  if(!items.length) return;
+  const gap = parseFloat(getComputedStyle(col).rowGap) || 0;
+  const tall = Math.max(...items.map(c=> c.getBoundingClientRect().height));
+  const rows = Math.max(1, Math.floor((room - 8 + gap) / (tall + gap)));
+  col.classList.add('columns');
+  col.style.gridTemplateRows = `repeat(${rows}, auto)`;
+  items.reverse().forEach((c, k)=>{
+    c.style.gridColumn = String(1 + Math.floor(k / rows));
+    c.style.gridRow = String(rows - k % rows);
+  });
+}
+window.addEventListener('resize', ()=>{ if(addFab.classList.contains('open')) fitAddFabColumn(); });
 /* One new entry of the given style, empty, on the clear ground nearest the
    middle of what is on show. An entry with nothing in it is a perfectly
    good entry — a placeholder, a spacer, a box that will hold a picture —
@@ -354,7 +388,7 @@ function buildFigureMenu(){
     b.dataset.template = String(i);
     const x = document.createElement('span');
     x.className = 'figure-template-drop' + (t.worn ? ' worn' : '');
-    x.textContent = '×';
+    x.textContent = '✕';
     x.title = t.worn
       ? `${t.worn} ${t.worn === 1 ? 'entry is' : 'entries are'} drawn with it — it stays while any is`
       : 'Take this template out of the menu';
@@ -630,7 +664,7 @@ function buildSpecialsMenu(){
     b.appendChild(cap);
     const x = document.createElement('span');
     x.className = 'tpl-drop';
-    x.textContent = '×';
+    x.textContent = '✕';
     x.title = 'Forget this template';
     /* Asked first (the owner's list of 1.12, evening — "защита от дурака"):
        a template goes with everything about it, and Undo is the only way

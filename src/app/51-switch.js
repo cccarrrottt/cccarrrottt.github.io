@@ -46,7 +46,7 @@ function setLever(id, change){
     delete sw.side;
     if(!sw.count || sw.count === 2) delete sw.count;
     if(sw.from === 1 || !Number.isFinite(sw.from)) delete sw.from;
-    if(sw.step === 1 || !(sw.step > 0)) delete sw.step;
+    if(sw.step === 1 || !Number.isFinite(sw.step) || sw.step === 0) delete sw.step;
     if(Array.isArray(sw.inks)){
       while(sw.inks.length && !sw.inks[sw.inks.length - 1]) sw.inks.pop();
       if(!sw.inks.length) delete sw.inks;
@@ -62,41 +62,24 @@ function leverNumber(t){
   const v = parseFloat(String(t == null ? '' : t).trim().replace(',', '.').replace(/−/g, '-'));
   return Number.isFinite(v) ? v : NaN;
 }
-function leverRangeText(from, to){ return String(from) + LEVER_DASH + String(to); }
-/* The two numbers of a range field, however its dash was typed: the
-   dash is the first one after a digit, so a minus in front of either
-   number is a minus. Anything but digits, a point and a leading minus is
-   dropped. */
-function leverRangeParts(text){
-  const t = String(text || '').replace(/[−—]/g, '-');
-  let cut = t.indexOf(LEVER_DASH);
-  if(cut < 0){
-    const m = /[\d.,]\s*-/.exec(t);
-    cut = m ? m.index + m[0].length - 1 : -1;
-  }
-  const clean = (u)=>{
-    u = u.replace(/\s+/g, '');
-    const neg = u.startsWith('-');
-    return (neg ? '-' : '') + u.replace(/[^\d.,]/g, '');
-  };
-  return cut < 0 ? [clean(t), ''] : [clean(t.slice(0, cut)), clean(t.slice(cut + 1))];
-}
 /* The range and step laid out as positions (the owner's list of 8.12):
    the step is never nought and never one that runs past the range's end,
    so it divides the range into two to LEVER_MAX positions exactly; a
    step that does not is put to the nearest one that does. A range
-   written backwards is turned round; an empty one is opened by the step. */
+   written from the larger number runs down, and its step is negative
+   (14.12); an empty one is opened by the step. */
 function leverLaid(from, to, step){
-  if(to < from) [from, to] = [to, from];
-  if(!(step > 0)) step = 1;
-  if(to === from) to = from + step;
-  const span = to - from;
+  let size = Math.abs(step);
+  if(!(size > 0)) size = 1;
+  if(to === from) to = from + size;
+  const down = to < from;
+  const span = Math.abs(to - from);
   let best = null;
   for(let c = 2; c <= LEVER_MAX; c++){
     const s = Math.round(span / (c - 1) * 1e6) / 1e6;
-    if(!best || Math.abs(s - step) < Math.abs(best.step - step)) best = {step: s, count: c};
+    if(!best || Math.abs(s - size) < Math.abs(best.step - size)) best = {step: s, count: c};
   }
-  return {from, step: best.step, count: best.count};
+  return {from, step: down ? -best.step : best.step, count: best.count};
 }
 // Black or white, whichever reads on the colour.
 function leverInkOn(hex){
@@ -132,62 +115,39 @@ function buildLeverMenu(id, host){
                   at: Math.min(L.start, lv.count - 1), inks: inks.slice(0, lv.count)});
     buildLeverMenu(id, host);
   };
-  /* The range: two numbers and the dash between them, which is always
-     there and never typed. A dash (or a space) typed where the dash is
-     steps over it, so a minus can still begin either number. */
-  const range = document.createElement('input');
-  range.type = 'text'; range.className = 'lever-num-field lever-range';
-  range.inputMode = 'decimal'; range.spellcheck = false;
-  range.title = 'The values of the first and the last position';
-  range.value = leverRangeText(L.from, last);
-  const dashAt = ()=> range.value.indexOf(LEVER_DASH);
-  range.addEventListener('keydown', ev=>{
-    ev.stopPropagation();
-    if(ev.key === 'Enter'){ range.blur(); return; }
-    const d = dashAt(), at = range.selectionStart;
-    if((ev.key === '-' || ev.key === ' ' || ev.key === LEVER_DASH) && d >= 0 && at === d &&
-       range.selectionEnd === at && at > 0){
-      ev.preventDefault();
-      range.setSelectionRange(d + 1, d + 1);
-    }
-    /* Taking the dash out takes nothing: the caret steps over it. */
-    if(ev.key === 'Backspace' && d >= 0 && at === d + 1 && range.selectionEnd === at){
-      ev.preventDefault(); range.setSelectionRange(d, d);
-    }
-    if(ev.key === 'Delete' && d >= 0 && at === d && range.selectionEnd === at){
-      ev.preventDefault(); range.setSelectionRange(d + 1, d + 1);
-    }
-  });
-  range.addEventListener('input', ()=>{
-    const at = range.selectionStart, before = range.value;
-    const [a, b] = leverRangeParts(before);
-    const next = a + LEVER_DASH + b;
-    if(next === before) return;
-    range.value = next;
-    // The caret stays with the characters it was among.
-    const d = before.indexOf(LEVER_DASH);
-    const pos = d >= 0 && at > d ? next.length - (before.length - at) : Math.min(at, a.length);
-    range.setSelectionRange(pos, pos);
-  });
-  range.addEventListener('change', ()=>{
-    const [a, b] = leverRangeParts(range.value).map(leverNumber);
-    if(Number.isFinite(a) && Number.isFinite(b)) put(a, b, L.step);
-    else buildLeverMenu(id, host);
-  });
-  host.appendChild(range);
+  /* The range is two fields, the first position's value and the last's,
+     with the dash between them standing outside both, and "; " before
+     the step (the owner's list of 14.12). The first may be the larger:
+     the positions then run down, and the step is negative (leverLaid). */
+  const numField = (cls, value, title, onChange)=>{
+    const f = document.createElement('input');
+    f.type = 'text'; f.className = 'lever-num-field ' + cls;
+    f.inputMode = 'decimal'; f.spellcheck = false;
+    f.title = title;
+    f.value = String(value);
+    f.addEventListener('keydown', ev=>{ ev.stopPropagation(); if(ev.key === 'Enter') f.blur(); });
+    f.addEventListener('change', ()=> onChange(leverNumber(f.value)));
+    return f;
+  };
+  const sep = text=>{
+    const t = document.createElement('span');
+    t.className = 'lever-sep' + (text === ';' ? ' semi' : '');
+    t.textContent = text;
+    t.setAttribute('aria-hidden', 'true');
+    return t;
+  };
+  const again = ()=> buildLeverMenu(id, host);
+  host.appendChild(numField('lever-from', L.from, 'The value of the first position',
+    v=> Number.isFinite(v) ? put(v, last, L.step) : again()));
+  host.appendChild(sep(LEVER_DASH));
+  host.appendChild(numField('lever-to', last, 'The value of the last position',
+    v=> Number.isFinite(v) ? put(L.from, v, L.step) : again()));
+  host.appendChild(sep(';'));
   /* The step: never nought, never one that runs past the range's end;
-     such a step is put to the nearest one that fits (leverLaid). */
-  const step = document.createElement('input');
-  step.type = 'number'; step.step = 'any'; step.min = '0';
-  step.className = 'lever-num-field lever-step';
-  step.title = 'How far apart the positions\' values are';
-  step.value = String(L.step);
-  step.addEventListener('change', ()=>{
-    const v = leverNumber(step.value);
-    put(L.from, last, Number.isFinite(v) ? v : L.step);
-  });
-  step.addEventListener('keydown', ev=>{ if(ev.key === 'Enter') step.blur(); ev.stopPropagation(); });
-  host.appendChild(step);
+     such a step is put to the nearest one that fits (leverLaid), with
+     the sign the range runs in. */
+  host.appendChild(numField('lever-step', L.step, 'How far apart the positions\' values are',
+    v=> put(L.from, last, Number.isFinite(v) ? v : L.step)));
   /* A position with no colour of its own wears the entry's: the one it
      was given, not the one it has on now, which is the position's. */
   const fallback = ()=>{
