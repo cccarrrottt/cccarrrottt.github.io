@@ -6,7 +6,7 @@ been had.
 
 ## The one rule that everything else follows from
 
-`src/app/` holds 72 files. **They are not modules.** The page is a single
+`src/app/` holds 73 files. **They are not modules.** The page is a single
 scope, and `build.py` assembles it by writing those files out one after
 another in the order `APP_PARTS` declares. Nothing imports anything. A name
 defined in part 32 is visible in part 07.
@@ -315,7 +315,7 @@ site") and `build_guard`:
   suite reads it. So a fork changes no file of ours for its addresses.
 - **Where the chart is kept is `data`** in 00-config.js,
   `owner/name/path/chart.json@branch` (`DATA_PLACE`, `01-store.js`;
-  `dataOf`, `worker/index.js`; `RHIZOME_DATA` for a copy). Save commits
+  `dataOf`, `worker/place.js`; `RHIZOME_DATA` for a copy). Save commits
   there, the history of edits is that file's, suggestions are that
   repository's issues, and the pictures are the `media/` beside the file.
   Kept in another repository, CI fetches it and names it to the build
@@ -328,13 +328,20 @@ site") and `build_guard`:
   finds. The owner chooses the place from the page (`36c-place.js`, a
   lazy part: asked at the first Save, kept in About): `POST /place`
   writes the site repository's variable `RHIZOME_DATA`, which the service
-  reads again on every request with the owner's token (`livePlace`) and
-  CI reads to publish, and dispatches CI (`service: true`, so the service
-  is redeployed with the new `DATA` for editors and readers, whose tokens
-  cannot read the variable). A Save to another repository dispatches CI
-  too; a dispatch with no code changed is a data-only run.
+  reads again on every request (`livePlace`) and CI reads to publish, and
+  dispatches CI (`service: true`, so the service is redeployed with the
+  new `DATA`). The owner's request reads it with the owner's token;
+  anybody else's — an editor's, a reader's — cannot, and reads it with
+  the app's (`asTheApp`, kept for `PLACE_KEPT_MS`), because a move
+  leaves the old file where it was and a save there would succeed in
+  the wrong place. A move to another repository goes in parts
+  (`MOVE_PICTURES`), each request under a Worker's fifty subrequests,
+  the chart last; within one repository it names the pictures' blobs.
+  A Save to another repository dispatches CI too; a dispatch with no
+  code changed is a data-only run.
 - **What the chart is called is the chart's**, not the platform's:
-  `settings.title`, `settings.description` and `settings.about`, written in
+  `settings.title`, `settings.description`, `settings.tagline` (the line
+  under the wordmark: none when the chart has none) and `settings.about`, written in
   About (`showChartWords`, `20-about.js`), carried by Save, Import and
   Export like every other setting. `build.py` (`chart_words`) writes the
   first two into the site's preview, `<title>` and the manifest. No text
@@ -542,7 +549,11 @@ What they decided, which is what a change has to know:
   than it by more than half a kilobyte is red until the change pays for
   itself (editing code to `LAZY_PARTS`) or records why, and lighter is red
   until recorded, so what came off stays off. The ceiling it replaced was
-  raised 206 → 217 KB in ten days. `tools/bench-reader-code.js` says what
+  raised 206 → 217 KB in ten days. And the ledger is held to how much a
+  change may add (the fourth review, 14.12): a list up to `LIST_BUDGET`
+  (1 KB), more only with `notLazy` saying what of it every reader runs;
+  a cleanup (`"kind": "cleanup"`, the third priority below) back to no
+  more than the last cleanup left it at. `tools/bench-reader-code.js` says what
   a reader runs, and so what could go lazy.
 
 ### How much of the program a reader runs, and the editor beside it

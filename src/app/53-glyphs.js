@@ -24,6 +24,9 @@ const UI_GLYPHS = {
   '▸': '<path d="M6.3 4.3L10 8l-3.7 3.7"/>',
   '▾': '<path d="M4.3 6.3L8 10l3.7-3.7"/>'
 };
+/* What a control wearing one is called, when nothing else names it: the
+   bare character read aloud is "multiplication x" (the fourth review). */
+const UI_GLYPH_NAMES = {'✕': 'Close', '⟲': 'Reset', '↺': 'Reset', '✎': 'Edit', '▸': 'Expand', '▾': 'Collapse'};
 // What may wear one: a control, and the small marks that act as one.
 const GLYPH_HOSTS = 'button, [role="button"], .icon-action, .legend-group-fold, .tpl-drop, .tpl-edit, .figure-template-drop';
 function glyphSvg(ch){
@@ -36,7 +39,7 @@ function drawGlyph(host){
   if(!UI_GLYPHS[ch] || !host.matches(GLYPH_HOSTS)) return;
   if(host.closest('#canvas, [contenteditable="true"]')) return;
   host.dataset.glyph = ch;
-  if(!host.getAttribute('aria-label') && !host.title) host.setAttribute('aria-label', ch);
+  if(!host.getAttribute('aria-label') && !host.title) host.setAttribute('aria-label', UI_GLYPH_NAMES[ch]);
   /* The character stays, unseen, beside its drawing: what reads the
      control's text (a copy of the page, a test, a screen reader with no
      label to go by) reads what it always did. */

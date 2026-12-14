@@ -1564,6 +1564,29 @@
         out.offline = document.getElementById('historyNote').hidden === false && !document.querySelectorAll('#historyList li').length &&
                       document.getElementById('historyAll').getAttribute('href') === 'https://github.com/' + SITE_REPO + '/commits/main/src/chart.json';
         closeHistory();
+        /* …and past a move (the fourth review, 14.12): the file's first
+           commit at its place says where it came from, and the history
+           goes on there. */
+        const seenUrls = [];
+        window.fetch = async (url)=>{
+          seenUrls.push(String(url));
+          const old = /\/repos\/someone\/old\//.test(String(url));
+          return new Response(JSON.stringify(old
+            ? [{sha: 'e'.repeat(40), commit: {message: 'Chart: 1 entry added\n\nSaved by someone through the chart\'s own Save button.', committer: {date: '2026-11-01T10:00:00Z'}}, author: {login: 'someone'}}]
+            : [{sha: 'a'.repeat(40), commit: {message: 'Chart: 1 entry changed\n\nSaved by someone through the chart\'s own Save button.', committer: {date: '2026-12-02T10:00:00Z'}}, author: {login: 'someone'}},
+               {sha: 'd'.repeat(40), commit: {message: 'Chart: moved here from someone/old/data/chart.json@trunk\n\nMoved by someone from the chart\'s own page.', committer: {date: '2026-12-01T10:00:00Z'}}, author: {login: 'someone'}}]),
+            {status: 200, headers: {'Content-Type': 'application/json'}});
+        };
+        document.getElementById('historyToggle').click();
+        await wait(150);
+        const rows = [...document.querySelectorAll('#historyList .history-item')];
+        const last = rows[rows.length - 1];
+        out.historyMove = {n: rows.length, move: !!document.querySelector('#historyList .history-move'),
+                           asked: seenUrls.some(u=> u.includes('/repos/someone/old/commits?path=data/chart.json&sha=trunk')),
+                           version: last && last.querySelector('.history-version').getAttribute('href'),
+                           look: last && last.querySelector('.history-look').getAttribute('href'),
+                           more: document.getElementById('historyMore').hidden};
+        closeHistory();
       } finally { window.fetch = realFetch; }
       /* 8. The field's ground: a colour and a picture, offered over open
          paper, kept with the chart and undone as edits. */
@@ -1610,6 +1633,11 @@
         /\/blob\/a{40}\/src\/chart\.json .*\/commit\/a{40} .*\/compare\/a{40}\.\.\.main/.test(r.history.links) && r.history.more &&
         r.history.delta === '(+2)' && r.history.days === 2, JSON.stringify(r.history));
   check('…and with no way to GitHub it says so and still offers the history there', r.offline, JSON.stringify(r));
+  check('…and goes on past a move, at the place the chart was moved from, its links and "look" naming that place',
+        r.historyMove && r.historyMove.n === 3 && r.historyMove.move && r.historyMove.asked
+        && r.historyMove.version === 'https://github.com/someone/old/blob/' + 'e'.repeat(40) + '/data/chart.json'
+        && /#at=e{40}&in=someone%2Fold%2Fdata%2Fchart\.json%40trunk$/.test(r.historyMove.look) && r.historyMove.more,
+        JSON.stringify(r.historyMove));
   check('open paper offers the field\'s ground, a colour on the pages and in a double line\'s gap, kept with the chart', r.bgOffered && r.bgColor, JSON.stringify(r));
   check('…a picture laid to fill the field, or repeated, and both undone as edits', r.bgPicture && r.bgTile && r.bgUndone && r.bgGone, JSON.stringify(r));
   });
@@ -4639,6 +4667,13 @@
       out.glyphs = [glyphs.length, [...widths]];
       const close = document.getElementById('aboutClose');
       out.closeText = close.textContent.trim();
+      /* A control named by nothing else is called what it does, not by
+         its character (the fourth review: "multiplication x"). */
+      const bare = document.createElement('button'); bare.textContent = '✕';
+      document.body.appendChild(bare); drawGlyph(bare);
+      out.glyphName = [bare.getAttribute('aria-label'),
+                       [...document.querySelectorAll('[data-glyph]')].filter(e=> UI_GLYPHS[e.getAttribute('aria-label')]).length];
+      bare.remove();
 
       /* 4/5: the + column, too long for the room above it, goes compact
          and then into columns, the "..." still nearest the +. */
@@ -4702,7 +4737,8 @@
       rec.surface.blur(); await wait(60);
       out.tagline = [SETTINGS.tagline, document.getElementById('brandTagline').innerHTML];
       undoLastEdit(); await wait(60);
-      out.taglineBack = SETTINGS.tagline === undefined && document.getElementById('brandTagline').textContent === 'A cartography of crossed realities';
+      out.taglineBack = SETTINGS.tagline === undefined && document.getElementById('brandTagline').hidden &&
+                        !document.getElementById('brandTagline').textContent;
       document.getElementById('aboutClose').click();
       return out;
     });
@@ -4713,6 +4749,7 @@
     check('…and from 3 to 1 it steps down', /"step":-1/.test(r.down) || /-1/.test(r.down), r.down);
     check('every symbol on a control is drawn, at one stroke, and still reads as its character', r.glyphs[0] > 0 && r.glyphs[1].length === 1 && r.closeText === '✕',
           JSON.stringify([r.glyphs, r.closeText]));
+    check('…and a control with no name of its own is called what it does', r.glyphName[0] === 'Close' && r.glyphName[1] === 0, JSON.stringify(r.glyphName));
     check('the + column too long for its room goes compact and into columns, never over the top, "..." nearest the +',
           /compact/.test(r.fab.cls) && r.fab.top >= r.fab.room - 1 && r.fab.moreLast, JSON.stringify(r.fab));
     check('a template\'s pencil and cross in the node manager are small round corner buttons', r.corner && r.corner[0] <= 17 && r.corner[1] <= 17 && r.corner[2] === 'absolute',
@@ -4720,19 +4757,21 @@
     check('a box is widened to hold all its chips, a turned one too', r.wide && r.turned, JSON.stringify([r.wide, r.turned]));
     check('a portrait\'s card keeps its first tab\'s width whichever tab is shown', r.cardW[0] > 0 && Math.abs(r.cardW[0] - r.cardW[1]) < 0.01, JSON.stringify(r.cardW));
     check('…and its chips light with it', r.chipsLit);
-    check('the line under the name is the chart\'s, dressed, and undo puts the page\'s back',
+    check('the line under the name is the chart\'s, dressed, and a chart with none has no line at all, not the platform\'s',
           r.tagline[0] === 'Mapped **by hand**' && /<b>by hand<\/b>/.test(r.tagline[1]) && r.taglineBack, JSON.stringify(r.tagline));
 
     /* 7: on a phone, the bar's first row takes as many keys as fit. */
     await page.setViewportSize({width: 390, height: 844});
     await page.waitForTimeout(250);
     const bar = await page.evaluate(()=>{
+      SETTINGS.tagline = 'A line of its own'; showTagline();
       const top = document.querySelector('.topbar');
       const keys = [...top.children].filter(k => k.classList.contains('icon-btn') && k.offsetParent !== null);
       const firstRow = keys.filter(k => Math.abs(k.getBoundingClientRect().top - keys[0].getBoundingClientRect().top) < 4).length;
       return {keys: keys.length, firstRow, over: top.scrollWidth - top.clientWidth,
               sub: getComputedStyle(document.getElementById('brandTagline')).display};
     });
+    await page.evaluate(()=>{ delete SETTINGS.tagline; showTagline(); });
     await page.setViewportSize({width: 1500, height: 950});
     await page.waitForTimeout(200);
     check('on a phone the bar\'s first row takes more than five keys when they fit, and nothing runs off it', bar.firstRow > 5 && bar.over <= 1, JSON.stringify(bar));

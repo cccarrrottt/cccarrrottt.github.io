@@ -139,7 +139,10 @@ def main():
         return 2
     for f in json.loads(k.stdout):
         errors += 1
-        print(f'{f["file"]}:{f["line"]}:1  error  the comment cites {f["name"]}, which the code no longer has  comments')
+        if f.get('in'):
+            print(f'{f["file"]}:{f["line"]}:1  error  the comment cites {f["name"]} in {f["in"]}, which is not there  comments')
+        else:
+            print(f'{f["file"]}:{f["line"]}:1  error  the comment cites {f["name"]}, which the code no longer has  comments')
 
     total = errors + warnings
     print(f'\n{total} problem{"" if total == 1 else "s"} '

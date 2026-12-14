@@ -70,4 +70,38 @@ for(const {f, text, notes} of parsed){
     }
   }
 }
+/* And a name cited WITH the file it is in — "(dataOf, worker/index.js)",
+ * or in CLAUDE.md "`CHART_KEYS` (`worker/chart.js`)" — must be in that
+ * file's code. A name that moved to another file passed the check above,
+ * since it is still somewhere; the fourth review (14.12) found three such
+ * in CLAUDE.md alone. A file named by its name alone is looked for in the
+ * places code lives. */
+const FILE = '([\\w./-]+\\.(?:m?js|py|css|html))';
+const PAIRED = [new RegExp('\\(' + NAME + ', ' + FILE + '\\)', 'g'),
+                new RegExp('`([A-Za-z_$][\\w$]*)`,? \\(?`' + FILE + '`', 'g')];
+const PLACES = ['', 'src/app/', 'src/core/', 'src/', 'worker/', 'worker/clouds/', 'tools/', 'tests/'];
+const codeOf = new Map();
+function codeIn(file){
+  const at = PLACES.map(p => p + file).find(p => fs.existsSync(path.join(ROOT, p)) && fs.statSync(path.join(ROOT, p)).isFile());
+  if(!at) return null;
+  if(!codeOf.has(at)){
+    const text = fs.readFileSync(path.join(ROOT, at), 'utf8');
+    codeOf.set(at, /\.m?js$/.test(at) ? split(text).code : text);
+  }
+  return codeOf.get(at);
+}
+const notesOf = [...parsed, {f: 'CLAUDE.md', text: fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8')}]
+  .map(p => p.notes ? p : Object.assign(p, {notes: [{at: 0, text: p.text}]}));
+for(const {f, text, notes} of notesOf){
+  for(const n of notes){
+    for(const re of PAIRED){
+      for(const m of n.text.matchAll(re)){
+        const code = codeIn(m[2]);
+        if(code !== null && new RegExp('(^|[^\\w$])' + m[1].replace(/\$/g, '\\$') + '(?![\\w$])').test(code)) continue;
+        const line = text.slice(0, n.at + m.index).split('\n').length;
+        found.push({file: f, line, name: m[1], in: m[2]});
+      }
+    }
+  }
+}
 process.stdout.write(JSON.stringify(found));

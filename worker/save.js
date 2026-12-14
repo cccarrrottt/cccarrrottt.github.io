@@ -93,7 +93,7 @@ export async function save(env, request, ctx){
   try{ mine = readChart(body.chart); }
   catch(e){ throw httpError(400, `the save is not the chart: ${e.message}.`); }
   const site = env;
-  env = await livePlace(env, s.gh);
+  env = await livePlace(env, s.gh, !s.owner);
   // An editor's save is the app's to write, when the app can (appToken).
   const writer = s.editor && appReady(env) ? await appToken(env) : s.gh;
   const now = await currentData(env, writer);

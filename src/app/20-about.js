@@ -24,7 +24,13 @@ const VERSION_LOG = [
 'A button that changes its look — lit, picked, pointed at — changes it over a moment, and a menu that drops unfolds from where it was opened.',
 'On a phone the top bar\'s first row takes as many keys as fit beside the account and Save, and a key that is not there leaves no gap: My files, Suggestions and Export stand by the scenario studio.',
 'A portrait\'s card is as wide as its first tab\'s words, whichever tab is shown, and never narrower than its row of chips; its chips light with it. Any entry is widened to hold all its chips, a turned one too.',
-'The line under the wordmark shows on a phone too, and is the chart\'s: written in About this chart, with bold, italic, a colour and a face, as an entry\'s words are. Left empty, it is the page\'s own line.'
+'The line under the wordmark shows on a phone too, and is the chart\'s: written in About this chart, with bold, italic, a colour and a face, as an entry\'s words are. A chart that has written none has no line there: the platform no longer puts one chart\'s words under every copy\'s name.',
+'From the fourth review: an editor\'s Save made after the owner moved the chart goes to where the chart is now, not to the file it was moved from, which a move leaves where it was.',
+'A chart moved to another repository goes in parts, its pictures a few at a time and the chart last, so one with many pictures moves at all; within one repository the pictures are named where they are rather than copied.',
+'The history of edits goes on past a move, at the place the chart was moved from, and look opens a save from before it.',
+'A lever that steps down makes the chart form 7, so a page from before it refuses the chart rather than count that lever up.',
+'The Dropbox keys reach the write service when it is deployed; a pull request\'s checks are handed no Cloudflare token; and a push is called only data against what this repository itself last published.',
+'A reader downloads 3 KB less: Save, the outbox, making a template of an SVG and a few other things only the one editing does are in the editor\'s file. And a control drawn as a symbol with no name of its own is called what it does, not by its character.'
 ]},
   {v:'0.32.2', date:'2026-12-13', title:'Where it was drawn to', notes:[
 'A line drawn to or from an entry whose ports are fixed lands on the port it was drawn to — the one pointed at, or the nearest on that side — and stays there; the lines already on that entry keep the ports they were at, where they used to close up round the new one. Two lines put on one port share it.',
@@ -966,31 +972,31 @@ function showChartWords(){
   });
 });
 /* The line under the wordmark (the owner's list of 14.12): the chart's
-   own words now, settings.tagline, in the markup an entry's words are
-   written in — bold, italic, a colour, a face — and set in About, where
-   it is written with the same toolbar an entry's words are. A chart that
-   says nothing keeps the line the page has always had, in the page's own
-   words (so it is translated); one that wrote its own is never. It shows
-   on a phone too, under the wordmark, small. */
-const TAGLINE_DEFAULT = 'A cartography of crossed realities';
+   own words, settings.tagline, in the markup an entry's words are written
+   in — bold, italic, a colour, a face — and set in About, where it is
+   written with the same toolbar an entry's words are. It shows on a phone
+   too, under the wordmark, small. A chart that says nothing has no line:
+   the page's own line, "A cartography of crossed realities", was this
+   chart's words standing in the platform, and a fork with an empty chart
+   showed them under its own name (the fourth review, 14.12). They are
+   the owner's chart's settings.tagline now, like its title. */
 function showTagline(){
   const sub = document.getElementById('brandTagline');
-  const own = SETTINGS && typeof SETTINGS.tagline === 'string' ? SETTINGS.tagline : null;
+  const own = SETTINGS && typeof SETTINGS.tagline === 'string' ? SETTINGS.tagline : '';
   if(sub){
-    if(own === null){ sub.textContent = TAGLINE_DEFAULT; sub.removeAttribute('translate'); }
-    else { sub.innerHTML = inlineToHtml(own); sub.setAttribute('translate', 'no'); }
-    sub.hidden = own !== null && !own.trim();
+    sub.innerHTML = own.trim() ? inlineToHtml(own) : '';
+    sub.hidden = !own.trim();
   }
   /* The field is a rich one only once part 24 has made it so
      (taglineFieldReady, set where it is made, in 25-figures.js). */
   if(!taglineFieldReady) return;
   const f = document.getElementById('chartTaglineField');
   const rec = f && richFields.get(f.id);
-  if(f && !(rec && rec.surface.contains(document.activeElement))) setRichValue(f, own === null ? '' : own);
+  if(f && !(rec && rec.surface.contains(document.activeElement))) setRichValue(f, own);
 }
 var taglineFieldReady = false;
 /* Taken when the field is left, or on Enter, as one edit. Emptied, the
-   chart's line goes and the page's comes back. */
+   chart's line goes, and there is none. */
 function takeTagline(){
   const f = document.getElementById('chartTaglineField');
   if(!f) return;

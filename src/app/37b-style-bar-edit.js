@@ -554,3 +554,28 @@ function keepClearOfEntryPanel(elm){
   if(sheet) elm.style.top = Math.max(4, (parseFloat(elm.style.top) || 0) - (r.bottom - p.top + 6)) + 'px';
   else elm.style.left = Math.max(4, (parseFloat(elm.style.left) || 0) - (r.right - p.left + 6)) + 'px';
 }
+/* The moving picture's player, opened only on an editor's page
+   (pictureWantsPlayer asks readOnlyView); moved from 37-style-bar.js in
+   the fourth review, 14.12. */
+function openPicturePlayer(id){
+  clearTimeout(picturePlayerTimer);
+  if(writingElsewhere(id)) return;
+  const n = nodes.get(id);
+  const img = pictureElementOf(id);
+  if(!pictureWantsPlayer(n) || !img){ closePicturePlayer(); return; }
+  picturePlayerFor = id;
+  const mode = n.anim || 'play';
+  picturePlayer.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.value === mode));
+  picturePlayer.hidden = false;
+  placePicturePlayer();
+}
+function setPictureAnim(id, value){
+  applyEdit(()=>{
+    const found = workingEntry(id);
+    if(!found) return;
+    const opts = entryOpts(found.entry);
+    // Moving is the absence of the field, as a picture arrives.
+    if(pictureAnimOf(value)) opts.anim = value; else delete opts.anim;
+    putEntry(found.index, found.entry, opts);
+  });
+}

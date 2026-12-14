@@ -244,43 +244,6 @@ document.addEventListener('paste', ev=>{
 }, true);
 
 
-/* Where a brand-new entry should land: the middle of whatever the reader is
-   currently looking at. The chart's origin is often far off screen after any
-   amount of panning, so dropping a new box there means it appears to have
-   gone nowhere. This reads the visible rectangle of the canvas, converts its
-   centre back into chart coordinates, offsets by half the box so the box —
-   not its corner — is centred, and snaps to the grid like a drag would. If
-   something is already sitting there, it steps down and right until it finds
-   clear ground, so two entries made in a row don't stack. */
-/* The part of the canvas a reader can actually see. The panels are drawn
-   OVER the canvas rather than beside it, so the canvas's own rectangle
-   runs on underneath them — and an entry placed at the middle of that
-   rectangle lands half-hidden behind whichever panel is open. */
-function visibleCanvasRect(){
-  const rect = svg.getBoundingClientRect();
-  let left = rect.left, right = rect.right;
-  /* A panel counts as covering its side of the canvas if it sits anywhere
-     in the outer part of it — not only when it is flush against the edge.
-     Both of these are inset by a margin, so testing for flushness found
-     neither of them and the entry went on landing underneath them. */
-  const edgeBand = rect.width * 0.4;
-  const panel = document.getElementById('detail');
-  if(panel && getComputedStyle(panel).display !== 'none'){
-    const p = panel.getBoundingClientRect();
-    if(p.width && p.right > right - edgeBand) right = Math.min(right, p.left);
-  }
-  /* The tabs at the left edge, open or shut: a shut one is a strip, and
-     an open one is a panel — either way the chart under it is not on show. */
-  /* Asked of the tabs and the open page, not of the sections that hold
-     them: those are only a grouping now, and draw no box of their own. */
-  document.querySelectorAll('.side-tab-handle, .side-tab.open .side-tab-body').forEach(tab=>{
-    const p = tab.getBoundingClientRect();
-    if(p.width && p.left < left + edgeBand) left = Math.max(left, p.right);
-  });
-  if(right - left < 120){ left = rect.left; right = rect.right; }
-  return {left, right, top: rect.top, bottom: rect.bottom,
-          width: right - left, height: rect.height};
-}
 /* Where the mouse is over the chart, while it is: a paste goes there
    rather than to the middle of the screen (the owner's list of 24.11).
    A finger leaves no such place, and a pointer gone off the chart is not
@@ -288,22 +251,6 @@ function visibleCanvasRect(){
 var chartPointer = null;
 svg.addEventListener('pointermove', ev=>{ chartPointer = ev.pointerType === 'mouse' ? {x: ev.clientX, y: ev.clientY} : null; });
 svg.addEventListener('pointerleave', ()=>{ chartPointer = null; });
-// Where a paste lands: under the mouse on the chart, or else the middle of
-// what is on show, clear of what is there.
-function viewCentreSpot(shapeVal){
-  const rect = visibleCanvasRect();
-  const w = shapeVal==='ellipse' ? BIO_SIZE : shapeVal==='link' ? LINK_NODE_SIZE : shapeVal==='image' ? IMAGE_DEFAULT_W : 120;
-  const h = shapeVal==='ellipse' ? BIO_SIZE : shapeVal==='link' ? LINK_NODE_SIZE : shapeVal==='image' ? IMAGE_DEFAULT_H : NODE_MINH;
-  const under = !!chartPointer;
-  const c = under ? clientToWorld(chartPointer.x, chartPointer.y)
-                  : clientToWorld(rect.left + rect.width/2, rect.top + rect.height/2);
-  let x = snapToGrid(c.x - w/2), y = snapToGrid(c.y - h/2);
-  const taken = [...nodes.values()].filter(n=> !isArrayNode(n)).map(n=>({x:n.x, y:n.y, w:n.w, h:n.h}));
-  const clash = (px,py)=> taken.some(t=> px < t.x + t.w + 6 && px + w + 6 > t.x &&
-                                         py < t.y + t.h + 6 && py + h + 6 > t.y);
-  for(let i=0; i<40 && clash(x,y); i++){ x += GRID; y += GRID; }
-  return {x, y};
-}
 
 
 /* ---------------------------------------------------------------------
@@ -943,90 +890,6 @@ function gearPathD(cx, cy, r1, r0, teeth){
   }
   return 'M' + pts.join(' L') + ' Z';
 }
-function figureTemplateOfSvg(text, name){
-  const SVG = 'http://www.w3.org/2000/svg';
-  let doc;
-  try{ doc = new DOMParser().parseFromString(text, 'image/svg+xml'); }catch(e){ return null; }
-  const root = doc && doc.documentElement;
-  if(!root || root.localName !== 'svg' || doc.querySelector('parsererror')) return null;
-  const host = document.createElementNS(SVG, 'svg');
-  host.setAttribute('style', 'position:absolute;left:-9999px;top:0;width:10px;height:10px;visibility:hidden;');
-  const copy = (from, to)=>{
-    Array.from(from.children).forEach(c=>{
-      const tag = c.localName;
-      let made = null;
-      if(tag === 'g' || tag === 'svg') made = document.createElementNS(SVG, 'g');
-      else if(FIGURE_SVG_TAGS.includes(tag)) made = document.createElementNS(SVG, tag);
-      if(!made) return;
-      FIGURE_SVG_ATTRS.forEach(a=>{
-        const v = c.getAttribute(a);
-        if(v != null && v.length < 20000) made.setAttribute(a, v);
-      });
-      if(tag === 'svg'){
-        const x = parseFloat(c.getAttribute('x')) || 0, y = parseFloat(c.getAttribute('y')) || 0;
-        made.removeAttribute('x'); made.removeAttribute('y');
-        if(x || y) made.setAttribute('transform', `translate(${x},${y})`);
-      }
-      to.appendChild(made);
-      if(tag === 'g' || tag === 'svg') copy(c, made);
-    });
-  };
-  copy(root, host);
-  document.body.appendChild(host);
-  const runs = [];
-  try{
-    const hostM = host.getScreenCTM();
-    const inv = hostM ? hostM.inverse() : null;
-    host.querySelectorAll(FIGURE_SVG_TAGS.join(',')).forEach(el=>{
-      let len = 0;
-      try{ len = el.getTotalLength(); }catch(e){ return; }
-      if(!(len > 0)) return;
-      const elM = el.getScreenCTM();
-      const m = (elM && inv) ? inv.multiply(elM) : null;
-      const steps = Math.min(600, Math.max(24, Math.round(len / 2)));
-      const step = len / steps;
-      let run = [], prev = null;
-      for(let i = 0; i <= steps; i++){
-        let p = el.getPointAtLength(Math.min(len, i * step));
-        if(m) p = p.matrixTransform(m);
-        /* A jump much longer than a step is the pen lifted: a new run. */
-        if(prev && Math.hypot(p.x - prev.x, p.y - prev.y) > step * 4){
-          if(run.length >= 2) runs.push(run);
-          run = [];
-        }
-        run.push({x: p.x, y: p.y});
-        prev = p;
-      }
-      if(run.length >= 2) runs.push(run);
-    });
-  } finally {
-    host.remove();
-  }
-  if(!runs.length) return null;
-  const all = runs.flat();
-  const x0 = Math.min(...all.map(p=> p.x)), x1 = Math.max(...all.map(p=> p.x));
-  const y0 = Math.min(...all.map(p=> p.y)), y1 = Math.max(...all.map(p=> p.y));
-  if(!(x1 - x0 > 0) || !(y1 - y0 > 0)) return null;
-  const area = r=> Math.abs(r.reduce((s, p, i)=>{ const q = r[(i + 1) % r.length]; return s + p.x * q.y - q.x * p.y; }, 0)) / 2;
-  runs.sort((a, b)=> area(b) - area(a));
-  if(area(runs[0]) <= 0) return null;
-  const num = v=> String(Math.round(v * 10) / 10);
-  /* Points closer together than a tenth of a unit say nothing more, and
-     nor does a point on the straight line between its neighbours: a
-     rectangle sampled every two pixels is four corners. */
-  const d = runs.map((r, k)=>{
-    const out = [];
-    simplifyRun(r.map(p=> ({x: (p.x - x0) / (x1 - x0) * 100, y: (p.y - y0) / (y1 - y0) * 100})), 0.15).forEach(p=>{
-      const q = {x: num(p.x), y: num(p.y)};
-      const last = out[out.length - 1];
-      if(!last || last.x !== q.x || last.y !== q.y) out.push(q);
-    });
-    return 'M' + out.map(q=> q.x + ' ' + q.y).join(' L') + (k === 0 ? ' Z' : '');
-  }).join(' ');
-  if(!parseFigurePath(d)) return null;
-  return {name: String(name || 'Template').replace(/\.svg$/i, '').trim().slice(0, 60) || 'Template', d,
-          ar: figureAspectOf((x1 - x0) / (y1 - y0))};
-}
 /* An outline moved inward crosses itself wherever the figure is thinner
    than the move — a drum's horns, where its cut-in side meets the top —
    and the line drawn there ran back out across the outer one, so a double
@@ -1062,26 +925,4 @@ function untangleRun(pts){
       : [x].concat(run.slice(i + 1, j + 1));
   }
   return run;
-}
-/* Ramer–Douglas–Peucker: the fewest of a run's points that keep it within
-   `tol` of where it was. */
-function simplifyRun(pts, tol){
-  if(pts.length < 3) return pts;
-  const keep = new Array(pts.length).fill(false);
-  keep[0] = keep[pts.length - 1] = true;
-  const stack = [[0, pts.length - 1]];
-  while(stack.length){
-    const [i, j] = stack.pop();
-    const a = pts[i], b = pts[j];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    let far = -1, at = -1;
-    for(let k = i + 1; k < j; k++){
-      const p = pts[k];
-      const dist = len ? Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / len
-                       : Math.hypot(p.x - a.x, p.y - a.y);
-      if(dist > far){ far = dist; at = k; }
-    }
-    if(far > tol){ keep[at] = true; stack.push([i, at], [at, j]); }
-  }
-  return pts.filter((p, k)=> keep[k]);
 }

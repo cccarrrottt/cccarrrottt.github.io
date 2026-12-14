@@ -90,3 +90,58 @@ function cutSelectedNode(){
   if(ids.length > 1) deleteNodes(ids);
   else deleteNode(ids[0]);
 }
+/* Where something made or pasted lands, which only the one editing
+   asks (moved from 34-add-node.js in the fourth review, 14.12). */
+/* Where a brand-new entry should land: the middle of whatever the reader is
+   currently looking at. The chart's origin is often far off screen after any
+   amount of panning, so dropping a new box there means it appears to have
+   gone nowhere. This reads the visible rectangle of the canvas, converts its
+   centre back into chart coordinates, offsets by half the box so the box —
+   not its corner — is centred, and snaps to the grid like a drag would. If
+   something is already sitting there, it steps down and right until it finds
+   clear ground, so two entries made in a row don't stack. */
+// Where a paste lands: under the mouse on the chart, or else the middle of
+// what is on show, clear of what is there.
+function viewCentreSpot(shapeVal){
+  const rect = visibleCanvasRect();
+  const w = shapeVal==='ellipse' ? BIO_SIZE : shapeVal==='link' ? LINK_NODE_SIZE : shapeVal==='image' ? IMAGE_DEFAULT_W : 120;
+  const h = shapeVal==='ellipse' ? BIO_SIZE : shapeVal==='link' ? LINK_NODE_SIZE : shapeVal==='image' ? IMAGE_DEFAULT_H : NODE_MINH;
+  const under = !!chartPointer;
+  const c = under ? clientToWorld(chartPointer.x, chartPointer.y)
+                  : clientToWorld(rect.left + rect.width/2, rect.top + rect.height/2);
+  let x = snapToGrid(c.x - w/2), y = snapToGrid(c.y - h/2);
+  const taken = [...nodes.values()].filter(n=> !isArrayNode(n)).map(n=>({x:n.x, y:n.y, w:n.w, h:n.h}));
+  const clash = (px,py)=> taken.some(t=> px < t.x + t.w + 6 && px + w + 6 > t.x &&
+                                         py < t.y + t.h + 6 && py + h + 6 > t.y);
+  for(let i=0; i<40 && clash(x,y); i++){ x += GRID; y += GRID; }
+  return {x, y};
+}
+/* The part of the canvas a reader can actually see. The panels are drawn
+   OVER the canvas rather than beside it, so the canvas's own rectangle
+   runs on underneath them — and an entry placed at the middle of that
+   rectangle lands half-hidden behind whichever panel is open. */
+function visibleCanvasRect(){
+  const rect = svg.getBoundingClientRect();
+  let left = rect.left, right = rect.right;
+  /* A panel counts as covering its side of the canvas if it sits anywhere
+     in the outer part of it — not only when it is flush against the edge.
+     Both of these are inset by a margin, so testing for flushness found
+     neither of them and the entry went on landing underneath them. */
+  const edgeBand = rect.width * 0.4;
+  const panel = document.getElementById('detail');
+  if(panel && getComputedStyle(panel).display !== 'none'){
+    const p = panel.getBoundingClientRect();
+    if(p.width && p.right > right - edgeBand) right = Math.min(right, p.left);
+  }
+  /* The tabs at the left edge, open or shut: a shut one is a strip, and
+     an open one is a panel — either way the chart under it is not on show. */
+  /* Asked of the tabs and the open page, not of the sections that hold
+     them: those are only a grouping now, and draw no box of their own. */
+  document.querySelectorAll('.side-tab-handle, .side-tab.open .side-tab-body').forEach(tab=>{
+    const p = tab.getBoundingClientRect();
+    if(p.width && p.left < left + edgeBand) left = Math.max(left, p.right);
+  });
+  if(right - left < 120){ left = rect.left; right = rect.right; }
+  return {left, right, top: rect.top, bottom: rect.bottom,
+          width: right - left, height: rect.height};
+}

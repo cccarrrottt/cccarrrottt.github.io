@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 215364,
-  "page": 21232,
+  "reader": 212369,
+  "page": 21196,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -97,16 +97,18 @@
     {
       "date": "2026-12-14",
       "version": "0.32.3",
-      "reader": 215276,
+      "reader": 215364,
       "page": 21232,
-      "why": "0.32.3: split ports, glyphs drawn as SVG (53-glyphs.js), the + column's fitting, the phone bar's key count, the chart's tagline, transitions"
+      "why": "0.32.3, the owner's list of 14.12: split ports, glyphs drawn as SVG (53-glyphs.js), the + column's fitting, the phone bar's key count, the chart's tagline, transitions",
+      "notLazy": "the split's ports are drawn for every reader who points at a split, the drawn symbols are on every reader's buttons, and the phone bar's count lays out every reader's bar; the + column's fitting is already in a lazy part (34b-add-menus.js)"
     },
     {
       "date": "2026-12-14",
       "version": "0.32.3",
-      "reader": 215364,
-      "page": 21232,
-      "why": "0.32.3: split ports, glyphs drawn as SVG (53-glyphs.js), the + column's fitting, the phone bar's key count, the chart's tagline, transitions"
+      "reader": 212369,
+      "page": 21196,
+      "why": "0.32.3, the fourth review: Save and the outbox (36d-save.js), an SVG made a template, where a paste lands, a draft written, the picture player's opening and a list tidied, all to the editor's file",
+      "kind": "cleanup"
     }
   ]
 }

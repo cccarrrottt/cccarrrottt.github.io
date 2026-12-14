@@ -980,3 +980,111 @@ function addEntryOfFigure(fig, at){
   openNodeEditor(id);
   return id;
 }
+/* An SVG made into a figure template, which only the one editing does
+   (moved here from 34-add-node.js in the fourth review, 14.12). */
+function figureTemplateOfSvg(text, name){
+  const SVG = 'http://www.w3.org/2000/svg';
+  let doc;
+  try{ doc = new DOMParser().parseFromString(text, 'image/svg+xml'); }catch(e){ return null; }
+  const root = doc && doc.documentElement;
+  if(!root || root.localName !== 'svg' || doc.querySelector('parsererror')) return null;
+  const host = document.createElementNS(SVG, 'svg');
+  host.setAttribute('style', 'position:absolute;left:-9999px;top:0;width:10px;height:10px;visibility:hidden;');
+  const copy = (from, to)=>{
+    Array.from(from.children).forEach(c=>{
+      const tag = c.localName;
+      let made = null;
+      if(tag === 'g' || tag === 'svg') made = document.createElementNS(SVG, 'g');
+      else if(FIGURE_SVG_TAGS.includes(tag)) made = document.createElementNS(SVG, tag);
+      if(!made) return;
+      FIGURE_SVG_ATTRS.forEach(a=>{
+        const v = c.getAttribute(a);
+        if(v != null && v.length < 20000) made.setAttribute(a, v);
+      });
+      if(tag === 'svg'){
+        const x = parseFloat(c.getAttribute('x')) || 0, y = parseFloat(c.getAttribute('y')) || 0;
+        made.removeAttribute('x'); made.removeAttribute('y');
+        if(x || y) made.setAttribute('transform', `translate(${x},${y})`);
+      }
+      to.appendChild(made);
+      if(tag === 'g' || tag === 'svg') copy(c, made);
+    });
+  };
+  copy(root, host);
+  document.body.appendChild(host);
+  const runs = [];
+  try{
+    const hostM = host.getScreenCTM();
+    const inv = hostM ? hostM.inverse() : null;
+    host.querySelectorAll(FIGURE_SVG_TAGS.join(',')).forEach(el=>{
+      let len = 0;
+      try{ len = el.getTotalLength(); }catch(e){ return; }
+      if(!(len > 0)) return;
+      const elM = el.getScreenCTM();
+      const m = (elM && inv) ? inv.multiply(elM) : null;
+      const steps = Math.min(600, Math.max(24, Math.round(len / 2)));
+      const step = len / steps;
+      let run = [], prev = null;
+      for(let i = 0; i <= steps; i++){
+        let p = el.getPointAtLength(Math.min(len, i * step));
+        if(m) p = p.matrixTransform(m);
+        /* A jump much longer than a step is the pen lifted: a new run. */
+        if(prev && Math.hypot(p.x - prev.x, p.y - prev.y) > step * 4){
+          if(run.length >= 2) runs.push(run);
+          run = [];
+        }
+        run.push({x: p.x, y: p.y});
+        prev = p;
+      }
+      if(run.length >= 2) runs.push(run);
+    });
+  } finally {
+    host.remove();
+  }
+  if(!runs.length) return null;
+  const all = runs.flat();
+  const x0 = Math.min(...all.map(p=> p.x)), x1 = Math.max(...all.map(p=> p.x));
+  const y0 = Math.min(...all.map(p=> p.y)), y1 = Math.max(...all.map(p=> p.y));
+  if(!(x1 - x0 > 0) || !(y1 - y0 > 0)) return null;
+  const area = r=> Math.abs(r.reduce((s, p, i)=>{ const q = r[(i + 1) % r.length]; return s + p.x * q.y - q.x * p.y; }, 0)) / 2;
+  runs.sort((a, b)=> area(b) - area(a));
+  if(area(runs[0]) <= 0) return null;
+  const num = v=> String(Math.round(v * 10) / 10);
+  /* Points closer together than a tenth of a unit say nothing more, and
+     nor does a point on the straight line between its neighbours: a
+     rectangle sampled every two pixels is four corners. */
+  const d = runs.map((r, k)=>{
+    const out = [];
+    simplifyRun(r.map(p=> ({x: (p.x - x0) / (x1 - x0) * 100, y: (p.y - y0) / (y1 - y0) * 100})), 0.15).forEach(p=>{
+      const q = {x: num(p.x), y: num(p.y)};
+      const last = out[out.length - 1];
+      if(!last || last.x !== q.x || last.y !== q.y) out.push(q);
+    });
+    return 'M' + out.map(q=> q.x + ' ' + q.y).join(' L') + (k === 0 ? ' Z' : '');
+  }).join(' ');
+  if(!parseFigurePath(d)) return null;
+  return {name: String(name || 'Template').replace(/\.svg$/i, '').trim().slice(0, 60) || 'Template', d,
+          ar: figureAspectOf((x1 - x0) / (y1 - y0))};
+}
+/* Ramer–Douglas–Peucker: the fewest of a run's points that keep it within
+   `tol` of where it was. */
+function simplifyRun(pts, tol){
+  if(pts.length < 3) return pts;
+  const keep = new Array(pts.length).fill(false);
+  keep[0] = keep[pts.length - 1] = true;
+  const stack = [[0, pts.length - 1]];
+  while(stack.length){
+    const [i, j] = stack.pop();
+    const a = pts[i], b = pts[j];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    let far = -1, at = -1;
+    for(let k = i + 1; k < j; k++){
+      const p = pts[k];
+      const dist = len ? Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / len
+                       : Math.hypot(p.x - a.x, p.y - a.y);
+      if(dist > far){ far = dist; at = k; }
+    }
+    if(far > tol){ keep[at] = true; stack.push([i, at], [at, j]); }
+  }
+  return pts.filter((p, k)=> keep[k]);
+}

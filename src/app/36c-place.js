@@ -12,7 +12,7 @@
 
    Shown in About, to the owner on the site and nobody else (an editor
    saves where the owner keeps it), and asked once at the first Save of a
-   chart with no home yet (saveToSite, 36-site-owner.js). Two ways to
+   chart with no home yet (saveToSite, 36d-save.js). Two ways to
    change it: MOVE takes this chart, with its pictures, to a place that
    holds none yet; OPEN switches to whatever is kept there, which is how a
    second site shows a chart already kept somewhere. The service refuses
@@ -164,15 +164,26 @@ function firstSaveHere(){
 async function choosePlace(d, mode){
   const data = `${d.repo}/${d.path}@${d.branch}`;
   placeSay(mode === 'move' && siteBase !== NO_CHART ? 'Moving the chart…' : 'One moment…');
-  let answer = null;
-  try{
-    answer = await siteRequest('/place', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                                           body: JSON.stringify({data, mode})});
-  }catch(e){}
-  if(!answer) return placeSay('The write service could not be reached. The chart stays where it is.');
-  const {res, body} = answer;
+  /* A move to another repository comes in parts (place, worker/place.js):
+     the service answers `more` while pictures are left to carry, and is
+     asked again until the chart itself has gone. A part that fails leaves
+     the chart where it was, with some of its pictures already beside the
+     new place, and asking again takes up where it stopped. */
+  let answer = null, res = null, body = null;
+  for(let part = 0; part < 200; part++){
+    answer = null;
+    try{
+      answer = await siteRequest('/place', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                             body: JSON.stringify({data, mode})});
+    }catch(e){}
+    if(!answer) return placeSay('The write service could not be reached. The chart stays where it is.');
+    ({res, body} = answer);
+    if(!res.ok || !body || !body.more) break;
+    placeSay(`Moving the pictures… ${body.left} left.`);
+  }
   if(res.status === 401){ forgetSiteSession(); return placeSay('Your sign-in has expired. Sign in, then try again.'); }
   if(!res.ok || !body) return placeSay((body && body.error) || `The write service answered ${res.status}. The chart stays where it is.`);
+  if(body.more) return placeSay('The move took too many steps and stopped. The chart stays where it is; try again to go on.');
   setDataPlace(body.data);
   if(typeof body.sha === 'string') siteBase = body.sha;
   if(mode === 'use' && typeof body.chart === 'string') openKeptChart(body.chart);
