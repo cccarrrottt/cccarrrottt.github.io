@@ -31,7 +31,7 @@
   <div class="topbar">
     <div class="brand">
       <div class="mark">Rhizome<span>·</span>Project</div>
-      <div class="sub" id="brandTagline">A cartography of crossed realities</div>
+      <div class="sub" id="brandTagline" translate="no" hidden></div>
     </div>
     <!-- The bar as the owner sketched it on 22.11: the view and the
          panels on the left, the search, the counts and the account on the
@@ -498,7 +498,7 @@
                 <button type="button" data-wrap-target="chartTaglineField" data-wrap="italic" title="Italic" translate="no">I</button>
                 <input type="text" class="tb-hex" data-hex-for="chartTaglineField" value="#20242b" maxlength="9" spellcheck="false" title="Hex colour applied by the A button"><button type="button" class="hex-reset" data-hex-reset="chartTaglineField" title="Clear the formatting of the whole line" aria-label="Clear formatting">⟲</button>
               </div>
-              <textarea id="chartTaglineField" rows="1" spellcheck="false" placeholder="A cartography of crossed realities"></textarea>
+              <textarea id="chartTaglineField" rows="1" spellcheck="false" placeholder="A line under the name"></textarea>
             </div>
             <label>About the chart<textarea id="chartAboutField" rows="6"></textarea></label>
             <p class="about-chart-hint">Written as a note is: **bold**, *italic*, an empty line between paragraphs. The name and the sentence are what a link to the published site shows once it is published again.</p>
@@ -942,6 +942,7 @@
     '36-site-owner.js',
     '36b-faults.js',
     '36c-place.js',
+    '36d-save.js',
     '37-style-bar.js',
     '37b-style-bar-edit.js',
     '38-touch.js',

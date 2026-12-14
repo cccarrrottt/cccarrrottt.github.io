@@ -989,23 +989,38 @@ function fitPhoneKeys(){
   const keys = [...bar.children].filter(k=> k.classList.contains('icon-btn') && k.offsetParent !== null);
   const most = Math.max(PHONE_KEYS_LEAST, keys.length);
   const set = n=>{ if(bar.style.getPropertyValue('--keys') !== String(n)) bar.style.setProperty('--keys', String(n)); };
-  for(let n = most; n > PHONE_KEYS_LEAST; n--){
-    set(n);
-    const row = keys.slice(0, n);
-    const reach = row.length ? Math.max(...row.map(k=> k.getBoundingClientRect().right)) : 0;
-    const top = row.length ? row[0].getBoundingClientRect().top : 0;
-    /* What stands at the right of the keys' first row, wherever the
-       account's layout put it. */
-    const beside = [...bar.children].filter(c=> !c.classList.contains('icon-btn') && c.offsetParent !== null
+  /* What stands at the right of the keys' first row, wherever the
+     account's layout put it. */
+  const wallOf = top=> Math.min(bar.getBoundingClientRect().right - 6,
+    ...[...bar.children].filter(c=> !c.classList.contains('icon-btn') && c.offsetParent !== null
       && !c.matches('.brand, .search-wrap, .toolrow, .topbar-stats, .save-state'))
       .map(c=> c.getBoundingClientRect())
-      .filter(r=> r.width && Math.abs(r.top - top) < 30);
-    const wall = Math.min(bar.getBoundingClientRect().right - 6, ...beside.map(r=> r.left));
-    /* …and the grid as a whole still inside the bar: the account's
-       column is as wide as its widest row, Save's and the state's below
-       included, and a grid too wide runs off the screen rather than
-       overlapping. */
-    if(reach <= wall - 6 && bar.scrollWidth <= bar.clientWidth + 1) return;
+      .filter(r=> r.width && Math.abs(r.top - top) < 30)
+      .map(r=> r.left));
+  /* n keys fit when the n-th of them ends short of the wall — and the
+     grid as a whole is still inside the bar: the account's column is as
+     wide as its widest row, Save's and the state's below included, and a
+     grid too wide runs off the screen rather than overlapping. */
+  const fits = n=>{
+    const row = keys.slice(0, n);
+    if(!row.length) return true;
+    const top = row[0].getBoundingClientRect().top;
+    return Math.max(...row.map(k=> k.getBoundingClientRect().right)) <= wallOf(top) - 6 && bar.scrollWidth <= bar.clientWidth + 1;
+  };
+  /* Worked out from one look at the bar as it stands — a key's width,
+     the gap, the wall — rather than by laying the bar out again for every
+     count from the most down (the fourth review, 14.12: on a slow phone
+     each of those was a layout of the whole bar). The guess is then
+     checked once, and only if it does not fit is a count lower tried. */
+  let n = most;
+  if(keys.length > 1){
+    const a = keys[0].getBoundingClientRect(), b = keys[1].getBoundingClientRect();
+    const pitch = Math.abs(b.top - a.top) < 4 ? b.left - a.left : a.width + (parseFloat(getComputedStyle(bar).columnGap) || 0);
+    if(pitch > 0) n = Math.max(PHONE_KEYS_LEAST, Math.min(most, Math.floor((wallOf(a.top) - 6 - a.left + (pitch - a.width)) / pitch)));
+  }
+  for(; n > PHONE_KEYS_LEAST; n--){
+    set(n);
+    if(fits(n)) return;
   }
   set(PHONE_KEYS_LEAST);
 }

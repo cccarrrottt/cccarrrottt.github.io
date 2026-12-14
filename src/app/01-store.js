@@ -86,7 +86,7 @@ const SITE_REPO = SITE_CONFIG.repo;
    issues, and the page reads the open ones from GitHub itself, so a reader
    who has not signed in sees them too; the history of edits is that file's.
    A config with no `data` keeps it where it always was. The service reads
-   the same string (dataOf, worker/index.js). */
+   the same string (dataOf, worker/place.js). */
 function dataPlaceOf(text){
   const m = /^([\w.-]+\/[\w.-]+)\/((?:[^@\s/]+\/)*[^@\s/]+\.json)(?:@([^@\s]+))?$/.exec(String(text || '').trim());
   return m && !m[2].split('/').some(b => b === '.' || b === '..') ? {repo: m[1], path: m[2], branch: m[3] || ''} : null;

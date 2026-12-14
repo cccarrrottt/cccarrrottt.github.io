@@ -363,6 +363,8 @@ def main():
     rec = weight.recorded()
     for what, ok, words in weight.verdicts(weighed_by.site_weights(tmp / 'dist' / 'site'), rec):
         check(f'{what} weighs what tests/weight.json records', ok, words)
+    for what, ok, words in weight.ledger_verdicts(rec):
+        check(what, ok, words)
     last = rec['ledger'][-1] if rec.get('ledger') else {}
     check('and the record is the last line of its ledger, which says why',
           last.get('reader') == rec['reader'] and last.get('page') == rec['page'] and bool(last.get('why')), last)
@@ -569,6 +571,36 @@ def main():
               f"{wrangler.get('ALLOWED_ORIGINS')} vs {config.get('site')}")
     else:
         check('with no write service in the config, there is no service to agree with', True)
+
+    # What CLAUDE.md counts is counted here, so it cannot drift as it did
+    # (70 parts said, 71 there, the fourth review, 14.12): every session
+    # starts by reading that file, and a number it gets wrong is believed.
+    guide = (ROOT / 'CLAUDE.md').read_text(encoding='utf-8')
+    said_parts = re.search(r'`src/app/` holds (\d+) files', guide)
+    said_scenarios = re.search(r'The suite is (\d+) named scenarios', guide)
+    parts_there = len(list((ROOT / 'src' / 'app').glob('*.js')))
+    scenarios_there = sum(len(re.findall(r'await scenario\(', f.read_text(encoding='utf-8')))
+                          for f in [*(ROOT / 'tests' / 'scenarios').glob('*.js'), ROOT / 'tests' / 'regression.js'])
+    check('CLAUDE.md counts the parts and the scenarios there are',
+          said_parts and said_scenarios and int(said_parts[1]) == parts_there and int(said_scenarios[1]) == scenarios_there,
+          f'parts {said_parts and said_parts[1]} said, {parts_there} there; '
+          f'scenarios {said_scenarios and said_scenarios[1]} said, {scenarios_there} there')
+
+    # Everything the service reads of its env is handed to it by something:
+    # a var or a binding in wrangler.toml, a --var on deploy, or a secret
+    # the deploy hands over (S_…, ci.yml). The Dropbox keys were read and
+    # never handed (the fourth review, 14.12), so Dropbox was never offered
+    # on the live site whatever the repository's secrets said.
+    ci = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
+    toml_text = (ROOT / 'worker' / 'wrangler.toml').read_text(encoding='utf-8')
+    read = set()
+    for f in (ROOT / 'worker').rglob('*.js'):
+        if 'node_modules' in f.parts: continue
+        read |= set(re.findall(r'\benv\.([A-Z][A-Z0-9_]+)', f.read_text(encoding='utf-8')))
+    handed = set(wrangler) | set(re.findall(r'^binding = "(\w+)"', toml_text, re.M)) \
+        | set(re.findall(r'--var "([A-Z0-9_]+):', ci)) | set(re.findall(r'^\s+S_([A-Z0-9_]+):', ci, re.M))
+    check('everything the write service reads of its env is handed to it on deploy',
+          read and not (read - handed), ', '.join(sorted(read - handed)))
 
     # And everything the build writes about where it lives follows the
     # config: another address there is another address in the link preview,

@@ -1,6 +1,6 @@
 import {session} from './auth.js';
 import {MAX_SMALL_BODY, MEDIA_REF_IN_TEXT} from './config.js';
-import {commitData, currentData, gh, readBlob} from './github.js';
+import {appReady, appTokenFor, commitData, currentData, gh, readBlob} from './github.js';
 import {httpError, readJson} from './http.js';
 
 /* Where the chart is kept: a repository, the path of chart.json in it, and
@@ -29,19 +29,49 @@ export function placeText(d){ return `${d.repo}/${d.path}@${d.branch}`; }
    which writes the site repository's variable RHIZOME_DATA — the same one
    CI reads to publish (tools/where.py) — and the next deploy carries it.
    Until then the variable is asked directly, so a save made a minute
-   after a move goes where the chart now is. Asked with the request's own
-   token; a token that may not read the repository's variables (an
-   editor's, say) gets the place the service was deployed with. */
+   after a move goes where the chart now is.
+
+   The owner's request asks with the owner's own token. Anybody else's —
+   an editor's, a reader's suggestion — cannot read the repository's
+   variables, and until the fourth review (14.12) such a request got the
+   place the service was deployed with: an editor saving after a move
+   wrote to the old file, which a move leaves where it was, and was told
+   it had saved. Now it asks with the app's token (`asTheApp`), when the
+   app is set up, which reads the variable as the owner's does; and so as
+   not to spend an app token on every reader, what the app read is kept
+   for PLACE_KEPT_MS. POST /place writes the new place into that keep, so
+   the worker that moved it is never behind; another worker can be, for
+   that minute at most. A token that still may not read it gets the
+   deployed place, as before. */
 export const PLACE_VARIABLE = 'RHIZOME_DATA';
-export async function livePlace(env, token){
-  if(!token || !env.REPO) return env;
+export const PLACE_KEPT_MS = 60e3;
+const placeKept = new Map();
+export function keepPlace(env, value){ placeKept.set(String(env.REPO), {value, until: Date.now() + PLACE_KEPT_MS}); }
+export function forgetPlaces(){ placeKept.clear(); }
+const withPlace = (env, value) => value && parseDataPlace(value) ? Object.assign({}, env, {DATA: value}) : env;
+async function readPlaceVariable(env, token){
+  const res = await fetch(`https://api.github.com/repos/${env.REPO}/actions/variables/${PLACE_VARIABLE}`, {
+    headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token, 'User-Agent': 'rhizome-edit'}});
+  // Not there is an answer: the chart is where the service was deployed to.
+  if(res.status === 404) return '';
+  if(!res.ok) return null;
+  const v = await res.json();
+  return v && typeof v.value === 'string' ? v.value.trim() : '';
+}
+export async function livePlace(env, token, asTheApp){
+  if(!env.REPO) return env;
   try{
-    const res = await fetch(`https://api.github.com/repos/${env.REPO}/actions/variables/${PLACE_VARIABLE}`, {
-      headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token, 'User-Agent': 'rhizome-edit'}});
-    if(!res.ok) return env;
-    const v = await res.json();
-    const value = v && typeof v.value === 'string' ? v.value.trim() : '';
-    return value && parseDataPlace(value) ? Object.assign({}, env, {DATA: value}) : env;
+    if(asTheApp && appReady(env)){
+      const kept = placeKept.get(String(env.REPO));
+      if(kept && kept.until > Date.now()) return withPlace(env, kept.value);
+      const value = await readPlaceVariable(env, await appTokenFor(env, String(env.REPO)));
+      if(value === null) return env;
+      keepPlace(env, value);
+      return withPlace(env, value);
+    }
+    if(!token) return env;
+    const value = await readPlaceVariable(env, token);
+    return value === null ? env : withPlace(env, value);
   }catch(e){ return env; }
 }
 
@@ -104,11 +134,26 @@ export async function places(env, request, ctx){
 }
 
 /* POST /place {data, mode}: keep the chart somewhere else from now on.
-   `move` takes the chart and the pictures it names there, in one commit,
-   and is refused where a chart already is — two charts are not merged by
-   moving one onto the other. `use` opens whatever is kept there (nothing,
-   for a new place: an empty chart). Either way the site repository's
-   variable is written and the site asked to publish again. */
+   `move` takes the chart and the pictures it names there, and is refused
+   where a chart already is — two charts are not merged by moving one onto
+   the other. `use` opens whatever is kept there (nothing, for a new place:
+   an empty chart). Either way the site repository's variable is written
+   and the site asked to publish again.
+
+   A move within one repository names the blobs the pictures already are,
+   and is one commit whatever the chart holds. A move to another
+   repository has to read each picture and write it again — two requests
+   to GitHub a picture, beside the fifteen or so the move makes itself —
+   and a request to this service may make fifty, on ten milliseconds of
+   CPU (the fourth review, 14.12: a chart of twenty pictures could not be
+   moved). So it goes in parts: at most MOVE_PICTURES pictures, and about
+   MOVE_BYTES of them, a request, each part a commit of pictures alone,
+   answered `more` with how many are left; the page asks again, and the
+   request that finds none left commits the chart and writes the place.
+   Until then the new place holds no chart.json, so asking again is
+   the same move, and the pictures already there are not sent twice. */
+export const MOVE_PICTURES = 8;
+export const MOVE_BYTES = 3 * 1024 * 1024;
 export async function place(env, request, ctx){
   const s = await session(env, request, ctx, 'owner');
   const body = await readJson(request, MAX_SMALL_BODY, 'the place');
@@ -130,19 +175,32 @@ export async function place(env, request, ctx){
     const now = await currentData(fromEnv, s.gh);
     if(now.sha !== NO_CHART){
       const chart = await readBlob(fromEnv, s.gh, now.sha);
+      const from = dataOf(fromEnv);
+      const within = sameRepo(from.repo, to.repo);
+      const wanted = [...new Set(chart.match(MEDIA_REF_IN_TEXT) || [])].filter(ref => now.media.get(ref) && !there.media.has(ref));
       const media = [];
-      for(const ref of new Set(chart.match(MEDIA_REF_IN_TEXT) || [])){
+      let bytes = 0;
+      for(const ref of wanted){
         const id = now.media.get(ref);
-        if(!id || there.media.has(ref)) continue;
-        const blob = await gh(s.gh, `/repos/${dataOf(fromEnv).repo}/git/blobs/${id}`);
+        if(within){ media.push({ref, sha: id}); continue; }
+        const size = now.sizes.get(ref) || 0;
+        if(media.length && (media.length >= MOVE_PICTURES || bytes + size > MOVE_BYTES)) break;
+        const blob = await gh(s.gh, `/repos/${from.repo}/git/blobs/${id}`);
         media.push({ref, b64: String(blob.content).replace(/\s+/g, '')});
+        bytes += size;
+      }
+      if(media.length < wanted.length){
+        await commitData(toEnv, s.gh, there, null, s.login, media, null,
+          `Chart: pictures moving here from ${placeText(from)}\n\n${wanted.length - media.length} more to come, then the chart.`);
+        return {data: placeText(dataOf(fromEnv)), sha: now.sha, more: true, moved: media.length, left: wanted.length - media.length};
       }
       const done = await commitData(toEnv, s.gh, there, chart, s.login, media, EMPTY_CHART_TEXT,
-        `Chart: moved here from ${placeText(dataOf(fromEnv))}\n\nMoved by ${s.login} from the chart's own page.`);
+        `Chart: moved here from ${placeText(from)}\n\nMoved by ${s.login} from the chart's own page.`);
       sha = done.sha;
     }
   }
   await setPlaceVariable(env, s.gh, text);
+  keepPlace(env, text);
   // The service is deployed again too, so editors and readers, whose
   // tokens cannot read the variable, are told the new place.
   const published = await askToPublish(env, s.gh, true);

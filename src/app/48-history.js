@@ -21,13 +21,16 @@ const historyOverlay = document.getElementById('historyOverlay');
 const historyToggle = document.getElementById('historyToggle');
 const historyList = document.getElementById('historyList');
 const HISTORY_PER_PAGE = 30;
-const historyState = {page: 0, done: false, busy: false, day: ''};
+/* `place`: whose file is being listed. It starts as DATA_PLACE and goes
+   back through every move (historyMovedFrom), one place after another. */
+const historyState = {page: 0, done: false, busy: false, day: '', place: null, seen: null};
 
-function historyRepoUrl(){ return 'https://github.com/' + DATA_PLACE.repo; }
+function historyRepoUrl(place){ return 'https://github.com/' + (place || DATA_PLACE).repo; }
 /* The edits, as GitHub lists them for the file. */
-async function fetchChartHistory(page){
-  const url = 'https://api.github.com/repos/' + DATA_PLACE.repo + '/commits?path=' + DATA_PLACE.path +
-              '&sha=' + DATA_PLACE.branch + '&per_page=' +
+async function fetchChartHistory(page, place){
+  place = place || DATA_PLACE;
+  const url = 'https://api.github.com/repos/' + place.repo + '/commits?path=' + place.path +
+              '&sha=' + place.branch + '&per_page=' +
               HISTORY_PER_PAGE + '&page=' + page;
   const res = await fetch(url, {headers: {Accept: 'application/vnd.github+json'}});
   if(!res.ok) throw new Error('GitHub answered ' + res.status);
@@ -78,7 +81,8 @@ function historyWhen(iso){
 /* One line to a save, laid out as a wiki's recent changes are (the
    owner's list of 28.11, after TFWiki): the version, when, how much,
    who, the change itself, and what it was. */
-function historyRow(c){
+function historyRow(c, place){
+  place = place || DATA_PLACE;
   const li = document.createElement('li');
   li.className = 'history-item';
   const commit = c.commit || {};
@@ -102,7 +106,7 @@ function historyRow(c){
     m.className = 'history-minor'; m.textContent = 'm'; m.title = 'This is a minor edit';
     li.appendChild(m); text(' ');
   }
-  link('history-version', 'Chart', good ? historyRepoUrl() + '/blob/' + sha + '/' + DATA_PLACE.path : '',
+  link('history-version', 'Chart', good ? historyRepoUrl(place) + '/blob/' + sha + '/' + place.path : '',
        'The chart as it stood after this edit, on GitHub');
   text('; ');
   const time = document.createElement('time');
@@ -131,15 +135,15 @@ function historyRow(c){
       x.textContent = label; x.title = title;
       links.appendChild(x);
     };
-    a('diff', historyRepoUrl() + '/commit/' + sha, 'What this edit changed, on GitHub');
+    a('diff', historyRepoUrl(place) + '/commit/' + sha, 'What this edit changed, on GitHub');
     links.appendChild(document.createTextNode(' | '));
-    a('since', historyRepoUrl() + '/compare/' + sha + '...' + DATA_PLACE.branch, 'Everything changed from this version to now, on GitHub');
+    a('since', historyRepoUrl(place) + '/compare/' + sha + '...' + place.branch, 'Everything changed from this version to now, on GitHub');
     links.appendChild(document.createTextNode(' | '));
     /* …and the chart itself as that save left it, on this page, with
        what has changed since marked on it (openLookBack, below). */
     const look = document.createElement('a');
     look.className = 'history-look';
-    look.href = lookBackHref(sha); look.target = '_blank'; look.rel = 'noopener';
+    look.href = lookBackHref(sha, place); look.target = '_blank'; look.rel = 'noopener';
     look.textContent = 'look'; look.title = 'This version drawn, with what has changed since marked on it';
     links.appendChild(look);
     li.appendChild(links);
@@ -158,7 +162,7 @@ function historyRow(c){
   return li;
 }
 /* A heading for each day, as a wiki's list has, before its first save. */
-function addHistoryRow(c){
+function addHistoryRow(c, place){
   const commit = c.commit || {};
   const when = (commit.committer && commit.committer.date) || (commit.author && commit.author.date) || '';
   const day = historyDay(when);
@@ -169,7 +173,29 @@ function addHistoryRow(c){
     h.textContent = day;
     historyList.appendChild(h);
   }
-  historyList.appendChild(historyRow(c));
+  historyList.appendChild(historyRow(c, place));
+}
+/* The history goes on past a move (the fourth review, 14.12): the file
+   at a new place begins with the commit that moved it there, which names
+   where it came from ("Chart: moved here from owner/name/path@branch",
+   place, worker/place.js), and the edits before it are that file's. */
+function historyMovedFrom(c){
+  const m = /^Chart: moved here from (\S+)/.exec(String((c && c.commit && c.commit.message) || ''));
+  const d = m && dataPlaceOf(m[1]);
+  return d && d.branch ? d : null;
+}
+function addHistoryMove(from){
+  const li = document.createElement('li');
+  li.className = 'history-day history-move';
+  li.textContent = 'Before this, the chart was kept at ';
+  const where = document.createElement('a');
+  where.href = historyRepoUrl(from) + '/blob/' + from.branch + '/' + from.path;
+  where.target = '_blank'; where.rel = 'noopener';
+  where.textContent = from.repo + '/' + from.path;
+  where.setAttribute('translate', 'no');
+  li.appendChild(where);
+  historyList.appendChild(li);
+  historyState.day = '';
 }
 async function loadHistoryPage(){
   if(historyState.busy || historyState.done) return;
@@ -182,12 +208,27 @@ async function loadHistoryPage(){
   try{
     /* A page of the file's commits may hold no save at all; then the next
        is read, a few at most, so that "More" always brings something. */
-    let shown = 0;
-    for(let tries = 0; tries < 3 && !shown && !historyState.done; tries++){
-      const list = await fetchChartHistory(historyState.page + 1);
+    /* …and past a move it goes straight on, so a place whose own file
+       has few saves does not end the list where the move began. */
+    let shown = 0, crossed = false;
+    for(let tries = 0; tries < 4 && (!shown || crossed) && !historyState.done; tries++){
+      crossed = false;
+      const place = historyState.place;
+      const list = await fetchChartHistory(historyState.page + 1, place);
       historyState.page++;
-      list.filter(isChartSave).forEach(c=>{ addHistoryRow(c); shown++; });
-      if(list.length < HISTORY_PER_PAGE) historyState.done = true;
+      list.filter(isChartSave).forEach(c=>{ addHistoryRow(c, place); shown++; });
+      if(list.length < HISTORY_PER_PAGE){
+        /* The end of this place's file: on to where it was moved from,
+           once each, so two moves back and forth cannot go round. */
+        const from = historyMovedFrom(list[list.length - 1]);
+        const key = from && (from.repo + '/' + from.path + '@' + from.branch).toLowerCase();
+        if(from && !historyState.seen.has(key)){
+          historyState.seen.add(key);
+          historyState.place = from; historyState.page = 0;
+          addHistoryMove(from);
+          crossed = true;
+        }else historyState.done = true;
+      }
     }
     const any = !!historyList.querySelector('.history-item');
     note.hidden = any;
@@ -208,6 +249,8 @@ function openHistory(){
   /* Read afresh each time it opens, so a Save just made is in it. */
   historyList.textContent = '';
   historyState.page = 0; historyState.done = false; historyState.day = '';
+  historyState.place = Object.assign({}, DATA_PLACE);
+  historyState.seen = new Set([(DATA_PLACE.repo + '/' + DATA_PLACE.path + '@' + DATA_PLACE.branch).toLowerCase()]);
   loadHistoryPage();
   document.getElementById('historyClose').focus();
 }
@@ -250,14 +293,25 @@ function lookBackSha(){
   const m = /(?:^#|&)at=([0-9a-f]{7,40})(?=&|$)/.exec(location.hash || '');
   return m ? m[1] : null;
 }
-function lookBackHref(sha){
-  return location.href.split('#')[0] + '#at=' + sha;
+/* A save made before a move is in the file at the place it was moved
+   from, which the address then names too (`in`). */
+function lookBackHref(sha, place){
+  const elsewhere = place && (place.repo !== DATA_PLACE.repo || place.path !== DATA_PLACE.path);
+  return location.href.split('#')[0] + '#at=' + sha +
+    (elsewhere ? '&in=' + encodeURIComponent(place.repo + '/' + place.path + '@' + place.branch) : '');
+}
+function lookBackPlace(){
+  const m = /(?:^#|&)in=([^&]+)/.exec(location.hash || '');
+  let d = null;
+  try{ d = m ? dataPlaceOf(decodeURIComponent(m[1])) : null; }catch(e){}
+  return d || DATA_PLACE;
 }
 const lookBack = {sha: null, data: {then: null, now: null}, geo: {then: null, now: null}, showing: 'now', bar: null, layer: null};
 /* The file as that commit had it, from GitHub's API as anyone reads it —
    the history's own host, so the site's policy already lets it in. */
 async function fetchChartAt(sha){
-  const url = 'https://api.github.com/repos/' + DATA_PLACE.repo + '/contents/' + DATA_PLACE.path + '?ref=' + encodeURIComponent(sha);
+  const place = lookBackPlace();
+  const url = 'https://api.github.com/repos/' + place.repo + '/contents/' + place.path + '?ref=' + encodeURIComponent(sha);
   const res = await fetch(url, {headers: {Accept: 'application/vnd.github.raw+json'}});
   if(!res.ok) throw new Error('GitHub answered ' + res.status);
   return res.text();

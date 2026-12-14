@@ -354,72 +354,7 @@ window.addEventListener('message', ev=>{
   checkSiteOwner().then(()=>{ if(suggestionsOpen()){ paintSuggestForm(); loadSuggestions(); } });
 });
 
-/* Save, when the page is on the site. The chart goes as the file it is in
-   the repository — the same text Export the contents writes — and the
-   service reads it as JSON, merges it item by item with whatever the
-   repository got since, and writes it back one item to a line. */
-async function saveToSite(){
-  if(!siteSession()) throw siteError('signed_out', 'you are not signed in.');
-  /* A chart with no home yet — a fork's, before its first Save — is
-     given one first: the place it would go is said, and another may be
-     chosen (36c-place.js). Asked of the owner once; an editor's save goes
-     where the owner keeps it. */
-  if(siteBase === NO_CHART && !siteEditor && !sitePlaceChosen && !siteOffline()){
-    openPlaceChooser(true);
-    throw siteError('no_place', 'choose where the chart is kept.');
-  }
-  const chart = chartFileText();
-  if(siteOffline()) return keepForLater(chart);
-  let answer, sent;
-  try{
-    sent = siteTakesMedia ? await liftMedia({chart}) : {parts: {chart}, files: {}};
-    answer = await siteRequest('/save', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({base: siteBase, chart: sent.parts.chart, media: sent.files})
-    });
-  }catch(e){
-    return keepForLater(chart);
-  }
-  const {res, body} = answer;
-  if(res.status === 401){ forgetSiteSession(); throw siteError('signed_out', 'your sign-in has expired.'); }
-  if(res.status === 403) throw siteError('not_writer', 'this account may not edit the chart.');
-  if(res.status === 409) throw siteError('conflict', 'the repository has a newer chart.', body);
-  if(res.status === 413) throw siteError('too_large', 'the chart is too large to send.');
-  if(!res.ok) throw siteError('site_' + res.status, (body && body.error) || 'the save service refused the save.');
-  if(body && body.over) siteSavedOver.add(body.over);
-  if(body && body.sha) siteBase = body.sha;
-  tookMedia(sent);
-  /* Made on an older chart and merged with what the repository got since:
-     what this page shows is half of it until it takes the rest. */
-  if(body && body.merged && typeof body.chart === 'string') takeMergedChart(body.chart, sent.uris);
-  /* This save carried everything a kept one did, and more. */
-  if(sitePending){ await dropOutbox(); sitePending = false; }
-  savedParts = snapshotParts();
-  saveBtn.textContent = 'Saved';
-  /* An editor's save takes the chart's settings as the repository has
-     them (worker/index.js), and the chart it answered with is on screen
-     now, so what changed back has to be said, or it reads as lost. */
-  /* Kept in another repository, the save is published by the service
-     asking the site to run again (`published`); a token that may not run
-     workflows saves all the same, and the site follows at its next
-     publish. */
-  setSaveState('ok', body && body.settingsKept
-    ? 'Saved — but the chart’s settings are the owner’s, and stay as they were'
-    : body && body.published === false
-    ? 'Saved — the site could not be asked to publish it, and shows it the next time it is published'
-    : 'Saved — the site shows it in a few minutes');
-  clearTimeout(saveStateTimer);
-  saveStateTimer = setTimeout(refreshSaveUI, body && body.settingsKept ? 9000 : 4000);
-}
 
-/* The pictures go beside the chart, as files of their own (see MEDIA_REF):
-   the regions are sent with each embedded one replaced by its path, and
-   the files with them, once. The page keeps drawing from the bytes it
-   already holds; the next page to open reads the paths. */
-function tookMedia(sent){
-  Object.keys((sent && sent.files) || {}).forEach(ref=> mediaSent.add(ref));
-}
 
 /* ---- the outbox: a Save that could not be sent yet ---- */
 const SITE_SIGN_IN_TO_SEND = 'Changes saved on this device are waiting \u2014 press Sign in to send them';
@@ -427,18 +362,6 @@ function readOutbox(){ return draftDo('readonly', st=> st.get(SITE_OUTBOX_KEY));
 function dropOutbox(){ return draftDo('readwrite', st=> st.delete(SITE_OUTBOX_KEY)); }
 function putOutbox(entry){ return draftDo('readwrite', st=> st.put(entry, SITE_OUTBOX_KEY)); }
 
-/* The whole chart is kept, not what changed: a save is the chart whole, so a second Save with no connection simply replaces the first,
-   and the base stays the chart both were made on top of. The chart itself
-   is kept beside the file as the page holds it, so that the page can show it when it is
-   opened again before the Save has gone — otherwise it would open on the
-   chart it was built with and look as if the work had been lost. */
-async function keepForLater(chart){
-  const kept = await putOutbox({at: Date.now(), base: siteBase, chart, data: chartData()});
-  if(!kept) throw siteError('offline', 'could not reach the save service, and this browser would not keep the chart either. Export it to keep it.');
-  sitePending = true;
-  savedParts = snapshotParts();
-  refreshSaveUI();
-}
 
 /* Opening with a Save still kept: that IS the chart on this device. Taken
    once — a later sign-in asks again, and by then the chart may have been
@@ -458,64 +381,6 @@ function takeOutbox(kept){
   refreshSaveUI();
 }
 
-/* Sent one at a time; a second call while one is on its way waits for it. */
-let siteFlushing = null;
-function flushOutbox(){
-  if(!siteFlushing) siteFlushing = sendOutbox().finally(()=>{ siteFlushing = null; });
-  return siteFlushing;
-}
-async function sendOutbox(){
-  const kept = await readOutbox();
-  const chart = keptChart(kept);
-  if(!chart){ sitePending = false; refreshSaveUI(); return true; }
-  if(!siteSession()){ setSaveState('err', SITE_SIGN_IN_TO_SEND); return false; }
-  if(siteOffline()) return false;
-  let answer, sent;
-  try{
-    sent = siteTakesMedia ? await liftMedia({chart}) : {parts: {chart}, files: {}};
-    answer = await siteRequest('/save', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({base: kept.base, chart: sent.parts.chart, media: sent.files})
-    });
-  }catch(e){ return false; }
-  const {res, body} = answer;
-  if(res.status === 401){ forgetSiteSession(); setSaveState('err', SITE_SIGN_IN_TO_SEND); return false; }
-  /* Kept, not thrown away: the work is still the owner's, and Export takes
-     it as a file. The service has already put together everything that
-     did not collide; what is left is the owner's call. */
-  if(res.status === 409){
-    const what = siteConflictWords(body && body.conflicts);
-    setSaveState('err', what
-      ? `The changes on this device and a newer save both changed ${what}. They are kept here \u2014 Export takes them as a file.`
-      : 'The repository has a newer chart than the one the changes on this device were made on. They are kept here \u2014 Export takes them as a file.');
-    return false;
-  }
-  if(!res.ok) return false;
-  if(body && body.over) siteSavedOver.add(body.over);
-  tookMedia(sent);
-  /* A Save made while this one was on its way is a later chart, made on
-     top of this one — it stays, on the new base. Unless this one was
-     merged: then the later one has not seen what the merge brought in,
-     and sent on the new base it would take that out again. It keeps the
-     base it was made on, and is merged in its turn. */
-  const now = await readOutbox();
-  const later = !!(now && now.at !== kept.at);
-  if(body && body.merged){
-    if(!later && !isDirty()){
-      if(body.sha) siteBase = body.sha;
-      if(typeof body.chart === 'string') takeMergedChart(body.chart, sent.uris);
-    }
-  } else if(body && body.sha) siteBase = body.sha;
-  if(later){ if(!(body && body.merged)) await putOutbox(Object.assign({}, now, {base: siteBase})); }
-  else { await dropOutbox(); sitePending = false; }
-  if(!isDirty() && !sitePending){
-    setSaveState('ok', 'Sent to the site \u2014 it shows there in a few minutes');
-    clearTimeout(saveStateTimer);
-    saveStateTimer = setTimeout(refreshSaveUI, 4000);
-  } else refreshSaveUI();
-  return true;
-}
 
 /* The connection coming back. A phone does not always say so with an
    'online' event — a page brought back to the front is asked too. */

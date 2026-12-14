@@ -812,18 +812,6 @@ function pictureElementOf(id){
 function pictureWantsPlayer(n){
   return !!(n && n.image && !readOnlyView && pictureMoves(n.image));
 }
-function openPicturePlayer(id){
-  clearTimeout(picturePlayerTimer);
-  if(writingElsewhere(id)) return;
-  const n = nodes.get(id);
-  const img = pictureElementOf(id);
-  if(!pictureWantsPlayer(n) || !img){ closePicturePlayer(); return; }
-  picturePlayerFor = id;
-  const mode = n.anim || 'play';
-  picturePlayer.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.value === mode));
-  picturePlayer.hidden = false;
-  placePicturePlayer();
-}
 /* Over the foot of the picture, in its middle: where a player keeps its
    buttons, and clear of the words a card writes under its picture. */
 function placePicturePlayer(){
@@ -848,16 +836,6 @@ function closePicturePlayer(){
   clearTimeout(picturePlayerTimer);
   picturePlayerFor = null;
   picturePlayer.hidden = true;
-}
-function setPictureAnim(id, value){
-  applyEdit(()=>{
-    const found = workingEntry(id);
-    if(!found) return;
-    const opts = entryOpts(found.entry);
-    // Moving is the absence of the field, as a picture arrives.
-    if(pictureAnimOf(value)) opts.anim = value; else delete opts.anim;
-    putEntry(found.index, found.entry, opts);
-  });
 }
 picturePlayer.addEventListener('click', (ev)=>{
   const b = ev.target.closest('button[data-value]');
