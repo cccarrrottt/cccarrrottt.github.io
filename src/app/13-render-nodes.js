@@ -496,6 +496,8 @@ function keepKeyFocus(attr, id){
   if(again && again !== document.activeElement) again.focus({preventScroll: true});
 }
 const PORT_CATCH_R = 6;
+// A split's ports: how far out from its middle, how big, and the hand's reach.
+const SPLIT_PORT_OUT = 8, SPLIT_PORT_R = 1.7, SPLIT_PORT_HIT = 3.4;
 function litPortNear(g, side, ev){
   g.querySelectorAll('.fixed-port.lit').forEach(c=> c.classList.remove('lit'));
   if(!side || !ev) return;
@@ -1128,10 +1130,14 @@ const drawOne = (n)=>{
      the top border from its left corner, and a box narrower than the row
      had them standing out past its right edge over the paper (the
      owner's list of 30.10, on a card; a short entry did the same). */
-  if(hasLangTabs && !isRound && !isFree && !isImage && !turned){
+  /* A turned one too (the owner's list of 14.12): its chips stand on its
+     top as laid out upright and turn with it, so the upright width is
+     what has to hold them — and its floor, turned, is the height. */
+  if(hasLangTabs && !isRound && !isFree && !isImage){
     const need = round2(langChipsSpan(n, langTabList) + 4);
     if(w < need) n.w = w = need;
-    if(n.minSize && n.minSize.w < need) n.minSize.w = need;
+    const side = turned ? 'h' : 'w';
+    if(n.minSize && n.minSize[side] < need) n.minSize[side] = need;
   }
 
   let h = isRound ? bioSide
@@ -2059,7 +2065,7 @@ const drawOne = (n)=>{
         ? 'Go to ' + (stripMarkup((nodes.get(to.id) || {}).label || '') || to.id)
         : 'Goes nowhere yet — double-click to say where';
     } else if(isSplit){
-      el('title', {}, g).textContent = 'A split: connectors go on from here — pull it off its line to draw one more';
+      el('title', {}, g).textContent = 'A split: connectors go on from here — draw one more from a port beside it';
       /* The dot is the size of a callout's point, too small to take hold
          of by itself; the hand gets the same pad the point has. */
       el('circle', {cx, cy, r: 8, class:'split-hit'}, g);
@@ -2556,6 +2562,28 @@ const drawOne = (n)=>{
        makes round the border, so it takes no port's strip. The strip of
        nothing between the two is part of it, so the pointer crossing the
        gap does not leave the entry and take the button away with it. */
+    /* A split's ports (the owner's list of 14.12): four small dots that
+       come out round it when it is pointed at, one to a side, as the
+       strips come up round an entry. A line is drawn out of the split
+       from one of them; the dot itself is taken hold of only to carry it
+       along its line. Its strips stood over the dot (19.11) and are not
+       brought back: these stand clear of it. */
+    if(isSplit){
+      const ports = el('g', {class:'node-handles split-ports'}, controls);
+      const cx = n.x + n.w/2, cy = n.y + n.h/2;
+      const colour = (n.colors && n.colors[0]) || null;
+      const away = {top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0]};
+      PORT_SIDES.forEach(side=>{
+        const x = cx + away[side][0] * SPLIT_PORT_OUT, y = cy + away[side][1] * SPLIT_PORT_OUT;
+        const hg = el('g', {class:'node-handle split-port', 'data-side': side, 'data-ring': 0, 'data-id': n.id}, ports);
+        el('circle', {class:'node-handle-hit', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_HIT}, hg);
+        el('circle', {class:'split-port-dot', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_R,
+                      style: colour ? `stroke:${colour};` : ''}, hg);
+        el('title', {}, hg).textContent = 'Drag from this port to draw a line out of the split';
+        hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, colour));
+        hg.addEventListener('click', ev=> ev.stopPropagation());
+      });
+    }
     if(!isFree && !isSplit){
       const outer = Math.max(0, ringColors.length - 1) * ringStepFor(n) + BAND_HIT_DEFAULT/2
                   + (isWavy ? POCKET_LIFT + 1 : 0);

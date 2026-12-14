@@ -937,26 +937,6 @@ function pointOnTrack(track, s){
   const z = L[L.length - 1];
   return {x: z.x, y: z.y, s: run};
 }
-/* A split pulled off its line draws a line out of it (the owner's list
- * of 13.12).
- *
-   Its strips were taken away because they stood over the dot (19.11),
-   and with them the one way to draw a connector out of it but New line
-   in its menu. Carried alone, the dot goes along its line; so a hand
-   that sets off ACROSS the line, more than along it, cannot mean that,
-   and is taken to mean a line out instead, from the side it went. Ctrl
-   still carries the dot anywhere. */
-function pullOffSplit(st, e){
-  const n = st.node;
-  if(!st.splitLine || e.ctrlKey || e.metaKey || readOnlyView) return false;
-  const w = clientToWorld(e.clientX, e.clientY);
-  const on = nearestOnTrack(st.splitLine, w.x, w.y);
-  const c = {x: n.x + n.w/2, y: n.y + n.h/2};
-  if(Math.hypot(w.x - on.x, w.y - on.y) <= Math.hypot(on.x - c.x, on.y - c.y)) return false;
-  nodeDragState = null;
-  beginConnectorDrag(e, n, nearestSide(n, w.x, w.y), 0, (n.colors && n.colors[0]) || null);
-  return true;
-}
 function mergeCarriedWhole(id, group){
   const m = nodes.get(id);
   if(!m || !isMergeNode(m)) return false;
@@ -969,7 +949,6 @@ window.addEventListener('mousemove', e=>{
   const st = nodeDragState;
   const dxScreen = e.clientX - st.startClientX, dyScreen = e.clientY - st.startClientY;
   if(!st.moved && Math.hypot(dxScreen, dyScreen) < DRAG_THRESHOLD) return;
-  if(!st.moved && pullOffSplit(st, e)) return;
   if(!st.moved){
     st.moved = true;
     st.g.classList.add('dragging');

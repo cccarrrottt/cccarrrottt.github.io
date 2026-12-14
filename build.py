@@ -151,6 +151,7 @@ APP_PARTS = [
     '50-select-area.js',
     '51-switch.js',
     '52-templates.js',
+    '53-glyphs.js',
 ]
 # The editing parts, which the published site does not hand a reader.
 #

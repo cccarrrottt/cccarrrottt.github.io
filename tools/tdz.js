@@ -43,7 +43,9 @@ const KNOWN = {
   drawBendHandles: {names: ['BEND_R'],
     why: 'returns from the catch at its top while bendLayer is not declared yet, which it is not on the first draw'},
   scheduleDraft: {names: ['DRAFT_DELAY', 'draftOffer', 'draftDbPromise'],
-    why: 'returns at once until the draft store has been looked at (draftLooked), which happens after start-up'}
+    why: 'returns at once until the draft store has been looked at (draftLooked), which happens after start-up'},
+  showTagline: {names: ['richFields'],
+    why: 'returns before the field until part 25 has made it rich (taglineFieldReady), which is after richFields exists'}
 };
 
 // Calls whose function argument runs before the call returns.

@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 213101,
-  "page": 21128,
+  "reader": 215364,
+  "page": 21232,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -93,6 +93,20 @@
       "reader": 213101,
       "page": 21128,
       "why": "0.32.2, the owner's list of 13.12: a portrait card's halo (seatCardHalo), a split's look read from its line alone (splitOwnOpts), a fixed port found for a line drawn to it (ownPortOnSide), a split pulled off its line (pullOffSplit)"
+    },
+    {
+      "date": "2026-12-14",
+      "version": "0.32.3",
+      "reader": 215276,
+      "page": 21232,
+      "why": "0.32.3: split ports, glyphs drawn as SVG (53-glyphs.js), the + column's fitting, the phone bar's key count, the chart's tagline, transitions"
+    },
+    {
+      "date": "2026-12-14",
+      "version": "0.32.3",
+      "reader": 215364,
+      "page": 21232,
+      "why": "0.32.3: split ports, glyphs drawn as SVG (53-glyphs.js), the + column's fitting, the phone bar's key count, the chart's tagline, transitions"
     }
   ]
 }

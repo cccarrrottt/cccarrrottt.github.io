@@ -39,7 +39,7 @@ export function leverState(sw, moved){
      values a step apart, from `from`, the first at the first position.
      One, two, three… unless given, which is how they were counted. */
   const from = Number.isFinite(+sw.from) && sw.from !== null && sw.from !== '' ? +sw.from : 1;
-  const step = Number.isFinite(+sw.step) && +sw.step > 0 ? +sw.step : 1;
+  const step = Number.isFinite(+sw.step) && +sw.step !== 0 ? +sw.step : 1;
   return {look: sw.look, count, at, start, inks, from, step};
 }
 /* The value a lever's position stands for, rounded as a person writes

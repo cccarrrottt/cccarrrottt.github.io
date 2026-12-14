@@ -42,10 +42,26 @@
  * the redraw, on the thing it was opened for, so several looks can be
  * tried in a row.
    ------------------------------------------------------------------ */
+/* The bar's symbols, drawn (the owner's list of 14.12): the looks of a
+   line and a border, its ends, the hatchings and the rest were letters of
+   the bar's face — ──, ╌╌, ═, ∿, ◄, ⊢, ▨ — each as heavy as the face made
+   it, and none as heavy as the icons drawn beside them. Drawn, they are
+   stroked at the one weight every control's symbol has (--glyph-stroke). */
+const barGlyph = (body, fill)=> '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" ' +
+  'stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' + body +
+  (fill ? '<path d="' + fill + '" fill="currentColor" stroke="none"/>' : '') + '</svg>';
+const BAR_LOOK = {
+  solid: barGlyph('<path d="M1.5 8H14.5"/>'),
+  dashed: barGlyph('<path d="M1.5 8H5M6.8 8H9.2M11 8H14.5"/>'),
+  dotted: barGlyph('<path d="M2 8h0M5.25 8h0M8.5 8h0M11.75 8h0M15 8h0"/>'),
+  dashdot: barGlyph('<path d="M1.5 8H6.2M8.6 8h0M11 8H14.5"/>'),
+  double: barGlyph('<path d="M1.5 6.4H14.5M1.5 9.6H14.5"/>'),
+  wavy: barGlyph('<path d="M1.2 8q1.7-3.4 3.4 0t3.4 0 3.4 0 3.4 0"/>')
+};
 const STYLE_BAR_BORDERS = [
-  ['solid', '──', 'Solid border'], ['dashed', '╌╌', 'Dashed border'],
-  ['dotted', '┈┈', 'Dotted border'], ['dashdot', '─·', 'Dash-dotted border'],
-  ['double', '═', 'Double border'], ['wavy', '∿', 'Wavy border — the old pocket-reality edge']
+  ['solid', BAR_LOOK.solid, 'Solid border'], ['dashed', BAR_LOOK.dashed, 'Dashed border'],
+  ['dotted', BAR_LOOK.dotted, 'Dotted border'], ['dashdot', BAR_LOOK.dashdot, 'Dash-dotted border'],
+  ['double', BAR_LOOK.double, 'Double border'], ['wavy', BAR_LOOK.wavy, 'Wavy border — the old pocket-reality edge']
 ];
 /* How heavy an entry's border is (the owner's list of 4.12), drawn as
    lines of each weight, the stock one among them. */
@@ -70,7 +86,7 @@ const STYLE_BAR_CORNER_GLYPH = '<svg class="corner-glyph" viewBox="0 0 16 16" wi
   '<path class="corner-sharp" d="M12.5 3.5H3.5V12.5"/><path class="corner-round" d="M12.5 3.5H8.5A5 5 0 0 0 3.5 8.5V12.5"/></svg>';
 const STYLE_BAR_CORNERS = [['round', STYLE_BAR_CORNER_GLYPH, 'Rounded corners — press again for square ones']];
 /* One button for the frame, as for the corners: lit, the note has one. */
-const STYLE_BAR_FRAMES = [['frame', '▭', 'A frame round the note — press again to take it off']];
+const STYLE_BAR_FRAMES = [['frame', barGlyph('<rect x="2" y="4.5" width="12" height="7"/>'), 'A frame round the note — press again to take it off']];
 /* The owner's sketch of 8.12: an arc with a head at either end over
    "90°", drawn and centred on its button. */
 const STYLE_BAR_TURN = [['quarter', '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" ' +
@@ -82,35 +98,35 @@ const STYLE_BAR_TURN = [['quarter', '<svg viewBox="0 0 16 16" width="15" height=
    thing is behind the chart; dark, it is over it. Furniture has never had
    a third place to be — "normal", in the middle of the entry layer,
    looked identical to "in front" in every arrangement that mattered. */
-const STYLE_BAR_STACK = [['behind', '⧉', 'Behind the entries and the arrows — press again to put it in front']];
+const STYLE_BAR_STACK = [['behind', barGlyph('<rect x="2.5" y="2.5" width="7.5" height="7.5"/><path d="M10 6h3.5v7.5H6V10"/>'), 'Behind the entries and the arrows — press again to put it in front']];
 /* An entry's SCENERY — a hub's echo, a local multiverse's stack — which
    is drawn in a look of its own rather than in the box's (see
    decorStyleOf), and so needs somewhere to choose it. The same six, since
    the scenery is outlines like any other. */
 const STYLE_BAR_DECOR = [
-  ['solid', '──', 'Solid scenery'], ['dashed', '╌╌', 'Dashed scenery'],
-  ['dotted', '┈┈', 'Dotted scenery'], ['dashdot', '─·', 'Dash-dotted scenery'],
-  ['double', '═', 'Double scenery'], ['wavy', '∿', 'Wavy scenery']
+  ['solid', BAR_LOOK.solid, 'Solid scenery'], ['dashed', BAR_LOOK.dashed, 'Dashed scenery'],
+  ['dotted', BAR_LOOK.dotted, 'Dotted scenery'], ['dashdot', BAR_LOOK.dashdot, 'Dash-dotted scenery'],
+  ['double', BAR_LOOK.double, 'Double scenery'], ['wavy', BAR_LOOK.wavy, 'Wavy scenery']
 ];
 /* A callout's leader, in the connector's own vocabulary — see
    drawLeaderLine. The bar opens on the LINE for these, as it opens on a
    note for a note's: the line is what they change, and asked for on the
    card at the far end of it they read as a change to the card. */
 const STYLE_BAR_LEADER = [
-  ['solid', '──', 'Solid leader line'], ['dashed', '╌╌', 'Dashed leader line'],
-  ['dotted', '┈┈', 'Dotted leader line'], ['dashdot', '─·', 'Dash-dotted leader line'],
-  ['double', '═', 'Double leader line'], ['sinusoid', '∿', 'Wavy leader line']
+  ['solid', BAR_LOOK.solid, 'Solid leader line'], ['dashed', BAR_LOOK.dashed, 'Dashed leader line'],
+  ['dotted', BAR_LOOK.dotted, 'Dotted leader line'], ['dashdot', BAR_LOOK.dashdot, 'Dash-dotted leader line'],
+  ['double', BAR_LOOK.double, 'Double leader line'], ['sinusoid', BAR_LOOK.wavy, 'Wavy leader line']
 ];
 /* And what the leader leads to: a card, or — as on an engineering
    drawing — a shelf the words stand on, the leader meeting its near end. */
 const STYLE_BAR_LEADER_FORM = [
-  ['shelf', '⎽', 'Drafting leader: the words on a shelf, the leader to its end — press again for a card round them']
+  ['shelf', barGlyph('<path d="M1.5 12H11.5L14.5 4"/><path d="M3 9H10"/>'), 'Drafting leader: the words on a shelf, the leader to its end — press again for a card round them']
 ];
 /* A connector's own line, and its two ends. */
 const STYLE_BAR_EDGE_LINE = [
-  ['solid', '──', 'Solid line'], ['dashed', '╌╌', 'Dashed line'],
-  ['dotted', '┈┈', 'Dotted line'], ['dashdot', '─·', 'Dash-dotted line'],
-  ['double', '═', 'Double line'], ['sinusoid', '∿', 'Wavy line']
+  ['solid', BAR_LOOK.solid, 'Solid line'], ['dashed', BAR_LOOK.dashed, 'Dashed line'],
+  ['dotted', BAR_LOOK.dotted, 'Dotted line'], ['dashdot', BAR_LOOK.dashdot, 'Dash-dotted line'],
+  ['double', BAR_LOOK.double, 'Double line'], ['sinusoid', BAR_LOOK.wavy, 'Wavy line']
 ];
 /* An end carries an arrow, an open arrow, a T or nothing: answers to one
    question, so each end is one menu of them, the start's on the left and
@@ -120,13 +136,13 @@ const STYLE_BAR_EDGE_LINE = [
 const styleBarOpenGlyph = (d)=> '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" ' +
   'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
 const STYLE_BAR_END_IN = [['none', 'No', 'Nothing at the start'],
-                          ['in', '◄', 'Arrowhead at the start'],
+                          ['in', barGlyph('<path d="M6 8H14.5"/>', 'M1.8 8L7 4.8V11.2Z'), 'Arrowhead at the start'],
                           ['oin', styleBarOpenGlyph('M11.5 3L3.5 8L11.5 13'), 'Open arrowhead at the start'],
-                          ['tin', '⊢', 'T at the start, stopped short of the entry']];
+                          ['tin', barGlyph('<path d="M3 3.5V12.5M3 8H14.5"/>'), 'T at the start, stopped short of the entry']];
 const STYLE_BAR_END_OUT = [['none', 'No', 'Nothing at the end'],
-                           ['out', '►', 'Arrowhead at the end'],
+                           ['out', barGlyph('<path d="M1.5 8H10"/>', 'M14.2 8L9 4.8V11.2Z'), 'Arrowhead at the end'],
                            ['oout', styleBarOpenGlyph('M4.5 3L12.5 8L4.5 13'), 'Open arrowhead at the end'],
-                           ['tout', '⊣', 'T at the end, stopped short of the entry — broad strokes']];
+                           ['tout', barGlyph('<path d="M13 3.5V12.5M1.5 8H13"/>'), 'T at the end, stopped short of the entry — broad strokes']];
 // What the same say on a merged lineage, whose end is at the bar.
 const STYLE_BAR_END_BAR = {none: 'Nothing where it joins the bar',
                            out: 'Arrowhead where it joins the bar',
@@ -155,13 +171,15 @@ const STYLE_BAR_ALIGN = [
 /* An array's ground may be hatched as well as coloured — see
    arrayHatchPaint. The glyphs are the hatched squares the font already
    has, one per direction. */
-const STYLE_BAR_HATCH = [['none', '▢', 'No hatching'],
-                         ['diag-r', '▨', 'Diagonal hatching, leaning right'],
-                         ['diag-l', '▧', 'Diagonal hatching, leaning left'],
-                         ['vert', '▥', 'Vertical hatching'],
-                         ['horiz', '▤', 'Horizontal hatching']];
+const STYLE_BAR_HATCH = [['none', barGlyph('<rect x="2.5" y="2.5" width="11" height="11"/>'), 'No hatching'],
+                         ['diag-r', barGlyph('<rect x="2.5" y="2.5" width="11" height="11"/><path d="M2.5 8.2L8.2 2.5M2.5 13.5L13.5 2.5M7.8 13.5L13.5 7.8"/>'), 'Diagonal hatching, leaning right'],
+                         ['diag-l', barGlyph('<rect x="2.5" y="2.5" width="11" height="11"/><path d="M7.8 2.5L13.5 8.2M2.5 2.5L13.5 13.5M2.5 7.8L8.2 13.5"/>'), 'Diagonal hatching, leaning left'],
+                         ['vert', barGlyph('<rect x="2.5" y="2.5" width="11" height="11"/><path d="M6.2 2.5V13.5M9.8 2.5V13.5"/>'), 'Vertical hatching'],
+                         ['horiz', barGlyph('<rect x="2.5" y="2.5" width="11" height="11"/><path d="M2.5 6.2H13.5M2.5 9.8H13.5"/>'), 'Horizontal hatching']];
 const STYLE_BAR_NOTE_SIDE = [
-  ['above', '↑', 'Above the line'], ['on', '≡', 'On the line, covering it'], ['below', '↓', 'Below the line']
+  ['above', barGlyph('<path d="M1.5 12H14.5M8 9.5V2.5M5 5.5L8 2.5L11 5.5"/>'), 'Above the line'],
+  ['on', barGlyph('<path d="M1.5 8H14.5"/><rect x="4" y="5" width="8" height="6" style="fill:var(--panel)"/>'), 'On the line, covering it'],
+  ['below', barGlyph('<path d="M1.5 4H14.5M8 6.5V13.5M5 10.5L8 13.5L11 10.5"/>'), 'Below the line']
 ];
 /* Level on a plate, or written along the line and bending with it. */
 /* Its face is the owner's sketch: a line arching over and ending in an

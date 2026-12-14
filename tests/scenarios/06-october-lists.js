@@ -587,7 +587,10 @@
       list.querySelector('[data-value="vert"]').click();
       await pause(100);
       out.menu = {shut, opened, closed: !styleBar.querySelector('.style-bar-drop.open'),
-                  hatch: nodes.get(out.id).hatch, face: styleBar.querySelector('[data-group="hatch"] .style-bar-drop-face').textContent,
+                  hatch: nodes.get(out.id).hatch,
+                  /* The face is the choice's picture (14.12: drawn, where it was ▥). */
+                  face: (()=>{ const f = styleBar.querySelector('[data-group="hatch"] .style-bar-drop-face'), o = list.querySelector('[data-value="vert"]');
+                               return !!f.querySelector('svg') && f.innerHTML === o.innerHTML ? 'vert' : f.textContent; })(),
                   faces: styleBar.querySelectorAll('.style-bar-group:not([hidden]) > .style-bar-drop-face').length}; }
     applyStyleBar('hatch', 'diag-l');
     applyStyleBar('border', 'dashed');
@@ -620,7 +623,7 @@
   check('the bar offers an array its border, hatching and colour, and no ground',
         ['border', 'hatch', 'arrayInk'].every(r=> a.rows.includes(r)) && !a.rows.includes('turn') && !a.rows.includes('cardBg'), a.rows.join(','));
   check('on its bar the border and the hatching are menus that unfold, set and fold again',
-        a.menu.shut && a.menu.opened && a.menu.closed && a.menu.hatch === 'vert' && a.menu.face === '▥' && a.menu.faces === 2,
+        a.menu.shut && a.menu.opened && a.menu.closed && a.menu.hatch === 'vert' && a.menu.face === 'vert' && a.menu.faces === 2,
         JSON.stringify(a.menu));
   eq('the hatching is the frame’s colour, half see-through', a.hatchInk, '#000000 0.5');
   check('a hatching and a border style are drawn and written down',
@@ -1243,7 +1246,8 @@
       /* The file tiles are smaller, and their sheets carry no ground. */
       const tile = document.querySelector('#fileExport');
       document.getElementById('filePopover').classList.add('open');
-      out.tileW = Math.round(tile.getBoundingClientRect().width);
+      // Its laid-out width: the popover unfolds from a little smaller (14.12).
+      out.tileW = tile.offsetWidth;
       out.sheetBare = getComputedStyle(tile.querySelector('.fmt-sheet')).fill === 'none';
       document.getElementById('filePopover').classList.remove('open');
     } finally {
@@ -3657,7 +3661,8 @@
       nodeControlsOn(id);
       const g = document.querySelector(`.node[data-id="${id}"]`), b = g.getBoundingClientRect();
       return {x: nodes.get(id).x, sx: b.x + b.width/2, sy: b.y + b.height/2,
-              bare: !g.querySelector('.node-resize, .node-handle')};
+              /* Its own ports since 14.12, round it, out of the dot's way. */
+              bare: !g.querySelector('.node-resize, .node-handle:not(.split-port)')};
     }, split.id);
     await page.mouse.move(back.sx + 30, back.sy + 30); await page.mouse.move(back.sx, back.sy);
     out.splitCursor = await page.evaluate(([x, y])=> getComputedStyle(document.elementFromPoint(x, y)).cursor, [back.sx, back.sy]);

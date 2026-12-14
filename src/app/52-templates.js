@@ -381,7 +381,7 @@ function buildMaker(){
   const showBorder = ()=>{
     const cur = BORDER_STYLES[d.opts.border] ? d.opts.border : 'solid';
     const lit = STYLE_BAR_BORDERS.find(x=> x[0] === cur) || STYLE_BAR_BORDERS[0];
-    bface.textContent = lit[1];
+    if(lit[1].startsWith('<svg')) bface.innerHTML = lit[1]; else bface.textContent = lit[1];
     bface.title = 'Border: ' + lit[2];
     return cur;
   };
