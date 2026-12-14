@@ -696,8 +696,25 @@ document.querySelectorAll('[data-hex-reset]').forEach(btn=>{
   });
 });
 
-['detailNoteInput','nodeEditorText']
+['detailNoteInput','nodeEditorText','chartTaglineField']
   .forEach(id=> makeRichField(document.getElementById(id)));
+/* The line under the wordmark, in About (showTagline, 20-about.js):
+   taken on Enter, or when the caret leaves it for anything but its own
+   toolbar. */
+{
+  const f = document.getElementById('chartTaglineField');
+  const rec = f && richFields.get(f.id);
+  if(rec){
+    setRichEnter(f.id, takeTagline);
+    rec.surface.addEventListener('focusout', ev=>{
+      const bar = document.getElementById('chartTaglineBar');
+      if(bar && ev.relatedTarget && bar.contains(ev.relatedTarget)) return;
+      takeTagline();
+    });
+    taglineFieldReady = true;
+    showTagline();
+  }
+}
 /* The note is a document (the owner's list of 19.11): Enter starts the
    next line, as in any editor, and the note is settled as it is written. */
 makeRichDocument(document.getElementById('detailNoteInput'));

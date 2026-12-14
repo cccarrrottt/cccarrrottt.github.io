@@ -31,7 +31,7 @@
   <div class="topbar">
     <div class="brand">
       <div class="mark">Rhizome<span>·</span>Project</div>
-      <div class="sub">A cartography of crossed realities</div>
+      <div class="sub" id="brandTagline" translate="no" hidden></div>
     </div>
     <!-- The bar as the owner sketched it on 22.11: the view and the
          panels on the left, the search, the counts and the account on the
@@ -489,6 +489,17 @@
             <summary>The chart's name and description</summary>
             <label>Name<input type="text" id="chartTitleField" maxlength="120" placeholder="Rhizome Project" autocomplete="off"></label>
             <label>One sentence, shown with a link to the chart<input type="text" id="chartDescField" maxlength="300" autocomplete="off"></label>
+            <!-- The line under the wordmark (the owner's list of 14.12): the
+                 chart's own words, written and dressed like an entry's. -->
+            <div class="about-tagline-field">
+              <span>The line under the name</span>
+              <div class="mini-toolbar tagline-bar" id="chartTaglineBar">
+                <button type="button" data-wrap-target="chartTaglineField" data-wrap="bold" title="Bold" translate="no">B</button>
+                <button type="button" data-wrap-target="chartTaglineField" data-wrap="italic" title="Italic" translate="no">I</button>
+                <input type="text" class="tb-hex" data-hex-for="chartTaglineField" value="#20242b" maxlength="9" spellcheck="false" title="Hex colour applied by the A button"><button type="button" class="hex-reset" data-hex-reset="chartTaglineField" title="Clear the formatting of the whole line" aria-label="Clear formatting">⟲</button>
+              </div>
+              <textarea id="chartTaglineField" rows="1" spellcheck="false" placeholder="A line under the name"></textarea>
+            </div>
             <label>About the chart<textarea id="chartAboutField" rows="6"></textarea></label>
             <p class="about-chart-hint">Written as a note is: **bold**, *italic*, an empty line between paragraphs. The name and the sentence are what a link to the published site shows once it is published again.</p>
           </details>
@@ -931,6 +942,7 @@
     '36-site-owner.js',
     '36b-faults.js',
     '36c-place.js',
+    '36d-save.js',
     '37-style-bar.js',
     '37b-style-bar-edit.js',
     '38-touch.js',
@@ -950,6 +962,7 @@
     '50-select-area.js',
     '51-switch.js',
     '52-templates.js',
+    '53-glyphs.js',
   ];
   var NL = String.fromCharCode(10);
   function get(path){

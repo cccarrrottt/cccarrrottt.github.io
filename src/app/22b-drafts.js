@@ -60,3 +60,14 @@ function setReaderPreview(on){
     b.title = on ? 'Back to editing' : 'See the chart as a reader sees it';
   }
 }
+/* Written only after an edit, so only the one editing writes one
+   (moved from 22-file-comments.js in the fourth review, 14.12). */
+function writeDraftNow(){
+  clearTimeout(draftTimer);
+  draftTimer = 0;
+  if(!draftLooked) return;
+  if(readOnlyView || !isDirty()){ dropDraft(); return; }
+  /* Handed over as it is: the store takes its own copy at the moment of
+     the put, so a later edit cannot reach into the kept one. */
+  draftDo('readwrite', st=> st.put({at: Date.now(), base: draftBase, data: chartData()}, STORE_KEY));
+}

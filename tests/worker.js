@@ -125,6 +125,9 @@ function fakeGitHub(){
     if((m0 = /^\/actions\/variables(?:\/([^/]+))?$/.exec(p))){
       const name = m0[1];
       if(!gh.variablesAllowed) return new Response('{}', {status: 403});
+      // Only a collaborator may read them — the owner, or the app; an
+      // editor or a reader is no collaborator (that is what the app is for).
+      if(auth !== 'tok-owner' && auth !== 'tok-app') return new Response('{}', {status: 403});
       if(method === 'GET') return gh.variables.has(name) ? ok({name, value: gh.variables.get(name)}) : new Response('{}', {status: 404});
       if(method === 'PATCH'){
         if(!gh.variables.has(name)) return new Response('{}', {status: 404});
@@ -1554,7 +1557,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     r = await svc.fetch(new Request(SVC + '/save', {method: 'POST', headers: {Authorization: 'Bearer ' + ed, Origin: SITE,
       'Content-Type': 'application/json'}, body: JSON.stringify({base: gitSha(before), chart: edit(before, c => c.refs.push({key: 'by-app', title: 'Through the app'}))})}), AENV);
     body = await r.json();
-    const tokAsk = asked.find(a => /access_tokens$/.test(a.path));
+    const tokAsk = asked.find(a => /access_tokens$/.test(a.path) && a.body && a.body.permissions);
     check('an editor\'s save is committed with the app\'s installation token',
           r.status === 200 && gh.dataAt(gh.head).includes('Through the app') && asked.some(a => a.path === 'ref' && a.by === 'tok-app'),
           r.status + ' ' + JSON.stringify(body).slice(0, 200) + ' ' + JSON.stringify(asked));
@@ -1573,6 +1576,36 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
       'Content-Type': 'application/json'}, body: JSON.stringify({base: gitSha(now3), chart: now3 + ' '})}), {...AENV, GITHUB_APP_PRIVATE_KEY: 'not a key'});
     body = await r.json();
     check('a key the service cannot read is named, not reported as a failure', r.status === 503 && /GITHUB_APP_PRIVATE_KEY/.test(body.error), JSON.stringify(body));
+
+    /* An editor's save after the owner has moved the chart (the fourth
+       review, 14.12): the editor's own token may not read where it went,
+       and the move leaves the old file where it was, so a save there
+       would succeed in the wrong place. The app reads the place instead,
+       and what it read is kept for a minute. */
+    r = await svc.fetch(new Request(SVC + '/place', {method: 'POST', headers: {Authorization: 'Bearer ' + s, Origin: SITE,
+      'Content-Type': 'application/json'}, body: JSON.stringify({data: 'owner/site/moved/chart.json@main', mode: 'move'})}), AENV);
+    body = await r.json();
+    check('(the owner moves the chart)', r.status === 200 && body.data === 'owner/site/moved/chart.json@main', r.status + ' ' + JSON.stringify(body));
+    w.forgetPlaces();
+    asked.length = 0;
+    const oldFile = gh.dataAt(gh.head), movedFile = gh.dataAt(gh.head, 'moved/chart.json');
+    r = await svc.fetch(new Request(SVC + '/save', {method: 'POST', headers: {Authorization: 'Bearer ' + ed, Origin: SITE,
+      'Content-Type': 'application/json'}, body: JSON.stringify({base: gitSha(movedFile), chart: edit(movedFile, c => c.refs.push({key: 'after-move', title: 'Saved by an editor after the move'}))})}), AENV);
+    body = await r.json();
+    const placeAsks = () => asked.filter(a => /access_tokens$/.test(a.path) && a.body && !a.body.permissions);
+    check('an editor\'s save after a move goes where the chart now is, not to the file it was moved from',
+          r.status === 200 && /after-move/.test(gh.dataAt(gh.head, 'moved/chart.json')) && gh.dataAt(gh.head) === oldFile,
+          r.status + ' ' + JSON.stringify(body).slice(0, 200));
+    check('the place is read with an app token for the site repository alone',
+          placeAsks().length === 1 && JSON.stringify(placeAsks()[0].body) === JSON.stringify({repositories: ['site']}), JSON.stringify(asked));
+    asked.length = 0;
+    const movedNow = gh.dataAt(gh.head, 'moved/chart.json');
+    r = await svc.fetch(new Request(SVC + '/save', {method: 'POST', headers: {Authorization: 'Bearer ' + ed, Origin: SITE,
+      'Content-Type': 'application/json'}, body: JSON.stringify({base: gitSha(movedNow), chart: edit(movedNow, c => c.refs.push({key: 'kept-place', title: 'And again'}))})}), AENV);
+    check('and a save a moment later is told the place it read, without asking again',
+          r.status === 200 && /kept-place/.test(gh.dataAt(gh.head, 'moved/chart.json')) && placeAsks().length === 0, r.status + ' ' + JSON.stringify(asked));
+    gh.variables.delete('RHIZOME_DATA');
+    w.forgetPlaces();
     globalThis.fetch = plain;
   }
 
@@ -1761,6 +1794,47 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     got = await res.json();
     check('and a token that may not run the workflow still saves, and is told the site did not follow',
           res.status === 200 && got.published === false, res.status + ' ' + JSON.stringify(got));
+    g.dispatchAllowed = true;
+
+    /* A chart of thirty pictures moved (the fourth review, 14.12). Within
+       one repository the pictures are named by the blobs they are; to
+       another they are carried in parts, each request to the service
+       making fewer than the fifty requests a Worker may make. */
+    g.variables.set('RHIZOME_DATA', 'owner/site/many/chart.json@main');
+    const pics = Array.from({length: 30}, (_, k) => Buffer.from('picture number ' + k));
+    const refs = pics.map(b => 'media/' + nodeCrypto.createHash('sha256').update(b).digest('hex') + '.png');
+    const many = w.chartText({nodes: [{id: 'a', label: 'Thirty pictures'}],
+                              media: refs.map((src, k) => ({key: 'p' + k, name: 'p' + k, kind: 'image', src}))});
+    res = await send('/save', tok, {base: w.NO_CHART, chart: many,
+                                    media: Object.fromEntries(refs.map((r, k) => [r, pics[k].toString('base64')]))});
+    check('(a chart of thirty pictures is saved)', res.status === 200 && g.mediaAt(g.head, 'many/').size === 30, res.status);
+    let asks = 0;
+    const counted = g.fetch;
+    globalThis.fetch = (u, i) => { asks++; return counted(u, i); };
+    const blobsBefore = g.pictureBlobs, commitsBefore = g.commits.size;
+    asks = 0;
+    res = await send('/place', tok, {data: 'owner/site/many2/chart.json@main', mode: 'move'});
+    got = await res.json();
+    check('a move within one repository names the pictures\' blobs, in one commit, sending none of them again',
+          res.status === 200 && !got.more && g.pictureBlobs === blobsBefore && g.commits.size === commitsBefore + 1
+          && g.mediaAt(g.head, 'many2/').size === 30 && g.dataAt(g.head, 'many2/chart.json') === many && asks < 50,
+          res.status + ' ' + asks + ' ' + JSON.stringify(got));
+    const parts = [];
+    for(let n = 0; n < 10; n++){
+      asks = 0;
+      res = await send('/place', tok, {data: 'TheOwner/charts/far/chart.json@main', mode: 'move'});
+      got = await res.json();
+      parts.push(asks + (got.more ? '+' + got.left : ''));
+      if(res.status !== 200 || !got.more) break;
+    }
+    check('a move to another repository goes in parts, each under the fifty requests a Worker may make, and ends with the chart',
+          res.status === 200 && !got.more && parts.length === Math.ceil(30 / w.MOVE_PICTURES)
+          && parts.every(p => parseInt(p, 10) < 50) && g.dataAt(g.head, 'far/chart.json') === many
+          && g.mediaAt(g.head, 'far/').size === 30 && g.variables.get('RHIZOME_DATA') === 'TheOwner/charts/far/chart.json@main',
+          res.status + ' ' + parts.join(' ') + ' ' + JSON.stringify(got));
+    check('and until the last part the place is not changed, so a move cut short leaves the chart where it was',
+          parts.slice(0, -1).every(p => p.includes('+')));
+    globalThis.fetch = g.fetch;
     globalThis.fetch = gh.fetch;
   }
 
