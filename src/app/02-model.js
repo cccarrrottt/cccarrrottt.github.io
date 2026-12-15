@@ -558,6 +558,14 @@ const BORDER_WEIGHTS = [0.8, 1.6, 2.4, 3.2, 4.8];
 function borderWOf(n){
   return (n && n.borderW > 0) ? n.borderW : NODE_BORDER_W;
 }
+/* A portrait's rim is drawn heavier than a box's border at the stock
+   weight (.node-bio > .bio-ring in the stylesheet), and its card and the
+   line to the card are drawn at the rim's own width, whatever it is (the
+   owner's list of 15.12). */
+const BIO_RIM_W = 2;
+function bioRimWOf(n){
+  return (n && n.borderW > 0) ? n.borderW : BIO_RIM_W;
+}
 /* How many times the stock weight an entry's border is. */
 function weightK(n){ return borderWOf(n) / NODE_BORDER_W; }
 /* A double border's band, rail and rail's offset, at that weight. */

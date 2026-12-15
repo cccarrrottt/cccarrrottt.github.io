@@ -322,7 +322,7 @@ function syncBackdrop(){
      line's gap is the first of them, where most lines are not, but it
      is the field's colour as far as anything drawn on it can ask. */
   let grad = document.getElementById('chart-field-grad');
-  if(more.length){
+  if(more.length && !oneColourOf([color].concat(more))){
     if(!grad) grad = el('linearGradient', {id: 'chart-field-grad', x1: 0, y1: 0, x2: 0, y2: 1}, svgDefs);
     grad.textContent = '';
     const all = [color].concat(more);
@@ -425,7 +425,19 @@ function readableOn(want, bg){
     ? contrastTextColor(bg) : want;
 }
 let gradientSeq = 0;
+/* A gradient of one colour said over and over is that colour (the owner's
+   list of 15.12): it is handed back as it is, and nothing is put in the
+   defs for the page to resolve on every paint. Every gradient made from
+   a list that follows the chart — a merge's lineages, a split's lines, a
+   ground of several colours — goes through here. */
+function oneColourOf(colors){
+  if(!Array.isArray(colors) || !colors.length) return null;
+  const first = String(colors[0]).toLowerCase();
+  return colors.every(c=> String(c).toLowerCase() === first) ? colors[0] : null;
+}
 function makeGradient(colors, vertical, target){
+  const same = oneColourOf(colors);
+  if(same) return same;
   const id = 'grad-' + (gradientSeq++);
   const dir = vertical ? {x1:'0%', y1:'0%', x2:'0%', y2:'100%'} : {x1:'0%', y1:'0%', x2:'100%', y2:'0%'};
   const grad = el('linearGradient', {id, ...dir}, target || svgDefs);
@@ -448,6 +460,8 @@ function makeGradient(colors, vertical, target){
    ------------------------------------------------------------------ */
 let edgeGradSeq = 0;
 function makeEdgeGradient(colors, pts){
+  const same = oneColourOf(colors);
+  if(same) return same;
   const id = 'edgegrad-' + (edgeGradSeq++);
   const list = colors.length >= 2 ? colors : [colors[0], colors[0]];
   // Along the straight line between the connector's two ends, in user

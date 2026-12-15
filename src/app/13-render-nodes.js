@@ -48,7 +48,10 @@ function siteIconInto(g, link, dy){
    Its numbers are kept here rather than shared: the first chart is drawn
    before a constant further down this part would exist. */
 function langChipsSpan(n, tabs){
-  const CHIP_GAP = 1.2, CHIP_FS = 5.2, CHIP_PAD = 3, CHIP_IDLE = 0.82;
+  /* Clear of each other by more than their outlines are wide (the owner's
+     list of 15.12): at 1.2 two outlines of 1.6 overlapped into one dark
+     line between every pair of chips. Said again in drawLangChipRow. */
+  const CHIP_GAP = 2.4, CHIP_FS = 5.2, CHIP_PAD = 3, CHIP_IDLE = 0.82;
   const active = activeLangTab.get(n.id) ?? null;
   const labels = [DEFAULT_LANG_CHIP, ...tabs.map(t=> flagForCode(t.tag) || t.tag)];
   const isFlag = (lbl)=> lbl === DEFAULT_LANG_CHIP || /^(\uD83C[\uDDE6-\uDDFF]){2}$/.test(lbl);
@@ -105,7 +108,7 @@ function tabReachOf(n){
    card is where a portrait's words are, so it is where they switch.
    `base` is where the row stands, as tabBaseOf gives it. */
 function drawLangChipRow(n, g, base, o){
-  const CHIP_H = CHIP_TAB_H, CHIP_GAP = 1.2, CHIP_FS = 5.2, CHIP_PAD = 3;
+  const CHIP_H = CHIP_TAB_H, CHIP_GAP = 2.4, CHIP_FS = 5.2, CHIP_PAD = 3;
   const CHIP_IDLE = 0.82;             // how much smaller an unselected chip is
   const CHIP_R = 2.5;                 // rounded rectangle, not a pill
   const activeIdxNow = activeLangTab.get(n.id) ?? null;
@@ -127,7 +130,8 @@ function drawLangChipRow(n, g, base, o){
   // One group, so the whole row can be raised above the edge handles.
   const chipGroup = el('g', {class:'lang-chips'}, g);
   if(o.mask) chipGroup.setAttribute('mask', o.mask);
-  if(o.ink) chipGroup.style.setProperty('--tab-ink', o.ink);
+  // Solid, as the border it grows out of is (solidInk).
+  if(o.ink) chipGroup.style.setProperty('--tab-ink', solidInk(o.ink));
   chipLabels.forEach((lbl, idx)=>{
     const tabIdx = idx===0 ? null : idx-1;
     const isActive = tabIdx === activeIdxNow;
@@ -497,7 +501,7 @@ function keepKeyFocus(attr, id){
 }
 const PORT_CATCH_R = 6;
 // A split's ports: how far out from its middle, how big, and the hand's reach.
-const SPLIT_PORT_OUT = 8, SPLIT_PORT_R = 1.7, SPLIT_PORT_HIT = 3.4;
+const SPLIT_PORT_OUT = 8, SPLIT_PORT_R = 2.2, SPLIT_PORT_HIT = 3.4;
 function litPortNear(g, side, ev){
   g.querySelectorAll('.fixed-port.lit').forEach(c=> c.classList.remove('lit'));
   if(!side || !ev) return;
@@ -1267,6 +1271,15 @@ const drawOne = (n)=>{
       n.growShiftX = round2(textReachIn(n) - NODE_BORDER_W / 2);
       n.x = n.pos.x - n.growShiftX;
     }
+    /* A sum's result is written by the reckoning, not by a hand, and its
+       number changes as a reader turns a switch: grown to the right, its
+       middle moved and the lines into it with it, the operator on the bar
+       and the whole bundle (the owner's list of 15.12). It grows about
+       its middle instead, from a box a grid step wide. */
+    if(n.math === 'result'){
+      n.growShiftX = round2((n.growShiftX || 0) + (w - GRID) / 2);
+      n.x = n.pos.x - n.growShiftX;
+    }
   }
   /* The box the chart keeps, and the upright one everything below is
      drawn in: the same middle, the sides the other way round. */
@@ -1457,7 +1470,7 @@ const drawOne = (n)=>{
   /* An array has no ground: the paper shows through it, because the
      chart under the frame is still the chart. Its colour is its frame's
      and its hatching's. */
-  const bgFillStyle = isArray ? 'fill:none;' : isSplit ? `fill:${(n.colors && n.colors[0]) || 'var(--ink)'};`
+  const bgFillStyle = isArray ? 'fill:none;' : isSplit ? `fill:${(inks => inks.length > 1 ? makeGradient(inks, false, nodeDefs) : inks[0])(splitInks(n))};`
                     : bgPaint ? `fill:${bgPaint};` : '';
   /* One ring of the border, drawn in whatever style the entry wears.
      `make(inset)` gives the geometry for an outline that far inside the
@@ -2469,7 +2482,7 @@ const drawOne = (n)=>{
        width, the way the border's own runs across its box: a strip's box is
        a few units wide on the left and right sides, and a gradient over that
        put every colour into the width of a line. */
-    const bandPaint = (isAmalgam && paintColors.length > 1) ? (()=>{
+    const bandPaint = (isAmalgam && paintColors.length > 1 && !oneColourOf(paintColors)) ? (()=>{
       const id = 'grad-' + (gradientSeq++);
       const gr = el('linearGradient', {id, gradientUnits:'userSpaceOnUse',
                                        x1:n.x, y1:0, x2:n.x + n.w, y2:0}, nodeDefs);
@@ -2580,8 +2593,9 @@ const drawOne = (n)=>{
         const x = cx + away[side][0] * SPLIT_PORT_OUT, y = cy + away[side][1] * SPLIT_PORT_OUT;
         const hg = el('g', {class:'node-handle split-port', 'data-side': side, 'data-ring': 0, 'data-id': n.id}, ports);
         el('circle', {class:'node-handle-hit', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_HIT}, hg);
-        el('circle', {class:'split-port-dot', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_R,
-                      style: colour ? `stroke:${colour};` : ''}, hg);
+        /* Drawn as an entry's own port is (.fixed-port; the owner's list
+           of 15.12): paper and ink, whatever colour the line is. */
+        el('circle', {class:'split-port-dot', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_R}, hg);
         el('title', {}, hg).textContent = 'Drag from this port to draw a line out of the split';
         hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, colour));
         hg.addEventListener('click', ev=> ev.stopPropagation());
@@ -2650,7 +2664,7 @@ const drawOne = (n)=>{
     const arrow = el('path',{d:'M-1.6,1.9 L1.6,-1.3 M-0.5,-1.3 L1.6,-1.3 L1.6,0.8', fill:'none',
                class:'node-link-arrow'}, lg);
     if(base.sink) arrow.setAttribute('transform', `translate(0,${-base.sink/2})`);
-    if(linkInk) lg.style.setProperty('--tab-ink', linkInk);
+    if(linkInk) lg.style.setProperty('--tab-ink', solidInk(linkInk));
     const inner = entryLinkTarget(n.link);
     /* A link to another entry keeps the arrow: the icon would be this
        chart's own, the same grey square on every one of them, and the
@@ -2771,6 +2785,9 @@ const drawOne = (n)=>{
       liftNsfwVeil(n.id);
       return;
     }
+    /* A reader has nothing to do with a split, so it is not picked for
+       them, alone or into a set (the owner's list of 15.12). */
+    if(isSplit && readOnlyView) return;
     // Ctrl/Cmd-click adds to or removes from the selection instead of
     // replacing it.
     if(ev.ctrlKey || ev.metaKey){ toggleInSelection(n.id); return; }

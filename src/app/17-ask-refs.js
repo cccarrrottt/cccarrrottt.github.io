@@ -59,6 +59,12 @@ function askFields(title, fields, message){
 function askConfirm(title, message){
   return askFields(title, [], message).then(v=> v !== null);
 }
+/* What a manager's ✕ takes away is asked about first, whatever it is
+   (the owner's list of 15.12, evening: every deletion from a management
+   menu goes through a window that confirms it). `act` runs on yes. */
+function confirmThen(title, message, act){
+  return askConfirm(title, message).then(yes=>{ if(yes) act(); return yes; });
+}
 function readAskValues(){
   const out = {};
   askFieldsEl.querySelectorAll('[data-name]').forEach(el=>{ out[el.dataset.name] = el.value; });
@@ -148,7 +154,9 @@ function buildRefsInto(host){
         return b;
       };
       tools.appendChild(mk('✎', 'Edit this reference', ()=> editRef(r.key)));
-      tools.appendChild(mk('✕', 'Delete this reference', ()=> deleteRef(r.key)));
+      /* A cited one is asked about by deleteRef itself, with what it cites. */
+      tools.appendChild(mk('✕', 'Delete this reference', ()=> refUsageCount(r.key) ? deleteRef(r.key)
+        : confirmThen('Delete this reference?', 'Nothing cites it.', ()=> deleteRef(r.key))));
       row.appendChild(tools);
       /* The number is not a field: it is where the reference sits in the
          list, so it is changed by putting the reference somewhere else.
@@ -347,8 +355,9 @@ function setLegendStatus(kind, msg){
 
 async function deleteTagEverywhere(tag, count){
   if(readOnlyView) return;
-  if(count && !await askConfirm('Delete this tag?',
-      `It is on ${count} ${count===1?'entry':'entries'}, and will be removed from ${count===1?'it':'them'}.`)) return;
+  if(!await askConfirm('Delete this tag?', count
+      ? `It is on ${count} ${count===1?'entry':'entries'}, and will be removed from ${count===1?'it':'them'}.`
+      : 'No entry carries it.')) return;
   applyEdit(()=>{
     TAG_CATS.forEach(c=>{ const i = c.tags.indexOf(tag); if(i >= 0) c.tags.splice(i, 1); });
     setTagColorIn(tag, null);

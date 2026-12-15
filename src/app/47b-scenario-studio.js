@@ -180,7 +180,8 @@ function buildStudio(){
     top.appendChild(name);
     const del = scnEl('button', 'scn-x', '✕');
     del.type = 'button'; del.title = 'Remove this scenario';
-    del.addEventListener('click', ()=> editScenarios(l=>{ l.splice(si, 1); }));
+    del.addEventListener('click', ()=> confirmThen('Remove this scenario?', 'Its conditions and actions go with it.', ()=>
+      editScenarios(l=>{ l.splice(si, 1); })));
     top.appendChild(del);
     card.appendChild(top);
     if(scnFolded.has(s.id)){ body.appendChild(card); return; }

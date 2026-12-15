@@ -970,7 +970,10 @@ function buildCategoryBlock(group){
     tools.className = 'legend-group-tools';
     const del = document.createElement('button');
     del.type = 'button'; del.textContent = '✕'; del.title = 'Remove this category (its tags stay)';
-    del.addEventListener('click', ev=>{ ev.stopPropagation(); removeCategory(group.name); });
+    del.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      confirmThen('Remove this category?', 'Its tags stay, among the unsorted ones.', ()=> removeCategory(group.name));
+    });
     tools.appendChild(del);
     head.appendChild(tools);
   }
