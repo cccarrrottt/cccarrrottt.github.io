@@ -1329,20 +1329,44 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
          the file, showed every one). */
       const src = (/const PREVIEW_WHOLE[\s\S]*?\nasync function unpaddedCbc/.exec(html) || [''])[0].replace(/\nasync function unpaddedCbc$/, '');
       const said = [];
+      /* megajs's download: a stream of the file's parts. */
+      const file = (nodeId, name, size, fail) => ({nodeId, name, size, key: [1], download(){
+        const on = {};
+        setTimeout(() => {
+          if(fail && fail.n-- > 0) return on.error(new Error(fail.why));
+          on.data(new Uint8Array(2)); on.data(new Uint8Array(3)); on.end();
+        }, 1);
+        return {on(ev, f){ on[ev] = f; return this; }};
+      }});
       const ctx = {fa: {}, PICS: /\.(jpe?g|png|gif|webp|avif|bmp)$/i, URL: {createObjectURL: b => 'blob:' + b.type + ':' + b.size}, Blob,
-                   console: {log: m => said.push(m)}, out: null};
+                   setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 5)), console: {log: m => said.push(m)}, out: null, file};
       let ran = false;
       try{
         require('vm').runInNewContext(src + `
-          (async () => { out = [await preview({nodeId: 'N1', name: 'Optimus.PNG', size: 5, key: [1], downloadBuffer: async () => new Uint8Array(5)}),
-                               await preview({nodeId: 'N2', name: 'Huge.jpg', size: 1e9, key: [1], downloadBuffer: async () => new Uint8Array(5)}),
-                               await preview({nodeId: 'N3', name: 'Clip.mp4', size: 5, key: [1], downloadBuffer: async () => new Uint8Array(5)})]; })()`, ctx);
-        await new Promise(r => setTimeout(r, 30)); ran = !!src;
+          (async () => {
+            const steps = [];
+            const ring = {spin(){ steps.push('spin'); }, at(f){ steps.push(+f.toFixed(1)); }};
+            out = [await preview(file('N1', 'Optimus.PNG', 5), ring), await preview(file('N2', 'Huge.jpg', 1e9)),
+                   await preview(file('N3', 'Clip.mp4', 5)), await preview(file('N4', 'Again.png', 5, {n: 1, why: 'socket hang up'})),
+                   await preview(file('N5', 'Limit.png', 5, {n: 9, why: 'Bandwidth limit reached: 60 seconds until it resets'})),
+                   await preview(file('N6', 'Left.png', 5), null, () => false)];
+            out.push(steps.join(' '), previews.has('N1'), previews.has('N6'));
+          })()`, ctx);
+        await new Promise(r => setTimeout(r, 200)); ran = !!src;
       }catch(e){ said.push(String(e)); }
       check('…and a picture MEGA keeps no preview of is shown from the file itself, a large one or a clip not (7.12)',
-            ran && JSON.stringify(ctx.out) === JSON.stringify(['blob:image/png:5', null, null]) && said.some(m => /Optimus\.PNG: MEGA keeps none/.test(m)),
+            ran && JSON.stringify(ctx.out.slice(0, 3)) === JSON.stringify(['blob:image/png:5', null, null]) && said.some(m => /Optimus\.PNG: MEGA keeps none/.test(m)),
             JSON.stringify([ctx.out, said]));
+      check('…with a ring that turns while it waits and fills as the file comes, kept once it has come (15.12)',
+            ran && ctx.out[6] === 'spin 0 0.4 1' && ctx.out[7] === true, JSON.stringify(ctx.out));
+      check('…a fetch that failed is tried once more, but not past MEGA\'s limit (15.12)',
+            ran && ctx.out[3] === 'blob:image/png:5' && ctx.out[4] === null &&
+            said.filter(m => /Limit\.png: the file itself/.test(m)).length === 1, JSON.stringify([ctx.out, said]));
+      check('…and a cell whose folder is no longer shown gives its turn up, to be asked again (15.12)',
+            ran && typeof ctx.out[5] === 'symbol' && ctx.out[8] === false, String(ctx.out && ctx.out[5]));
     }
+    check('the picker asks for a cell\'s preview once it is in view, and shows a ring while it comes (15.12)',
+          /new IntersectionObserver\(/.test(html) && /ringIn\(pic\)/.test(html) && /\.ring \.arc\{/.test(html));
     check('the picker is framed by the site alone, and runs megajs only as pinned by its hash',
           r.status === 200 && csp.includes('frame-ancestors ' + SITE) && csp.includes('https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js') &&
           /integrity="sha384-[A-Za-z0-9+\/=]{64}"/.test(html) && !/<script src="https:\/\/(?!cdn\.jsdelivr\.net\/npm\/megajs@1\.3\.10\/)/.test(html), csp);
