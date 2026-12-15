@@ -4641,7 +4641,7 @@
 }
 .studio-panel[hidden]{display:none;}
 /* Beside the entry drawer, not under it: both stand on the right. */
-.main:has(.detail.open) .studio-panel{right:350px;}
+.detail.open ~ .studio-panel{right:350px;}
 body.read-only:not(.reader-preview) .studio-panel{display:none;}
 body.reader-preview .studio-list{opacity:.55;pointer-events:none;}
 body.reader-preview .studio-foot .scn-add{display:none;}
@@ -4794,7 +4794,7 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
    list of 29.11, evening). */
 @media (max-width: 720px){
   .studio-panel{left:34px;right:8px;top:8px;width:auto;max-width:none;font-size:12px;max-height:calc(100% - 80px);}
-  .main:has(.detail.open) .studio-panel{right:8px;}
+  .detail.open ~ .studio-panel{right:8px;}
   .studio-head{padding:6px 8px 4px;}
   .studio-list{padding:6px 8px;gap:6px;}
   .scn-card{padding:5px 6px;gap:4px;}

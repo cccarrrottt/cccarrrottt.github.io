@@ -18,12 +18,16 @@ Releases before 0.9.0 were not numbered.
 - Numbers and signs in a menu are drawn, as its other symbols are, at the one stroke every symbol on a control has: a weight's ×0.5 to ×3, the operators of a sum, the 90° on the turn. A bare end is a plain line rather than the word No, the ... under the + and the arrow back in My files are drawn, and the icons drawn at a weight of their own are drawn at the common one.
 - A custom entry's picture, in its maker and on its button, is framed on what is drawn: a figure stands in the middle of the stage, not off to a side or squeezed, a figure is shown as large as the plain box, and the plain box is shown as a box rather than the small square an empty entry starts as.
 - Every ✕ in a manager asks first: a category, a tag nothing carries, a reference nothing cites, a sticker, a picture or a font of the chart's, a kind of medium or one of its fields, a scenario.
-
-## 0.32.5 — "Point, not person" (2026-12-15)
-
 - A split is picked as a connector is: it glows, and nothing else on the chart steps back. A reader does not pick it at all.
 - A split's ports are drawn as an entry's own ports are: paper and ink, the same size and weight, growing the same way under the pointer.
 - A character's card and the line to it are drawn at the weight of the portrait's rim, not thinner: 2 beside 2 at the stock weight, where they were 1 and 1.2.
+
+## 0.32.5 — "Smooth under the finger" (2026-12-15)
+
+- Carrying an entry on a phone is smooth: a frame draws again only the connectors that change, and the rest stand as they were. Before, every connector was drawn afresh on every frame, and the page restyled whole for one rule of its stylesheet.
+- A letter typed into an entry on a phone shows at once: the entry written in is drawn again, and its connectors only when it grows, rather than the whole chart on every key.
+- A word typed by a phone's keyboard into an entry with a reading is no longer written twice: nothing in the field moves while the word is being composed, and the readings are seated once it is done.
+- Carrying the whole chart is smooth on a phone: with every entry in the hand the drawing is moved as it is and nothing is drawn until the drop, which draws it where it now stands. A group carried moves the lines between its own entries rather than drawing them again.
 
 ## 0.32.4 — "Every picture in its cell" (2026-12-15)
 

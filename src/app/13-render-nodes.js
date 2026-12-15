@@ -708,6 +708,9 @@ function renderNodes(opts){
    to be worked out afresh (see refitArraysForDrag). Their own patterns
    and gradients go with them, and nobody else's. */
 const arraysOnly = !!(opts && opts.arraysOnly);
+// Drawn where the entries stand, so not inside layers a carry has moved
+// (carryPlate); a preview draws nothing on the chart.
+if(carryPlateNow && !(opts && opts.preview)) dropCarryPlate();
 /* `preview` draws one entry that is not on the chart — a custom entry
    being made, or a button showing one (52-templates.js) — by the very
    code that draws the chart's, and hands its drawing back out of the

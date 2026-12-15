@@ -85,7 +85,7 @@ function queueDragRedraw(st){
     // connectorAlignments, which has to allow for the pointer being ahead.
     if(st && st.node) st.drawnOff = {x: st.node.x - st.originX, y: st.node.y - st.originY};
     // The connectors joined to nothing carried keep their routes; see heldRoute.
-    if(st && !st.routeMemo) st.routeMemo = new Map();
+    if(st && !st.routeMemo) st.routeMemo = seedCarryRoutes();
     const moving = new Set(st ? st.members.map(m=> m.id) : []);
     // The frames round what is carried, which move with it.
     refitArraysForDrag([...moving]).forEach(id=> moving.add(id));
@@ -109,6 +109,91 @@ function queueDragRedraw(st){
        })) drawBioCard();
     followStyleBar();
     if(st){ st.redrawEnd = performance.now(); st.redrawCost = st.redrawEnd - began; }
+  });
+}
+/* A carry of everything there is moves the drawing, not the lines in it.
+ *
+ * Picked up whole — every entry in the hand, and every array round them —
+ * the chart's drawing after a step is the drawing before it, moved by the
+ * step: nothing stays behind for a line to run to, or to route round, or
+ * to hop over. So such a carry draws nothing at all. Each layer the
+ * entries and their connectors are drawn in is moved by one transform,
+ * once a frame, and the page puts the picture it has already painted
+ * somewhere else, which on a phone is the difference between a carry
+ * that redraws a hundred and fifty lines every frame and one that redraws
+ * none (docs/performance.md, 15.12: thirty-six frames a second at a
+ * fourth of a phone's speed, against sixty). The entries' places are
+ * still written every step, so everything that asks where they are —
+ * the field, the style bar, the drop — is told the truth; and the drop
+ * takes the layers back and draws the chart where it now stands, as it
+ * always did.
+ *
+ * What is not moved: the field and its grid (they are the paper, and
+ * syncField keeps them), the notes in the margin (they are written on
+ * the paper), and whatever is drawn for the gesture itself. An array's
+ * hatching is ruled on the paper too, so its pattern is moved back by
+ * the same step and stays where an ordinary carry leaves it. A carry that
+ * leaves anything behind, or carries by a bar or a track, or finds a
+ * corner's grips standing, is an ordinary one (carryPlate answers null). */
+function carryPlate(st){
+  if(!st || st.members.length < 2 || st.alongBar || st.splitLine || lodLevel ||
+     bendLayer.firstChild) return null;
+  const ids = new Set(st.members.map(m=> m.id));
+  const rides = (n)=> ids.has(n.id) ||
+    (isArrayNode(n) && n.members.length > 0 && n.members.every(id=> rides(nodes.get(id) || {})));
+  for(const n of nodes.values()) if(!rides(n)) return null;
+  const layers = [fanLayer, auraLayer, backLayer, arrayLayer, edgeLayer, leaderHitLayer,
+                  nodeLayer, arrowLayer, frontLayer, bioCardLayer];
+  const ruled = [...nodeDefs.querySelectorAll('pattern')].filter(p=> /^hatch-/.test(p.id));
+  carryPlateNow = {st, layers, was: layers.map(l=> l.getAttribute('transform')),
+                   ruled: ruled.map(p=> [p, p.getAttribute('patternTransform') || '']),
+                   x: 0, y: 0, frame: 0};
+  return carryPlateNow;
+}
+/* One step of such a carry: the places written at once, the drawing
+   moved at the next frame. */
+function movePlate(st, offX, offY){
+  const p = carryPlateNow;
+  st.members.forEach(m=>{
+    m.node.x = m.originX + offX;
+    m.node.y = m.originY + offY;
+  });
+  p.x = offX; p.y = offY;
+  syncField(st);
+  if(p.frame) return;
+  p.frame = requestAnimationFrame(()=>{
+    p.frame = 0;
+    const by = p.x || p.y ? `translate(${p.x},${p.y})` : null;
+    p.layers.forEach((l, i)=> setOrDrop(l, 'transform', by ? (p.was[i] ? `${by} ${p.was[i]}` : by) : p.was[i]));
+    p.ruled.forEach(([pat, was])=> setOrDrop(pat, 'patternTransform',
+      by ? `translate(${-p.x},${-p.y}) ${was}`.trim() : was || null));
+    followStyleBar();
+  });
+}
+function setOrDrop(node, name, value){
+  if(value === null || value === '') node.removeAttribute(name);
+  else if(node.getAttribute(name) !== value) node.setAttribute(name, value);
+}
+/* The carry's drawing put back where an ordinary carry would have it:
+   the layers where they were, each entry moved by its own transform. At
+   the drop, and before anything draws while the hand is still down — a
+   drawing made then is made where the entries now stand, and a layer
+   still moved would move it twice. The rest of such a carry is an
+   ordinary one. */
+function dropCarryPlate(){
+  const p = carryPlateNow;
+  if(!p) return;
+  carryPlateNow = null;
+  if(p.frame) cancelAnimationFrame(p.frame);
+  p.layers.forEach((l, i)=> setOrDrop(l, 'transform', p.was[i]));
+  p.ruled.forEach(([pat, was])=> setOrDrop(pat, 'patternTransform', was || null));
+  p.st.plate = false;
+  const {x, y} = p;
+  p.st.members.forEach(m=>{
+    if(m.g) m.g.setAttribute('transform', `translate(${x},${y}) ${m.g.dataset.rotTransform || ''}`.trim());
+    if(m.aura) m.aura.setAttribute('transform', `translate(${x},${y})`);
+    (m.fan || []).forEach(f=> f.setAttribute('transform',
+      `translate(${x},${y}) ${f.dataset.rotTransform || ''}`.trim()));
   });
 }
 // Writes the dropped position into the node's saved entry. Deliberately
@@ -429,3 +514,257 @@ function endListDrag(){
 }
 window.addEventListener('pointerup', endListDrag);
 window.addEventListener('pointercancel', endListDrag);
+
+/* Whether a connector or a merge can stand as it was drawn last frame,
+   and what its drawing did to the pass done for it — the half of a
+   carry's keeping (redrawEdges, 14-edges-draw.js) only a carry asks, so
+   it is the editor's. A reader's page answers undefined: draw it. */
+/* A callout standing still on a line that is drawn as it was would be
+   placed and inked as it was; one being carried or aimed is not. */
+function calloutsStill(from, to){
+  const list = calloutsByEdge.get(calloutEdgeKey(from, to));
+  return !list || list.every(n=> !dragRouteHold.moving.has(n.id) && !calloutBeingMoved(n.id));
+}
+/* The defs a drawing names, and those it made: what has to be in edgeDefs
+   for it to be kept undrawn. Read off its markup once, when first asked. */
+function defsOfDrawing(rec){
+  const c = rec.carry;
+  if(!c.refs) c.refs = [...new Set([...rec.sig.matchAll(/url\(#([^)"'\s]+)\)/g)].map(m=> m[1]).concat(c.made || []))];
+  return c.refs;
+}
+function restoreAttrs(elm, list){
+  const want = new Map(list);
+  [...elm.attributes].forEach(a=>{ if(!want.has(a.name)) elm.removeAttribute(a.name); });
+  want.forEach((v, k)=>{ if(elm.getAttribute(k) !== v) elm.setAttribute(k, v); });
+}
+function keepCarriedDrawing(pass, key, e, held, portRec, hopLines, prevDefs){
+  const n = pass.seen.get(key) || 0;
+  const k = n ? key + '\u0001' + n : key;
+  const old = pass.kept.get(k);
+  const c = old && old.carry;
+  if(!c || c.group || c.seq0 !== edgeGradSeq) return false;
+  const T = c.result === held ? null : carriedShift(c, held);
+  if(c.result !== held && !T) return false;
+  if(c.ports !== carriedPortSig(portRec, T)) return false;
+  const ck = calloutEdgeKey(e.from, e.to);
+  if(T && (c.look !== carriedLook(edgeStyleFor(e.from, e.to)) || !c.wrote || c.reach.some(id=> !dragRouteHold.moving.has(id)))) return false;
+  if(!(T ? calloutsCarried(e.from, e.to) : calloutsStill(e.from, e.to))) return false;
+  for(const want of pendingCallouts.values()) if(want.from === e.from && want.to === e.to) return false;
+  const layers = EDGE_LAYERS();
+  if(!old.pieces.every(p=> p.isConnected && layers.includes(p.parentNode) && !touchedEdgeDrawings.has(p))) return false;
+  const missing = defsOfDrawing(old).filter(id=> !document.getElementById(id));
+  if(!prevDefs || missing.some(id=> !prevDefs.has(id))) return false;
+  missing.forEach(id=>{
+    edgeDefs.appendChild(prevDefs.get(id));
+    const owner = edgeDefKeys.get(id);
+    if(owner && !owner[0].has(owner[1])) owner[0].set(owner[1], id);
+  });
+  edgeGradSeq = c.seq1;
+  if(c.ignored) redrawEdges.ignored.add(ck);
+  restoreAttrs(c.line, c.plain);
+  if(c.inner && c.innerPlain) restoreAttrs(c.inner, c.innerPlain);
+  if(T) shiftCarriedDrawing(old, c, T, ck, hopLines);
+  else if(c.hop) hopLines.push(c.hop);
+  pass.seen.set(key, n + 1);
+  // Where it would have been drawn: after what each layer ends in now.
+  pass.owners.push({key: k, carried: old, at: layers.map(L=> L.lastChild)});
+  return true;
+}
+function keepCarriedAmalgam(pass, key, list, ports, prevDefs){
+  const hold = dragRouteHold;
+  const old = !pass.seen.get(key) && pass.kept.get(key);
+  const c = old && old.carry;
+  if(!hold || !c || !c.group || c.seq0 !== edgeGradSeq) return false;
+  /* Carried whole — every entry its drawing reaches carried — it is moved
+     by the step its entry has gone since it was drawn; carried in part,
+     it is drawn. */
+  let T = null;
+  if(list.some(e=> hold.moving.has(e.from) || hold.moving.has(e.to))){
+    const b = nodes.get(list[0].to);
+    if(!b || !c.anchor || !c.wrote || c.reach.some(id=> !hold.moving.has(id))) return false;
+    T = {x: b.x - c.anchor.x, y: b.y - c.anchor.y};
+  }
+  if(c.ports !== amalgamInputSig(list, ports, T)) return false;
+  const to = list[0].to;
+  const ends = list.map(e=> [e.from, e.to]).concat([['', to]]);
+  if(ends.some(([f, t])=> !(T ? calloutsCarried(f, t) : calloutsStill(f, t)))) return false;
+  for(const want of pendingCallouts.values()) if(want.to === to) return false;
+  const boxes = [...hold.moving].map(id=> nodes.get(id)).filter(Boolean);
+  if(!T && c.routes.some(r=> r.pts.some((q, i)=>{
+       const z = r.pts[i + 1];
+       return z && boxes.some(m=> segHitsBox(q.x, q.y, z.x, z.y, m.x, m.y, m.x + m.w, m.y + m.h));
+     }))) return false;
+  const layers = EDGE_LAYERS();
+  if(!old.pieces.every(p=> p.isConnected && layers.includes(p.parentNode) && !touchedEdgeDrawings.has(p))) return false;
+  const missing = defsOfDrawing(old).filter(id=> !document.getElementById(id));
+  if(!prevDefs || missing.some(id=> !prevDefs.has(id))) return false;
+  missing.forEach(id=>{
+    edgeDefs.appendChild(prevDefs.get(id));
+    const owner = edgeDefKeys.get(id);
+    if(owner && !owner[0].has(owner[1])) owner[0].set(owner[1], id);
+  });
+  const dx = T ? T.x : 0, dy = T ? T.y : 0;
+  c.routes.forEach(r=> r.segs.forEach(g=> registerRoutedSegments([{x: g.x1 + dx, y: g.y1 + dy}, {x: g.x2 + dx, y: g.y2 + dy}])));
+  if(T){ moveDrawing(old, c, T); c.sigD = undefined; }
+  edgeGradSeq = c.seq1;
+  pass.seen.set(key, 1);
+  pass.owners.push({key, carried: old, at: layers.map(L=> L.lastChild)});
+  return true;
+}
+
+/* What a drawing is kept by, written down as it is drawn: the gradient
+   number it started at and ended at, its ports, what it added to
+   edgeDefs, its line as it was before any hop was cut into it. Only a
+   page that can carry writes it down; a reader's answers undefined, and
+   nothing is kept. */
+function carriedPortSig(rec, T){
+  if(!rec) return 'null';
+  const back = p=> p && T ? Object.assign({}, p, {x: p.x - T.x, y: p.y - T.y}) : p;
+  const r = T ? Object.assign({}, rec, {p1: back(rec.p1), p2: back(rec.p2)}) : rec;
+  return JSON.stringify(r, (k, v)=> typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
+}
+/* What a connector looks like, but for the bends a group carries with it,
+   which move with the route. A wave is never moved: its ripple is laid out
+   from its ends, and its hops from its own points. */
+function carriedLook(style){ return JSON.stringify(Object.assign({}, style, {bends: undefined})); }
+/* How far a connector with both ends carried has gone since it was drawn:
+   its route then and now are one route moved (carriedRoute), and the step
+   between the two is the step the drawing takes. */
+function carriedShift(c, held){
+  const now = held && held.shift, then = c.result && (c.result.shift || {x: 0, y: 0, base: c.result});
+  if(!now || !then || c.look === null || now.base !== then.base) return null;
+  return {x: now.x - then.x, y: now.y - then.y};
+}
+/* …and the drawing taking it: every piece moved by the same step, its
+   gradients and clips with it since they are drawn in its own space, and
+   what the pass keeps of where the line is — its route, its note's place,
+   its points for the hops — moved by the same step. */
+function moveDrawing(old, c, T){
+  /* By the style's translate, not the transform attribute: a bead swelling
+     in the hand is scaled by the stylesheet's transform, which would put
+     the attribute out of play; translate is laid on top of both. The
+     drawing's style as drawn is what it is put back to when a pick or a
+     fade lets go of it (keepEdgeDrawings), so that is where it is said. */
+  if(!c.st) c.st = old.attrs.map(a=> a[1]);
+  const by = T.x || T.y ? `translate:${+T.x.toFixed(3)}px ${+T.y.toFixed(3)}px;` : '';
+  old.pieces.forEach((p, i)=>{
+    const was = c.st[i];
+    const want = by ? (was ? was.replace(/;?\s*$/, ';') + by : by) : was;
+    old.attrs[i][1] = want;
+    if(want === null) p.removeAttribute('style');
+    else if(p.getAttribute('style') !== want) p.setAttribute('style', want);
+  });
+  c.keptUndrawn = true;
+  moveWrote(c, T);
+}
+function shiftCarriedDrawing(old, c, T, ck, hopLines){
+  moveDrawing(old, c, T);
+  c.sigD = null;
+  const move = list=> list && list.map(q=> ({x: q.x + T.x, y: q.y + T.y}));
+  if(c.hop) hopLines.push(Object.assign({}, c.hop, {pts: move(c.hop.pts), off: T}));
+  carryShifts.set(ck, T);
+}
+function carryStash(portRec, style){
+  return {seq0: edgeGradSeq, ports: carriedPortSig(portRec), defs0: edgeDefs.lastChild,
+          look: style.sinusoid ? null : carriedLook(style)};
+}
+function amalgamInputSig(list, ports, T){
+  const back = p=> p && T ? Object.assign({}, p, {x: p.x - T.x, y: p.y - T.y}) : p;
+  return JSON.stringify(list.map(e=>{
+    const rec = ports.get(e) || null, style = edgeStyleFor(e.from, e.to);
+    return [e.from, e.to, rec && T ? Object.assign({}, rec, {p1: back(rec.p1), p2: back(rec.p2)}) : rec,
+            T && Array.isArray(style.bends) ? Object.assign({}, style, {bends: style.bends.map(q=> [q[0] - T.x, q[1] - T.y])}) : style];
+  }), (k, v)=> typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
+}
+function amalgamStash(list, ports){
+  return {seq0: edgeGradSeq, ports: amalgamInputSig(list, ports), routes: [], defs0: edgeDefs.lastChild, group: true};
+}
+/* The ids of what a drawing added to edgeDefs: a callout's card wears a
+   gradient made with its line's, and names it from outside the drawing. */
+function madeDefsSince(mark){
+  const out = [];
+  for(let d = mark ? mark.nextSibling : edgeDefs.firstChild; d; d = d.nextSibling) if(d.id) out.push(d.id);
+  return out;
+}
+function stashDrawnGroup(stash, wrote, list){
+  stash.seq1 = edgeGradSeq;
+  stash.made = madeDefsSince(stash.defs0);
+  const b = nodes.get(list[0].to);
+  stash.anchor = b ? {x: b.x, y: b.y} : null;
+  return stashWrote(stash, wrote, list.flatMap(e=> [e.from, e.to]));
+}
+/* What a drawing wrote down for the rest of the chart — its lines'
+   routes, a merge's bar, its notes and callouts' places — and every entry
+   those reach: a drawing carried whole is moved with all of it. */
+function stashWrote(stash, wrote, ends){
+  stash.wrote = wrote;
+  const reach = new Set(ends);
+  (wrote || []).forEach(([map, k, v])=>{
+    if(map === drawnRoutes && v){ reach.add(v.from); reach.add(v.to); }
+    if(map === leaderAnchors) reach.add(k);
+  });
+  reach.delete(''); reach.delete(undefined);
+  stash.reach = [...reach];
+  return stash;
+}
+/* …and moving it: every place it wrote down, by the step it takes. */
+function moveWrote(c, T){
+  (c.wrote || []).forEach(([map, k, v])=>{
+    if(v === undefined) map.delete(k);
+    else map.set(k, movedRecord(map, v, T));
+  });
+}
+/* A callout on a line carried whole is carried with it, by the hand,
+   or the line cannot be moved as it was drawn: the card would stay. A
+   carried card is not placed again from its anchor (calloutBeingMoved),
+   so its leader is the one drawn, moved. */
+function calloutsCarried(from, to){
+  const list = calloutsByEdge.get(calloutEdgeKey(from, to));
+  return !list || list.every(n=> dragRouteHold.moving.has(n.id));
+}
+/* The maps a drawing writes its places into, listened to while a merge
+   is drawn: its set and delete are the map's own again at the end. */
+function carryLogged(){ return [drawnRoutes, noteAnchors, leaderRoutes, leaderAnchors, routeBars, amalgamBars]; }
+function carryLogStart(){
+  const log = [];
+  carryLogged().forEach(map=>{
+    map.set = function(k, v){ log.push([this, k, v]); return Map.prototype.set.call(this, k, v); };
+    map.delete = function(k){ log.push([this, k, undefined]); return Map.prototype.delete.call(this, k); };
+  });
+  return log;
+}
+function carryLogStop(log){
+  if(log) carryLogged().forEach(map=>{ delete map.set; delete map.delete; });
+}
+/* A place a drawing wrote down, moved by the step its drawing takes. */
+function movedRecord(map, v, T){
+  const move = list=> list && list.map(q=> ({x: q.x + T.x, y: q.y + T.y}));
+  if(map === leaderRoutes) return move(v);
+  if(map === drawnRoutes) return Object.assign({}, v, {pts: move(v.pts), line: move(v.line)});
+  if(map === noteAnchors || map === leaderAnchors) return Object.assign({}, v, {x: v.x + T.x, y: v.y + T.y, pts: move(v.pts)});
+  if(map === routeBars) return Object.assign({}, v, {v: v.v + T[v.axis]});
+  if(map === amalgamBars){
+    const along = T[v.axis], across = v.axis === 'x' ? T.y : T.x;
+    return Object.assign({}, v, {lo: v.lo + along, hi: v.hi + along, cross: v.cross + across,
+      landings: (v.landings || []).map(l=> Object.assign({}, l, {at: l.at + along, port: l.port + along}))});
+  }
+  return v;
+}
+function attrsOf(elm){ return [...elm.attributes].map(a=> [a.name, a.value]); }
+function stashDrawn(stash, ignored, line, style, hopLines){
+  stash.seq1 = edgeGradSeq;
+  stash.made = madeDefsSince(stash.defs0);
+  stash.ignored = !!ignored;
+  stash.line = line;
+  stash.inner = isDoubleDash(style) ? line.nextElementSibling : null;
+  stash.plain = attrsOf(line);
+  stash.innerPlain = stash.inner ? attrsOf(stash.inner) : null;
+  const h = hopLines[hopLines.length - 1];
+  stash.hop = h && h.el === line ? h : null;
+}
+/* What the next carry starts from: a whole pass's route, held as
+   heldRoute holds one, so the first frame of a carry keeps every drawing
+   it can rather than routing the whole chart again (seedCarryRoutes). */
+function notePassRoute(e, portRec, style, routed, registered){
+  passRoutes.set(edgePairKey(e.from, e.to), {sig: heldRouteSig(portRec, style), result: routed, pts: routed.pts, registered});
+}

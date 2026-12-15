@@ -257,7 +257,9 @@ function carriedRoute(e, a, b, style, rec, hold){
       const pts = kept.pts.map(q=> ({x: q.x + dx, y: q.y + dy}));
       if(kept.registered) registerRoutedSegments(pts);
       const d = style.sinusoid ? wavyPath(pts, 0, 0, false, edgeCornerR(style)) : roundedPath(pts, edgeCornerR(style));
-      return {d, angleDeg: kept.result.angleDeg, pts};
+      /* …and says by how much, so a drawing made of the route it moved
+         can be moved with it rather than drawn (carriedShift). */
+      return {d, angleDeg: kept.result.angleDeg, pts, shift: {x: dx, y: dy, base: kept.result}};
     }
   }
   const before = routedSegments.length;

@@ -275,8 +275,10 @@ Three things, none of them drawing:
   for a carry that came back to where it started.
 
 Moving the connectors inside a carried group by translation instead of
-routing them again was looked at and left: their masks and gradients are
-named by entry and by pass, and the hops are worked out from every route.
+routing them again was looked at and left then: their masks and gradients
+are named by entry and by pass, and the hops are worked out from every
+route. It was done on 15.12, with a measurement: see "What a phone pays
+to carry the whole chart".
 
 ## What one edit costs, and the routes it no longer recomputes
 
@@ -379,3 +381,106 @@ because what a reader turns is outside the router's world
 (`ROUTE_BLIND`). An entry that comes out another size is a whole redraw,
 as before. The suite holds the result to a whole redraw ("a reader's
 press draws only what it changes").
+
+## What a phone pays to carry an entry and to write in one
+
+`tools/bench-phone.js`: the owner's chart (60 entries) at a Pixel 7's
+412×915, touch, CPU ×4. It carries the most joined entry for two seconds
+by touch, twice, then types twenty-two letters into it by the keyboard's
+composition, as a phone's keyboard sends them. 15.12.2026, after the
+owner's videos of 14.12 (a letter arriving a third of a second after the
+key, and doubled under a reading).
+
+| | before | after |
+| --- | ---: | ---: |
+| a carry, frames a second | ~30 | ~45 |
+| the connectors' redraw in a carry frame | ~47 ms | ~20 ms at the most joined entry, 6–15 elsewhere |
+| the page laid out again after it | ~32 ms | ~7 ms |
+| a letter, key to drawn | ~870 ms | ~90 ms |
+
+What it was, in the order it was found:
+
+- **One rule restyled the whole page on any change under `.main`**:
+  `.main:has(.detail.open) .studio-panel`. Chrome invalidates a `:has()`
+  in an ancestor by restyling the subtree, so every frame of a carry and
+  every letter restyled every element of the chart. The drawer precedes
+  the panel, so a sibling selector says the same thing for nothing.
+- **A carry drew every connector to find most of them the same.** One
+  whose held route is the very answer it was drawn with last frame, with
+  its ports, look, callouts and gradient numbering as they were, is now
+  not drawn at all (`keepCarriedDrawing`, `keepCarriedAmalgam`); what its
+  drawing did to the rest of the pass — the route laid down for those
+  after it, the defs it names, its line for the hops — is done for it.
+  The first frame starts from the routes the last whole pass drew
+  (`seedCarryRoutes`) rather than routing everything again. The suite
+  draws every entry's carry both ways ("a carry draws only the
+  connectors that change").
+- **A letter drew the whole chart**, twice: the preview and then the
+  field following it. It draws the entry written in and those that go to
+  it (`previewDrawn`), and its connectors as a carry draws them, only when
+  its box moved. A whole pass still follows a pause in the typing.
+- **Every letter measured by a live Range.** A Range made by
+  `createRange` is kept up to date by every change to the document until
+  it is collected, and seating the field made hundreds; one shared range
+  (`letterRange`) does the measuring, and a removal is no longer 600 ms.
+- **The field was measured by writing its stylesheets**: each write of a
+  `<style>` restyles the page. It is measured with its lines' own style
+  (`holdLines`) and the sheet written once, only when it says something
+  new (`writeSheet`).
+- **A reading was seated while a word was being composed**: marks put
+  into the field and taken out under the keyboard's composition, which
+  then wrote the word again beside itself. Seating waits for the word
+  (`fieldComposing`), and a letter outside every reading seats none.
+
+Left: a drop and the whole pass after a pause in the typing are each a
+rebuild, ~210 ms at ×4, once, when the finger lifts or the typing stops.
+
+## What a phone pays to carry the whole chart
+
+The owner's list of 15.12: carrying as many entries as the chart has,
+smoothly, at sixty frames a second, on a phone (a Dimensity 8400). The
+same bench with every entry picked (`BENCH_GROUP=all`), 15.12.2026,
+second carry of two; "while moving" leaves out the drop, which the
+bench reports by itself:
+
+| CPU | before | lines moved | the drawing moved |
+| ---: | ---: | ---: | ---: |
+| ×2 | ~38 fps | ~50 fps | ~59 fps |
+| ×3 | ~31 fps | ~36 fps | ~59 fps |
+| ×4 | ~26 fps | ~28 fps | ~51–57 fps |
+| the drop, ×3 | | 470–580 ms | 400–480 ms |
+
+Two steps, the second of which is the one the numbers show:
+
+- **A connector with both ends in the hand is moved, not drawn**
+  (`keepCarriedDrawing`, `keepCarriedAmalgam`, 18b-carry.js): its route
+  is the last one moved (`carriedRoute` says by how much), so its
+  drawing is moved by the same step with the style's `translate` — not
+  the `transform` attribute, which a bead's swelling in the hand
+  replaces — and what its drawing wrote for the rest of the pass is
+  moved with it (`carryLogStart` notes it as it is written). Measured
+  alone it was worth little: a frame still asks every connector whether
+  it may be kept, and the page still restyles and repaints every piece
+  moved. The redraw took about half as long; the frames a second moved
+  less than that.
+- **Everything in the hand moves the drawing** (`carryPlate`): with no
+  entry left on the paper, the drawing after a step is the drawing
+  before it, moved. The layers the entries and their connectors are
+  drawn in take one transform a frame and nothing is drawn; an array's
+  hatching, ruled on the paper, is moved back. Measured first by hand
+  on the same page at ×3: writing a transform to each of the 60 entries
+  and 158 pieces of line every frame, with no script beside it, gave 51
+  frames a second; one transform on the layer, 60; a CSS variable read
+  by every piece, 24 (each change restyles every one of them).
+
+What the drawing moved differs from what the carry drew before, during
+the carry only (the suite compares the drop): an array in the hand keeps
+the glow of being picked, which redrawing its frame every step took off;
+and a wavy line between two carried entries keeps its waves, where
+redrawing re-routed it through its carried bends. Both were the old
+carry's doing, not the chart's.
+
+Left: a carry that leaves entries behind still draws every line with
+one end in the hand, ~36 fps at ×3 for half the chart; and the drop is
+one whole pass, as before.
+
