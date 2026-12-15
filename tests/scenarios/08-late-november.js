@@ -4120,6 +4120,7 @@
     const errorsBefore = errors.length;
     await page.goto(base + '#at=deadbee2', {waitUntil: 'load'});
     await page.waitForFunction(() => document.querySelector('#lookBackBar.failed'), null, {timeout: 5000}).catch(() => {});
+    for(let i = errors.length - 1; i >= errorsBefore; i--) if(/status of 404/.test(errors[i])) errors.splice(i, 1);
     const c = await page.evaluate(() => ({failed: !!document.querySelector('#lookBackBar.failed'), n4: labelOf(workingNodes.find(e => idOf(e) === 'n4')), readOnly: readOnlyView}));
     check('a version that cannot be read leaves the chart as it is, and says so', c.failed && c.n4 === 'asdasd' && c.readOnly, JSON.stringify(c));
     for(let i = errors.length - 1; i >= errorsBefore; i--) if(/status of 404/.test(errors[i])) errors.splice(i, 1);

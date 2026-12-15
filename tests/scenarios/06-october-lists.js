@@ -3290,9 +3290,12 @@
 
     /* 2. Carried as a group with its lineages, a merge's arrow keeps the
           corners it was bent through, relative to it. */
+    /* Where the arrow is drawn: a line carried whole is moved by its
+       style's translate rather than drawn again (keepCarriedDrawing). */
     const shapeOf = ()=> page.evaluate(()=>{
-      const m = nodes.get('tn_m'), d = document.querySelector('path.amalgam-out[data-to="tn_m"]').getAttribute('d');
-      return d.match(/-?[0-9.]+/g).map(Number).map((v, i)=> Math.round(i % 2 ? v - m.y : v - m.x)).join(',');
+      const m = nodes.get('tn_m'), p = document.querySelector('path.amalgam-out[data-to="tn_m"]'), d = p.getAttribute('d');
+      const by = (p.style.translate || '0px 0px').split(' ').map(parseFloat);
+      return d.match(/-?[0-9.]+/g).map(Number).map((v, i)=> Math.round(i % 2 ? v + (by[1] || 0) - m.y : v + by[0] - m.x)).join(',');
     });
     const shape0 = await shapeOf();
     await page.evaluate(()=> setSelection(['tn_a','tn_b','tn_c','tn_m'], 'tn_a'));
