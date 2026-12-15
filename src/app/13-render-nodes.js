@@ -497,7 +497,7 @@ function keepKeyFocus(attr, id){
 }
 const PORT_CATCH_R = 6;
 // A split's ports: how far out from its middle, how big, and the hand's reach.
-const SPLIT_PORT_OUT = 8, SPLIT_PORT_R = 1.7, SPLIT_PORT_HIT = 3.4;
+const SPLIT_PORT_OUT = 8, SPLIT_PORT_R = 2.2, SPLIT_PORT_HIT = 3.4;
 function litPortNear(g, side, ev){
   g.querySelectorAll('.fixed-port.lit').forEach(c=> c.classList.remove('lit'));
   if(!side || !ev) return;
@@ -2577,8 +2577,9 @@ const drawOne = (n)=>{
         const x = cx + away[side][0] * SPLIT_PORT_OUT, y = cy + away[side][1] * SPLIT_PORT_OUT;
         const hg = el('g', {class:'node-handle split-port', 'data-side': side, 'data-ring': 0, 'data-id': n.id}, ports);
         el('circle', {class:'node-handle-hit', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_HIT}, hg);
-        el('circle', {class:'split-port-dot', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_R,
-                      style: colour ? `stroke:${colour};` : ''}, hg);
+        /* Drawn as an entry's own port is (.fixed-port; the owner's list
+           of 15.12): paper and ink, whatever colour the line is. */
+        el('circle', {class:'split-port-dot', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_R}, hg);
         el('title', {}, hg).textContent = 'Drag from this port to draw a line out of the split';
         hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, colour));
         hg.addEventListener('click', ev=> ev.stopPropagation());
@@ -2768,6 +2769,9 @@ const drawOne = (n)=>{
       liftNsfwVeil(n.id);
       return;
     }
+    /* A reader has nothing to do with a split, so it is not picked for
+       them, alone or into a set (the owner's list of 15.12). */
+    if(isSplit && readOnlyView) return;
     // Ctrl/Cmd-click adds to or removes from the selection instead of
     // replacing it.
     if(ev.ctrlKey || ev.metaKey){ toggleInSelection(n.id); return; }
