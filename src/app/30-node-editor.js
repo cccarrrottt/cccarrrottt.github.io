@@ -321,7 +321,7 @@ function positionNodeEditor(){
   /* Seated again now that the field has the width it will keep: a
      reading seated while the field was still at the last thing's width
      could have had its word on another line. */
-  seatFieldReadings(rec.surface);
+  if(!fieldComposing) seatFieldReadings(rec.surface);
   alignEditorOnInk();
 }
 /* The last word on where the field stands: on the words it is covering.
@@ -345,7 +345,31 @@ function alignEditorOnInk(){
   const t = nodeEditorTarget;
   const rec = richFields.get('nodeEditorText');
   if(!t || !rec || nodeEditor.hidden) return;
-  if(nodeEditorSeat) nodeEditorSeat.textContent = '';
+  /* Measured with the lines where their layout puts them; the seating
+     the last keystroke gave them is written again at the end, or taken
+     away where nothing seats them now. */
+  seatWritten = false;
+  let drawn = null;
+  try{ drawn = holdLines([...rec.surface.children], {translate: 'none'}, ()=> alignEditorOnInkHeld(t, rec)); }
+  finally{ if(!seatWritten) writeSheet(nodeEditorSeat, ''); }
+  // Measured against the lines as they are seated.
+  if(drawn) seatInlinesOnDrawing(rec.surface, drawn);
+}
+/* The lines' own style, for as long as `measure` takes, and back as it was. */
+function holdLines(lines, props, measure){
+  const was = lines.map(l=> l.getAttribute('style'));
+  lines.forEach(l=> Object.keys(props).forEach(k=> l.style.setProperty(k, props[k])));
+  try{ return measure(); }
+  finally{ lines.forEach((l, i)=>{ if(was[i] === null) l.removeAttribute('style'); else l.setAttribute('style', was[i]); }); }
+}
+/* A sheet written only when what it says changes: rewritten, even with
+   the same words, it restyles the page. */
+function writeSheet(sheet, text){
+  if(sheet && sheet.textContent !== text) sheet.textContent = text;
+  if(sheet && sheet === nodeEditorSeat) seatWritten = true;
+}
+var seatWritten = false;
+function alignEditorOnInkHeld(t, rec){
   const box = nodeEditorBoxFor(t);
   if(!box || box.turn) return;
   let drawn = [];
@@ -384,9 +408,9 @@ function alignEditorOnInk(){
     l = Math.min(l, q.left); r = Math.max(r, q.right);
   });
   if(!(r > l)) return;
-  const range = document.createRange();
-  range.selectNodeContents(rec.surface);
-  const f = range.getBoundingClientRect();
+  letterRange.selectNodeContents(rec.surface);
+  const f = letterRange.getBoundingClientRect();
+  letGoOfLetter();
   if(!f.width || !f.height) return;
   let dx = (l + r)/2 - (f.left + f.right)/2;
   let dy = (tp + b)/2 - (f.top + f.bottom)/2;
@@ -412,9 +436,7 @@ function alignEditorOnInk(){
     if(firstDrawn.textContent[i] === firstTyped.textContent[j]){
       try{
         const e = firstDrawn.getExtentOfChar(i), m = firstDrawn.getScreenCTM();
-        const lr = document.createRange();
-        lr.setStart(firstTyped, j); lr.setEnd(firstTyped, j + 1);
-        const q = lr.getBoundingClientRect();
+        const q = letterBox(firstTyped, j);
         if(m && q.height){
           const pen = firstDrawn.getStartPositionOfChar(i);
           const start = new DOMPoint(pen.x, pen.y).matrixTransform(m);
@@ -433,8 +455,24 @@ function alignEditorOnInk(){
   nodeEditor.style.left = (parseFloat(nodeEditor.style.left) + dx).toFixed(3) + 'px';
   nodeEditor.style.top = (parseFloat(nodeEditor.style.top) + dy).toFixed(3) + 'px';
   seatLinesOnPixels(rec.surface, drawn);
-  seatInlinesOnDrawing(rec.surface, drawn);
+  return drawn;
 }
+/* Every letter the field is measured by is measured through this one
+   range. A range is live: the page keeps every one it has handed out up
+   to date through every change to the document until it is collected, so
+   the few hundred a keystroke's measuring used to make (three passes over
+   every letter, in stretchLinesToDrawing alone) made each node the next
+   redraw took away cost a walk over all of them — two thirds of a
+   phone's redraw of the connectors went in removeChild (the owner's
+   videos of 14.12). It lets go of the letter as soon as it has its box. */
+const letterRange = document.createRange();
+function letterBox(tn, j){
+  letterRange.setStart(tn, j); letterRange.setEnd(tn, j + 1);
+  const q = letterRange.getBoundingClientRect();
+  letGoOfLetter();
+  return q;
+}
+function letGoOfLetter(){ letterRange.setStart(document, 0); letterRange.collapse(true); }
 /* What is not a letter stands where the drawing has it too (the owner's
  * list of 24.11: "once and for all").
  *
@@ -450,7 +488,7 @@ function alignEditorOnInk(){
  * lays nothing out again. More than a few pixels apart is not this, and
  * is left alone. */
 function seatInlinesOnDrawing(surface, drawn){
-  if(!surface || !drawn || !drawn.length) return;
+  if(!surface || !drawn || !drawn.length || fieldComposing) return;
   const near = (dx, dy)=> Math.abs(dx) <= 4 && Math.abs(dy) <= 4;
   const holders = [...new Set(drawn.map(e=> e.parentNode).filter(Boolean))];
   const drawnStickers = holders.flatMap(h=> [...h.querySelectorAll(':scope > .sticker-glyph, :scope > .sticker-missing')]);
@@ -502,9 +540,7 @@ function seatInlinesOnDrawing(surface, drawn){
   /* Where a typed letter stands: its pen across, its baseline down — the
      baseline from an empty mark set just before the text it is in. */
   const htmlPen = (tn, j)=>{
-    const rg = document.createRange();
-    rg.setStart(tn, j); rg.setEnd(tn, j + 1);
-    const left = rg.getBoundingClientRect().left;
+    const left = letterBox(tn, j).left;
     const mark = document.createElement('span');
     mark.style.cssText = 'display:inline-block;width:0;height:0;';
     tn.parentNode.insertBefore(mark, tn);
@@ -559,9 +595,8 @@ function stretchLinesToDrawing(surface, drawn){
     nodeEditorStretch.id = 'nodeEditorStretch';
     document.head.appendChild(nodeEditorStretch);
   }
-  nodeEditorStretch.textContent = '';
   stretchLinesToDrawing.last = null;
-  if(!surface || !drawn || !drawn.length) return;
+  if(!surface || !drawn || !drawn.length) return writeSheet(nodeEditorStretch, '');
   const drawnX = [];
   drawn.flatMap(e=> [...e.querySelectorAll('tspan')])
     .filter(e=> !e.querySelector('tspan') && !e.classList.contains('ruby-anno') && !e.classList.contains('text-gap'))
@@ -586,23 +621,25 @@ function stretchLinesToDrawing(surface, drawn){
     const t = tn.textContent;
     for(let j = 0; j < t.length; j++) if(/\S/.test(t[j])) typed.push({tn, j, line: line !== surface ? line : null});
   }
-  if(typed.length !== drawnX.length || typed.length < 3) return;
+  if(typed.length !== drawnX.length || typed.length < 3) return writeSheet(nodeEditorStretch, '');
   const at = ()=> typed.map(p=>{
-    const rg = document.createRange();
-    rg.setStart(p.tn, p.j); rg.setEnd(p.tn, p.j + 1);
-    const q = rg.getBoundingClientRect();
+    const q = letterBox(p.tn, p.j);
     return {x: q.left, y: q.bottom};
   });
   const lines = [...surface.children];
   /* In ems, so a larger run and a reading over its word, measured at
      their own sizes on the drawing, are spaced in proportion to them. */
   const rule = (n, ls, ws)=> `#nodeEditor .rich-surface > :nth-child(${n + 1}){letter-spacing:${ls}em;word-spacing:${ws}em;}`;
-  const before = at();
-  nodeEditorStretch.textContent = lines.map((l, n)=> rule(n, 0.05, 0)).join('\n');
-  const byLetter = at();
-  nodeEditorStretch.textContent = lines.map((l, n)=> rule(n, 0, 0.05)).join('\n');
-  const bySpace = at();
-  nodeEditorStretch.textContent = '';
+  /* Laid out three ways by the lines' own style, set and taken off again
+     at once: a stylesheet rewritten restyles the whole page, three times a
+     keystroke, and the lines' own style only themselves. What the lines
+     are given in the end still goes in the sheet, which a line typed after
+     one does not copy. */
+  const spaced = (ls, ws)=> holdLines(lines, {'letter-spacing': ls, 'word-spacing': ws}, at);
+  // As the lines stand with no rule of their own: what they inherit.
+  const before = spaced('inherit', 'inherit');
+  const byLetter = spaced('0.05em', '0em');
+  const bySpace = spaced('0em', '0.05em');
   const rules = [];
   lines.forEach((line, n)=>{
     const idx = [];
@@ -639,7 +676,7 @@ function stretchLinesToDrawing(surface, drawn){
     if(most < 0.2 || Math.abs(ls) > 0.08 || Math.abs(ws) > 0.3) return;
     rules.push(rule(n, +ls.toFixed(5), +ws.toFixed(5)));
   });
-  nodeEditorStretch.textContent = rules.join('\n');
+  writeSheet(nodeEditorStretch, rules.join('\n'));
   stretchLinesToDrawing.last = {drawnX, typed};
 }
 /* Laid one on the other, the two baselines agree to a hundredth of a
@@ -667,8 +704,11 @@ function seatLinesOnPixels(surface, drawn){
     nodeEditorSeat.id = 'nodeEditorSeat';
     document.head.appendChild(nodeEditorSeat);
   }
-  nodeEditorSeat.textContent = '';
-  if(!surface || !drawn || !drawn.length) return;
+  if(!surface || !drawn || !drawn.length) return writeSheet(nodeEditorSeat, '');
+  const lifted = holdLines([...surface.children], {translate: 'none'}, ()=> seatRulesFor(surface, drawn));
+  writeSheet(nodeEditorSeat, lifted);
+}
+function seatRulesFor(surface, drawn){
   const dpr = window.devicePixelRatio || 1;
   const letters = [];
   drawn.flatMap(e=> [...e.querySelectorAll('tspan')])
@@ -700,10 +740,8 @@ function seatLinesOnPixels(surface, drawn){
     const sum = new Map();
     st.typed.forEach((p, i)=>{
       if(!p.line || p.tn.parentNode == null || !Number.isFinite(st.drawnX[i])) return;
-      const rg = document.createRange();
-      rg.setStart(p.tn, p.j); rg.setEnd(p.tn, p.j + 1);
       const s0 = sum.get(p.line) || [0, 0];
-      s0[0] += st.drawnX[i] - rg.getBoundingClientRect().left; s0[1]++;
+      s0[0] += st.drawnX[i] - letterBox(p.tn, p.j).left; s0[1]++;
       sum.set(p.line, s0);
     });
     sum.forEach((v, line)=>{ const dx = v[0] / v[1]; if(Math.abs(dx) > 0.02 && Math.abs(dx) <= 4) across.set(line, dx); });
@@ -721,14 +759,12 @@ function seatLinesOnPixels(surface, drawn){
       const m = d.el.getScreenCTM(), pen = d.el.getStartPositionOfChar(d.i), e = d.el.getExtentOfChar(d.i);
       const bs = new DOMPoint(pen.x, pen.y).matrixTransform(m).y;
       const below = new DOMPoint(e.x, e.y + e.height).matrixTransform(m).y - bs;
-      const rg = document.createRange();
-      rg.setStart(one.tn, one.j); rg.setEnd(one.tn, one.j + 1);
-      const bh = rg.getBoundingClientRect().bottom - below;
+      const bh = letterBox(one.tn, one.j).bottom - below;
       const lift = (dpr === 1 ? Math.floor(bs + 1e-3) : Math.round(bs * dpr) / dpr) + 1 / dpr - Math.round(bh);
       put(Math.abs(lift) <= 1.5 ? lift : 0);
     }catch(err){ put(0); /* a letter the drawing cannot place: the line stands as laid out up and down */ }
   });
-  nodeEditorSeat.textContent = rules.join('\n');
+  return rules.join('\n');
 }
 const NODE_EDITOR_MINH = 22;
 /* A phone's browser zooms the whole PAGE in on a field whose type is
@@ -998,10 +1034,37 @@ function seatFieldReadings(surface){
     seatingReadings = false;
   }
 }
+/* Nothing in the field is touched while a word is being composed.
+ *
+   A phone's keyboard writes each word as a composition, which it keeps
+   replacing until the word is done, and it holds on to where that word
+   stands in the field. Seating a reading sets marks into the field and
+   takes them out again (seatFieldReadings, seatInlinesOnDrawing), and
+   done under a composition that moved the word from under the keyboard:
+   it wrote the word again beside itself, letters doubled (the owner's
+   video of 14.12, "Moviebdxbb"). What a word being composed changes is
+   seated once it is done. And a letter typed outside every reading moves
+   no reading off its word, so it seats none. */
+var fieldComposing = false;
+function touchesReadings(records){
+  return records.some(r=> r.type !== 'characterData' ||
+    !!(r.target.parentNode && r.target.parentNode.closest && r.target.parentNode.closest('ruby')));
+}
 function watchFieldSizes(surface){
   if(surface._sizesWatched) return;
   surface._sizesWatched = true;
-  surface._sizesWatcher = new MutationObserver(()=>{ if(nodeEditorTarget && !seatingReadings){ scaleFieldSizes(surface); seatFieldReadings(surface); } });
+  surface._sizesWatcher = new MutationObserver(records=>{
+    if(!nodeEditorTarget || seatingReadings || !touchesReadings(records)) return;
+    if(fieldComposing){ surface._seatOwed = true; return; }
+    scaleFieldSizes(surface); seatFieldReadings(surface);
+  });
+  surface.addEventListener('compositionstart', ()=>{ fieldComposing = true; });
+  surface.addEventListener('compositionend', ()=>{
+    fieldComposing = false;
+    if(!nodeEditorTarget) return;
+    if(surface._seatOwed){ surface._seatOwed = false; scaleFieldSizes(surface); seatFieldReadings(surface); }
+    requestAnimationFrame(()=>{ if(nodeEditorTarget) positionNodeEditor(); });
+  });
   surface._sizesWatcher.observe(surface, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['data-size']});
 }
 function syncNodeEditorLook(){
@@ -1202,6 +1265,7 @@ function queueNodeEditorCommit(){
 }
 function closeNodeEditor(keep){
   if(!nodeEditorTarget) return;
+  fieldComposing = false;
   if(nodeEditorCommitTimer){ clearTimeout(nodeEditorCommitTimer); nodeEditorCommitTimer = 0; }
   if(noteEditorPaintFrame){ cancelAnimationFrame(noteEditorPaintFrame); noteEditorPaintFrame = 0; }
   if(nodeEditorSeat) nodeEditorSeat.textContent = '';
@@ -1312,8 +1376,9 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
       return;
     }
     queueNodeEditorCommit();
-    // The entry is growing under the field, so the field follows it.
-    requestAnimationFrame(positionNodeEditor);
+    // The entry is growing under the field, so the field follows it —
+    // put back by the preview that redraws it, where there is one.
+    if(!(labelPreview && n && labelPreview.id === n.id)) requestAnimationFrame(positionNodeEditor);
   });
   /* A note has no live preview of its own — the connector redraws it — so
      the plate follows what is typed by being redrawn, on the same frame

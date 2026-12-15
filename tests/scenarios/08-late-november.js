@@ -4105,9 +4105,15 @@
       JSON.stringify(b.counts) === JSON.stringify(a.counts) && b.marks === 'added,changed,gone ghost,moved', JSON.stringify(b));
     await page.locator('#lookBackBar [data-show="then"]').click();
     check('…and "Then" back again', (await look()).n4 === 'As it was');
-    /* A version GitHub cannot hand over: the chart as it is, and said so. */
+    /* A version GitHub cannot hand over: the chart as it is, and said so.
+       The browser reports the 404 asked for as an error of the page's,
+       and it is this check's own, so it is not left for the check that
+       nothing threw — which counts every scenario before it in a whole
+       run, and in whichever shard the two fall together. */
+    const errorsBefore = errors.length;
     await page.goto(base + '#at=deadbee2', {waitUntil: 'load'});
     await page.waitForFunction(() => document.querySelector('#lookBackBar.failed'), null, {timeout: 5000}).catch(() => {});
+    for(let i = errors.length - 1; i >= errorsBefore; i--) if(/status of 404/.test(errors[i])) errors.splice(i, 1);
     const c = await page.evaluate(() => ({failed: !!document.querySelector('#lookBackBar.failed'), n4: labelOf(workingNodes.find(e => idOf(e) === 'n4')), readOnly: readOnlyView}));
     check('a version that cannot be read leaves the chart as it is, and says so', c.failed && c.n4 === 'asdasd' && c.readOnly, JSON.stringify(c));
     await page.goto(base, {waitUntil: 'load'});
@@ -4776,4 +4782,116 @@
     await page.waitForTimeout(200);
     check('on a phone the bar\'s first row takes more than five keys when they fit, and nothing runs off it', bar.firstRow > 5 && bar.over <= 1, JSON.stringify(bar));
     check('…and the line under the name shows there', bar.sub !== 'none', bar.sub);
+  });
+
+  await scenario("15.12: on a phone a carry and a letter draw only what they change, as a whole pass would", async () => {
+    const r = await page.evaluate(async () => {
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const frame = () => new Promise(res => requestAnimationFrame(() => res()));
+      const out = {};
+      /* The connectors' layers, the defs they name and the entries, as
+         markup; a callout's note is numbered by the pass, not the chart. */
+      /* A callout whose line moved under it follows by a translation
+         (nudgeCalloutCard) until an entry is next drawn from the chart,
+         so it is compared by where it stands on screen. */
+      const snap = (followed = new Set()) => JSON.stringify({
+        layers: [edgeLayer, arrowLayer, leaderHitLayer].map(l => [...l.children].map(c => c.outerHTML).join('\n')),
+        defs: [...edgeDefs.children].map(c => c.outerHTML).sort().join('\n'),
+        nodes: [...document.querySelectorAll('#canvas .node')].map(g => followed.has(g.dataset.id)
+          ? g.dataset.id + ' at ' + ['x', 'y', 'width', 'height'].map(k => Math.round(g.getBoundingClientRect()[k] * 4) / 4).join()
+          : g.outerHTML).join('\n'),
+        ignored: [...redrawEdges.ignored].sort().join()
+      }).replace(/note-along-[0-9]+/g, 'note-along');
+      const keep = keepCarriedDrawing, keepMerge = keepCarriedAmalgam;
+      let kept = 0;
+      keepCarriedDrawing = (...a) => { const y = keep(...a); if(y) kept++; return y; };
+      keepCarriedAmalgam = (...a) => { const y = keepMerge(...a); if(y) kept++; return y; };
+      try{
+        rebuildChart();
+        /* 1: every entry carried three steps, each frame drawn as a carry
+           draws it and then again by a pass that keeps nothing, on the
+           same held routes. */
+        const differ = []; let frames = 0;
+        for(const id of [...nodes.keys()]){
+          const n = nodes.get(id), x0 = n.x, y0 = n.y;
+          const memo = seedCarryRoutes(), moving = new Set([id]);
+          for(let i = 0; i < 3; i++){
+            n.x += 23; n.y += 17;
+            dragRouteHold = {memo, moving}; try{ redrawEdges(); } finally{ dragRouteHold = null; }
+            const a = snap();
+            drawnEdges = new Map();
+            dragRouteHold = {memo, moving}; try{ redrawEdges(); } finally{ dragRouteHold = null; }
+            frames++;
+            if(a !== snap()) differ.push(id + '/' + i);
+          }
+          n.x = x0; n.y = y0; redrawEdges();
+        }
+        out.carry = {frames, kept, differ: differ.slice(0, 5)};
+
+        /* 2: words typed into an entry grow it; what the preview drew is
+           what drawing the whole chart again on the same routes draws. */
+        /* Drawn twice first: a link turned to face an entry drawn after
+           it faces where that entry stood before (linkNodeTarget), and
+           the second pass is what a pass drawn on a drawn chart draws. */
+        rebuildChart(); renderNodes(); await wait(60);
+        selectNode('n7'); openNodeEditor('n7'); await wait(300);
+        const surf = richFields.get('nodeEditorText').surface;
+        surf.focus();
+        const end = document.createRange(); end.selectNodeContents(surf); end.collapse(false);
+        getSelection().removeAllRanges(); getSelection().addRange(end);
+        const box = () => { const n = nodes.get('n7'); return [n.x, n.y, n.w, n.h].join(); }, box0 = box();
+        let drawnAll = 0;
+        const all = renderNodes;
+        renderNodes = (o) => { if(!o) drawnAll++; return all(o); };
+        try{
+          for(const w of [' and a good many words more', ' to make it grow']){
+            document.execCommand('insertText', false, w); await frame(); await frame();
+          }
+        } finally{ renderNodes = all; }
+        out.grew = box() !== box0;
+        out.drawnAll = drawnAll;
+        const followed = new Set([...document.querySelectorAll('#canvas .node[data-follow-d-x]')].map(g => g.dataset.id));
+        const typed = snap(followed);
+        drawnEdges = new Map();
+        renderNodes();
+        dragRouteHold = {memo: labelPreview.routeMemo, moving: new Set(['n7'])};
+        try{ redrawEdges(); } finally{ dragRouteHold = null; }
+        applyVisibility(); paintSelectionHighlight('n7'); paintMultiSelection();
+        document.querySelector('.node[data-id="n7"]').classList.add('selected'); nodeControlsOn('n7');
+        const fresh = snap(followed); out.typedSame = typed === fresh;
+        out.links = previewDrawn('n7').length - 1;
+        if(!out.typedSame){ let j = 0; while(typed[j] === fresh[j]) j++; out.at = [typed.slice(Math.max(0, j - 80), j + 80), fresh.slice(Math.max(0, j - 80), j + 80)]; }
+        closeNodeEditor(); await wait(60);
+      } finally{
+        keepCarriedDrawing = keep; keepCarriedAmalgam = keepMerge;
+      }
+
+      /* 3: while a word is being composed in a field with a reading,
+         nothing but its letters changes in the field. */
+      selectNode('n1'); openNodeEditor('n1'); await wait(300);
+      const field = richFields.get('nodeEditorText').surface;
+      field.focus();
+      const at = document.createRange(); at.selectNodeContents(field); at.collapse(false);
+      getSelection().removeAllRanges(); getSelection().addRange(at);
+      const seen = [];
+      const watch = new MutationObserver(rs => rs.forEach(m => { if(m.type === 'childList') seen.push([...m.addedNodes, ...m.removedNodes].map(x => x.nodeName).join()); }));
+      field.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true, data: ''}));
+      watch.observe(field, {subtree: true, childList: true});
+      const last = (() => { const w = document.createTreeWalker(field, NodeFilter.SHOW_TEXT); let t, z = null; while((t = w.nextNode())) z = t; return z; })();
+      for(const ch of 'bdx'){ last.textContent += ch; field.dispatchEvent(new InputEvent('input', {bubbles: true, inputType: 'insertCompositionText', data: ch})); await frame(); await frame(); }
+      await wait(80);
+      watch.disconnect();
+      out.composing = seen.slice(0, 6);
+      field.dispatchEvent(new CompositionEvent('compositionend', {bubbles: true, data: 'bdx'}));
+      await wait(80);
+      out.composedText = field.textContent.endsWith('bdx') && !/bdxb|bbdx/.test(field.textContent);
+      out.composeEnded = fieldComposing === false;
+      closeNodeEditor(); await wait(60);
+      return out;
+    });
+    check('a carry draws only the connectors that change', r.carry.frames > 100 && r.carry.kept > 0 && !r.carry.differ.length, JSON.stringify(r.carry));
+    check('a letter typed into an entry draws that entry, not the chart', r.grew && r.drawnAll === 0, JSON.stringify([r.grew, r.drawnAll]));
+    check('…and what it draws is what a whole pass draws, an entry that goes to it called what it now says', r.typedSame && r.links > 0, JSON.stringify(r.at || r.links));
+    check('while a word is composed, nothing is put into the field or taken out of it but its letters', !r.composing.length, JSON.stringify(r.composing));
+    check('…and the word is there once when it is done', r.composedText && r.composeEnded);
   });

@@ -68,6 +68,10 @@ function ringOutlinePath(n, ring){
    exactly what an entry with one border looks like, where the line runs
    under the entry and the border is drawn over its end. */
 const ringCapClips = new Map();
+/* Which cache a clip made here belongs to, by its id, so a carry that puts
+   the clip back without drawing it can put it back in its cache too
+   (keepCarriedDrawing, 14-edges-draw.js). */
+const edgeDefKeys = new Map();
 function ringCapClipId(n, ring, reach){
   const key = n.id + '|' + ring;
   if(ringCapClips.has(key)) return ringCapClips.get(key);
@@ -80,6 +84,7 @@ function ringCapClipId(n, ring, reach){
   el('path', {d: ringOutlinePath(n, ring), fill:'#000', stroke:'#000',
               'stroke-width': BORDER_HALF * 2}, mask);
   ringCapClips.set(key, id);
+  edgeDefKeys.set(id, [ringCapClips, key]);
   return id;
 }
 function drawRingCap(port, paint, dash, from, to, dbl, lineD){
@@ -286,6 +291,7 @@ function outsideClipId(nodeId, ring){
   const box = `M${rx-pad},${ry-pad} H${rx+rw+pad} V${ry+rh+pad} H${rx-pad} Z `;
   el('path', {d: box + wavyRectPath(rx, ry, rw, rh, grow), 'clip-rule':'evenodd'}, clip);
   outsideClips.set(key, id);
+  edgeDefKeys.set(id, [outsideClips, key]);
   return id;
 }
 /* An end is solid, whatever its line is (the owner's list of 24.10).
