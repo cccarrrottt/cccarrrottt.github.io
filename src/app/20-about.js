@@ -11,9 +11,14 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.3';
+const APP_VERSION = '0.32.4';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.4', date:'2026-12-15', title:'Point, not person', notes:[
+'A split is picked as a connector is: it glows, and nothing else on the chart steps back. A reader does not pick it at all.',
+'A split\'s ports are drawn as an entry\'s own ports are: paper and ink, the same size and weight, growing the same way under the pointer.',
+'A character\'s card and the line to it are drawn at the weight of the portrait\'s rim, not thinner: 2 beside 2 at the stock weight, where they were 1 and 1.2.'
+  ]},
   {v:'0.32.3', date:'2026-12-14', title:'One line out, many shown', notes:[
 'A split has ports of its own, as an entry has: four small rings round the dot, which show when it is pointed at (on a phone, when it is picked), and a line drawn out of a port goes on from the split. The dot itself is what carries it along its line; pulling it off the line no longer draws.',
 'A split goes on from one line, so it takes no second one in; and deleting the line into it deletes the whole of it — the dot and every line out of it — in one step of undo, since a dot divides nothing on its own.',

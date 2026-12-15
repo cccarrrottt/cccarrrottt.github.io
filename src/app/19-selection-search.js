@@ -82,8 +82,12 @@ function paintSelectionHighlight(id, opts){
      transparency across the chart, on every press of every formatting
      button. It clears the wash instead, which is also the right answer
      when a free element is selected after an entry that had dimmed
-     things. */
-  if(isFreeShape(n.shape || '')){
+     things.
+   *
+     A split is picked the way a connector is (the owner's list of 15.12):
+     it is a point on a line, not an entry with a lineage of its own, so
+     picking it lights it and steps nothing else back. */
+  if(isFreeShape(n.shape || '') || isSplitNode(n)){
     if(edgesOnly){
       qEdges(DIMMABLE_EDGE_PARTS).forEach(p=>{ p.classList.remove('lit'); p.classList.remove('dim'); });
       return;

@@ -616,6 +616,7 @@
   .node.selected > rect, .node.selected > polygon, .node.selected > ellipse,
   .node-bio.selected > circle, .node.selected > path,
   .node-bio.selected > .bio-ring,
+  .node-split.selected > circle:not(.split-hit):not(.node-hover-pad),
   .node.math-fellow > rect, .node.math-fellow > path{
     filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95))
            drop-shadow(0 0 7px rgba(194,59,34,0.5));
@@ -1324,12 +1325,13 @@
   .amalgam-bar-hit.across-x{cursor:ew-resize;}
   .split-hit{fill:transparent;stroke:none;pointer-events:all;}
   /* A split's ports come out round it as it is pointed at (14.12). */
-  .split-port-dot{fill:var(--paper);stroke:var(--ink);stroke-width:0.9;opacity:0;transition:opacity .15s ease, transform .15s ease;
+  .split-port-dot{fill:var(--paper);stroke:var(--ink);stroke-width:1.1;opacity:0;transition:opacity .15s ease, transform 110ms ease;
     transform-box:fill-box;transform-origin:center;}
   .node-split:hover .split-port-dot, body.touch-input .node-split.selected .split-port-dot,
   svg.connector-dragging .node-split .split-port-dot{opacity:1;}
-  .split-port:hover .split-port-dot{transform:scale(1.5);}
+  .split-port:hover .split-port-dot, svg.connector-dragging .split-port.drop-target .split-port-dot{transform:scale(1.7);}
   body.read-only .split-ports{display:none;}
+  body.read-only .node-split, body.read-only .node-split *{cursor:default;}
   .amalgam-junction-hit{fill:transparent;stroke:none;pointer-events:all;cursor:move;}
   .amalgam-junction-hit.along-x{cursor:ew-resize;}
   .amalgam-junction-hit.along-y{cursor:ns-resize;}

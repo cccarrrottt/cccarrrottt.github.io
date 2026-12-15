@@ -4105,11 +4105,16 @@
       JSON.stringify(b.counts) === JSON.stringify(a.counts) && b.marks === 'added,changed,gone ghost,moved', JSON.stringify(b));
     await page.locator('#lookBackBar [data-show="then"]').click();
     check('…and "Then" back again', (await look()).n4 === 'As it was');
-    /* A version GitHub cannot hand over: the chart as it is, and said so. */
+    /* A version GitHub cannot hand over: the chart as it is, and said so.
+       The 404 is this check's own, answered on purpose, so the browser's
+       report of it is not a page error (it surfaced only once the shards
+       fell so that a later scenario's check counted it, 15.12). */
+    const errorsBefore = errors.length;
     await page.goto(base + '#at=deadbee2', {waitUntil: 'load'});
     await page.waitForFunction(() => document.querySelector('#lookBackBar.failed'), null, {timeout: 5000}).catch(() => {});
     const c = await page.evaluate(() => ({failed: !!document.querySelector('#lookBackBar.failed'), n4: labelOf(workingNodes.find(e => idOf(e) === 'n4')), readOnly: readOnlyView}));
     check('a version that cannot be read leaves the chart as it is, and says so', c.failed && c.n4 === 'asdasd' && c.readOnly, JSON.stringify(c));
+    for(let i = errors.length - 1; i >= errorsBefore; i--) if(/status of 404/.test(errors[i])) errors.splice(i, 1);
     await page.goto(base, {waitUntil: 'load'});
   });
 
@@ -4776,4 +4781,60 @@
     await page.waitForTimeout(200);
     check('on a phone the bar\'s first row takes more than five keys when they fit, and nothing runs off it', bar.firstRow > 5 && bar.over <= 1, JSON.stringify(bar));
     check('…and the line under the name shows there', bar.sub !== 'none', bar.sub);
+  });
+
+  await scenario("15.12: a split is picked as a line is and not by a reader, its ports as an entry's, a character's card at its rim's weight", async () => {
+    const r = await page.evaluate(async () => {
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const out = {};
+      applyEdit(() => {
+        workingNodes.push(['s1A', 'A', null, null, null, null, {pos: [30000, 30000]}]);
+        workingNodes.push(['s1B', 'B', 's1A', null, null, null, {pos: [30500, 30000]}]);
+        workingNodes.push(['s1C', 'C', null, null, null, null, {pos: [30900, 30600]}]);
+        workingNodes.push(['s1P', 'Face', null, null, null, 'ellipse', {pos: [31600, 30000], bioCard: true}]);
+        workingNodes.push(['s1Q', 'Heavy', null, null, null, 'ellipse', {pos: [31600, 30400], bioCard: true, borderW: 3.2}]);
+      });
+      await wait(60);
+      const dot = splitEdgeAt('s1A', 's1B', 0.5); await wait(80);
+
+      /* Picked, it glows and nothing steps back. */
+      selectNode(dot); await wait(40);
+      out.dimmed = document.querySelectorAll('#nodeLayer .node.dim, .edge.dim').length;
+      const face = document.querySelector(`.node[data-id="${dot}"] > circle:not(.split-hit):not(.node-hover-pad)`);
+      out.glow = face ? getComputedStyle(face).filter : '';
+      deselect(); await wait(30);
+
+      /* Its ports are an entry's own ports: the same ring, the same weight. */
+      nodeControlsOn(dot);
+      const pd = document.querySelector(`.node[data-id="${dot}"] .split-port-dot`);
+      out.port = [+pd.getAttribute('r'), getComputedStyle(pd).strokeWidth, pd.getAttribute('style') || ''];
+
+      /* A character's card and its line at the rim's weight. */
+      const widths = id => {
+        openBioCard(id, true);
+        const g = document.querySelector(`.bio-card-g[data-id="${id}"]`);
+        const stub = g.querySelector('.bio-stub'), card = g.querySelector(':scope > rect');
+        const rim = getComputedStyle(document.querySelector(`.node[data-id="${id}"] > circle, .node[data-id="${id}"] > ellipse, .node[data-id="${id}"] .bio-ring`)).strokeWidth;
+        const res = [parseFloat(rim), parseFloat(getComputedStyle(stub).strokeWidth), parseFloat(getComputedStyle(card).strokeWidth)];
+        closeBioCard();
+        return res;
+      };
+      out.plain = widths('s1P'); await wait(30);
+      out.heavy = widths('s1Q');
+
+      /* A reader's press on it picks nothing. */
+      markReadOnly(); await wait(150);
+      document.querySelector(`.node[data-id="${dot}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+      await wait(40);
+      out.readerPicked = selectedId === dot || multiSelection.has(dot);
+      return out;
+    });
+    check('a picked split steps nothing else back (15.12)', r.dimmed === 0, String(r.dimmed));
+    check('…and glows as a picked line does', /drop-shadow/.test(r.glow), r.glow);
+    check('a split\'s ports are drawn as an entry\'s own: 2.2 across, 1.1 of ink, no colour of their own',
+          r.port[0] === 2.2 && r.port[1] === '1.1px' && !/stroke/.test(r.port[2]), JSON.stringify(r.port));
+    check('a character\'s card and its line are as heavy as the portrait\'s rim, at any weight',
+          r.plain.every(w => Math.abs(w - r.plain[0]) < 0.01) && r.heavy.every(w => Math.abs(w - r.heavy[0]) < 0.01) && r.heavy[0] > r.plain[0],
+          JSON.stringify([r.plain, r.heavy]));
+    check('a reader does not pick a split', !r.readerPicked);
   });
