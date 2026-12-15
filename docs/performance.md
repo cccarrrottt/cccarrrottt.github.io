@@ -379,3 +379,56 @@ because what a reader turns is outside the router's world
 (`ROUTE_BLIND`). An entry that comes out another size is a whole redraw,
 as before. The suite holds the result to a whole redraw ("a reader's
 press draws only what it changes").
+
+## What a phone pays to carry an entry and to write in one
+
+`tools/bench-phone.js`: the owner's chart (60 entries) at a Pixel 7's
+412×915, touch, CPU ×4. It carries the most joined entry for two seconds
+by touch, twice, then types twenty-two letters into it by the keyboard's
+composition, as a phone's keyboard sends them. 15.12.2026, after the
+owner's videos of 14.12 (a letter arriving a third of a second after the
+key, and doubled under a reading).
+
+| | before | after |
+| --- | ---: | ---: |
+| a carry, frames a second | ~30 | ~45 |
+| the connectors' redraw in a carry frame | ~47 ms | ~20 ms at the most joined entry, 6–15 elsewhere |
+| the page laid out again after it | ~32 ms | ~7 ms |
+| a letter, key to drawn | ~870 ms | ~90 ms |
+
+What it was, in the order it was found:
+
+- **One rule restyled the whole page on any change under `.main`**:
+  `.main:has(.detail.open) .studio-panel`. Chrome invalidates a `:has()`
+  in an ancestor by restyling the subtree, so every frame of a carry and
+  every letter restyled every element of the chart. The drawer precedes
+  the panel, so a sibling selector says the same thing for nothing.
+- **A carry drew every connector to find most of them the same.** One
+  whose held route is the very answer it was drawn with last frame, with
+  its ports, look, callouts and gradient numbering as they were, is now
+  not drawn at all (`keepCarriedDrawing`, `keepCarriedAmalgam`); what its
+  drawing did to the rest of the pass — the route laid down for those
+  after it, the defs it names, its line for the hops — is done for it.
+  The first frame starts from the routes the last whole pass drew
+  (`seedCarryRoutes`) rather than routing everything again. The suite
+  draws every entry's carry both ways ("a carry draws only the
+  connectors that change").
+- **A letter drew the whole chart**, twice: the preview and then the
+  field following it. It draws the entry written in and those that go to
+  it (`previewDrawn`), and its connectors as a carry draws them, only when
+  its box moved. A whole pass still follows a pause in the typing.
+- **Every letter measured by a live Range.** A Range made by
+  `createRange` is kept up to date by every change to the document until
+  it is collected, and seating the field made hundreds; one shared range
+  (`letterRange`) does the measuring, and a removal is no longer 600 ms.
+- **The field was measured by writing its stylesheets**: each write of a
+  `<style>` restyles the page. It is measured with its lines' own style
+  (`holdLines`) and the sheet written once, only when it says something
+  new (`writeSheet`).
+- **A reading was seated while a word was being composed**: marks put
+  into the field and taken out under the keyboard's composition, which
+  then wrote the word again beside itself. Seating waits for the word
+  (`fieldComposing`), and a letter outside every reading seats none.
+
+Left: a drop and the whole pass after a pause in the typing are each a
+rebuild, ~210 ms at ×4, once, when the finger lifts or the typing stops.

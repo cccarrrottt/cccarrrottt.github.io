@@ -447,7 +447,16 @@ function endRoutePass(){
   if(routePass) routeLast = {world: routePass.world, calls: routePass.calls};
   routePass = null;
 }
+/* A merge being drawn writes down what it was routed along, to be laid
+   down again if a carry keeps its drawing (keepCarriedAmalgam). */
 function pathFromPorts(p1,p2,style,excludeIds,lane){
+  if(!carriedRoutes) return pathFromPortsAsked(p1,p2,style,excludeIds,lane);
+  const before = routedSegments.length;
+  const r = pathFromPortsAsked(p1,p2,style,excludeIds,lane);
+  carriedRoutes.push({pts: r.pts.map(q=> ({x: q.x, y: q.y})), segs: routedSegments.slice(before)});
+  return r;
+}
+function pathFromPortsAsked(p1,p2,style,excludeIds,lane){
   const pass = routePass;
   if(!pass) return pathFromPortsFresh(p1,p2,style,excludeIds,lane);
   const key = JSON.stringify([p1, p2, style || null, excludeIds ? [...excludeIds] : null, lane || 0]);

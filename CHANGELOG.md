@@ -6,6 +6,12 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.32.5 — "Smooth under the finger" (2026-12-15)
+
+- Carrying an entry on a phone is smooth: a frame draws again only the connectors that change, and the rest stand as they were. Before, every connector was drawn afresh on every frame, and the page restyled whole for one rule of its stylesheet.
+- A letter typed into an entry on a phone shows at once: the entry written in is drawn again, and its connectors only when it grows, rather than the whole chart on every key.
+- A word typed by a phone's keyboard into an entry with a reading is no longer written twice: nothing in the field moves while the word is being composed, and the readings are seated once it is done.
+
 ## 0.32.3 — "One line out, many shown" (2026-12-14)
 
 - A split has ports of its own, as an entry has: four small rings round the dot, which show when it is pointed at (on a phone, when it is picked), and a line drawn out of a port goes on from the split. The dot itself is what carries it along its line; pulling it off the line no longer draws.

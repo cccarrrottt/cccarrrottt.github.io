@@ -527,8 +527,38 @@ function renderLabelPreview(){
   } else {
     n.label = shown;
   }
-  renderNodes();
-  redrawEdges();
+  /* Only the entry being written in is drawn again (renderNodes({only})),
+     and its connectors only if its box moved — the rest of the chart is
+     as it was, and drawing it all to find that out was most of what a
+     keystroke cost on a phone (the owner's videos of 14.12: a letter
+     arriving a third of a second after the key). While the words grow
+     the box, the connectors are drawn as a carry draws them: the ones
+     joined to it afresh, the rest held on their routes (heldRoute) and
+     kept as drawn (keepCarriedDrawing); the commit that follows a pause
+     in the typing draws everything from nothing, as before. A number in
+     a chart that counts is drawn with everything it adds up to, and an
+     entry that goes to this one is drawn with it, since it is called
+     "Go to" what this one says and faces where it stands (previewDrawn). */
+  const id = labelPreview.id;
+  if(previewDrawsOne(n)){
+    const box = [n.x, n.y, n.w, n.h].join();
+    renderNodes({only: previewDrawn(id)});
+    if(box !== [n.x, n.y, n.w, n.h].join()){
+      const moving = new Set([id]);
+      const refit = refitArraysForDrag([id]);
+      refit.forEach(a=> moving.add(a));
+      // An entry that goes to a frame turns with it as it grows.
+      const aimed = [...refit].flatMap(a=> previewDrawn(a).slice(1));
+      if(aimed.length) renderNodes({only: aimed});
+      if(!labelPreview.routeMemo) labelPreview.routeMemo = seedCarryRoutes();
+      dragRouteHold = {memo: labelPreview.routeMemo, moving};
+      try{ redrawEdges(); }
+      finally{ dragRouteHold = null; }
+    }
+  } else {
+    renderNodes();
+    redrawEdges();
+  }
   applyVisibility();
   // Every entry has just been drawn afresh, so the highlight has to be put
   // back — otherwise the chart lights up whole on every keystroke.
@@ -539,6 +569,16 @@ function renderLabelPreview(){
   if(g){ g.classList.add('selected'); nodeControlsOn(labelPreview.id); }
   // The entry has just changed shape under the field, so the field follows.
   if(typeof nodeEditorTarget !== 'undefined' && nodeEditorTarget) positionNodeEditor();
+}
+function previewDrawsOne(n){ return !n.math; }
+function previewDrawn(id){
+  const out = [id];
+  nodes.forEach(m=>{
+    if(m.id === id || !m.link) return;
+    const to = linkNodeTarget(m) || entryLinkTarget(m.link);
+    if(to && to.id === id) out.push(m.id);
+  });
+  return out;
 }
 function queueLabelPreview(){
   if(!labelPreview) return;

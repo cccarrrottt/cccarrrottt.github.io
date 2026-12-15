@@ -35,6 +35,11 @@ const eslintScope = require('eslint-scope');
    or makes undefined the right answer there. */
 const EDITING = 'asked only on an editing path a reader cannot take (readOnlyView, or a gesture only the editor offers)';
 const KNOWN = {
+  keepCarriedDrawing: 'undefined is "draw it afresh", what every pass that is not a carry does; only a carry asks, and a reader carries nothing',
+  keepCarriedAmalgam: 'the same as keepCarriedDrawing, for a merge',
+  carryStash: 'undefined is "nothing written down to keep it by", so a reader\'s page keeps nothing undrawn, and it never carries',
+  amalgamStash: 'the same as carryStash, for a merge',
+  stashDrawnGroup: 'asked only of a stash amalgamStash made, which a reader\'s page never has',
   openNodeEditor: 'undefined is "no field opened", and the double click falls to the settings, which is what a reader gets',
   edgeIsPicked: 'undefined is "not picked", which on a reader\'s page is always so',
   mergeOffersFor: 'the touch menu (openTouchMenu); touchMenuFor and the context menu return for readOnlyView',

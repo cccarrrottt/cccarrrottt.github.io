@@ -159,7 +159,19 @@ function sideBandRect(n, h, side, inset, hitW){
    ring's step, a double border's rail — and it is what keeps the rings of
    one entry rippling together: every outline takes its waves from the
    ENTRY'S sides, so the waves of all of them are the same length. */
+/* Asked again and again for the same box — by every port on a rippled
+   entry on every frame of a carry — and always the same answer, which
+   nothing that asks changes: so each box's is kept, a few hundred at most. */
+var pocketOutlines = new Map();
 function pocketOutline(x, y, w, h, out){
+  const key = x + ',' + y + ',' + w + ',' + h + ',' + (out || 0);
+  if(pocketOutlines.has(key)) return pocketOutlines.get(key);
+  if(pocketOutlines.size > 400) pocketOutlines = new Map();
+  const o = pocketOutlineFresh(x, y, w, h, out);
+  pocketOutlines.set(key, o);
+  return o;
+}
+function pocketOutlineFresh(x, y, w, h, out){
   const r = Math.max(0, Math.min(POCKET_CORNER_R, w/2 - 1, h/2 - 1));
   const corners = [{x:x + r, y}, {x:x + w - r, y}, {x:x + w, y:y + r},
                    {x:x + w, y:y + h - r}, {x:x + w - r, y:y + h},
