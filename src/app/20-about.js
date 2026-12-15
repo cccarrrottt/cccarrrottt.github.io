@@ -11,9 +11,12 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.6';
+const APP_VERSION = '0.32.7';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.7', date:'2026-12-15', title:'Every page in its cell', notes:[
+'Six of the owner\'s forty-five pages in MEGA\'s window stayed empty. A picture as large as 64 MB is now fetched whole for its preview (it was 32), the largest one at a time; a fetch is tried three times; a file whose check megajs disputes once every byte has come is shown all the same; and a cell left empty says why when pointed at, with a ↻ to try it again. The window the other drives are looked through in shows the same ring while a folder is read and while each preview comes.'
+  ]},
   {v:'0.32.6', date:'2026-12-15', title:'Drawn as it comes', notes:[
 'A line drawn out of a split and left to inherit its colour goes on in the colour its line arrives in — a gradient\'s last colour, a colour chosen for it, or the entry it comes from — and follows it as it is drawn: recolour that entry, and every inheriting line after it, through split after split, changes with it.',
 'A split is drawn in the colours of its lines, as a merge is: the colour arriving and those going on, left to right, as a gradient — and as one plain colour while they are all the same. Anything else whose gradient would be one colour over and over (a merge\'s bar, a connector, the field\'s ground) is that colour too, with nothing put in the page to work out on every paint.',

@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.32.7 — "Every page in its cell" (2026-12-15)
+
+- Six of the owner's forty-five pages in MEGA's window stayed empty. A picture as large as 64 MB is now fetched whole for its preview (it was 32), the largest one at a time; a fetch is tried three times; a file whose check megajs disputes once every byte has come is shown all the same; and a cell left empty says why when pointed at, with a ↻ to try it again. The window the other drives are looked through in shows the same ring while a folder is read and while each preview comes.
+
 ## 0.32.6 — "Drawn as it comes" (2026-12-15)
 
 - A line drawn out of a split and left to inherit its colour goes on in the colour its line arrives in — a gradient's last colour, a colour chosen for it, or the entry it comes from — and follows it as it is drawn: recolour that entry, and every inheriting line after it, through split after split, changes with it.

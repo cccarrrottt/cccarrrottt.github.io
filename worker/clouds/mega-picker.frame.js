@@ -232,8 +232,17 @@ function show(dir){
     preview(k, ring, still).then(u => {
       ring.done();
       if(u === LEFT) return;
-      if(u){ pic.style.backgroundImage = 'url(' + u + ')'; pic.textContent = ''; }
-      else if(PICS.test(k.name || '')){ pic.classList.add('none'); pic.title = 'No preview'; }
+      if(u){ pic.style.backgroundImage = 'url(' + u + ')'; pic.textContent = ''; return; }
+      if(!PICS.test(k.name || '')) return;
+      /* An empty cell says why, and is asked again by its ↻. */
+      pic.classList.add('none'); pic.title = 'No preview: ' + (whyNot.get(k.nodeId) || 'MEGA gave none');
+      const again = document.createElement('span');
+      again.className = 'again'; again.textContent = '↻'; again.title = 'Try again';
+      again.addEventListener('click', ev => {
+        ev.stopPropagation(); again.remove(); pic.classList.remove('none'); pic.removeAttribute('title');
+        previews.delete(k.nodeId); whyNot.delete(k.nodeId); ask(c);
+      });
+      pic.appendChild(again);
     });
   };
   if(seen) seen.disconnect();
@@ -265,7 +274,8 @@ function show(dir){
    My files at once, which draws the file itself (7.12). So a picture with
    no preview, or one MEGA would not give, is fetched whole as megajs
    fetches anything, up to PREVIEW_WHOLE, a few at a time. Why a cell
-   stays empty is said in the console, as an empty folder's count is.
+   stays empty is said in the console, as an empty folder's count is,
+   and on the cell (`noPreview`).
  *
    Fetched whole, a folder of pages still showed empty cells (15.12),
    and nothing said whether they were coming. A cell waited behind every
@@ -275,9 +285,9 @@ function show(dir){
    for only once it is in view and only while its folder is the one
    shown (`still`); what came is kept, made small (`smaller`), for the
    rest of the window and in the frame's own storage (`keptPreview`), so
-   a drive opened again draws at once; a fetch that failed is tried once
+   a drive opened again draws at once; a fetch that failed is tried twice
    more; and a ring in the cell shows how much of the file has come. */
-const PREVIEW_WHOLE = 32 * 1024 * 1024;
+const PREVIEW_WHOLE = 64 * 1024 * 1024, PREVIEW_BIG = 16 * 1024 * 1024;
 const PREVIEW_PX = 360;
 const LEFT = Symbol('left');
 /* So many at a time, the rest waiting in turn; one whose folder is no
@@ -291,7 +301,19 @@ function lane(n){
     finally{ const next = waiting.shift(); if(next) next(); else running--; }
   };
 }
-const thumbLane = lane(4), wholeLane = lane(3);
+/* A picture past PREVIEW_BIG is fetched one at a time: three scans of
+   forty megabytes at once are more than a phone holds while it makes
+   them small. */
+const thumbLane = lane(4), wholeLane = lane(3), bigLane = lane(1);
+/* Why a cell has no preview, said on the cell (its tooltip) as well as
+   in the console: six pages of the owner's forty-five stayed empty with
+   nothing to say why (15.12). */
+const whyNot = new Map();
+function noPreview(k, why){
+  whyNot.set(k.nodeId, why);
+  console.log('[rhizome] preview of ' + k.name + ': ' + why);
+  return null;
+}
 const previews = new Map();
 const quiet = {spin(){}, at(){}};
 function preview(k, ring, still){
@@ -310,9 +332,10 @@ async function previewOf(k, ring, still){
   const small = await thumbLane(() => thumbOf(k), still);
   if(small === LEFT) return LEFT;
   if(small){ keepPreview(k, small); return URL.createObjectURL(small); }
-  if(!PICS.test(k.name || '') || !(k.size <= PREVIEW_WHOLE) || typeof k.download !== 'function') return null;
+  if(!PICS.test(k.name || '') || typeof k.download !== 'function') return null;
+  if(!(k.size <= PREVIEW_WHOLE)) return noPreview(k, 'MEGA keeps no preview, and the file is ' + Math.round(k.size / 1048576) + ' MB, past what is fetched whole for one');
   for(let tries = 1; ; tries++){
-    const got = await wholeLane(async () => {
+    const got = await (k.size > PREVIEW_BIG ? bigLane : wholeLane)(async () => {
       try{
         ring.at(0);
         const parts = await wholeOf(k, f => ring.at(f));
@@ -323,14 +346,15 @@ async function previewOf(k, ring, still){
         keepPreview(k, pic);
         return URL.createObjectURL(pic);
       }catch(e){
-        console.log('[rhizome] preview of ' + k.name + ': the file itself could not be read: ' + (e && e.message || e));
+        const m = String(e && e.message || e);
         // MEGA's limit on what may be fetched is not lifted by asking again.
-        return tries < 2 && !/limit/i.test(String(e && e.message || e)) ? undefined : null;
+        if(tries < 3 && !/limit/i.test(m)){ console.log('[rhizome] preview of ' + k.name + ': try ' + tries + ' failed: ' + m); return undefined; }
+        return noPreview(k, 'the file itself could not be read: ' + m);
       }
     }, still);
     if(got !== undefined) return got;
     ring.spin();
-    await new Promise(r => setTimeout(r, 1500));
+    await new Promise(r => setTimeout(r, 1500 * tries));
   }
 }
 /* The file, as megajs reads it, with how much of it has come. */
@@ -341,7 +365,10 @@ function wholeOf(k, progress){
     const s = k.download({});
     s.on('data', c => { parts.push(c); got += c.length; progress(k.size ? got / k.size : 0); });
     s.on('end', () => done(parts));
-    s.on('error', fail);
+    /* megajs checks the file's MAC once every byte has come, and some
+       uploaders write one it does not agree with; the bytes are the
+       file all the same, and a preview asks no more of them. */
+    s.on('error', e => /MAC/.test(String(e && e.message || e)) && k.size && got === k.size ? done(parts) : fail(e));
   });
 }
 /* A picture made the size a cell needs: the whole of a page kept as a
