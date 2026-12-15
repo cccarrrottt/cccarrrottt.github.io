@@ -482,7 +482,10 @@
       inCard: !!document.querySelector('#cloudModal .cloud-modal-card > #cloudOverlay.open'),
       account: (document.querySelector('#cloudModal .cloud-account') || {}).textContent || '',
       head: !!document.querySelector('#cloudModal .cloud-switch') && !!document.querySelector('#cloudModal .cloud-signout'),
-      up: document.getElementById('cloudUp').disabled
+      up: document.getElementById('cloudUp').disabled,
+      rings: document.querySelectorAll('#cloudGrid .cloud-ring').length,
+      coming: (() => { const c = cloudItemCell({id: 'x', name: 'x.png', kind: 'image', thumb: 'https://x.invalid/t'});
+                       return !!c.querySelector('.cloud-thumb.coming .cloud-ring[role="progressbar"]'); })()
     }));
     browsing.row = await rowOf();
     await site.click('#cloudGrid .cloud-item[data-kind="folder"]');
@@ -569,6 +572,8 @@
           browsing.items === 'folder:Pictures,video:Clip.mp4' && browsing.inCard && browsing.up && browsing.row === 'gdrive+,yadisk-,dropbox-,mega-',
           JSON.stringify({asked: api.asked, browsing}));
     check('…a file with a preview shows it in its cell (5.12)', browsing.thumb);
+    check('…with a ring in the cell while it comes, gone once it has, as MEGA\'s window shows (15.12)',
+          browsing.coming && browsing.rings === 0, JSON.stringify(browsing));
     check('…with the account it is signed in to, and the ways to change it or sign out',
           /The Owner/.test(browsing.account) && /owner@example\.com/.test(browsing.account) && browsing.head, JSON.stringify(browsing));
     check('…a folder opens in the same window, and the way back up with it', inFolder.path === 'Pictures' && !inFolder.up, JSON.stringify(inFolder));

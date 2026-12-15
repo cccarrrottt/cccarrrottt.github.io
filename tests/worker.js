@@ -1334,7 +1334,9 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
         const on = {};
         setTimeout(() => {
           if(fail && fail.n-- > 0) return on.error(new Error(fail.why));
-          on.data(new Uint8Array(2)); on.data(new Uint8Array(3)); on.end();
+          on.data(new Uint8Array(2)); on.data(new Uint8Array(3));
+          if(fail && fail.mac) return on.error(new Error('MAC verification failed'));
+          on.end();
         }, 1);
         return {on(ev, f){ on[ev] = f; return this; }};
       }});
@@ -1350,18 +1352,24 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
                    await preview(file('N3', 'Clip.mp4', 5)), await preview(file('N4', 'Again.png', 5, {n: 1, why: 'socket hang up'})),
                    await preview(file('N5', 'Limit.png', 5, {n: 9, why: 'Bandwidth limit reached: 60 seconds until it resets'})),
                    await preview(file('N6', 'Left.png', 5), null, () => false)];
-            out.push(steps.join(' '), previews.has('N1'), previews.has('N6'));
+            out.push(steps.join(' '), previews.has('N1'), previews.has('N6'),
+                     await preview(file('N7', 'Thrice.png', 5, {n: 2, why: 'socket hang up'})),
+                     await preview(file('N8', 'Mac.png', 5, {n: 0, mac: true})), whyNot.get('N5'), whyNot.get('N2'));
           })()`, ctx);
-        await new Promise(r => setTimeout(r, 200)); ran = !!src;
+        await new Promise(r => setTimeout(r, 400)); ran = !!src;
       }catch(e){ said.push(String(e)); }
       check('…and a picture MEGA keeps no preview of is shown from the file itself, a large one or a clip not (7.12)',
             ran && JSON.stringify(ctx.out.slice(0, 3)) === JSON.stringify(['blob:image/png:5', null, null]) && said.some(m => /Optimus\.PNG: MEGA keeps none/.test(m)),
             JSON.stringify([ctx.out, said]));
       check('…with a ring that turns while it waits and fills as the file comes, kept once it has come (15.12)',
             ran && ctx.out[6] === 'spin 0 0.4 1' && ctx.out[7] === true, JSON.stringify(ctx.out));
-      check('…a fetch that failed is tried once more, but not past MEGA\'s limit (15.12)',
+      check('…a fetch that failed is tried again, but not past MEGA\'s limit (15.12)',
             ran && ctx.out[3] === 'blob:image/png:5' && ctx.out[4] === null &&
             said.filter(m => /Limit\.png: the file itself/.test(m)).length === 1, JSON.stringify([ctx.out, said]));
+      check('…tried three times in all, and a file whose MAC megajs disputes is shown all the same, every byte having come (15.12)',
+            ran && ctx.out[9] === 'blob:image/png:5' && ctx.out[10] === 'blob:image/png:5', JSON.stringify(ctx.out));
+      check('…and a cell left empty says why: MEGA\'s limit, or a file too large to fetch whole (15.12)',
+            ran && /could not be read: Bandwidth limit/.test(ctx.out[11]) && /MB, past what is fetched whole/.test(ctx.out[12]), JSON.stringify(ctx.out));
       check('…and a cell whose folder is no longer shown gives its turn up, to be asked again (15.12)',
             ran && typeof ctx.out[5] === 'symbol' && ctx.out[8] === false, String(ctx.out && ctx.out[5]));
     }

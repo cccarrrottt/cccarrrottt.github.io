@@ -3273,6 +3273,15 @@
   .cloud-item .cloud-thumb svg{width:34px;height:34px;}
   .cloud-item .cloud-thumb img{width:100%;height:64px;object-fit:contain;}
   .cloud-item[data-kind="folder"] .cloud-thumb{color:var(--accent);}
+  .cloud-item .cloud-thumb{position:relative;}
+  .cloud-item .cloud-thumb.coming > svg{display:none;}
+  .cloud-ring{position:absolute;width:26px;height:26px;animation:cloud-turn 1s linear infinite;}
+  .cloud-ring svg, .cloud-item .cloud-thumb .cloud-ring svg{width:100%;height:100%;display:block;}
+  .cloud-ring circle{fill:none;stroke-width:3;stroke:var(--line);}
+  .cloud-ring circle + circle{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:62.8;stroke-dashoffset:47;}
+  .cloud-looking{position:static;grid-column:1/-1;justify-self:center;margin:18px auto;}
+  @keyframes cloud-turn{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion: reduce){.cloud-ring{animation-duration:3s;}}
   .cloud-item.picked{border-color:var(--accent);}
   .cloud-item:disabled{opacity:0.5;cursor:progress;}
   /* A face of the chart's own is shown set in itself. */
