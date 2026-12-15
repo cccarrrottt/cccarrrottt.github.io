@@ -119,7 +119,8 @@ export default [
     files: ['worker/**/*.frame.js'],
     languageOptions: {
       ecmaVersion: 2024, sourceType: 'script',
-      globals: {...BROWSER, conf: 'readonly', mega: 'readonly', HTMLElement: 'readonly', URLSearchParams: 'readonly'}
+      globals: {...BROWSER, conf: 'readonly', mega: 'readonly', HTMLElement: 'readonly', URLSearchParams: 'readonly',
+                IntersectionObserver: 'readonly'}
     },
     rules: {...RULES, 'no-unused-vars': ['error', {args: 'none', caughtErrors: 'none', varsIgnorePattern: '^(_|megaStart|megaSay)$'}]}
   },
