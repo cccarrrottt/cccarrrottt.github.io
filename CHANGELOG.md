@@ -6,7 +6,7 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
-## 0.32.6 — "Drawn as it comes" (2026-12-15)
+## 0.32.7 — "Drawn as it comes" (2026-12-15)
 
 - A line drawn out of a split and left to inherit its colour goes on in the colour its line arrives in — a gradient's last colour, a colour chosen for it, or the entry it comes from — and follows it as it is drawn: recolour that entry, and every inheriting line after it, through split after split, changes with it.
 - A split is drawn in the colours of its lines, as a merge is: the colour arriving and those going on, left to right, as a gradient — and as one plain colour while they are all the same. Anything else whose gradient would be one colour over and over (a merge's bar, a connector, the field's ground) is that colour too, with nothing put in the page to work out on every paint.
@@ -18,6 +18,12 @@ Releases before 0.9.0 were not numbered.
 - Numbers and signs in a menu are drawn, as its other symbols are, at the one stroke every symbol on a control has: a weight's ×0.5 to ×3, the operators of a sum, the 90° on the turn. A bare end is a plain line rather than the word No, the ... under the + and the arrow back in My files are drawn, and the icons drawn at a weight of their own are drawn at the common one.
 - A custom entry's picture, in its maker and on its button, is framed on what is drawn: a figure stands in the middle of the stage, not off to a side or squeezed, a figure is shown as large as the plain box, and the plain box is shown as a box rather than the small square an empty entry starts as.
 - Every ✕ in a manager asks first: a category, a tag nothing carries, a reference nothing cites, a sticker, a picture or a font of the chart's, a kind of medium or one of its fields, a scenario.
+- A split is picked as a connector is: it glows, and nothing else on the chart steps back. A reader does not pick it at all.
+- A split's ports are drawn as an entry's own ports are: paper and ink, the same size and weight, growing the same way under the pointer.
+- A character's card and the line to it are drawn at the weight of the portrait's rim, not thinner: 2 beside 2 at the stock weight, where they were 1 and 1.2.
+
+## 0.32.6 — "Point, not person" (2026-12-15)
+
 - A split is picked as a connector is: it glows, and nothing else on the chart steps back. A reader does not pick it at all.
 - A split's ports are drawn as an entry's own ports are: paper and ink, the same size and weight, growing the same way under the pointer.
 - A character's card and the line to it are drawn at the weight of the portrait's rim, not thinner: 2 beside 2 at the stock weight, where they were 1 and 1.2.
