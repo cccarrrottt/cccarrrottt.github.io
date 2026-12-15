@@ -11,9 +11,21 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.5';
+const APP_VERSION = '0.32.6';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.6', date:'2026-12-15', title:'Drawn as it comes', notes:[
+'A line drawn out of a split and left to inherit its colour goes on in the colour its line arrives in — a gradient\'s last colour, a colour chosen for it, or the entry it comes from — and follows it as it is drawn: recolour that entry, and every inheriting line after it, through split after split, changes with it.',
+'A split is drawn in the colours of its lines, as a merge is: the colour arriving and those going on, left to right, as a gradient — and as one plain colour while they are all the same. Anything else whose gradient would be one colour over and over (a merge\'s bar, a connector, the field\'s ground) is that colour too, with nothing put in the page to work out on every paint.',
+'A box\'s chips stand two and a half units apart, clear of each other, rather than so close that their outlines overlapped into a dark line between every pair; a chip, and a link\'s tab, is drawn in the border\'s colour made solid, and its foot runs into the border it stands on.',
+'A line with no head runs on to its port under the border, as a line with a head does, rather than stopping at a see-through border\'s outer edge and leaving a seam where it met an entry in an array.',
+'The sections of the figures\' card, the flowchart and My shapes, fold open and shut over a moment, as the drawers\' sections do.',
+'A sum\'s result grows about its middle as its number lengthens, so the line into it, the operator on the bar and the whole bundle above stay where they were.',
+'A connector offers as many places along it as it is long: every twentieth on a long one, every tenth, fifth, quarter or only its middle on a shorter one — places at least three grid steps apart, never nineteen a pixel or two apart.',
+'Numbers and signs in a menu are drawn, as its other symbols are, at the one stroke every symbol on a control has: a weight\'s ×0.5 to ×3, the operators of a sum, the 90° on the turn. A bare end is a plain line rather than the word No, the ... under the + and the arrow back in My files are drawn, and the icons drawn at a weight of their own are drawn at the common one.',
+'A custom entry\'s picture, in its maker and on its button, is framed on what is drawn: a figure stands in the middle of the stage, not off to a side or squeezed, a figure is shown as large as the plain box, and the plain box is shown as a box rather than the small square an empty entry starts as.',
+'Every ✕ in a manager asks first: a category, a tag nothing carries, a reference nothing cites, a sticker, a picture or a font of the chart\'s, a kind of medium or one of its fields, a scenario.'
+  ]},
   {v:'0.32.5', date:'2026-12-15', title:'Point, not person', notes:[
 'A split is picked as a connector is: it glows, and nothing else on the chart steps back. A reader does not pick it at all.',
 'A split\'s ports are drawn as an entry\'s own ports are: paper and ink, the same size and weight, growing the same way under the pointer.',

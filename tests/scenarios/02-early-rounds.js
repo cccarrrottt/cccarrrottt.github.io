@@ -5092,8 +5092,10 @@
   check('the anchor is a handle that slides along the connector',
         r30.anchorHandle && r30.anchorMoved && r30.cardFollowed,
         JSON.stringify({handle:r30.anchorHandle, moved:r30.anchorMoved, card:r30.cardFollowed}));
-  check('with Shift offering a place every twentieth of the line, and each leg\'s middle',
-        r30.snapBeads >= 19 && r30.anchorSnapped,
+  /* As many of the twentieths as the line is long, since the owner's list
+     of 15.12 (evening): this one is offered every tenth or every fifth. */
+  check('with Shift offering places along the line as many as its length allows, and each leg\'s middle',
+        r30.snapBeads >= 5 && r30.anchorSnapped,
         JSON.stringify({beads:r30.snapBeads, snapped:r30.anchorSnapped}));
   check('a callout lights with the connector it is about, and it with the callout',
         r30.litWithEnd && r30.litItsLine,

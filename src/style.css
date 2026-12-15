@@ -1212,6 +1212,10 @@
      at 0.9 and 0.75 the link's tab and the language tabs read as thinner
      things stuck onto the box (the owner's report, 22.10). */
   .node-link-bg{fill:var(--paper);stroke:var(--tab-ink,var(--accent));stroke-width:1.6;stroke-linejoin:round;}
+  /* A tab's open foot reaches into the border it grows out of by half its
+     outline (the owner's list of 15.12): ended flush with the border's
+     outer edge, the two met on a seam the paper showed through. */
+  .node-link-bg, .lang-chip-bg{stroke-linecap:square;}
   .node-link-arrow{stroke:var(--tab-ink,var(--accent));stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round;}
   /* The site's icon takes the arrow's place once it has arrived; until
      then it is hidden (not undisplayed, which would stop it loading), so a slow or refused icon never leaves a hole. */

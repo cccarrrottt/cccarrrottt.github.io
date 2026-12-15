@@ -304,7 +304,8 @@ function buildMediaTab(){
     count.title = uses === 1 ? 'One entry is of this kind' : uses + ' entries are of this kind';
     top.appendChild(count);
     if(!readOnlyView) top.appendChild(cross('Take this kind out of the chart (its cards keep their facts)', ()=>
-      editMediaTypes(list=>{ const i = list.findIndex(x=> x.id === kind.id); if(i >= 0) list.splice(i, 1); })));
+      confirmThen('Take this kind out of the chart?', 'Its cards keep their facts.', ()=>
+        editMediaTypes(list=>{ const i = list.findIndex(x=> x.id === kind.id); if(i >= 0) list.splice(i, 1); }))));
     box.appendChild(top);
     if(!readOnlyView) kind.fields.forEach(f=>{
       const row = document.createElement('div');
@@ -317,7 +318,8 @@ function buildMediaTab(){
           if(ff) ff.label = v;
         })));
       if(!readOnlyView) row.appendChild(cross('Take this field out of the kind', ()=>
-        editMediaTypes(list=>{ const t = list.find(x=> x.id === kind.id); if(t) dropMediaField(t, f.id); })));
+        confirmThen('Take this field out of the kind?', 'The cards of this kind no longer show it.', ()=>
+          editMediaTypes(list=>{ const t = list.find(x=> x.id === kind.id); if(t) dropMediaField(t, f.id); }))));
       /* Picked up by the row, as a reference is, and put where it goes:
          the line below writes the fields in this order (the owner's list
          of 21.11). The grip is there for a finger, which cannot pick up

@@ -72,8 +72,51 @@ function isMergePart(from, to){ return isAmalgamMember(from, to) || isMergedArro
    is drawn in, and so what a connector leaving it inherits. */
 function portRingColor(node, ring){
   if(!node) return null;
+  /* A split's port is the colour its line arrives in, worked out on every
+     pass (the owner's list of 15.12): a line out of it left to inherit
+     goes on in the colour of the line it divides, and follows that line,
+     and the entry that line comes from, when either is recoloured. */
+  if(isSplitNode(node) && node.parents && node.parents.length){
+    const c = splitArriving(node);
+    if(c) return c;
+  }
   if(node.colors && node.colors.length) return node.colors[ring || 0] || node.colors[0];
   return node.color || null;
+}
+/* The colour a connector arrives in and the one it leaves in, as drawn:
+   a gradient's last and first, a colour of its own, or the port it is
+   drawn out of. */
+function edgeEndColor(from, to, end){
+  const style = edgeStyleFor(from, to);
+  if(style.gradient && style.gradient.length) return end === 'in' ? style.gradient[0] : style.gradient[style.gradient.length - 1];
+  if(style.colorFixed && style.color) return style.color;
+  return portRingColor(nodes.get(from), style.fromRing) || style.color || null;
+}
+/* The colour a split's line arrives in. A split after a split asks the
+   one before it, so a chain is followed back to the first line; `depth`
+   only guards against a chart that loops. */
+var splitDepth = 0;   // var: the first chart is drawn before this part runs
+function splitArriving(n){
+  const depth = splitDepth || 0;
+  if(depth > 64) return null;
+  splitDepth = depth + 1;
+  try{ return edgeEndColor(n.parents[0], n.id, 'out'); }
+  finally{ splitDepth = depth; }
+}
+/* What a split's dot is painted in: the colour its line arrives in, and
+   the colours its lines go on in, left to right — one colour when they
+   are all the same (the owner's list of 15.12: a split is a thing with
+   a gradient of its own, as a merge is). */
+function splitInks(n){
+  const own = (n.colors && n.colors.length) ? n.colors[0] : null;
+  const into = (n.parents && n.parents.length) ? splitArriving(n) : null;
+  const outs = (n.children || []).map(id=> nodes.get(id)).filter(Boolean)
+    .sort((p, q)=> (p.x + p.w/2) - (q.x + q.w/2))
+    .map(c=> edgeEndColor(n.id, c.id, 'in')).filter(Boolean);
+  const all = [into || own].concat(outs).filter(Boolean);
+  const out = [];
+  all.forEach(c=>{ if(out[out.length - 1] !== c) out.push(c); });
+  return out.length ? out : [own || 'var(--ink)'];
 }
 /* The colours an amalgam wears: one per lineage feeding it, in the order
    they lie along its bar. Falls back to whatever the entry itself carries
@@ -1469,8 +1512,8 @@ function drawBarBeads(m, colors){
 /* How much of a lineage's start its own end gives up: an arrowhead's or a
    T's worth, as on any connector (see redrawEdges), or nothing. */
 function mergeMemberCutIn(style, port, fromId){
-  // A bare end stops at a see-through border's outer edge — see bareEndCut.
-  if(!style.arrowIn) return bareEndCut(style, port, fromId);
+  // A bare end runs on under the border, as any connector's does.
+  if(!style.arrowIn) return 0;
   return endCutFor(style.teeIn, style.openIn, port, fromId);
 }
 /* A lineage's two ends: the one at its entry, which is an ordinary end,

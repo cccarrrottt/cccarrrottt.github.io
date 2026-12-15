@@ -172,12 +172,13 @@ function renderStickerLibrary(){
     const del = document.createElement('button');
     del.className = 'sticker-del'; del.type = 'button'; del.textContent = '\u2715';
     del.title = 'Remove this sticker from the library. Text already using it keeps a small empty square where it was.';
-    del.onclick = ()=>{
+    del.onclick = ()=> confirmThen('Remove this sticker?',
+      'Text already using it keeps a small empty square where it was.', ()=>{
       applyStickerEdit(()=>{
         const i = STICKERS.findIndex(x=>x.key===s.key);
         if(i>=0) STICKERS.splice(i,1);
       });
-    };
+    });
     actions.append(replace);
     /* A sticker that moves can be asked to stand still, or to move only
        while the pointer is on what it is written in — the three answers
@@ -390,7 +391,10 @@ function chartFileCell(f){
     del.textContent = '\u2715';
     del.title = 'Take this file out of the chart';
     del.setAttribute('aria-label', 'Take this file out of the chart');
-    const go = ev=>{ ev.stopPropagation(); ev.preventDefault(); removeChartFile(f); };
+    const go = ev=>{
+      ev.stopPropagation(); ev.preventDefault();
+      confirmThen('Take this file out of the chart?', 'Wherever it is shown, it is taken out too.', ()=> removeChartFile(f));
+    };
     del.addEventListener('click', go);
     del.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') go(ev); });
     cell.appendChild(del);
@@ -654,7 +658,13 @@ function ownFontCell(f){
     const del = document.createElement('button');
     del.type = 'button'; del.className = 'sticker-del'; del.textContent = '\u2715';
     del.title = 'Take this font out of the chart — only once nothing is set in it';
-    del.addEventListener('click', ev=>{ ev.stopPropagation(); removeOwnFont(f); });
+    /* One still worn is refused, and says why, without being asked about. */
+    del.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      const worn = fontWearers(f.key);
+      if(worn.ids.length + worn.notes) removeOwnFont(f);
+      else confirmThen('Take this font out of the chart?', 'Nothing is set in it.', ()=> removeOwnFont(f));
+    });
     cell.appendChild(del);
     name.addEventListener('dblclick', ev=>{ ev.stopPropagation(); renameOwnFont(name, f); });
   }

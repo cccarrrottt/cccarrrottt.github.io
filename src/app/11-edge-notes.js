@@ -1286,10 +1286,18 @@ const LEADER_SNAPS = Array.from({length: LEADER_SNAP_STEPS - 1},
  * IS the connector's middle is the connector's middle. A step within a
  * unit of a leg's middle gives way to it. */
 const SNAP_LEG_MIN = GRID * 4;   // a run-out from a port is not a leg worth labelling
+/* …and as many of the twentieths as the line is long (the owner's list
+   of 15.12): a short line was offered nineteen places a pixel or two
+   apart. Every fifth, tenth, quarter or half of it, the finest whose
+   places stand SNAP_STEP_MIN apart — always twentieths, so a place kept
+   on a line that grows or shrinks is still one of them. */
+const SNAP_STEP_MIN = GRID * 3;
+const SNAP_DIVISORS = [20, 10, 5, 4, 2];
 function connectorSnaps(pts){
-  const out = LEADER_SNAPS.map(f=> ({f, kind: Math.abs(f - 0.5) < 1e-9 ? 'mid' : 'step'}));
-  if(!pts || pts.length < 2) return out;
-  const {legs, total} = routeLegs(pts);
+  const {legs, total} = (pts && pts.length >= 2) ? routeLegs(pts) : {legs: [], total: 0};
+  const parts = total ? (SNAP_DIVISORS.find(k=> total / k >= SNAP_STEP_MIN) || 2) : LEADER_SNAP_STEPS;
+  const out = LEADER_SNAPS.filter(f=> Math.abs(f * parts - Math.round(f * parts)) < 1e-6)
+    .map(f=> ({f, kind: Math.abs(f - 0.5) < 1e-9 ? 'mid' : 'step'}));
   if(!total) return out;
   legs.forEach(leg=>{
     if(leg.len < SNAP_LEG_MIN) return;
