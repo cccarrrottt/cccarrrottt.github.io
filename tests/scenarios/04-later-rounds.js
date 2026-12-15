@@ -3987,7 +3987,10 @@
       out.lossRecentres = afterEdge !== null && Math.abs(afterEdge) < 0.5 &&
                           afterEntry !== null && Math.abs(afterEntry) < 0.5;
       /* The strips that light up on a merge's border are its gradient, laid
-         across the entry as the border's own is, not its first colour. */
+         across the entry as the border's own is, not its first colour.
+         Of two colours: a gradient of one is that colour (15.12, evening). */
+      applyEdit(()=>{ workingNodes.find(e=> e[0] === 'rdA')[6].colors = ['#cc2222']; });
+      await wait(300);
       nodeControlsOn('rdM');
       const bands = [...document.querySelectorAll('.node[data-id="rdM"] .node-handle-band')];
       const grads = bands.map(b=> (b.getAttribute('style') || '').match(/url\(#([^)]+)\)/))

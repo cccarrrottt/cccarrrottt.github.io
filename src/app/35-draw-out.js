@@ -257,7 +257,9 @@ function mathResultSpot(a, b, words){
   /* Not on the grid: the arrow leaves the bar from the middle of the two
      numbers, and a result a few units off that would take it in by a
      step. */
-  return {x: round2(at.x), y: round2(at.y), bar: pick.bar || null};
+  /* A result grows about its middle from a box a grid step wide (see
+     growShiftX in renderNodes), so that is the box its place is said of. */
+  return {x: round2(at.x + (w - GRID) / 2), y: round2(at.y), bar: pick.bar || null};
 }
 /* A new line out of a split looks like the line the split was set on (the
  * owner's list of 24.10, evening).

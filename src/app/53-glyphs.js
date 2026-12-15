@@ -22,11 +22,14 @@ const UI_GLYPHS = {
   '↺': '<path d="M4.1 5.6A4.6 4.6 0 1 1 3.4 9.4"/><path d="M3.6 2.6l.5 3 3-.4"/>',
   '✎': '<path d="M3.2 12.8l.7-3 6.6-6.6 2.3 2.3-6.6 6.6z"/><path d="M9.3 4.4l2.3 2.3"/>',
   '▸': '<path d="M6.3 4.3L10 8l-3.7 3.7"/>',
-  '▾': '<path d="M4.3 6.3L8 10l3.7-3.7"/>'
+  '▾': '<path d="M4.3 6.3L8 10l3.7-3.7"/>',
+  // And the last two that were letters on a control (the list of 15.12, evening).
+  '...': '<path d="M3.4 8.6v.1M8 8.6v.1M12.6 8.6v.1"/>',
+  '←': '<path d="M13 8H3.2M7 4.2L3.2 8 7 11.8"/>'
 };
 /* What a control wearing one is called, when nothing else names it: the
    bare character read aloud is "multiplication x" (the fourth review). */
-const UI_GLYPH_NAMES = {'✕': 'Close', '⟲': 'Reset', '↺': 'Reset', '✎': 'Edit', '▸': 'Expand', '▾': 'Collapse'};
+const UI_GLYPH_NAMES = {'✕': 'Close', '⟲': 'Reset', '↺': 'Reset', '✎': 'Edit', '▸': 'Expand', '▾': 'Collapse', '...': 'More', '←': 'Back'};
 // What may wear one: a control, and the small marks that act as one.
 const GLYPH_HOSTS = 'button, [role="button"], .icon-action, .legend-group-fold, .tpl-drop, .tpl-edit, .figure-template-drop';
 function glyphSvg(ch){

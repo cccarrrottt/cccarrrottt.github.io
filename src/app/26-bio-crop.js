@@ -309,7 +309,7 @@ function drawOneBioCard(n, already){
     /* A rippled portrait's line ripples as a short wavy connector does,
        laid from its middle so it leaves the circle and meets the card at
        the baseline, where both of those are too (see rippleCount). */
-    el('path', {class:'bio-stub', stroke: n.color, fill:'none', 'stroke-width': 1.2 * weightK(n),
+    el('path', {class:'bio-stub', stroke: n.color, fill:'none', 'stroke-width': +bioRimWOf(n).toFixed(2),
                 d: wavyPath([{x: stub.x1, y: stub.y1}, {x: stub.x2, y: stub.y2}], 0, 0, true)}, g);
   } else if(dbl){
     el('line', Object.assign({class:'bio-stub', stroke: n.color,
@@ -317,7 +317,7 @@ function drawOneBioCard(n, already){
     el('line', Object.assign({class:'bio-stub bio-stub-gap',
                               'stroke-width': DOUBLE_GAP_W * weightK(n)}, stub), g);
   } else {
-    const a = Object.assign({class:'bio-stub', stroke: n.color, 'stroke-width': 1.2 * weightK(n)}, stub);
+    const a = Object.assign({class:'bio-stub', stroke: n.color, 'stroke-width': +bioRimWOf(n).toFixed(2)}, stub);
     if(borderDash) a['stroke-dasharray'] = borderDash;
     el('line', a, g);
   }
@@ -347,7 +347,7 @@ function drawOneBioCard(n, already){
         const gp = gg + ripplePad;
         el('path', {d: wavyRectPath(x-gp, y-gp, w+gp*2, h+gp*2, gp), stroke:c, class:'bio-card-ring',
                     style: (i>0 ? 'fill:none;' : `fill:${cardBg || 'var(--panel)'};`) +
-                           (weightK(n) !== 1 ? `stroke-width:${weightK(n).toFixed(2)};` : '')}, g);
+                           `stroke-width:${bioRimWOf(n).toFixed(2)};`}, g);
         return;
       }
       const a = {x:x-gg, y:y-gg, width:w+gg*2, height:h+gg*2,
@@ -355,9 +355,12 @@ function drawOneBioCard(n, already){
                  stroke:c, style: (i>0 || k>0) ? 'fill:none;'
                                                : `fill:${cardBg || 'var(--panel)'};`};
       /* The card wears the portrait's weight, as it wears its style (the
-         owner's list of 5.12: the weight is the whole character's). */
+         owner's list of 5.12: the weight is the whole character's) — the
+         very width of the circle's rim, not the same times a thinner one:
+         the card and its line were drawn at 1 and 1.2 beside a rim of 2
+         (the owner's list of 15.12; bioRimWOf). */
       if(dbl) a['stroke-width'] = dblLineOf(n);
-      else if(weightK(n) !== 1) a['stroke-width'] = +weightK(n).toFixed(2);
+      else a['stroke-width'] = +bioRimWOf(n).toFixed(2);
       if(borderDash) a['stroke-dasharray'] = borderDash;
       el('rect', a, g);
     });

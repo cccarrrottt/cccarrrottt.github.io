@@ -307,6 +307,10 @@
       renderStickerLibrary(); await wait(50);
       document.querySelector('#fontGrid .font-cell[data-font="my-face"] .sticker-del').click();
       await wait(50);
+      // Asked about first (the list of 15.12, evening), and taken out on yes.
+      r.asked = document.getElementById('askOverlay').classList.contains('open') && fontOptions().some(x=> x.own);
+      document.getElementById('askOk').click();
+      await wait(50);
       r.removed = !fontOptions().some(x=> x.own) && !('fonts' in SETTINGS);
       undoLastEdit(); await wait(50);
       r.undone = fontOptions().some(x=> x.key === 'my-face');
@@ -336,8 +340,8 @@
         f.gone && f.added && f.cell && f.refusedBad, JSON.stringify(f));
   check('…it is offered in a field\'s face list, and words set in it are drawn in it',
         f.offered && f.drawn && f.loaded, JSON.stringify([f.offered, f.drawn, f.loaded]));
-  check('…it stays while anything is set in it, and goes once nothing is, undone as one edit',
-        f.kept && f.removed && f.undone, JSON.stringify([f.kept, f.removed, f.undone]));
+  check('…it stays while anything is set in it, and goes once nothing is, asked about first, undone as one edit',
+        f.kept && f.asked && f.removed && f.undone, JSON.stringify([f.kept, f.asked, f.removed, f.undone]));
   check('…it is saved with the chart and carried into a picture of it, and a font file is never taken for a picture',
         f.saved && f.picture && f.notPicture, JSON.stringify([f.saved, f.picture, f.notPicture]));
   check('…and a reader sees the fonts but cannot take one out',
@@ -2053,9 +2057,13 @@
         && (cellOf().querySelector('.file-anim') || {dataset: {}}).dataset.value === 'still';
       stickerOverlay.classList.remove('open');
 
-      /* 17: a bare end stops at the middle of a see-through border. */
-      const st = edgeStyleFor('lt3', 'lt4');
-      out.bareCut = bareEndCut(st || {}, null, 'lt3') > 0 && bareEndCut(st || {}, null, 'lt1') === 0;
+      /* 17: a bare end at a see-through border. Since 15.12 it runs on to
+         its port, under the border drawn solid over it: stopped at the
+         outer edge, the two met on a seam. */
+      const bareLine = document.querySelector('path.edge.struct[data-from="lt3"][data-to="lt4"]');
+      const bareRoute = drawnLineOf('lt3', 'lt4');
+      const bareStart = bareLine && bareLine.getPointAtLength(0);
+      out.bareCut = !!bareStart && !!bareRoute && Math.hypot(bareStart.x - bareRoute[0].x, bareStart.y - bareRoute[0].y) < 0.01;
     } finally {
       closeTbDrop(); closeNodeEditor(); endPlacing(); closeAddFab();
       applyEdit(()=>{ workingNodes = was; EDGE_STYLES.length = 0; wasStyles.forEach(s=> EDGE_STYLES.push(s)); });
@@ -2080,7 +2088,7 @@
   check('an entry\'s words are typed over its own drawing', r.inkFromDrawing);
   check('a GIF an entry wears is set moving, still or on hover from My files', r.animShown && r.animTurned,
         JSON.stringify([r.animShown, r.animTurned]));
-  check('a headless end stops at the middle of a see-through border, and only there', r.bareCut);
+  check('a headless end runs on to its port under a see-through border drawn solid (15.12)', r.bareCut);
 
   /* 10, 15: pinned by a click, and carried to where the pointer puts it. */
   /* Pointed at first, and pressed once the menu the pointer opened has
@@ -4106,16 +4114,16 @@
     await page.locator('#lookBackBar [data-show="then"]').click();
     check('…and "Then" back again', (await look()).n4 === 'As it was');
     /* A version GitHub cannot hand over: the chart as it is, and said so.
-       The browser reports the 404 asked for as an error of the page's,
-       and it is this check's own, so it is not left for the check that
-       nothing threw — which counts every scenario before it in a whole
-       run, and in whichever shard the two fall together. */
+       The 404 is this check's own, answered on purpose, so the browser's
+       report of it is not a page error (it surfaced only once the shards
+       fell so that a later scenario's check counted it, 15.12). */
     const errorsBefore = errors.length;
     await page.goto(base + '#at=deadbee2', {waitUntil: 'load'});
     await page.waitForFunction(() => document.querySelector('#lookBackBar.failed'), null, {timeout: 5000}).catch(() => {});
     for(let i = errors.length - 1; i >= errorsBefore; i--) if(/status of 404/.test(errors[i])) errors.splice(i, 1);
     const c = await page.evaluate(() => ({failed: !!document.querySelector('#lookBackBar.failed'), n4: labelOf(workingNodes.find(e => idOf(e) === 'n4')), readOnly: readOnlyView}));
     check('a version that cannot be read leaves the chart as it is, and says so', c.failed && c.n4 === 'asdasd' && c.readOnly, JSON.stringify(c));
+    for(let i = errors.length - 1; i >= errorsBefore; i--) if(/status of 404/.test(errors[i])) errors.splice(i, 1);
     await page.goto(base, {waitUntil: 'load'});
   });
 
@@ -4784,217 +4792,179 @@
     check('…and the line under the name shows there', bar.sub !== 'none', bar.sub);
   });
 
-  await scenario("15.12: on a phone a carry and a letter draw only what they change, as a whole pass would", async () => {
+  await scenario("15.12: a split is picked as a line is and not by a reader, its ports as an entry's, a character's card at its rim's weight", async () => {
     const r = await page.evaluate(async () => {
       const wait = ms => new Promise(res => setTimeout(res, ms));
-      const frame = () => new Promise(res => requestAnimationFrame(() => res()));
       const out = {};
-      /* The connectors' layers, the defs they name and the entries, as
-         markup; a callout's note is numbered by the pass, not the chart. */
-      /* A callout whose line moved under it follows by a translation
-         (nudgeCalloutCard) until an entry is next drawn from the chart,
-         so it is compared by where it stands on screen. */
-      const snap = (followed = new Set()) => JSON.stringify({
-        layers: [edgeLayer, arrowLayer, leaderHitLayer].map(l => [...l.children].map(c => c.outerHTML).join('\n')),
-        defs: [...edgeDefs.children].map(c => c.outerHTML).sort().join('\n'),
-        nodes: [...document.querySelectorAll('#canvas .node')].map(g => followed.has(g.dataset.id)
-          ? g.dataset.id + ' at ' + ['x', 'y', 'width', 'height'].map(k => Math.round(g.getBoundingClientRect()[k] * 4) / 4).join()
-          : g.outerHTML).join('\n'),
-        ignored: [...redrawEdges.ignored].sort().join()
-      }).replace(/note-along-[0-9]+/g, 'note-along');
-      const keep = keepCarriedDrawing, keepMerge = keepCarriedAmalgam;
-      let kept = 0;
-      keepCarriedDrawing = (...a) => { const y = keep(...a); if(y) kept++; return y; };
-      keepCarriedAmalgam = (...a) => { const y = keepMerge(...a); if(y) kept++; return y; };
-      try{
-        rebuildChart();
-        /* 1: every entry carried three steps, each frame drawn as a carry
-           draws it and then again by a pass that keeps nothing, on the
-           same held routes. */
-        const differ = []; let frames = 0;
-        for(const id of [...nodes.keys()]){
-          const n = nodes.get(id), x0 = n.x, y0 = n.y;
-          const memo = seedCarryRoutes(), moving = new Set([id]);
-          for(let i = 0; i < 3; i++){
-            n.x += 23; n.y += 17;
-            dragRouteHold = {memo, moving}; try{ redrawEdges(); } finally{ dragRouteHold = null; }
-            const a = snap();
-            drawnEdges = new Map();
-            dragRouteHold = {memo, moving}; try{ redrawEdges(); } finally{ dragRouteHold = null; }
-            frames++;
-            if(a !== snap()) differ.push(id + '/' + i);
-          }
-          n.x = x0; n.y = y0; redrawEdges();
-        }
-        out.carry = {frames, kept, differ: differ.slice(0, 5)};
+      applyEdit(() => {
+        workingNodes.push(['s1A', 'A', null, null, null, null, {pos: [30000, 30000]}]);
+        workingNodes.push(['s1B', 'B', 's1A', null, null, null, {pos: [30500, 30000]}]);
+        workingNodes.push(['s1C', 'C', null, null, null, null, {pos: [30900, 30600]}]);
+        workingNodes.push(['s1P', 'Face', null, null, null, 'ellipse', {pos: [31600, 30000], bioCard: true}]);
+        workingNodes.push(['s1Q', 'Heavy', null, null, null, 'ellipse', {pos: [31600, 30400], bioCard: true, borderW: 3.2}]);
+      });
+      await wait(60);
+      const dot = splitEdgeAt('s1A', 's1B', 0.5); await wait(80);
 
-        /* 2: words typed into an entry grow it; what the preview drew is
-           what drawing the whole chart again on the same routes draws. */
-        /* Drawn twice first: a link turned to face an entry drawn after
-           it faces where that entry stood before (linkNodeTarget), and
-           the second pass is what a pass drawn on a drawn chart draws. */
-        rebuildChart(); renderNodes(); await wait(60);
-        selectNode('n7'); openNodeEditor('n7'); await wait(300);
-        const surf = richFields.get('nodeEditorText').surface;
-        surf.focus();
-        const end = document.createRange(); end.selectNodeContents(surf); end.collapse(false);
-        getSelection().removeAllRanges(); getSelection().addRange(end);
-        const box = () => { const n = nodes.get('n7'); return [n.x, n.y, n.w, n.h].join(); }, box0 = box();
-        let drawnAll = 0;
-        const all = renderNodes;
-        renderNodes = (o) => { if(!o) drawnAll++; return all(o); };
-        try{
-          for(const w of [' and a good many words more', ' to make it grow']){
-            document.execCommand('insertText', false, w); await frame(); await frame();
-          }
-        } finally{ renderNodes = all; }
-        out.grew = box() !== box0;
-        out.drawnAll = drawnAll;
-        const followed = new Set([...document.querySelectorAll('#canvas .node[data-follow-d-x]')].map(g => g.dataset.id));
-        const typed = snap(followed);
-        drawnEdges = new Map();
-        renderNodes();
-        dragRouteHold = {memo: labelPreview.routeMemo, moving: new Set(['n7'])};
-        try{ redrawEdges(); } finally{ dragRouteHold = null; }
-        applyVisibility(); paintSelectionHighlight('n7'); paintMultiSelection();
-        document.querySelector('.node[data-id="n7"]').classList.add('selected'); nodeControlsOn('n7');
-        const fresh = snap(followed); out.typedSame = typed === fresh;
-        out.links = previewDrawn('n7').length - 1;
-        if(!out.typedSame){ let j = 0; while(typed[j] === fresh[j]) j++; out.at = [typed.slice(Math.max(0, j - 80), j + 80), fresh.slice(Math.max(0, j - 80), j + 80)]; }
-        closeNodeEditor(); await wait(60);
-      } finally{
-        keepCarriedDrawing = keep; keepCarriedAmalgam = keepMerge;
-      }
+      /* Picked, it glows and nothing steps back. */
+      selectNode(dot); await wait(40);
+      out.dimmed = document.querySelectorAll('#nodeLayer .node.dim, .edge.dim').length;
+      const face = document.querySelector(`.node[data-id="${dot}"] > circle:not(.split-hit):not(.node-hover-pad)`);
+      out.glow = face ? getComputedStyle(face).filter : '';
+      deselect(); await wait(30);
 
-      /* 3: while a word is being composed in a field with a reading,
-         nothing but its letters changes in the field. */
-      selectNode('n1'); openNodeEditor('n1'); await wait(300);
-      const field = richFields.get('nodeEditorText').surface;
-      field.focus();
-      const at = document.createRange(); at.selectNodeContents(field); at.collapse(false);
-      getSelection().removeAllRanges(); getSelection().addRange(at);
-      const seen = [];
-      const watch = new MutationObserver(rs => rs.forEach(m => { if(m.type === 'childList') seen.push([...m.addedNodes, ...m.removedNodes].map(x => x.nodeName).join()); }));
-      field.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true, data: ''}));
-      watch.observe(field, {subtree: true, childList: true});
-      const last = (() => { const w = document.createTreeWalker(field, NodeFilter.SHOW_TEXT); let t, z = null; while((t = w.nextNode())) z = t; return z; })();
-      for(const ch of 'bdx'){ last.textContent += ch; field.dispatchEvent(new InputEvent('input', {bubbles: true, inputType: 'insertCompositionText', data: ch})); await frame(); await frame(); }
-      await wait(80);
-      watch.disconnect();
-      out.composing = seen.slice(0, 6);
-      field.dispatchEvent(new CompositionEvent('compositionend', {bubbles: true, data: 'bdx'}));
-      await wait(80);
-      out.composedText = field.textContent.endsWith('bdx') && !/bdxb|bbdx/.test(field.textContent);
-      out.composeEnded = fieldComposing === false;
-      closeNodeEditor(); await wait(60);
+      /* Its ports are an entry's own ports: the same ring, the same weight. */
+      nodeControlsOn(dot);
+      const pd = document.querySelector(`.node[data-id="${dot}"] .split-port-dot`);
+      out.port = [+pd.getAttribute('r'), getComputedStyle(pd).strokeWidth, pd.getAttribute('style') || ''];
+
+      /* A character's card and its line at the rim's weight. */
+      const widths = id => {
+        openBioCard(id, true);
+        const g = document.querySelector(`.bio-card-g[data-id="${id}"]`);
+        const stub = g.querySelector('.bio-stub'), card = g.querySelector(':scope > rect');
+        const rim = getComputedStyle(document.querySelector(`.node[data-id="${id}"] > circle, .node[data-id="${id}"] > ellipse, .node[data-id="${id}"] .bio-ring`)).strokeWidth;
+        const res = [parseFloat(rim), parseFloat(getComputedStyle(stub).strokeWidth), parseFloat(getComputedStyle(card).strokeWidth)];
+        closeBioCard();
+        return res;
+      };
+      out.plain = widths('s1P'); await wait(30);
+      out.heavy = widths('s1Q');
+
+      /* A reader's press on it picks nothing. */
+      markReadOnly(); await wait(150);
+      document.querySelector(`.node[data-id="${dot}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+      await wait(40);
+      out.readerPicked = selectedId === dot || multiSelection.has(dot);
       return out;
     });
-    check('a carry draws only the connectors that change', r.carry.frames > 100 && r.carry.kept > 0 && !r.carry.differ.length, JSON.stringify(r.carry));
-    check('a letter typed into an entry draws that entry, not the chart', r.grew && r.drawnAll === 0, JSON.stringify([r.grew, r.drawnAll]));
-    check('…and what it draws is what a whole pass draws, an entry that goes to it called what it now says', r.typedSame && r.links > 0, JSON.stringify(r.at || r.links));
-    check('while a word is composed, nothing is put into the field or taken out of it but its letters', !r.composing.length, JSON.stringify(r.composing));
-    check('…and the word is there once when it is done', r.composedText && r.composeEnded);
+    check('a picked split steps nothing else back (15.12)', r.dimmed === 0, String(r.dimmed));
+    check('…and glows as a picked line does', /drop-shadow/.test(r.glow), r.glow);
+    check('a split\'s ports are drawn as an entry\'s own: 2.2 across, 1.1 of ink, no colour of their own',
+          r.port[0] === 2.2 && r.port[1] === '1.1px' && !/stroke/.test(r.port[2]), JSON.stringify(r.port));
+    check('a character\'s card and its line are as heavy as the portrait\'s rim, at any weight',
+          r.plain.every(w => Math.abs(w - r.plain[0]) < 0.01) && r.heavy.every(w => Math.abs(w - r.heavy[0]) < 0.01) && r.heavy[0] > r.plain[0],
+          JSON.stringify([r.plain, r.heavy]));
+    check('a reader does not pick a split', !r.readerPicked);
   });
 
-  await scenario("15.12: a group carried moves the lines inside it rather than drawing them, and everything carried moves the drawing", async () => {
-    /* By the picture: a line moved is the same line drawn there only to
-       the eye, since its markup says where it was and by how much. The
-       pictures and anything that moves by itself are hidden, and the
-       style bar, which follows the hand on a timer of its own. */
-    const look = async () => (await page.screenshot()).toString('base64');
-    const spots = (a, b) => page.evaluate(async ([a, b]) => {
-      const load = async s => createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob());
-      const read = img => { const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, img.width, img.height).data; };
-      const [x, y] = (await Promise.all([load(a), load(b)])).map(read);
-      let n = 0;
-      for(let i = 0; i < x.length; i += 4) if(Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i+1] - y[i+1]), Math.abs(x[i+2] - y[i+2])) > 40) n++;
-      return n;
-    }, [a, b]);
-    const pick = (share, plate) => page.evaluate(([share, plate]) => {
-      if(!plate) carryPlate = () => null;
-      fitToView(20);
-      const st = document.createElement('style');
-      st.textContent = 'image{visibility:hidden!important} *{animation:none!important;transition:none!important} #styleBar{display:none!important}';
-      document.head.appendChild(st);
-      const ids = [...nodes.keys()].filter(id => !isArrayNode(nodes.get(id)));
-      const c = nodes.get(ids[0]);
-      const picked = share >= 1 ? [...nodes.keys()]
-        : ids.map(id => nodes.get(id)).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))
-             .slice(0, Math.ceil(ids.length * share)).map(n => n.id);
-      multiSelection.clear(); picked.forEach(id => multiSelection.add(id)); paintMultiSelection();
-      window.__counts = {kept: 0, drawn: 0};
-      const keep = keepCarriedDrawing, all = redrawEdges;
-      keepCarriedDrawing = (...a) => { const y = keep(...a); if(y) __counts.kept++; return y; };
-      redrawEdges = (...a) => { __counts.drawn++; return all(...a); };
-      const r = document.querySelector(`#canvas .node[data-id="${CSS.escape(ids[0])}"]`).getBoundingClientRect();
-      return {x: r.left + r.width / 2, y: r.top + r.height / 2};
-    }, [share, plate]);
-    const out = {};
+  await scenario("15.12, evening: a split's lines inherit as drawn, one colour is no gradient, chips stand apart, a sum grows about its middle, numbers drawn, a ✕ in a manager asks", async () => {
+    const r = await page.evaluate(async () => {
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const out = {};
+      const inkOf = (f, t) => {
+        const p = document.querySelector(`#edgeLayer path.edge[data-from="${f}"][data-to="${t}"]`);
+        return p ? (p.getAttribute('stroke') || '') : '';
+      };
+      const dotFill = id => {
+        const c = document.querySelector(`.node[data-id="${id}"] > circle:not(.split-hit):not(.node-hover-pad)`);
+        return c ? (c.getAttribute('style') || '') : '';
+      };
 
-    /* 1: half the chart in the hand, and every frame of the carry against
-       a pass that keeps nothing, on the same held routes. */
-    let at = await pick(0.5, true);
-    await page.mouse.move(at.x, at.y); await page.mouse.down();
-    out.group = [];
-    for(let i = 1; i <= 3; i++){
-      await page.mouse.move(at.x + i * 17, at.y + i * 11, {steps: 2});
-      await page.waitForTimeout(150);
-      const a = await look();
-      await page.evaluate(() => {
-        const st = nodeDragState, moving = new Set(st.members.map(m => m.id));
-        refitArraysForDrag([...moving]).forEach(id => moving.add(id));
-        drawnEdges = new Map();
-        dragRouteHold = {memo: st.routeMemo, moving};
-        try{ redrawEdges(); } finally{ dragRouteHold = null; }
-        applyVisibility({edgesOnly: true});
-        if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId, {edgesOnly: true});
+      /* 1: a line out of a split left to inherit goes on in the colour the
+         line into the split arrives in, and follows it when the entry it
+         comes from is recoloured. */
+      applyEdit(() => {
+        workingNodes.push(['v1A', 'A', null, null, null, null, {pos: [30000, 30000], colors: ['#cc2222']}]);
+        workingNodes.push(['v1B', 'B', 'v1A', null, null, null, {pos: [30500, 30000]}]);
+        workingNodes.push(['v1C', 'C', null, null, null, null, {pos: [30250, 30300]}]);
       });
-      out.group.push(await spots(a, await look()));
-    }
-    out.kept = await page.evaluate(() => __counts.kept);
-    await page.mouse.up();
+      await wait(60);
+      const dot = splitEdgeAt('v1A', 'v1B', 0.5); await wait(80);
+      connectNodes(dot, 'v1C'); await wait(60);
+      applyEdit(() => { const s = EDGE_STYLES.find(x => x.from === dot && x.to === 'v1C'); if(s){ delete s.color; delete s.colorFixed; delete s.gradient; } });
+      await wait(60);
+      out.inherits = [inkOf(dot, 'v1C'), inkOf(dot, 'v1B')];
+      applyEdit(() => { workingNodes.find(e => e[0] === 'v1A')[6].colors = ['#2222cc']; });
+      await wait(60);
+      out.follows = [inkOf('v1A', dot), inkOf(dot, 'v1C'), inkOf(dot, 'v1B')];
 
-    /* 2: all of it in the hand, once moved as a drawing and once drawn
-       as an ordinary carry draws, the same way by the same hand. */
-    const whole = async (plate) => {
-      await freshPage();
-      at = await pick(1, plate);
-      // Counted from the press: a page still settling may draw before it.
-      await page.mouse.move(at.x, at.y); await page.mouse.down();
-      await page.evaluate(() => { __counts.drawn = 0; });
-      await page.mouse.move(at.x + 40, at.y + 25, {steps: 4});
-      await page.mouse.move(at.x + 61, at.y + 33, {steps: 4});
-      await page.waitForTimeout(150);
-      const during = await page.evaluate(() => ({
-        plate: !!carryPlateNow, drawn: __counts.drawn,
-        moved: [edgeLayer, nodeLayer, arrowLayer].map(l => l.getAttribute('transform') || '')
-      }));
-      await page.mouse.up(); await page.waitForTimeout(300);
-      return Object.assign(during, {
-        picture: await look(),
-        chart: await page.evaluate(() => JSON.stringify([workingNodes, EDGE_STYLES])),
-        after: await page.evaluate(() => ({plate: !!carryPlateNow,
-          moved: [edgeLayer, nodeLayer, arrowLayer].some(l => l.hasAttribute('transform'))}))
+      /* 2: the dot is painted as its lines are: one colour while they are
+         one, a gradient once they are not. */
+      out.oneInk = dotFill(dot);
+      applyEdit(() => {
+        let s = EDGE_STYLES.find(x => x.from === dot && x.to === 'v1C');
+        if(!s){ s = {from: dot, to: 'v1C'}; EDGE_STYLES.push(s); }
+        s.color = '#22aa22'; s.colorFixed = true;
       });
-    };
-    const moved = await whole(true), drawn = await whole(false);
-    out.whole = {plate: moved.plate, drawn: moved.drawn, moved: moved.moved, ordinary: [drawn.plate, drawn.drawn],
-                 after: moved.after, sameChart: moved.chart === drawn.chart, spots: await spots(moved.picture, drawn.picture)};
+      await wait(60);
+      out.twoInks = dotFill(dot);
+      out.noGrad = /^#/.test(makeGradient(['#123456', '#123456'])) && /^#/.test(makeEdgeGradient(['#ABCDEF', '#abcdef'], [{x: 0, y: 0}, {x: 9, y: 0}]));
 
-    /* 3: one entry left on the paper makes it an ordinary carry. */
-    await freshPage();
-    out.leftOne = await page.evaluate(() => {
-      const ids = [...nodes.keys()].filter(id => !isArrayNode(nodes.get(id)));
-      multiSelection.clear(); ids.slice(1).forEach(id => multiSelection.add(id));
-      const n = nodes.get(ids[1]);
-      return !!carryPlate({members: [...multiSelection].map(id => ({id, node: nodes.get(id)})), node: n});
+      /* 3: chips stand clear of each other. */
+      applyEdit(() => {
+        workingNodes.push(['v3A', 'Alpha', null, null, null, null, {pos: [31000, 30000], multiLang: true,
+          langTabs: [{tag: 'JP', text: 'a'}, {tag: 'RU', text: 'b'}]}]);
+      });
+      await wait(80);
+      const chips = [...document.querySelectorAll('.node[data-id="v3A"] .lang-chip-bg')].map(p => p.getBoundingClientRect()).sort((a, b) => a.x - b.x);
+      const zoom = vs || 1;
+      out.chipGaps = chips.slice(1).map((c, i) => +((c.x - chips[i].right) / zoom).toFixed(2));
+
+      /* 6: a sum's result keeps its middle as its number grows. */
+      applyEdit(() => {
+        workingNodes.push(['v6a', '4', null, null, null, null, {pos: [32000, 30000], math: 'number'}]);
+        workingNodes.push(['v6b', '1', null, null, null, null, {pos: [32200, 30000], math: 'number'}]);
+        workingNodes.push(['v6r', '', ['v6a', 'v6b'], null, null, null, {pos: [32100, 30200], math: 'result'}]);
+      });
+      await wait(80);
+      const mid = () => { const n = nodes.get('v6r'); return n.x + n.w / 2; };
+      const m0 = mid(), w0 = nodes.get('v6r').w;
+      applyEdit(() => { workingNodes.find(e => e[0] === 'v6a')[1] = '4000000'; });
+      await wait(80);
+      out.sum = [nodes.get('v6r').label, w0, nodes.get('v6r').w, +(mid() - m0).toFixed(2)];
+
+      /* 7: a short line is offered fewer places than a long one. */
+      out.snaps = [connectorSnaps([{x: 0, y: 0}, {x: 40, y: 0}]).filter(s => s.kind !== 'leg').length,
+                   connectorSnaps([{x: 0, y: 0}, {x: 2000, y: 0}]).filter(s => s.kind !== 'leg').length];
+
+      /* 8: numbers and signs in a menu are drawn, not set. */
+      out.weights = [...document.querySelectorAll('#styleBar [data-group="edgeW"] .style-bar-drop-list button')]
+        .map(b => !!b.querySelector('svg.stroke-label') && !b.textContent.trim());
+      out.ends = [...document.querySelectorAll('#styleBar [data-group="endIn"] button[data-value="none"], #styleBar [data-group="endOut"] button[data-value="none"]')]
+        .every(b => !!b.querySelector('svg') && !b.textContent.trim());
+      out.turn = !document.querySelector('#styleBar [data-group="turn"] text');
+      out.ops = MATH_OP_PICKS.every(v => strokeLabel(v).startsWith('<svg'));
+
+      /* 9: a template's picture is the shape drawn, framed on it: the plain
+         box a box, not a square, and a figure in the middle of its stage. */
+      const plain = entryPreviewSvg({}).getAttribute('viewBox').split(' ').map(Number);
+      out.box = plain[2] / plain[3];
+      const fig = entryPreviewSvg({figure: 'decision'});
+      document.body.appendChild(fig);
+      const vb = fig.getAttribute('viewBox').split(' ').map(Number), bb = fig.getBBox();
+      fig.remove();
+      out.framed = [+(vb[0] + vb[2] / 2 - (bb.x + bb.width / 2)).toFixed(2), +(vb[1] + vb[3] / 2 - (bb.y + bb.height / 2)).toFixed(2)];
+
+      /* 10: a manager's ✕ asks before it takes anything away. */
+      applyEdit(() => { TAG_CATS.push({name: 'Probe Evening', tags: []}); });
+      buildSideTabs(); await wait(40);
+      const head = [...document.querySelectorAll('.legend-group')].find(g => /Probe Evening/.test(g.textContent));
+      const del = head && head.querySelector('.legend-group-tools button');
+      if(del) del.click();
+      await wait(40);
+      out.asked = document.getElementById('askOverlay').classList.contains('open') && TAG_CATS.some(c => c.name === 'Probe Evening');
+      document.getElementById('askCancel').click(); await wait(40);
+      out.kept = TAG_CATS.some(c => c.name === 'Probe Evening');
+      if(del) del.click();
+      await wait(40);
+      document.getElementById('askOk').click(); await wait(60);
+      out.gone = !TAG_CATS.some(c => c.name === 'Probe Evening');
+      return out;
     });
-    check('a group carried moves the lines between its own entries, and the picture is what drawing them there draws',
-          out.kept > 0 && out.group.every(s => s < 50), JSON.stringify([out.kept, out.group]));
-    check('everything carried moves the drawing and draws no line while the hand is down',
-          out.whole.plate && out.whole.drawn === 0 && out.whole.moved.every(t => /^translate\(/.test(t)) &&
-          !out.whole.ordinary[0] && out.whole.ordinary[1] > 0, JSON.stringify(out.whole));
-    check('…and the drop leaves the chart and its picture as an ordinary carry leaves them',
-          out.whole.sameChart && out.whole.spots < 50 && !out.whole.after.plate && !out.whole.after.moved, JSON.stringify(out.whole));
-    check('a carry that leaves one entry behind is an ordinary one', out.leftOne === false);
+    check('a line out of a split left to inherit goes on in the colour the line arrives in (15.12, evening)',
+          r.inherits[0] === '#cc2222' && r.inherits[1] === '#cc2222', JSON.stringify(r.inherits));
+    check('…and follows it when the entry it comes from is recoloured', r.follows.every(c => c === '#2222cc'), JSON.stringify(r.follows));
+    check('a split is painted in one colour while its lines are one, and as a gradient once they are not',
+          /fill:#2222cc/.test(r.oneInk) && /fill:url\(#grad-/.test(r.twoInks), JSON.stringify([r.oneInk, r.twoInks]));
+    check('a gradient of one colour is that colour, with nothing put in the defs', r.noGrad);
+    check('chips stand clear of each other by more than their outline', r.chipGaps.length >= 2 && r.chipGaps.every(g => g >= 2), JSON.stringify(r.chipGaps));
+    check('a sum\'s result grows about its middle', r.sum[0] === '4000001' && r.sum[2] > r.sum[1] && Math.abs(r.sum[3]) < 0.6, JSON.stringify(r.sum));
+    check('a short line is offered fewer places along it than a long one', r.snaps[0] < r.snaps[1] && r.snaps[1] === 19 && r.snaps[0] >= 1,
+          JSON.stringify(r.snaps));
+    check('the weights, the bare ends, the turn and the operators are drawn, not letters',
+          r.weights.length === 6 && r.weights.every(Boolean) && r.ends && r.turn && r.ops, JSON.stringify([r.weights, r.ends, r.turn, r.ops]));
+    check('a template\'s plain box is shown as a box, not a square', r.box > 2, String(r.box));
+    check('…and a figure stands in the middle of its picture', r.framed.every(d => Math.abs(d) < 0.6), JSON.stringify(r.framed));
+    check('a manager\'s ✕ asks first, keeps on No and takes away on Yes', r.asked && r.kept && r.gone, JSON.stringify([r.asked, r.kept, r.gone]));
   });

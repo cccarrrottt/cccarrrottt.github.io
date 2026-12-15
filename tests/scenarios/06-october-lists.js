@@ -775,14 +775,14 @@
       workingNodes.push(['ff_i', '', null, null, null, 'image', {pos:[3400, -900], size:[60, 40]}]);
     });
     await pause(200);
-    // A connector's two ends: no rule between them, and "No" for nothing.
+    // A connector's two ends: no rule between them, and a bare line for nothing.
     openStyleBar({kind:'edge', from:'ff_a', to:'ff_b', x:300, y:300});
     applyStyleBar('endIn', 'none');
     const endOut = styleBar.querySelector('[data-group="endOut"]');
     const cs = getComputedStyle(endOut);
     out.ends = {rule: cs.borderLeftWidth, pad: cs.paddingLeft,
-                face: styleBar.querySelector('[data-group="endIn"] .style-bar-drop-face').textContent,
-                none: endOut.querySelector('[data-value="none"]').textContent};
+                face: styleBar.querySelector('[data-group="endIn"] .style-bar-drop-face').innerHTML,
+                none: endOut.querySelector('[data-value="none"]').innerHTML};
     // The corners stand with the line since the owner's list of 8.12; the ends begin a group of their own.
     const line = styleBar.querySelector('[data-group="endIn"]');
     out.otherRule = getComputedStyle(line).borderLeftWidth;
@@ -825,7 +825,9 @@
   });
   check('a connector\'s two ends stand together, with no rule between',
         r.ends.rule === '0px' && r.ends.pad === '0px' && r.otherRule !== '0px', JSON.stringify(r.ends));
-  check('…and "No" is how an end says it has nothing', r.ends.face === 'No' && r.ends.none === 'No', JSON.stringify(r.ends));
+  /* A word no longer (the owner's list of 15.12, evening): the line runs on bare. */
+  check('…and a bare line is how an end says it has nothing', /<svg[^>]*>.*M1\.5 8H14\.5/.test(r.ends.face) && r.ends.face === r.ends.none,
+        JSON.stringify(r.ends));
   check('a picture is taken off by a cross beside its address', r.cross === '✕' && r.crossBeside && r.editCross === '✕',
         JSON.stringify(r));
   check('an image\'s menu has no Delete', r.noDelete);
