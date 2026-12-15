@@ -2,7 +2,7 @@
    address, where the policy lets in nothing but itself and megajs. */
 const MEDIA = /\.(jpe?g|png|gif|webp|avif|bmp|mp4|m4v|webm|mov|ogv)$/i;
 const PICS = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
-let storage = null, picked = new Map();
+let storage = null, picked = new Map(), shownDir = null, seen = null;
 const fa = {};
 const app = () => document.getElementById('app');
 function megaSay(t, bad){ app().innerHTML = '<p id="say"></p>'; const p = document.getElementById('say'); p.textContent = t; if(bad) p.className = 'err'; }
@@ -200,6 +200,7 @@ function show(dir){
     bar.appendChild(b);
   });
   const grid = app().querySelector('.grid');
+  const cells = new Map();
   if(!kids.length){
     const p = document.createElement('p'); p.textContent = 'No folders, pictures or clips here.'; grid.appendChild(p);
     /* What MEGA sent, for whoever opens the console to ask why a folder
@@ -219,8 +220,28 @@ function show(dir){
       app().querySelector('.add').disabled = !picked.size && !app().querySelector('.link').value.trim();
     });
     grid.appendChild(c);
-    if(!k.directory) preview(k).then(u => { if(u){ pic.style.backgroundImage = 'url(' + u + ')'; pic.textContent = ''; } });
+    if(!k.directory) cells.set(c, {k, pic});
   });
+  /* A cell's preview is asked for once it is in view, nearest first,
+     and only while this folder is the one shown. */
+  shownDir = dir;
+  const still = () => shownDir === dir;
+  const ask = c => {
+    const {k, pic} = cells.get(c);
+    const ring = ringIn(pic);
+    preview(k, ring, still).then(u => {
+      ring.done();
+      if(u === LEFT) return;
+      if(u){ pic.style.backgroundImage = 'url(' + u + ')'; pic.textContent = ''; }
+      else if(PICS.test(k.name || '')){ pic.classList.add('none'); pic.title = 'No preview'; }
+    });
+  };
+  if(seen) seen.disconnect();
+  seen = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ seen.unobserve(e.target); ask(e.target); } }),
+                               {root: grid, rootMargin: '200px 0px'})
+    : null;
+  cells.forEach((_, c) => seen ? seen.observe(c) : ask(c));
   const link = app().querySelector('.link'), add = app().querySelector('.add');
   link.addEventListener('input', () => { add.disabled = !picked.size && !link.value.trim(); });
   app().querySelector('.cancel').addEventListener('click', () => tell({rhizomePicked: {cloud: 'mega', files: [], closed: true}}));
@@ -244,32 +265,156 @@ function show(dir){
    My files at once, which draws the file itself (7.12). So a picture with
    no preview, or one MEGA would not give, is fetched whole as megajs
    fetches anything, up to PREVIEW_WHOLE, a few at a time. Why a cell
-   stays empty is said in the console, as an empty folder's count is. */
-const PREVIEW_WHOLE = 12 * 1024 * 1024;
-let wholeRunning = 0;
-const wholeQueue = [];
-function wholeTurn(){
-  return new Promise(go => { if(wholeRunning < 3){ wholeRunning++; go(); } else wholeQueue.push(go); });
+   stays empty is said in the console, as an empty folder's count is.
+ *
+   Fetched whole, a folder of pages still showed empty cells (15.12),
+   and nothing said whether they were coming. A cell waited behind every
+   picture of every folder opened before it, all of them fetched again
+   each time a folder was opened, and each kept at its full size as a
+   cell's background, which a phone may let go of. Now a cell is asked
+   for only once it is in view and only while its folder is the one
+   shown (`still`); what came is kept, made small (`smaller`), for the
+   rest of the window and in the frame's own storage (`keptPreview`), so
+   a drive opened again draws at once; a fetch that failed is tried once
+   more; and a ring in the cell shows how much of the file has come. */
+const PREVIEW_WHOLE = 32 * 1024 * 1024;
+const PREVIEW_PX = 360;
+const LEFT = Symbol('left');
+/* So many at a time, the rest waiting in turn; one whose folder is no
+   longer shown when its turn comes gives the turn up. */
+function lane(n){
+  let running = 0;
+  const waiting = [];
+  return async (job, still) => {
+    await new Promise(go => { if(running < n){ running++; go(); } else waiting.push(go); });
+    try{ return still && !still() ? LEFT : await job(); }
+    finally{ const next = waiting.shift(); if(next) next(); else running--; }
+  };
 }
-function wholeDone(){
-  const next = wholeQueue.shift();
-  if(next) next(); else wholeRunning--;
+const thumbLane = lane(4), wholeLane = lane(3);
+const previews = new Map();
+const quiet = {spin(){}, at(){}};
+function preview(k, ring, still){
+  if(previews.has(k.nodeId)) return previews.get(k.nodeId);
+  const p = previewOf(k, ring || quiet, still).then(u => {
+    if(u === LEFT) previews.delete(k.nodeId);
+    return u;
+  });
+  previews.set(k.nodeId, p);
+  return p;
 }
-async function preview(k){
-  const small = await thumbOf(k);
-  if(small) return small;
-  if(!PICS.test(k.name || '') || !(k.size <= PREVIEW_WHOLE) || typeof k.downloadBuffer !== 'function') return null;
-  await wholeTurn();
+async function previewOf(k, ring, still){
+  const kept = await keptPreview(k);
+  if(kept) return URL.createObjectURL(kept);
+  ring.spin();
+  const small = await thumbLane(() => thumbOf(k), still);
+  if(small === LEFT) return LEFT;
+  if(small){ keepPreview(k, small); return URL.createObjectURL(small); }
+  if(!PICS.test(k.name || '') || !(k.size <= PREVIEW_WHOLE) || typeof k.download !== 'function') return null;
+  for(let tries = 1; ; tries++){
+    const got = await wholeLane(async () => {
+      try{
+        ring.at(0);
+        const parts = await wholeOf(k, f => ring.at(f));
+        const ext = (/\.([a-z0-9]+)$/i.exec(k.name) || [])[1].toLowerCase();
+        const type = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+                      avif: 'image/avif', bmp: 'image/bmp'}[ext] || 'application/octet-stream';
+        const pic = await smaller(new Blob(parts, {type}));
+        keepPreview(k, pic);
+        return URL.createObjectURL(pic);
+      }catch(e){
+        console.log('[rhizome] preview of ' + k.name + ': the file itself could not be read: ' + (e && e.message || e));
+        // MEGA's limit on what may be fetched is not lifted by asking again.
+        return tries < 2 && !/limit/i.test(String(e && e.message || e)) ? undefined : null;
+      }
+    }, still);
+    if(got !== undefined) return got;
+    ring.spin();
+    await new Promise(r => setTimeout(r, 1500));
+  }
+}
+/* The file, as megajs reads it, with how much of it has come. */
+function wholeOf(k, progress){
+  return new Promise((done, fail) => {
+    const parts = [];
+    let got = 0;
+    const s = k.download({});
+    s.on('data', c => { parts.push(c); got += c.length; progress(k.size ? got / k.size : 0); });
+    s.on('end', () => done(parts));
+    s.on('error', fail);
+  });
+}
+/* A picture made the size a cell needs: the whole of a page kept as a
+   cell's background is many times what it shows. */
+async function smaller(blob){
   try{
-    const buf = await k.downloadBuffer({});
-    const ext = (/\.([a-z0-9]+)$/i.exec(k.name) || [])[1].toLowerCase();
-    const type = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
-                  avif: 'image/avif', bmp: 'image/bmp'}[ext] || 'application/octet-stream';
-    return URL.createObjectURL(new Blob([buf], {type}));
-  }catch(e){
-    console.log('[rhizome] preview of ' + k.name + ': the file itself could not be read: ' + (e && e.message || e));
-    return null;
-  }finally{ wholeDone(); }
+    if(typeof createImageBitmap !== 'function' || typeof document === 'undefined') return blob;
+    const bmp = await createImageBitmap(blob);
+    const f = Math.min(1, PREVIEW_PX / Math.max(bmp.width, bmp.height, 1));
+    if(f === 1 && blob.size < 200 * 1024){ bmp.close(); return blob; }
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(bmp.width * f)); cv.height = Math.max(1, Math.round(bmp.height * f));
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    bmp.close();
+    const out = await new Promise(r => cv.toBlob(r, 'image/webp', 0.85));
+    return out || blob;
+  }catch(e){ return blob; }
+}
+/* What came, kept in this frame's own storage by the file and the
+   moment it was last changed; a page of a browser that keeps nothing
+   still works, fetching again. */
+let keepDb = null;
+function keepOpen(){
+  if(!keepDb) keepDb = new Promise(done => {
+    try{
+      const rq = indexedDB.open('rhizome-mega-previews', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('p');
+      rq.onsuccess = () => done(rq.result);
+      rq.onerror = () => done(null);
+    }catch(e){ done(null); }
+  });
+  return keepDb;
+}
+const keptName = k => k.nodeId + ':' + (k.timestamp || 0) + ':' + (k.size || 0);
+async function keptPreview(k){
+  const db = typeof indexedDB === 'undefined' ? null : await keepOpen();
+  if(!db) return null;
+  return new Promise(done => {
+    try{
+      const rq = db.transaction('p').objectStore('p').get(keptName(k));
+      rq.onsuccess = () => done(rq.result instanceof Blob ? rq.result : null);
+      rq.onerror = () => done(null);
+    }catch(e){ done(null); }
+  });
+}
+async function keepPreview(k, blob){
+  const db = typeof indexedDB === 'undefined' ? null : await keepOpen();
+  try{ if(db) db.transaction('p', 'readwrite').objectStore('p').put(blob, keptName(k)); }catch(e){}
+}
+/* The ring a cell shows while its preview comes: turning while it waits
+   or MEGA's own preview is asked for, and filling as the file comes. */
+const SVG = 'http://www.w3.org/2000/svg', RING_R = 10, RING_LEN = 2 * Math.PI * RING_R;
+function ringIn(pic){
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'ring wait');
+  svg.setAttribute('role', 'progressbar'); svg.setAttribute('aria-label', 'Loading the preview');
+  const track = document.createElementNS(SVG, 'circle'), arc = document.createElementNS(SVG, 'circle');
+  for(const c of [track, arc]){ c.setAttribute('cx', 12); c.setAttribute('cy', 12); c.setAttribute('r', RING_R); }
+  track.setAttribute('class', 'track'); arc.setAttribute('class', 'arc');
+  arc.style.strokeDasharray = RING_LEN;
+  arc.style.strokeDashoffset = RING_LEN * 0.75;
+  svg.append(track, arc);
+  pic.appendChild(svg);
+  return {
+    spin(){ svg.setAttribute('class', 'ring wait'); arc.style.strokeDashoffset = RING_LEN * 0.75; svg.removeAttribute('aria-valuenow'); },
+    at(f){
+      f = Math.max(0, Math.min(1, f || 0));
+      svg.setAttribute('class', 'ring');
+      arc.style.strokeDashoffset = RING_LEN * (1 - Math.max(f, 0.03));
+      svg.setAttribute('aria-valuenow', Math.round(f * 100));
+    },
+    done(){ svg.remove(); }
+  };
 }
 async function thumbOf(k){
   const say = why => { console.log('[rhizome] preview of ' + k.name + ': ' + why); return null; };
@@ -289,7 +434,7 @@ async function thumbOf(k){
     for(let i = 0; i < 16; i++) key[i] = kk.length >= 32 ? kk[i] ^ kk[i + 16] : kk[i];
     const plain = await unpaddedCbc(key, data);
     if(!plain || plain[0] !== 0xFF || plain[1] !== 0xD8) return say('it did not open with the file\'s key (' + buf.length + ' bytes)');
-    return URL.createObjectURL(new Blob([plain], {type: 'image/jpeg'}));
+    return new Blob([plain], {type: 'image/jpeg'});
   }catch(e){ return say(String(e && e.message || e)); }
 }
 async function unpaddedCbc(aes, data){

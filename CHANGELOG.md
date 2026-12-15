@@ -13,6 +13,10 @@ Releases before 0.9.0 were not numbered.
 - A word typed by a phone's keyboard into an entry with a reading is no longer written twice: nothing in the field moves while the word is being composed, and the readings are seated once it is done.
 - Carrying the whole chart is smooth on a phone: with every entry in the hand the drawing is moved as it is and nothing is drawn until the drop, which draws it where it now stands. A group carried moves the lines between its own entries rather than drawing them again.
 
+## 0.32.4 — "Every picture in its cell" (2026-12-15)
+
+- In MEGA's window every picture shows its preview: a cell is fetched once it is in view, and only while its folder is open, rather than behind every folder opened before it; what came is kept small, so a folder opened again, or the window opened again, draws at once; a fetch that failed is tried once more; and a ring in the cell turns while it waits and fills as the file comes.
+
 ## 0.32.3 — "One line out, many shown" (2026-12-14)
 
 - A split has ports of its own, as an entry has: four small rings round the dot, which show when it is pointed at (on a phone, when it is picked), and a line drawn out of a port goes on from the split. The dot itself is what carries it along its line; pulling it off the line no longer draws.
