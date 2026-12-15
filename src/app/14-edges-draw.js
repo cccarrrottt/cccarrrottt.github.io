@@ -148,6 +148,14 @@ function silenceEdgeFade(){
    and its held route does not now run through a carried entry; anything
    else is routed afresh. The drop redraws everything from nothing. */
 let dragRouteHold = null;   // {memo: Map, moving: Set} while a drag draws
+function heldRouteSig(rec, style){
+  return [rec.p1.x, rec.p1.y, rec.p2.x, rec.p2.y, rec.lane || 0]
+           .map(v=> (+v).toFixed(2)).join(',') + '|' + JSON.stringify(style);
+}
+/* The routes the last pass that held nothing drew, as heldRoute keeps
+   them: a carry or a typing that grows a box starts from these. */
+let passRoutes = new Map();
+function seedCarryRoutes(){ return new Map(passRoutes); }
 function heldRoute(e, a, b, style, rec){
   const hold = dragRouteHold;
   if(!hold || !rec || !rec.p1 || !rec.p2) return null;
@@ -155,8 +163,7 @@ function heldRoute(e, a, b, style, rec){
   if(inFrom && inTo) return carriedRoute(e, a, b, style, rec, hold);
   if(inFrom || inTo) return null;
   const key = edgePairKey(e.from, e.to);
-  const sig = [rec.p1.x, rec.p1.y, rec.p2.x, rec.p2.y, rec.lane || 0]
-                .map(v=> (+v).toFixed(2)).join(',') + '|' + JSON.stringify(style);
+  const sig = heldRouteSig(rec, style);
   const kept = hold.memo.get(key);
   if(kept && kept.sig === sig && !kept.pts.some((q, i)=>{
        const r = kept.pts[i+1];
@@ -173,6 +180,33 @@ function heldRoute(e, a, b, style, rec){
   hold.memo.set(key, {sig, result, pts: result.pts, registered: routedSegments.length > before});
   return result;
 }
+/* …and is not drawn at all while it would come out as it was.
+ *
+   A carry redraws the connectors every frame, and on a phone drawing all
+   of them — every line, head, note and cap made afresh, then compared
+   as markup with the last frame's to find nearly all of them the same —
+   was most of a frame's work (the owner's video of 14.12). A connector
+   whose route is the one it was drawn with last frame (heldRoute hands
+   back the very same answer), whose ports and look are as they were,
+   which has no callout or pending one on it, and whose gradients would
+   be numbered as they were, would be drawn as it was: it is passed over,
+   its drawing standing where it stands. What a drawing does to the rest
+   of the pass is done for it — the route it lays down for those after it
+   (heldRoute already did that), the gradients and clips it names put
+   back into edgeDefs, its line handed to the hops as it was before any
+   hop was cut into it. Anything else is drawn as before, and the drop
+   draws everything from nothing. The suite holds a carry's frames to a
+   pass that keeps nothing ("a carry draws only the connectors that
+   change"). */
+var carriedDefs = null;     // the last pass's defs, by id, while a carry draws
+var carryShifts = new Map(); // a connector's key -> the step its kept drawing is moved by, this pass
+var carryPlateNow = null;    // a carry of everything, moving the layers rather than drawing (carryPlate)
+/* A merge is kept the same way, and its lineages are held as a carried
+   connector's route is (heldRoute): while none of its entries is carried,
+   its ports and look are as they were and none of its routes now runs
+   through a carried entry, it is drawn as it was — the routes it laid down
+   laid down again for those after it. */
+var carriedRoutes = null;   // the routes a merge being drawn in a carry asks for
 /* A connector drawn as it was keeps the drawing it had.
  *
  * Every pass draws every connector, and every one it draws is new to the
@@ -251,13 +285,35 @@ function edgeDrawing(pass, key, draw){
   // Two connectors between the same two entries are told apart by order.
   const n = pass.seen.get(key) || 0;
   pass.seen.set(key, n + 1);
-  pass.owners.push({key: n ? key + '\u0001' + n : key, pieces});
+  const owner = {key: n ? key + '\u0001' + n : key, pieces};
+  pass.owners.push(owner);
+  return owner;
 }
 function keepEdgeDrawings(pass){
   const layers = EDGE_LAYERS();
   const swap = new Map();          // new element -> the old one kept for it
+  // Drawings kept undrawn, by the element of their layer they follow.
+  const after = layers.map(()=> new Map());
   drawnEdges = new Map();
   pass.owners.forEach(o=>{
+    /* Not drawn at all this pass (keepCarriedDrawing): its pieces stand
+       where they stood, and a mark for each holds its place in the order. */
+    if(o.carried){
+      const old = o.carried;
+      old.pieces.forEach((p, i)=>{
+        const m = after[layers.indexOf(p.parentNode)], at = o.at[layers.indexOf(p.parentNode)];
+        if(!m.has(at)) m.set(at, []);
+        m.get(at).push(p);
+        ['class', 'style'].forEach((a, k)=>{
+          const v = old.attrs[i][k];
+          if(v === null){ if(p.hasAttribute(a)) p.removeAttribute(a); }
+          else if(p.getAttribute(a) !== v) p.setAttribute(a, v);
+        });
+      });
+      if(old.carry) old.carry.keptUndrawn = true;
+      drawnEdges.set(o.key, old);
+      return;
+    }
     const old = pass.kept.get(o.key);
     const intact = old && old.pieces.length === o.pieces.length &&
       old.pieces.every(p=> p.isConnected && !touchedEdgeDrawings.has(p));
@@ -269,11 +325,26 @@ function keepEdgeDrawings(pass){
     const sig = edgeDrawingSig(o.pieces);
     if(intact && old.sig === sig){
       o.pieces.forEach((p, i)=> swap.set(p, old.pieces[i]));
+      old.carry = o.carry || null;
       drawnEdges.set(o.key, old);
       return;
     }
-    drawnEdges.set(o.key, {sig, pieces: o.pieces,
+    drawnEdges.set(o.key, {sig, pieces: o.pieces, carry: o.carry || null,
       attrs: o.pieces.map(p=> [p.getAttribute('class'), p.getAttribute('style')])});
+  });
+  /* What a carry keeps of each drawing, pointed at the pieces that stay. */
+  const live = p=> (p && swap.get(p)) || p;
+  drawnEdges.forEach(rec=>{
+    const c = rec.carry;
+    if(!c) return;
+    c.line = live(c.line); c.inner = live(c.inner);
+    if(c.hop){ c.hop.el = live(c.hop.el); c.hop.inner = live(c.hop.inner); }
+    /* The hops cut into a line kept undrawn are this pass's: the markup
+       it is compared by next time is what it is now. */
+    const d = c.line ? c.line.getAttribute('d') : null;
+    if(c.keptUndrawn && d !== c.sigD){ rec.sig = edgeDrawingSig(rec.pieces); c.refs = null; }
+    c.keptUndrawn = false;
+    c.sigD = d;
   });
   /* The hops hold the lines they were cut into, to take a hop out again
      when what it crosses is hidden (hopsFollowVisibility). */
@@ -288,7 +359,9 @@ function keepEdgeDrawings(pass){
      out, and a kept one moves only if the order of the connectors did. */
   layers.forEach((L, i)=>{
     const want = [];
-    for(let e = pass.start[i].nextSibling; e; e = e.nextSibling) want.push(swap.get(e) || e);
+    const follow = e=>{ const list = after[i].get(e); if(list) list.forEach(p=> want.push(p)); };
+    follow(pass.start[i]);
+    for(let e = pass.start[i].nextSibling; e; e = e.nextSibling){ want.push(swap.get(e) || e); follow(e); }
     const keep = new Set(want);
     for(let e = L.firstChild; e;){ const next = e.nextSibling; if(!keep.has(e)) L.removeChild(e); e = next; }
     let cur = L.firstChild;
@@ -299,6 +372,8 @@ function keepEdgeDrawings(pass){
   watchEdgeDrawings(true);
 }
 function redrawEdges(){
+  // Drawn where the entries stand, so not inside layers a carry has moved.
+  if(carryPlateNow) dropCarryPlate();
   /* The connectors this pass draws without the bends they were given;
      read by the bend handles and by dropIgnoredBends. */
   redrawEdges.ignored = new Set();
@@ -312,7 +387,20 @@ function redrawEdges(){
   // another orphaned <linearGradient>/<marker> into the defs forever.
   /* …and they are counted from nought, so a connector drawn as it was
      names the gradient it named before, and can keep its drawing. */
-  while(edgeDefs.firstChild) edgeDefs.removeChild(edgeDefs.firstChild);
+  carriedDefs = dragRouteHold ? new Map() : null;
+  carryShifts = new Map();
+  if(!dragRouteHold) passRoutes = new Map();
+  for(let c = edgeDefs.firstChild; c;){
+    const next = c.nextSibling;
+    /* The sheet that clips faded lines under their heads is kept, and
+       rewritten only when what it says changes (clipLinesUnderHeads): a
+       stylesheet taken out and put back restyles the whole page. */
+    if(c !== headClipSheet){
+      if(carriedDefs && c.id) carriedDefs.set(c.id, c);
+      edgeDefs.removeChild(c);
+    }
+    c = next;
+  }
   edgeGradSeq = 0;
   // The clips live in edgeDefs, so the cache goes with them.
   outsideClips.clear();
@@ -385,13 +473,32 @@ function redrawEdges(){
   });
   if(sideOverrides.size) ports = resolvePorts(structEdges, sideOverrides);
 
-  structEdges.forEach(e=> edgeDrawing(pass, 'e\u0001' + e.from + '\u0001' + e.to, ()=>{
+  /* While an entry is carried, a connector that would be drawn exactly
+     as it was last frame is not drawn at all (keepCarriedDrawing). */
+  const carrying = !!dragRouteHold;
+  const prevDefs = carrying ? carriedDefs : null;
+  structEdges.forEach(e=>{
+    const key = 'e\u0001' + e.from + '\u0001' + e.to;
+    const a0 = !merged.has(e) && nodes.get(e.from), b0 = a0 && nodes.get(e.to);
+    const held = b0 ? heldRoute(e, a0, b0, edgeStyleFor(e.from, e.to), ports.get(e)) : null;
+    if(carrying && held && keepCarriedDrawing(pass, key, e, held, ports.get(e), hopLines, prevDefs)) return;
+    let stash = null;
+    const wrote = carrying ? carryLogStart() : null;
+    let owner;
+    try{ owner = edgeDrawing(pass, key, ()=>{
     if(merged.has(e)) return;
     const a = nodes.get(e.from), b = nodes.get(e.to);
     if(!a||!b) return;
     const style = edgeStyleFor(e.from, e.to);
-    const { d, angleDeg, pts, ignored } = heldRoute(e, a, b, style, ports.get(e)) ||
-                                 routeEdge(a,b,style,ports.get(e));
+    stash = carryStash(ports.get(e), style);
+    const before = routedSegments.length;
+    const routed = held || routeEdge(a,b,style,ports.get(e));
+    /* What the next carry starts from: this route, held as heldRoute
+       holds one, so the first frame of a carry keeps every drawing it
+       can rather than routing the whole chart again (seedCarryRoutes). */
+    if(stash) stash.result = routed;
+    if(!carrying && ports.get(e)) notePassRoute(e, ports.get(e), style, routed, routedSegments.length > before);
+    const { d, angleDeg, pts, ignored } = routed;
     if(ignored) redrawEdges.ignored.add(calloutEdgeKey(e.from, e.to));
     const dash = DASH_PATTERNS[style.dash];
     const grad = style.gradient;
@@ -534,10 +641,23 @@ function redrawEdges(){
     // Every callout hanging off this connector, now that its route is known.
     drawCalloutLeaders(e.from, e.to, onLine, paint, pts);
     edgeHit(d, e.from, e.to);
-  }));
+    if(stash) stashDrawn(stash, ignored, drawnLine, style, hopLines);
+    }); }
+    finally{ carryLogStop(wrote); }
+    if(owner && stash && stash.line) owner.carry = stashWrote(stash, wrote, [e.from, e.to]);
+  });
 
   amalgamGroups.forEach((list, key)=>{
-    if(list.length > 1) edgeDrawing(pass, 'a\u0001' + key, ()=> drawAmalgam(list, ports));
+    if(list.length <= 1) return;
+    const gkey = 'a\u0001' + key;
+    if(carrying && keepCarriedAmalgam(pass, gkey, list, ports, prevDefs)) return;
+    const stash = amalgamStash(list, ports);
+    carriedRoutes = stash ? stash.routes : null;
+    const wrote = carrying ? carryLogStart() : null;
+    let owner;
+    try{ owner = edgeDrawing(pass, gkey, ()=> drawAmalgam(list, ports)); }
+    finally{ carriedRoutes = null; carryLogStop(wrote); }
+    if(owner && stash) owner.carry = stashDrawnGroup(stash, wrote, list);
   });
   // Every line is down, so every crossing is known.
   /* The chart can do without them: the button beside the guides turns
@@ -764,7 +884,10 @@ function drawHops(lines){
    A hop is written in the direction the line runs, and bulges up for a
    level line and right for an upright one whichever way that is. */
 function seatHops(line, hops, r){
-  const f = (v)=> `${+v.x.toFixed(3)},${+v.y.toFixed(3)}`;
+  /* A line a carry moved by a transform is written in its own space,
+     where it stands as it was drawn (shiftCarriedDrawing). */
+  const off = line.off || {x: 0, y: 0};
+  const f = (v)=> `${+(v.x - off.x).toFixed(3)},${+(v.y - off.y).toFixed(3)}`;
   const K = 0.5523;                  // a quarter of an ellipse, as a cubic
   /* A ripple is laid flat as it comes to a hop, the way it is as it comes
      to an arrowhead: faded over half a wave and held flat a breath before
@@ -826,7 +949,7 @@ function seatHops(line, hops, r){
     const cut = (i)=> shown.filter(h=> h.leg === i).map(h=> h.cmds).join('');
     if(line.style.routing === 'straight')
       return `M${f(line.pts[0])}${cut(1)} L${f(line.pts[line.pts.length - 1])}`;
-    return roundedPath(line.pts, line.cornerR, cut);
+    return roundedPath(line.off ? line.pts.map(p=> ({x: p.x - off.x, y: p.y - off.y})) : line.pts, line.cornerR, cut);
   };
   const rec = {line, list, build, shown: null};
   hoppedLines.push(rec);
@@ -886,7 +1009,7 @@ function clipLinesUnderHeads(){
     if(!d.trim()) return;
     heads.set(key, (heads.get(key) || '') + ' ' + d);
   });
-  if(!heads.size) return;
+  if(!heads.size){ if(headClipSheet){ headClipSheet.remove(); headClipSheet = null; } return; }
   const q = v=> '"' + String(v).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\a ') + '"';
   const rules = [];
   let i = 0;
@@ -897,7 +1020,10 @@ function clipLinesUnderHeads(){
        wide as the plane cost a frame of some 60 ms every time a pick
        faded the chart, on 22 connectors. */
     const drawn = drawnRoutes.get(calloutEdgeKey(from, to));
-    const pts = drawn && (drawn.line || drawn.pts);
+    /* A drawing a carry moved by a transform is clipped in its own space,
+       where it stands as it was drawn (shiftCarriedDrawing). */
+    const T = carryShifts.get(calloutEdgeKey(from, to));
+    const pts = drawn && (T ? (drawn.line || drawn.pts).map(p=> ({x: p.x - T.x, y: p.y - T.y})) : (drawn.line || drawn.pts));
     let box = 'M-1e5 -1e5H1e5V1e5H-1e5Z';
     if(pts && pts.length){
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -911,7 +1037,11 @@ function clipLinesUnderHeads(){
     const at = `[data-from=${q(from)}][data-to=${q(to)}]`;
     rules.push(`.edge.dim${at}, .edge.tag-hidden${at}{clip-path:url(#${id});}`);
   });
-  const sheet = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  sheet.textContent = rules.join('\n');
-  edgeDefs.appendChild(sheet);
+  const text = rules.join('\n');
+  if(!headClipSheet || !headClipSheet.isConnected){
+    headClipSheet = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    headClipSheet.textContent = text;
+    edgeDefs.appendChild(headClipSheet);
+  } else if(headClipSheet.textContent !== text) headClipSheet.textContent = text;
 }
+var headClipSheet = null;
