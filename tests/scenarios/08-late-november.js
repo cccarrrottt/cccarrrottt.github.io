@@ -307,6 +307,10 @@
       renderStickerLibrary(); await wait(50);
       document.querySelector('#fontGrid .font-cell[data-font="my-face"] .sticker-del').click();
       await wait(50);
+      // Asked about first (the list of 15.12, evening), and taken out on yes.
+      r.asked = document.getElementById('askOverlay').classList.contains('open') && fontOptions().some(x=> x.own);
+      document.getElementById('askOk').click();
+      await wait(50);
       r.removed = !fontOptions().some(x=> x.own) && !('fonts' in SETTINGS);
       undoLastEdit(); await wait(50);
       r.undone = fontOptions().some(x=> x.key === 'my-face');
@@ -336,8 +340,8 @@
         f.gone && f.added && f.cell && f.refusedBad, JSON.stringify(f));
   check('…it is offered in a field\'s face list, and words set in it are drawn in it',
         f.offered && f.drawn && f.loaded, JSON.stringify([f.offered, f.drawn, f.loaded]));
-  check('…it stays while anything is set in it, and goes once nothing is, undone as one edit',
-        f.kept && f.removed && f.undone, JSON.stringify([f.kept, f.removed, f.undone]));
+  check('…it stays while anything is set in it, and goes once nothing is, asked about first, undone as one edit',
+        f.kept && f.asked && f.removed && f.undone, JSON.stringify([f.kept, f.asked, f.removed, f.undone]));
   check('…it is saved with the chart and carried into a picture of it, and a font file is never taken for a picture',
         f.saved && f.picture && f.notPicture, JSON.stringify([f.saved, f.picture, f.notPicture]));
   check('…and a reader sees the fonts but cannot take one out',
@@ -2053,9 +2057,13 @@
         && (cellOf().querySelector('.file-anim') || {dataset: {}}).dataset.value === 'still';
       stickerOverlay.classList.remove('open');
 
-      /* 17: a bare end stops at the middle of a see-through border. */
-      const st = edgeStyleFor('lt3', 'lt4');
-      out.bareCut = bareEndCut(st || {}, null, 'lt3') > 0 && bareEndCut(st || {}, null, 'lt1') === 0;
+      /* 17: a bare end at a see-through border. Since 15.12 it runs on to
+         its port, under the border drawn solid over it: stopped at the
+         outer edge, the two met on a seam. */
+      const bareLine = document.querySelector('path.edge.struct[data-from="lt3"][data-to="lt4"]');
+      const bareRoute = drawnLineOf('lt3', 'lt4');
+      const bareStart = bareLine && bareLine.getPointAtLength(0);
+      out.bareCut = !!bareStart && !!bareRoute && Math.hypot(bareStart.x - bareRoute[0].x, bareStart.y - bareRoute[0].y) < 0.01;
     } finally {
       closeTbDrop(); closeNodeEditor(); endPlacing(); closeAddFab();
       applyEdit(()=>{ workingNodes = was; EDGE_STYLES.length = 0; wasStyles.forEach(s=> EDGE_STYLES.push(s)); });
@@ -2080,7 +2088,7 @@
   check('an entry\'s words are typed over its own drawing', r.inkFromDrawing);
   check('a GIF an entry wears is set moving, still or on hover from My files', r.animShown && r.animTurned,
         JSON.stringify([r.animShown, r.animTurned]));
-  check('a headless end stops at the middle of a see-through border, and only there', r.bareCut);
+  check('a headless end runs on to its port under a see-through border drawn solid (15.12)', r.bareCut);
 
   /* 10, 15: pinned by a click, and carried to where the pointer puts it. */
   /* Pointed at first, and pressed once the menu the pointer opened has
@@ -4837,4 +4845,125 @@
           r.plain.every(w => Math.abs(w - r.plain[0]) < 0.01) && r.heavy.every(w => Math.abs(w - r.heavy[0]) < 0.01) && r.heavy[0] > r.plain[0],
           JSON.stringify([r.plain, r.heavy]));
     check('a reader does not pick a split', !r.readerPicked);
+  });
+
+  await scenario("15.12, evening: a split's lines inherit as drawn, one colour is no gradient, chips stand apart, a sum grows about its middle, numbers drawn, a ✕ in a manager asks", async () => {
+    const r = await page.evaluate(async () => {
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const out = {};
+      const inkOf = (f, t) => {
+        const p = document.querySelector(`#edgeLayer path.edge[data-from="${f}"][data-to="${t}"]`);
+        return p ? (p.getAttribute('stroke') || '') : '';
+      };
+      const dotFill = id => {
+        const c = document.querySelector(`.node[data-id="${id}"] > circle:not(.split-hit):not(.node-hover-pad)`);
+        return c ? (c.getAttribute('style') || '') : '';
+      };
+
+      /* 1: a line out of a split left to inherit goes on in the colour the
+         line into the split arrives in, and follows it when the entry it
+         comes from is recoloured. */
+      applyEdit(() => {
+        workingNodes.push(['v1A', 'A', null, null, null, null, {pos: [30000, 30000], colors: ['#cc2222']}]);
+        workingNodes.push(['v1B', 'B', 'v1A', null, null, null, {pos: [30500, 30000]}]);
+        workingNodes.push(['v1C', 'C', null, null, null, null, {pos: [30250, 30300]}]);
+      });
+      await wait(60);
+      const dot = splitEdgeAt('v1A', 'v1B', 0.5); await wait(80);
+      connectNodes(dot, 'v1C'); await wait(60);
+      applyEdit(() => { const s = EDGE_STYLES.find(x => x.from === dot && x.to === 'v1C'); if(s){ delete s.color; delete s.colorFixed; delete s.gradient; } });
+      await wait(60);
+      out.inherits = [inkOf(dot, 'v1C'), inkOf(dot, 'v1B')];
+      applyEdit(() => { workingNodes.find(e => e[0] === 'v1A')[6].colors = ['#2222cc']; });
+      await wait(60);
+      out.follows = [inkOf('v1A', dot), inkOf(dot, 'v1C'), inkOf(dot, 'v1B')];
+
+      /* 2: the dot is painted as its lines are: one colour while they are
+         one, a gradient once they are not. */
+      out.oneInk = dotFill(dot);
+      applyEdit(() => {
+        let s = EDGE_STYLES.find(x => x.from === dot && x.to === 'v1C');
+        if(!s){ s = {from: dot, to: 'v1C'}; EDGE_STYLES.push(s); }
+        s.color = '#22aa22'; s.colorFixed = true;
+      });
+      await wait(60);
+      out.twoInks = dotFill(dot);
+      out.noGrad = /^#/.test(makeGradient(['#123456', '#123456'])) && /^#/.test(makeEdgeGradient(['#ABCDEF', '#abcdef'], [{x: 0, y: 0}, {x: 9, y: 0}]));
+
+      /* 3: chips stand clear of each other. */
+      applyEdit(() => {
+        workingNodes.push(['v3A', 'Alpha', null, null, null, null, {pos: [31000, 30000], multiLang: true,
+          langTabs: [{tag: 'JP', text: 'a'}, {tag: 'RU', text: 'b'}]}]);
+      });
+      await wait(80);
+      const chips = [...document.querySelectorAll('.node[data-id="v3A"] .lang-chip-bg')].map(p => p.getBoundingClientRect()).sort((a, b) => a.x - b.x);
+      const zoom = vs || 1;
+      out.chipGaps = chips.slice(1).map((c, i) => +((c.x - chips[i].right) / zoom).toFixed(2));
+
+      /* 6: a sum's result keeps its middle as its number grows. */
+      applyEdit(() => {
+        workingNodes.push(['v6a', '4', null, null, null, null, {pos: [32000, 30000], math: 'number'}]);
+        workingNodes.push(['v6b', '1', null, null, null, null, {pos: [32200, 30000], math: 'number'}]);
+        workingNodes.push(['v6r', '', ['v6a', 'v6b'], null, null, null, {pos: [32100, 30200], math: 'result'}]);
+      });
+      await wait(80);
+      const mid = () => { const n = nodes.get('v6r'); return n.x + n.w / 2; };
+      const m0 = mid(), w0 = nodes.get('v6r').w;
+      applyEdit(() => { workingNodes.find(e => e[0] === 'v6a')[1] = '4000000'; });
+      await wait(80);
+      out.sum = [nodes.get('v6r').label, w0, nodes.get('v6r').w, +(mid() - m0).toFixed(2)];
+
+      /* 7: a short line is offered fewer places than a long one. */
+      out.snaps = [connectorSnaps([{x: 0, y: 0}, {x: 40, y: 0}]).filter(s => s.kind !== 'leg').length,
+                   connectorSnaps([{x: 0, y: 0}, {x: 2000, y: 0}]).filter(s => s.kind !== 'leg').length];
+
+      /* 8: numbers and signs in a menu are drawn, not set. */
+      out.weights = [...document.querySelectorAll('#styleBar [data-group="edgeW"] .style-bar-drop-list button')]
+        .map(b => !!b.querySelector('svg.stroke-label') && !b.textContent.trim());
+      out.ends = [...document.querySelectorAll('#styleBar [data-group="endIn"] button[data-value="none"], #styleBar [data-group="endOut"] button[data-value="none"]')]
+        .every(b => !!b.querySelector('svg') && !b.textContent.trim());
+      out.turn = !document.querySelector('#styleBar [data-group="turn"] text');
+      out.ops = MATH_OP_PICKS.every(v => strokeLabel(v).startsWith('<svg'));
+
+      /* 9: a template's picture is the shape drawn, framed on it: the plain
+         box a box, not a square, and a figure in the middle of its stage. */
+      const plain = entryPreviewSvg({}).getAttribute('viewBox').split(' ').map(Number);
+      out.box = plain[2] / plain[3];
+      const fig = entryPreviewSvg({figure: 'decision'});
+      document.body.appendChild(fig);
+      const vb = fig.getAttribute('viewBox').split(' ').map(Number), bb = fig.getBBox();
+      fig.remove();
+      out.framed = [+(vb[0] + vb[2] / 2 - (bb.x + bb.width / 2)).toFixed(2), +(vb[1] + vb[3] / 2 - (bb.y + bb.height / 2)).toFixed(2)];
+
+      /* 10: a manager's ✕ asks before it takes anything away. */
+      applyEdit(() => { TAG_CATS.push({name: 'Probe Evening', tags: []}); });
+      buildSideTabs(); await wait(40);
+      const head = [...document.querySelectorAll('.legend-group')].find(g => /Probe Evening/.test(g.textContent));
+      const del = head && head.querySelector('.legend-group-tools button');
+      if(del) del.click();
+      await wait(40);
+      out.asked = document.getElementById('askOverlay').classList.contains('open') && TAG_CATS.some(c => c.name === 'Probe Evening');
+      document.getElementById('askCancel').click(); await wait(40);
+      out.kept = TAG_CATS.some(c => c.name === 'Probe Evening');
+      if(del) del.click();
+      await wait(40);
+      document.getElementById('askOk').click(); await wait(60);
+      out.gone = !TAG_CATS.some(c => c.name === 'Probe Evening');
+      return out;
+    });
+    check('a line out of a split left to inherit goes on in the colour the line arrives in (15.12, evening)',
+          r.inherits[0] === '#cc2222' && r.inherits[1] === '#cc2222', JSON.stringify(r.inherits));
+    check('…and follows it when the entry it comes from is recoloured', r.follows.every(c => c === '#2222cc'), JSON.stringify(r.follows));
+    check('a split is painted in one colour while its lines are one, and as a gradient once they are not',
+          /fill:#2222cc/.test(r.oneInk) && /fill:url\(#grad-/.test(r.twoInks), JSON.stringify([r.oneInk, r.twoInks]));
+    check('a gradient of one colour is that colour, with nothing put in the defs', r.noGrad);
+    check('chips stand clear of each other by more than their outline', r.chipGaps.length >= 2 && r.chipGaps.every(g => g >= 2), JSON.stringify(r.chipGaps));
+    check('a sum\'s result grows about its middle', r.sum[0] === '4000001' && r.sum[2] > r.sum[1] && Math.abs(r.sum[3]) < 0.6, JSON.stringify(r.sum));
+    check('a short line is offered fewer places along it than a long one', r.snaps[0] < r.snaps[1] && r.snaps[1] === 19 && r.snaps[0] >= 1,
+          JSON.stringify(r.snaps));
+    check('the weights, the bare ends, the turn and the operators are drawn, not letters',
+          r.weights.length === 6 && r.weights.every(Boolean) && r.ends && r.turn && r.ops, JSON.stringify([r.weights, r.ends, r.turn, r.ops]));
+    check('a template\'s plain box is shown as a box, not a square', r.box > 2, String(r.box));
+    check('…and a figure stands in the middle of its picture', r.framed.every(d => Math.abs(d) < 0.6), JSON.stringify(r.framed));
+    check('a manager\'s ✕ asks first, keeps on No and takes away on Yes', r.asked && r.kept && r.gone, JSON.stringify([r.asked, r.kept, r.gone]));
   });

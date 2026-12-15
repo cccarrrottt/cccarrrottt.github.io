@@ -339,6 +339,36 @@ function figureButton(label, icon, onPick){
   b.addEventListener('click', ev=>{ ev.stopPropagation(); onPick(ev); });
   return b;
 }
+/* A heading of the figure card folds what is under it away over a moment,
+   and unfolds it the same way (the owner's list of 15.12), as the
+   drawers' categories do (foldWithMotion): the height runs down to
+   nothing before the card is drawn shut, and up from nothing once it is
+   drawn open. */
+function foldFigureSection(key){
+  const body = ()=> addFabFigures.querySelector(`[data-fold-body="${key}"]`);
+  const shutting = !figureFolds[key];
+  const flip = ()=>{ figureFolds[key] = shutting; buildFigureMenu(); };
+  const was = body();
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(was && was.folding) return;
+  if(still || !was || was.hidden || typeof was.animate !== 'function'){
+    flip();
+    if(still || shutting) return;
+  } else if(shutting){
+    was.folding = true;
+    was.style.overflow = 'hidden';
+    const a = was.animate([{height: was.offsetHeight + 'px', opacity: 1}, {height: '0px', opacity: 0}],
+                          {duration: FOLD_MS, easing: 'ease-in-out'});
+    a.onfinish = a.oncancel = flip;
+    return;
+  }
+  const now = body();
+  if(!now || now.hidden || typeof now.animate !== 'function') return;
+  now.style.overflow = 'hidden';
+  const a = now.animate([{height: '0px', opacity: 0}, {height: now.offsetHeight + 'px', opacity: 1}],
+                        {duration: FOLD_MS, easing: 'ease-out'});
+  a.onfinish = a.oncancel = ()=>{ now.style.overflow = ''; };
+}
 /* Which of the figure card's two headings are folded shut (the owner's
    list of 1.12, evening: "сворачиваемыми, как все другие категории"),
    for this session, as the drawers' folds are. */
@@ -364,13 +394,14 @@ function buildFigureMenu(){
     mark.className = 'legend-group-fold';
     mark.textContent = '\u25b8';
     h.append(name, mark);
-    h.addEventListener('click', ev=>{ ev.stopPropagation(); figureFolds[key] = !figureFolds[key]; buildFigureMenu(); });
+    h.addEventListener('click', ev=>{ ev.stopPropagation(); foldFigureSection(key); });
     card.appendChild(h);
     return h;
   };
   const grid = ()=>{ const g = document.createElement('div'); g.className = 'add-fab-figures-grid'; card.appendChild(g); return g; };
   head('Flowchart', 'flow');
   const g1 = grid();
+  g1.dataset.foldBody = 'flow';
   g1.hidden = figureFolds.flow;
   figurePicks().forEach(p=>{
     const b = figureButton(p.label, figureIcon(p.value), (ev)=> putDown(ev, at=> addEntryOfFigure(p.value, at)));
@@ -457,6 +488,7 @@ function buildFigureMenu(){
   const mineShut = figureFolds.mine;
   if(count > 1 && !mineShut) card.insertBefore(top, name);
   view.hidden = mineShut || !tiles.length;
+  view.dataset.foldBody = 'mine';
   card.appendChild(view);
   if(count > 1) swipeFigurePages(view, track);
   showFigurePage(false);

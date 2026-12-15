@@ -70,10 +70,57 @@ const STYLE_BAR_BORDERS = [
 /* ×2.5 between ×2 and ×3 (the owner's list of 8.12). */
 const WEIGHT_TIMES = [0.5, 1, 1.5, 2, 2.5, 3];
 const weightLabel = k=> '×' + k;
+/* Numbers and signs on a menu are drawn too (the owner's list of 15.12,
+   evening): "×1.5" set in the bar's face was a letter of that face, heavier
+   or lighter than the drawn icons in the next menu. Each character is
+   strokes on a cell ten high, stroked like every other symbol on a control
+   (--glyph-stroke), and laid side by side. A character it has no strokes
+   for leaves the text as it was — words are words. */
+const STROKE_CHARS = {
+  '0': [5.5, 'M2.75 .5C4.2 .5 5 2.2 5 5S4.2 9.5 2.75 9.5.5 7.8.5 5 1.3.5 2.75.5Z'],
+  '1': [4, 'M.8 2.3L2.6.5V9.5'],
+  '2': [5.5, 'M.7 2.6C.9 1.2 1.8.5 2.9.5 4.2.5 5 1.4 5 2.6 5 4.6.6 7 .6 9.5H5.2'],
+  '3': [5.5, 'M.8 1.2C1.3.7 2 .5 2.8.5 4.1.5 4.9 1.3 4.9 2.5 4.9 3.8 3.9 4.6 2.4 4.6 4.1 4.6 5.1 5.5 5.1 7 5.1 8.6 4.1 9.5 2.7 9.5 1.8 9.5 1 9.2.5 8.6'],
+  '4': [5.8, 'M3.9 9.5V.5L.4 6.6H5.4'],
+  '5': [5.5, 'M4.8 .5H1.2L.8 4.6C1.3 4.2 2 4 2.8 4 4.2 4 5.1 5.1 5.1 6.7 5.1 8.4 4.1 9.5 2.6 9.5 1.7 9.5 1 9.1.5 8.5'],
+  '6': [5.5, 'M.5 6.8A2.25 2.7 0 1 0 5 6.8 2.25 2.7 0 1 0 .5 6.8V3.4C.5 1.6 1.4.5 2.8.5 3.7.5 4.4.9 4.8 1.6'],
+  '7': [5.5, 'M.6 .5H5.1L2.2 9.5'],
+  '8': [5.5, 'M2.75 4.6C1.5 4.6.8 3.8.8 2.55S1.5.5 2.75.5 4.7 1.3 4.7 2.55 4 4.6 2.75 4.6C1.3 4.6.5 5.6.5 7.05S1.3 9.5 2.75 9.5 5 8.5 5 7.05 4.2 4.6 2.75 4.6Z'],
+  '9': [5.5, 'M5 3.2A2.25 2.7 0 1 1 .5 3.2 2.25 2.7 0 1 1 5 3.2V6.6C5 8.4 4.1 9.5 2.7 9.5 1.8 9.5 1.1 9.1.7 8.4'],
+  '.': [2, 'M1 9.2V9.5'],
+  '°': [3.4, 'M1.7 .5A1.2 1.2 0 1 1 1.7 2.9 1.2 1.2 0 1 1 1.7.5Z'],
+  '×': [5.6, 'M1 3.2L4.6 6.8M4.6 3.2L1 6.8'],
+  '+': [6, 'M3 2.4V7.6M.4 5H5.6'],
+  '−': [6, 'M.4 5H5.6'],
+  '÷': [6, 'M.4 5H5.6M3 2.3V2.7M3 7.3V7.7'],
+  '^': [5.4, 'M.6 4.6L2.7 1.2 4.8 4.6'],
+  '%': [6.6, 'M5.6 .8L1 9.2M1.8.6A1.2 1.4 0 1 1 1.8 3.4 1.2 1.4 0 1 1 1.8.6ZM4.8 6.6A1.2 1.4 0 1 1 4.8 9.4 1.2 1.4 0 1 1 4.8 6.6Z']
+};
+// The strokes of a text, laid from x; null when a character has none.
+function strokeRun(text, x){
+  let at = x || 0, d = '';
+  for(const ch of String(text)){
+    const c = STROKE_CHARS[ch];
+    if(!c) return null;
+    d += '<path transform="translate(' + round2(at) + ' 0)" d="' + c[1] + '"/>';
+    at += c[0] + 1;
+  }
+  return {d, w: at - (x || 0) - 1};
+}
+/* A label drawn as its strokes, `h` pixels to the cell, or the text itself
+   where it cannot be. */
+function strokeLabel(text, h){
+  const run = strokeRun(text);
+  if(!run) return text;
+  const px = h || 11, w = run.w + 2;
+  return '<svg class="stroke-label" viewBox="-1 -1 ' + round2(w) + ' 12" width="' + round2(w * px / 12) + '" height="' +
+    px + '" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
+    run.d + '</svg>';
+}
 const STYLE_BAR_BORDER_W = WEIGHT_TIMES
-  .map(k=> [String(+(k * NODE_BORDER_W).toFixed(2)), weightLabel(k), 'The border ' + weightLabel(k) + ' as heavy']);
+  .map(k=> [String(+(k * NODE_BORDER_W).toFixed(2)), strokeLabel(weightLabel(k)), 'The border ' + weightLabel(k) + ' as heavy']);
 /* …and a connector's, kept as the times themselves (style.weight). */
-const STYLE_BAR_EDGE_W = WEIGHT_TIMES.map(k=> [String(k), weightLabel(k), 'The line ' + weightLabel(k) + ' as heavy']);
+const STYLE_BAR_EDGE_W = WEIGHT_TIMES.map(k=> [String(k), strokeLabel(weightLabel(k)), 'The line ' + weightLabel(k) + ' as heavy']);
 /* One button, not two: lit, the corners are rounded; dark, they are
    square. Two buttons for one yes-or-no was one more thing on the bar. */
 /* Drawn, and drawn both ways (the owner's list of 8.12): a corner turned
@@ -82,18 +129,20 @@ const STYLE_BAR_EDGE_W = WEIGHT_TIMES.map(k=> [String(k), weightLabel(k), 'The l
    The two pictures are one glyph, and the button's light picks which is
    seen (.corner-sharp / .corner-round in the stylesheet). */
 const STYLE_BAR_CORNER_GLYPH = '<svg class="corner-glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" ' +
-  'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+  'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
   '<path class="corner-sharp" d="M12.5 3.5H3.5V12.5"/><path class="corner-round" d="M12.5 3.5H8.5A5 5 0 0 0 3.5 8.5V12.5"/></svg>';
 const STYLE_BAR_CORNERS = [['round', STYLE_BAR_CORNER_GLYPH, 'Rounded corners — press again for square ones']];
 /* One button for the frame, as for the corners: lit, the note has one. */
 const STYLE_BAR_FRAMES = [['frame', barGlyph('<rect x="2" y="4.5" width="12" height="7"/>'), 'A frame round the note — press again to take it off']];
 /* The owner's sketch of 8.12: an arc with a head at either end over
    "90°", drawn and centred on its button. */
+/* The "90°" is strokes too (the owner's list of 15.12, evening), at the
+   cell the weight menus draw theirs. */
 const STYLE_BAR_TURN = [['quarter', '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" ' +
-  'stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">' +
-  '<path d="M3 7.2Q8 2.6 13 7.2"/><path d="M3.2 4.6L3 7.2L5.5 7.4"/><path d="M12.8 4.6L13 7.2L10.5 7.4"/>' +
-  '<text x="8" y="13.6" text-anchor="middle" font-size="5.6" font-family="IBM Plex Sans, Arial, sans-serif" ' +
-  'font-weight="700" fill="currentColor" stroke="none">90°</text></svg>', 'Turn a quarter clockwise']];
+  'stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M3.4 5.6Q8 1.4 12.6 5.6"/><path d="M3.5 3.3L3.4 5.6L5.6 5.8"/><path d="M12.5 3.3L12.6 5.6L10.4 5.8"/>' +
+  '<g transform="translate(' + round2(8 - strokeRun('90°').w * 0.4) + ' 8.2) scale(0.8 0.7)">' + strokeRun('90°').d + '</g></svg>',
+  'Turn a quarter clockwise']];
 /* One button for the stack, the same bargain the corners make: lit, the
    thing is behind the chart; dark, it is over it. Furniture has never had
    a third place to be — "normal", in the middle of the entry layer,
@@ -134,12 +183,14 @@ const STYLE_BAR_EDGE_LINE = [
    (see drawArrowHead): a font's ">" is a letter, thinner and shorter than
    the ◄ beside it. */
 const styleBarOpenGlyph = (d)=> '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" ' +
-  'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
-const STYLE_BAR_END_IN = [['none', 'No', 'Nothing at the start'],
+  'stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+/* Nothing at an end is the line running on bare (the owner's list of
+   15.12, evening): the word "No" was the one letter in the menu. */
+const STYLE_BAR_END_IN = [['none', barGlyph('<path d="M1.5 8H14.5"/>'), 'Nothing at the start'],
                           ['in', barGlyph('<path d="M6 8H14.5"/>', 'M1.8 8L7 4.8V11.2Z'), 'Arrowhead at the start'],
                           ['oin', styleBarOpenGlyph('M11.5 3L3.5 8L11.5 13'), 'Open arrowhead at the start'],
                           ['tin', barGlyph('<path d="M3 3.5V12.5M3 8H14.5"/>'), 'T at the start, stopped short of the entry']];
-const STYLE_BAR_END_OUT = [['none', 'No', 'Nothing at the end'],
+const STYLE_BAR_END_OUT = [['none', barGlyph('<path d="M1.5 8H14.5"/>'), 'Nothing at the end'],
                            ['out', barGlyph('<path d="M1.5 8H10"/>', 'M14.2 8L9 4.8V11.2Z'), 'Arrowhead at the end'],
                            ['oout', styleBarOpenGlyph('M4.5 3L12.5 8L4.5 13'), 'Open arrowhead at the end'],
                            ['tout', barGlyph('<path d="M13 3.5V12.5M1.5 8H13"/>'), 'T at the end, stopped short of the entry — broad strokes']];
@@ -189,7 +240,7 @@ const STYLE_BAR_NOTE_SIDE = [
    owner's list of 23.10). */
 const STYLE_BAR_NOTE_ALONG = [['along',
   '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" ' +
-  'stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 11.6C4.8 6.6 9.6 5.6 13.4 8.8"/>' +
+  'stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 11.6C4.8 6.6 9.6 5.6 13.4 8.8"/>' +
   '<path d="M10.2 8.6L13.4 8.8L12.6 5.7"/></svg>', 'Written along the line, bending with it']];
 /* How a moving picture moves (see wearPicture): one menu of the three,
    drawn, since a font's ▶ and ⏸ come out as coloured emoji on a phone. */

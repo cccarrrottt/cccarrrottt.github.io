@@ -778,7 +778,7 @@ function openMathOpDrop(from, to){
   const g = document.querySelector(`.edge-note[data-from="${CSS.escape(from)}"][data-to="${CSS.escape(to)}"]`);
   if(!g) return false;
   const now = mathOpOf(edgeStyleFor(from, to).note) || '+';
-  openBarDrop(g, MATH_OP_PICKS.map(v=> [v, v, MATH_OP_TITLES[v]]), now, v=>{
+  openBarDrop(g, MATH_OP_PICKS.map(v=> [v, strokeLabel(v), MATH_OP_TITLES[v]]), now, v=>{
     if(v === now) return;
     applyEdit(()=> setEdgeStyleOverride(from, to, Object.assign({}, edgeStyleFor(from, to), {note: v})));
   });

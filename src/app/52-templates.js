@@ -142,10 +142,28 @@ let entryPreviewSeq = 0;
 function entryPreviewSvg(opts, fit){
   const id = 'tpl-preview-' + (++entryPreviewSeq);
   const look = JSON.parse(JSON.stringify(opts || {}));
-  const n = entryModelOf([id, '', undefined, undefined, undefined, undefined, Object.assign(look, {pos: [0, 0]})]);
-  n.x = 0; n.y = 0;
-  let got = null;
-  try { got = renderNodes({preview: n}); } catch(e){ got = null; }
+  /* With no size of its own, an entry is as small as its words, and a
+     template has none: drawn so, the plain box was a square ten units
+     wide (the owner's list of 15.12, evening). It is shown at the size the
+     maker offers instead, a box of 120 by 48; one drawn as a figure keeps
+     the proportion its figure has, grown to stand as large, so that its
+     border is drawn at the weight the box's is. */
+  const draw = ()=>{
+    const n = entryModelOf([id, '', undefined, undefined, undefined, undefined, Object.assign(look, {pos: [0, 0]})]);
+    n.x = 0; n.y = 0;
+    let got = null;
+    try { got = renderNodes({preview: n}); } catch(e){ got = null; }
+    return {n, got};
+  };
+  let made = null;
+  if(!Array.isArray(look.size)){
+    if(look.figure){
+      made = draw();
+      const w = made.n.w, h = made.n.h;
+      if(w > 0 && h > 0){ const k = Math.min(120 / w, 60 / h); look.size = [round2(w * k), round2(h * k)]; made = null; }
+    } else look.size = [120, 48];
+  }
+  const {n, got} = made || draw();
   const out = el('svg', {class: 'entry-preview', 'aria-hidden': 'true', preserveAspectRatio: 'xMidYMid meet'});
   const pad = 6;
   out.setAttribute('viewBox', `${-pad} ${-pad} ${(n.w || 40) + pad*2} ${(n.h || 30) + pad*2}`);
@@ -154,6 +172,20 @@ function entryPreviewSvg(opts, fit){
     const defs = el('defs', {}, out);
     got.defs.forEach(d=> defs.appendChild(d));
     got.pieces.forEach(p=> out.appendChild(p));
+    /* Framed on what was drawn, not on the entry's box: a figure that
+       keeps its proportion, or grows round its words, stands off the box
+       it was given, and the stage showed it off centre and squeezed (the
+       owner's list of 15.12, evening). Measured where the page lays it
+       out, unseen, since a drawing nobody has placed has no extent. */
+    const probe = el('svg', {width: 1, height: 1, style: 'position:absolute;left:-9999px;top:0;visibility:hidden'});
+    probe.appendChild(out);
+    document.body.appendChild(probe);
+    let box = null;
+    try { box = out.getBBox(); } catch(e){ box = null; }
+    probe.remove();
+    if(box && box.width > 0 && box.height > 0){
+      out.setAttribute('viewBox', [box.x - pad, box.y - pad, box.width + pad*2, box.height + pad*2].map(round2).join(' '));
+    }
   }
   return out;
 }
