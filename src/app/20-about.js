@@ -11,9 +11,12 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.3';
+const APP_VERSION = '0.32.4';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.4', date:'2026-12-15', title:'Every picture in its cell', notes:[
+'In MEGA\'s window every picture shows its preview: a cell is fetched once it is in view, and only while its folder is open, rather than behind every folder opened before it; what came is kept small, so a folder opened again, or the window opened again, draws at once; a fetch that failed is tried once more; and a ring in the cell turns while it waits and fills as the file comes.'
+  ]},
   {v:'0.32.3', date:'2026-12-14', title:'One line out, many shown', notes:[
 'A split has ports of its own, as an entry has: four small rings round the dot, which show when it is pointed at (on a phone, when it is picked), and a line drawn out of a port goes on from the split. The dot itself is what carries it along its line; pulling it off the line no longer draws.',
 'A split goes on from one line, so it takes no second one in; and deleting the line into it deletes the whole of it — the dot and every line out of it — in one step of undo, since a dot divides nothing on its own.',
