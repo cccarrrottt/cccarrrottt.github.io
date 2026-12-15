@@ -11,9 +11,15 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.4';
+const APP_VERSION = '0.32.5';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.5', date:'2026-12-15', title:'Smooth under the finger', notes:[
+'Carrying an entry on a phone is smooth: a frame draws again only the connectors that change, and the rest stand as they were. Before, every connector was drawn afresh on every frame, and the page restyled whole for one rule of its stylesheet.',
+'A letter typed into an entry on a phone shows at once: the entry written in is drawn again, and its connectors only when it grows, rather than the whole chart on every key.',
+'A word typed by a phone\'s keyboard into an entry with a reading is no longer written twice: nothing in the field moves while the word is being composed, and the readings are seated once it is done.',
+'Carrying the whole chart is smooth on a phone: with every entry in the hand the drawing is moved as it is and nothing is drawn until the drop, which draws it where it now stands. A group carried moves the lines between its own entries rather than drawing them again.'
+]},
   {v:'0.32.4', date:'2026-12-15', title:'Every picture in its cell', notes:[
 'In MEGA\'s window every picture shows its preview: a cell is fetched once it is in view, and only while its folder is open, rather than behind every folder opened before it; what came is kept small, so a folder opened again, or the window opened again, draws at once; a fetch that failed is tried once more; and a ring in the cell turns while it waits and fills as the file comes.'
   ]},

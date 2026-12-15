@@ -1,6 +1,6 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 212369,
+  "reader": 213334,
   "page": 21196,
   "ledger": [
     {
@@ -109,6 +109,13 @@
       "page": 21196,
       "why": "0.32.3, the fourth review: Save and the outbox (36d-save.js), an SVG made a template, where a paste lands, a draft written, the picture player's opening and a list tidied, all to the editor's file",
       "kind": "cleanup"
+    },
+    {
+      "date": "2026-12-15",
+      "version": "0.32.5",
+      "reader": 213334,
+      "page": 21196,
+      "why": "0.32.5, a phone smooth under the finger (15.12): what a carry keeps undrawn is in the editor's file, but keepEdgeDrawings has to put a kept drawing back in its place on every page, every whole pass keeps its routes for a carry to start from, and a pocket's outline is remembered"
     }
   ]
 }
