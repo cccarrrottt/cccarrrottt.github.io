@@ -6,11 +6,15 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
-## 0.32.4 — "Point, not person" (2026-12-15)
+## 0.32.5 — "Point, not person" (2026-12-15)
 
 - A split is picked as a connector is: it glows, and nothing else on the chart steps back. A reader does not pick it at all.
 - A split's ports are drawn as an entry's own ports are: paper and ink, the same size and weight, growing the same way under the pointer.
 - A character's card and the line to it are drawn at the weight of the portrait's rim, not thinner: 2 beside 2 at the stock weight, where they were 1 and 1.2.
+
+## 0.32.4 — "Every picture in its cell" (2026-12-15)
+
+- In MEGA's window every picture shows its preview: a cell is fetched once it is in view, and only while its folder is open, rather than behind every folder opened before it; what came is kept small, so a folder opened again, or the window opened again, draws at once; a fetch that failed is tried once more; and a ring in the cell turns while it waits and fills as the file comes.
 
 ## 0.32.3 — "One line out, many shown" (2026-12-14)
 
