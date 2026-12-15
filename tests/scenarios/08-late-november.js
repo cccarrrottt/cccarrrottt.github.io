@@ -4895,3 +4895,106 @@
     check('while a word is composed, nothing is put into the field or taken out of it but its letters', !r.composing.length, JSON.stringify(r.composing));
     check('…and the word is there once when it is done', r.composedText && r.composeEnded);
   });
+
+  await scenario("15.12: a group carried moves the lines inside it rather than drawing them, and everything carried moves the drawing", async () => {
+    /* By the picture: a line moved is the same line drawn there only to
+       the eye, since its markup says where it was and by how much. The
+       pictures and anything that moves by itself are hidden, and the
+       style bar, which follows the hand on a timer of its own. */
+    const look = async () => (await page.screenshot()).toString('base64');
+    const spots = (a, b) => page.evaluate(async ([a, b]) => {
+      const load = async s => createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob());
+      const read = img => { const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, img.width, img.height).data; };
+      const [x, y] = (await Promise.all([load(a), load(b)])).map(read);
+      let n = 0;
+      for(let i = 0; i < x.length; i += 4) if(Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i+1] - y[i+1]), Math.abs(x[i+2] - y[i+2])) > 40) n++;
+      return n;
+    }, [a, b]);
+    const pick = (share, plate) => page.evaluate(([share, plate]) => {
+      if(!plate) carryPlate = () => null;
+      fitToView(20);
+      const st = document.createElement('style');
+      st.textContent = 'image{visibility:hidden!important} *{animation:none!important;transition:none!important} #styleBar{display:none!important}';
+      document.head.appendChild(st);
+      const ids = [...nodes.keys()].filter(id => !isArrayNode(nodes.get(id)));
+      const c = nodes.get(ids[0]);
+      const picked = share >= 1 ? [...nodes.keys()]
+        : ids.map(id => nodes.get(id)).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))
+             .slice(0, Math.ceil(ids.length * share)).map(n => n.id);
+      multiSelection.clear(); picked.forEach(id => multiSelection.add(id)); paintMultiSelection();
+      window.__counts = {kept: 0, drawn: 0};
+      const keep = keepCarriedDrawing, all = redrawEdges;
+      keepCarriedDrawing = (...a) => { const y = keep(...a); if(y) __counts.kept++; return y; };
+      redrawEdges = (...a) => { __counts.drawn++; return all(...a); };
+      const r = document.querySelector(`#canvas .node[data-id="${CSS.escape(ids[0])}"]`).getBoundingClientRect();
+      return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+    }, [share, plate]);
+    const out = {};
+
+    /* 1: half the chart in the hand, and every frame of the carry against
+       a pass that keeps nothing, on the same held routes. */
+    let at = await pick(0.5, true);
+    await page.mouse.move(at.x, at.y); await page.mouse.down();
+    out.group = [];
+    for(let i = 1; i <= 3; i++){
+      await page.mouse.move(at.x + i * 17, at.y + i * 11, {steps: 2});
+      await page.waitForTimeout(150);
+      const a = await look();
+      await page.evaluate(() => {
+        const st = nodeDragState, moving = new Set(st.members.map(m => m.id));
+        refitArraysForDrag([...moving]).forEach(id => moving.add(id));
+        drawnEdges = new Map();
+        dragRouteHold = {memo: st.routeMemo, moving};
+        try{ redrawEdges(); } finally{ dragRouteHold = null; }
+        applyVisibility({edgesOnly: true});
+        if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId, {edgesOnly: true});
+      });
+      out.group.push(await spots(a, await look()));
+    }
+    out.kept = await page.evaluate(() => __counts.kept);
+    await page.mouse.up();
+
+    /* 2: all of it in the hand, once moved as a drawing and once drawn
+       as an ordinary carry draws, the same way by the same hand. */
+    const whole = async (plate) => {
+      await freshPage();
+      at = await pick(1, plate);
+      // Counted from the press: a page still settling may draw before it.
+      await page.mouse.move(at.x, at.y); await page.mouse.down();
+      await page.evaluate(() => { __counts.drawn = 0; });
+      await page.mouse.move(at.x + 40, at.y + 25, {steps: 4});
+      await page.mouse.move(at.x + 61, at.y + 33, {steps: 4});
+      await page.waitForTimeout(150);
+      const during = await page.evaluate(() => ({
+        plate: !!carryPlateNow, drawn: __counts.drawn,
+        moved: [edgeLayer, nodeLayer, arrowLayer].map(l => l.getAttribute('transform') || '')
+      }));
+      await page.mouse.up(); await page.waitForTimeout(300);
+      return Object.assign(during, {
+        picture: await look(),
+        chart: await page.evaluate(() => JSON.stringify([workingNodes, EDGE_STYLES])),
+        after: await page.evaluate(() => ({plate: !!carryPlateNow,
+          moved: [edgeLayer, nodeLayer, arrowLayer].some(l => l.hasAttribute('transform'))}))
+      });
+    };
+    const moved = await whole(true), drawn = await whole(false);
+    out.whole = {plate: moved.plate, drawn: moved.drawn, moved: moved.moved, ordinary: [drawn.plate, drawn.drawn],
+                 after: moved.after, sameChart: moved.chart === drawn.chart, spots: await spots(moved.picture, drawn.picture)};
+
+    /* 3: one entry left on the paper makes it an ordinary carry. */
+    await freshPage();
+    out.leftOne = await page.evaluate(() => {
+      const ids = [...nodes.keys()].filter(id => !isArrayNode(nodes.get(id)));
+      multiSelection.clear(); ids.slice(1).forEach(id => multiSelection.add(id));
+      const n = nodes.get(ids[1]);
+      return !!carryPlate({members: [...multiSelection].map(id => ({id, node: nodes.get(id)})), node: n});
+    });
+    check('a group carried moves the lines between its own entries, and the picture is what drawing them there draws',
+          out.kept > 0 && out.group.every(s => s < 50), JSON.stringify([out.kept, out.group]));
+    check('everything carried moves the drawing and draws no line while the hand is down',
+          out.whole.plate && out.whole.drawn === 0 && out.whole.moved.every(t => /^translate\(/.test(t)) &&
+          !out.whole.ordinary[0] && out.whole.ordinary[1] > 0, JSON.stringify(out.whole));
+    check('…and the drop leaves the chart and its picture as an ordinary carry leaves them',
+          out.whole.sameChart && out.whole.spots < 50 && !out.whole.after.plate && !out.whole.after.moved, JSON.stringify(out.whole));
+    check('a carry that leaves one entry behind is an ordinary one', out.leftOne === false);
+  });

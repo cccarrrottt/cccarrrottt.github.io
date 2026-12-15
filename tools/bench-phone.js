@@ -11,7 +11,8 @@
  * The carry: a finger put on an entry and moved for two seconds, one move
  * every 8 ms (a 120 Hz screen reports that often). Reported: how often a
  * frame was painted, the longest gap between two, and the script the
- * carry ran, by function.
+ * carry ran, by function; and the same while the finger moves, without
+ * the drop, with how long the drop held the page.
  *
  * The typing: a field opened on an entry and twenty letters typed at a
  * phone's pace, one every 120 ms, through an IME's composition as Gboard
@@ -20,6 +21,11 @@
  *
  *     node tools/bench-phone.js               # against dist/, so build first
  *     BENCH_CPU=6 node tools/bench-phone.js   # a slower phone
+ *     BENCH_GROUP=all node tools/bench-phone.js # carry every entry, picked
+ *     BENCH_GROUP=20 node tools/bench-phone.js  # the 20 nearest it, picked
+ *     BENCH_ONLY=carry                          # leave the typing out
+ *     BENCH_PROFILE=/tmp/carry.cpuprofile       # V8's profile of the second carry
+ *     BENCH_TRACE=/tmp/carry.json               # the browser's trace of it (style, layout, paint)
  */
 const {chromium, devices} = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -117,10 +123,29 @@ function printWatch(rows){
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent',
     {type, touchPoints: type === 'touchEnd' ? [] : [{x, y, id: 1, radiusX: 4, radiusY: 4, force: 1}]});
 
+  const GROUP = process.env.BENCH_GROUP;
   for (let round = 0; round < 2; round++) {
+    if (GROUP) {
+      const n = await page.evaluate(([id, many]) => {
+        const at = nodes.get(id);
+        const ids = [...nodes.values()].filter(m => m.x !== undefined)
+          .sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))
+          .slice(0, many === 'all' ? Infinity : Number(many)).map(m => m.id);
+        multiSelection.clear(); ids.forEach(i => multiSelection.add(i)); multiSelection.add(id);
+        paintMultiSelection();
+        return multiSelection.size;
+      }, [pick.id, GROUP]);
+      console.log(`\n${n} entries picked`);
+    }
     console.log(`\nCarry ${pick.id}, round ${round + 1}`);
     await watch(page);
+    const profile = process.env.BENCH_PROFILE && round === 1;
+    const trace = process.env.BENCH_TRACE && round === 1;
+    if (trace) await browser.startTracing(page, {path: process.env.BENCH_TRACE, categories: ['devtools.timeline', 'blink', 'v8.execute']});
+    if (profile) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', {interval: 200}); await cdp.send('Profiler.start'); }
     await frameProbe(true);
+    const now = () => page.evaluate(() => performance.now());
+    const tDown = await now();
     await touch('touchStart', pick.x, pick.y);
     await sleep(40);
     const t0 = Date.now(); let k = 0;
@@ -131,6 +156,9 @@ function printWatch(rows){
       await touch('touchMove', pick.x + dx, pick.y + dy);
       await sleep(8);
     }
+    if (trace) await browser.stopTracing();
+    if (profile) fs.writeFileSync(process.env.BENCH_PROFILE, JSON.stringify((await cdp.send('Profiler.stop')).profile));
+    const tUp = await now();
     await touch('touchEnd');
     await sleep(600);
     await frameProbe(false);
@@ -141,11 +169,20 @@ function printWatch(rows){
     console.log(`  ${k} moves; ${frames.length} frames in ${span.toFixed(0)} ms = ${(frames.length / span * 1000).toFixed(1)} fps; ` +
                 `gap median ${median(gaps).toFixed(1)}, p95 ${pct(gaps, 0.95).toFixed(1)}, max ${Math.max(...gaps).toFixed(0)} ms; ` +
                 `gaps over 50 ms: ${gaps.filter(g => g > 50).length}`);
+    /* The hand moving, apart from the drop, which draws the chart once
+       where it now stands: its own line says how long that takes. */
+    const moving = frames.filter(t => t >= tDown && t <= tUp), mg = moving.slice(1).map((t, i) => t - moving[i]);
+    const after = [moving[moving.length - 1] || tUp].concat(frames.filter(t => t > tUp));
+    const drop = Math.max(0, ...after.slice(1).map((t, i) => t - after[i]));
+    console.log(`  while moving: ${(mg.length / (moving[moving.length - 1] - moving[0]) * 1000).toFixed(1)} fps; ` +
+                `gap median ${median(mg).toFixed(1)}, p95 ${pct(mg, 0.95).toFixed(1)}, max ${Math.max(...mg).toFixed(0)} ms; ` +
+                `the drop: ${drop.toFixed(0)} ms`);
     printWatch(await readWatch(page));
     await page.evaluate(() => { if (typeof undoLastEdit === 'function') undoLastEdit(); });
     await sleep(800);
   }
 
+  if (process.env.BENCH_ONLY === 'carry') { await browser.close(); srv.close(); return; }
   /* Typing: the field opened as a double tap opens it. */
   console.log(`\nType into ${pick.id}`);
   await page.evaluate((id) => { selectNode(id); openNodeEditor(id); }, pick.id);

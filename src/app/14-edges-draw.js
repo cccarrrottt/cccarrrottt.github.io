@@ -199,6 +199,8 @@ function heldRoute(e, a, b, style, rec){
    pass that keeps nothing ("a carry draws only the connectors that
    change"). */
 var carriedDefs = null;     // the last pass's defs, by id, while a carry draws
+var carryShifts = new Map(); // a connector's key -> the step its kept drawing is moved by, this pass
+var carryPlateNow = null;    // a carry of everything, moving the layers rather than drawing (carryPlate)
 /* A merge is kept the same way, and its lineages are held as a carried
    connector's route is (heldRoute): while none of its entries is carried,
    its ports and look are as they were and none of its routes now runs
@@ -370,6 +372,8 @@ function keepEdgeDrawings(pass){
   watchEdgeDrawings(true);
 }
 function redrawEdges(){
+  // Drawn where the entries stand, so not inside layers a carry has moved.
+  if(carryPlateNow) dropCarryPlate();
   /* The connectors this pass draws without the bends they were given;
      read by the bend handles and by dropIgnoredBends. */
   redrawEdges.ignored = new Set();
@@ -384,6 +388,7 @@ function redrawEdges(){
   /* …and they are counted from nought, so a connector drawn as it was
      names the gradient it named before, and can keep its drawing. */
   carriedDefs = dragRouteHold ? new Map() : null;
+  carryShifts = new Map();
   if(!dragRouteHold) passRoutes = new Map();
   for(let c = edgeDefs.firstChild; c;){
     const next = c.nextSibling;
@@ -478,12 +483,14 @@ function redrawEdges(){
     const held = b0 ? heldRoute(e, a0, b0, edgeStyleFor(e.from, e.to), ports.get(e)) : null;
     if(carrying && held && keepCarriedDrawing(pass, key, e, held, ports.get(e), hopLines, prevDefs)) return;
     let stash = null;
-    const owner = edgeDrawing(pass, key, ()=>{
+    const wrote = carrying ? carryLogStart() : null;
+    let owner;
+    try{ owner = edgeDrawing(pass, key, ()=>{
     if(merged.has(e)) return;
     const a = nodes.get(e.from), b = nodes.get(e.to);
     if(!a||!b) return;
     const style = edgeStyleFor(e.from, e.to);
-    stash = carryStash(ports.get(e));
+    stash = carryStash(ports.get(e), style);
     const before = routedSegments.length;
     const routed = held || routeEdge(a,b,style,ports.get(e));
     /* What the next carry starts from: this route, held as heldRoute
@@ -635,8 +642,9 @@ function redrawEdges(){
     drawCalloutLeaders(e.from, e.to, onLine, paint, pts);
     edgeHit(d, e.from, e.to);
     if(stash) stashDrawn(stash, ignored, drawnLine, style, hopLines);
-    });
-    if(owner && stash && stash.line) owner.carry = stash;
+    }); }
+    finally{ carryLogStop(wrote); }
+    if(owner && stash && stash.line) owner.carry = stashWrote(stash, wrote, [e.from, e.to]);
   });
 
   amalgamGroups.forEach((list, key)=>{
@@ -645,10 +653,11 @@ function redrawEdges(){
     if(carrying && keepCarriedAmalgam(pass, gkey, list, ports, prevDefs)) return;
     const stash = amalgamStash(list, ports);
     carriedRoutes = stash ? stash.routes : null;
+    const wrote = carrying ? carryLogStart() : null;
     let owner;
     try{ owner = edgeDrawing(pass, gkey, ()=> drawAmalgam(list, ports)); }
-    finally{ carriedRoutes = null; }
-    if(owner && stash) owner.carry = stashDrawnGroup(stash);
+    finally{ carriedRoutes = null; carryLogStop(wrote); }
+    if(owner && stash) owner.carry = stashDrawnGroup(stash, wrote, list);
   });
   // Every line is down, so every crossing is known.
   /* The chart can do without them: the button beside the guides turns
@@ -875,7 +884,10 @@ function drawHops(lines){
    A hop is written in the direction the line runs, and bulges up for a
    level line and right for an upright one whichever way that is. */
 function seatHops(line, hops, r){
-  const f = (v)=> `${+v.x.toFixed(3)},${+v.y.toFixed(3)}`;
+  /* A line a carry moved by a transform is written in its own space,
+     where it stands as it was drawn (shiftCarriedDrawing). */
+  const off = line.off || {x: 0, y: 0};
+  const f = (v)=> `${+(v.x - off.x).toFixed(3)},${+(v.y - off.y).toFixed(3)}`;
   const K = 0.5523;                  // a quarter of an ellipse, as a cubic
   /* A ripple is laid flat as it comes to a hop, the way it is as it comes
      to an arrowhead: faded over half a wave and held flat a breath before
@@ -937,7 +949,7 @@ function seatHops(line, hops, r){
     const cut = (i)=> shown.filter(h=> h.leg === i).map(h=> h.cmds).join('');
     if(line.style.routing === 'straight')
       return `M${f(line.pts[0])}${cut(1)} L${f(line.pts[line.pts.length - 1])}`;
-    return roundedPath(line.pts, line.cornerR, cut);
+    return roundedPath(line.off ? line.pts.map(p=> ({x: p.x - off.x, y: p.y - off.y})) : line.pts, line.cornerR, cut);
   };
   const rec = {line, list, build, shown: null};
   hoppedLines.push(rec);
@@ -1008,7 +1020,10 @@ function clipLinesUnderHeads(){
        wide as the plane cost a frame of some 60 ms every time a pick
        faded the chart, on 22 connectors. */
     const drawn = drawnRoutes.get(calloutEdgeKey(from, to));
-    const pts = drawn && (drawn.line || drawn.pts);
+    /* A drawing a carry moved by a transform is clipped in its own space,
+       where it stands as it was drawn (shiftCarriedDrawing). */
+    const T = carryShifts.get(calloutEdgeKey(from, to));
+    const pts = drawn && (T ? (drawn.line || drawn.pts).map(p=> ({x: p.x - T.x, y: p.y - T.y})) : (drawn.line || drawn.pts));
     let box = 'M-1e5 -1e5H1e5V1e5H-1e5Z';
     if(pts && pts.length){
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
