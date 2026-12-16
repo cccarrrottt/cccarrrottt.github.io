@@ -320,7 +320,7 @@ function saveNodePositions(list, before){
       opts.pos = [+(+x + ((n && n.growShiftX) || 0)).toFixed(2), +(y + ((n && n.growShift) || 0)).toFixed(2)];
       putEntry(found.index, found.entry, opts);
     });
-  }, before);
+  }, before, {moved: true});
 }
 function beginNodeResize(ev, n, g, corner){
   if(ev.button !== 0 || readOnlyView) return;
