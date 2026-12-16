@@ -11,9 +11,14 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.9';
+const APP_VERSION = '0.32.10';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.10', date:'2026-12-16', title:'Carried as it is', notes:[
+'A line between two entries carried together moves as it is from the first frame of the carry, and keeps that shape when they are let go: its corners are written down, as a line laid by hand has them. Routed again, it went round the entries that had stayed behind and came out another shape every time the group was moved.',
+'Carrying part of the chart draws less on every frame: an array whose members are all in the hand is moved with them, and one the carry does not reach is not drawn again; either keeps its glow of being picked.',
+'The other drives\' windows show MEGA\'s ring as MEGA\'s window does: the same size and colours, grey and turning while a preview waits its turn, then filling in red as its bytes come.'
+]},
   {v:'0.32.9', date:'2026-12-16', title:'One window for every drive', notes:[
 'Every drive is picked from in a window like MEGA\'s: the way down as buttons, pictures filling their cells, several files marked and put in My files together with Add. Google Drive is looked through here too, rather than in Google\'s own window, which could not be made to look like the others and showed no preview of a file not picked before; connected for the Picker, it asks once to be connected again, for the whole drive. Previews go on coming with the window closed, and are kept: MEGA\'s window is hidden rather than taken away, and every cell of its folder is asked for; the other drives\' previews are fetched a few at a time whatever the window does, and kept in this browser, so the next look shows them at once. Google\'s previews are asked for with the drive\'s own token, so a file shared with nobody shows one too.'
   ]},

@@ -196,6 +196,109 @@ function dropCarryPlate(){
       `translate(${x},${y}) ${f.dataset.rotTransform || ''}`.trim()));
   });
 }
+/* A line between two entries carried together keeps the shape it was
+   carried in when the hand lets go (the owner's choice of 16.12). Routed
+   again at the drop, it went round the entries that had stayed behind
+   and came out another shape — a little, or a lot — every time the group
+   was moved. So the route as carried is written down as its corners,
+   which a line given corners passes through as they are (pathFromPorts):
+   the connector becomes one laid by hand, as a line whose corners have
+   been dragged is, and no longer finds its own way. Only where the line
+   was carried whole, is routed rather than straight, has no corners yet
+   and is no part of a merge; and only the corners that give back the
+   very line (routeWithBends), or none at all. Asked before the drop's
+   drawing, so the drawing is the line kept. */
+function pinCarriedShapes(st){
+  const ids = new Set(st.members.map(m=> m.id));
+  const memo = st.routeMemo || seedCarryRoutes();
+  structEdges.forEach(e=>{
+    if(!ids.has(e.from) || !ids.has(e.to) || isMergePart(e.from, e.to)) return;
+    const style = edgeStyleFor(e.from, e.to);
+    if(style.routing === 'straight' || bendListOf(e.from, e.to).length) return;
+    const kept = memo.get(edgePairKey(e.from, e.to) + '|carried'), a = nodes.get(e.from);
+    if(!kept || !kept.fromAt || !a || kept.pts.length < 4) return;
+    const dx = a.x - kept.fromAt.x, dy = a.y - kept.fromAt.y;
+    const pts = kept.pts.map(q=> ({x: q.x + dx, y: q.y + dy}));
+    const auto = routeWithBends(e.from, e.to, []);
+    if(auto && samePolyline(auto.pts, pts)) return;
+    const at = (list)=> list.map(q=> [+q.x.toFixed(2), +q.y.toFixed(2)]);
+    for(const list of [at(pts.slice(2, -2)), at(pts.slice(1, -1))]){
+      if(!list.length) continue;
+      const r = routeWithBends(e.from, e.to, list);
+      if(r && samePolyline(r.pts, pts)){ setBendList(e.from, e.to, list); return; }
+    }
+  });
+}
+/* The arrays again, from where their members are now — for a drag, which
+   moves entries without drawing the chart again. Returns the arrays that
+   moved, so their connectors are routed afresh with the rest.
+ *
+ * An entry carried over an array it is not in moves no frame, but it
+ * moves a hole in the hatching: drawn only from where the chart stood,
+ * the lines ran over the carried entry's border, and stayed where it had
+ * been (the owner's list of 28.11). So the hatched arrays are drawn again
+ * while anything carried is over one, and once more as it leaves. */
+/* A frame a carry does not change is not drawn again (the owner's list
+ * of 16.12, the next steps of a phone's carry): every frame of a carry
+ * that reached one array drew all of them, which was a fifth of the
+ * frame. An array with nothing carried in it or over it is kept as it
+ * stands; one whose every member is carried, with nothing that stays
+ * behind standing on it, is moved with them as a carried entry is —
+ * its hatching moved back, since that is ruled on the paper. Anything
+ * else is drawn again. */
+function boxesMeet(m, a){
+  return m.x < a.x + a.w + 4 && m.x + m.w > a.x - 4 && m.y - 20 < a.y + a.h + 4 && m.y + m.h > a.y - 4;
+}
+function refitArraysForDrag(moving){
+  const arrays = [...nodes.values()].filter(isArrayNode);
+  if(!arrays.length) return new Set();
+  const touched = arraysHolding(moving);
+  const carried = new Set(moving);
+  // Where each frame now stands, innermost first as a pass fits them.
+  arraysInFitOrder().forEach(fitArray);
+  const keep = new Map(), under = new Set();
+  arrays.forEach(a=>{
+    const was = arrayDrawnAt.get(a.id);
+    if(!a.fitted || !was || was.w !== a.w || was.h !== a.h ||
+       !arrayLayer.querySelector(`.node[data-id="${cssEscape(a.id)}"]`)) return;
+    const over = a.hatch && moving.some(id=>{ const m = nodes.get(id); return m && !isArrayNode(m) && boxesMeet(m, a); });
+    if(over) under.add(a.id);
+    if(!touched.has(a.id)){
+      if(!over && !arraysUnderCarry.has(a.id) && was.x === a.x && was.y === a.y) keep.set(a.id, null);
+      return;
+    }
+    if(![...arrayMembersDeep(a)].every(id=> carried.has(id))) return;
+    const still = [...nodes.values()].some(m=> !carried.has(m.id) && !isArrayNode(m) &&
+      (boxesMeet(m, was) || boxesMeet(m, a)));
+    if(!still) keep.set(a.id, {x: a.x - was.x, y: a.y - was.y});
+  });
+  arraysUnderCarry = under;
+  if(keep.size < arrays.length) renderNodes({arraysOnly: true, keep});
+  else arrays.forEach(a=> moveKeptArray(a, keep.get(a.id)));
+  return touched;
+}
+/* A kept frame, moved by how far its members have gone since it was
+   drawn — nothing, for one nothing reached. */
+function moveKeptArray(a, by){
+  if(!by) return;
+  const g = arrayLayer.querySelector(`.node[data-id="${cssEscape(a.id)}"]`);
+  if(!g) return;
+  const t = by.x || by.y ? `translate(${by.x},${by.y})` : null;
+  if(t) g.setAttribute('transform', t); else g.removeAttribute('transform');
+  nodeDefs.querySelectorAll(`pattern[data-array-def="${cssEscape(a.id)}"]`).forEach(p=>{
+    if(!p.dataset.ruled) p.dataset.ruled = p.getAttribute('patternTransform') || '';
+    const v = t ? `translate(${-by.x},${-by.y}) ${p.dataset.ruled}`.trim() : p.dataset.ruled;
+    if(v) p.setAttribute('patternTransform', v); else p.removeAttribute('patternTransform');
+  });
+}
+/* Behind every array drawn before it, as drawOne puts a new one: the
+   last in fitting order first in the layer. */
+function orderArrays(ids){
+  const want = ids.map(id=> arrayLayer.querySelector(`.node[data-id="${cssEscape(id)}"]`)).filter(Boolean).reverse();
+  const now = [...arrayLayer.children];
+  if(want.length === now.length && want.every((g, i)=> g === now[i])) return;
+  want.forEach(g=> arrayLayer.appendChild(g));
+}
 // Writes the dropped position into the node's saved entry. Deliberately
 // quiet on success — the page reloads itself after a publish, and a node
 // snapping into place is its own confirmation; only failures speak up.
@@ -764,7 +867,17 @@ function stashDrawn(stash, ignored, line, style, hopLines){
 }
 /* What the next carry starts from: a whole pass's route, held as
    heldRoute holds one, so the first frame of a carry keeps every drawing
-   it can rather than routing the whole chart again (seedCarryRoutes). */
+   it can rather than routing the whole chart again (seedCarryRoutes).
+   And the same route as carriedRoute holds one, for a connector both of
+   whose ends the carry picks up: it is moved from the first frame, as it
+   stood, where it was routed again there among entries that had stayed
+   behind, and came out another shape (the owner's note of 16.12). */
 function notePassRoute(e, portRec, style, routed, registered){
-  passRoutes.set(edgePairKey(e.from, e.to), {sig: heldRouteSig(portRec, style), result: routed, pts: routed.pts, registered});
+  const key = edgePairKey(e.from, e.to);
+  passRoutes.set(key, {sig: heldRouteSig(portRec, style), result: routed, pts: routed.pts, registered});
+  const from = nodes.get(e.from);
+  passRoutes.set(key + '|carried', {look: JSON.stringify(Object.assign({}, style, {bends: undefined})),
+    fromAt: from ? {x: from.x, y: from.y} : null,
+    lane: portRec.lane || 0, p1: {x: portRec.p1.x, y: portRec.p1.y}, p2: {x: portRec.p2.x, y: portRec.p2.y},
+    result: routed, pts: routed.pts.map(q=> ({x: q.x, y: q.y})), registered});
 }
