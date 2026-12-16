@@ -11,9 +11,12 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.10';
+const APP_VERSION = '0.33.1';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.33.1', date:'2026-12-16', title:'Let go lightly', notes:[
+'A drop draws only the entries it moved. Every other entry was drawn again to find it as it was, and the drawers\' lists with it, though where an entry stands changes nothing they list: the page is held about half as long after letting go of one entry, a quarter less after a group.'
+]},
   {v:'0.32.10', date:'2026-12-16', title:'Carried as it is', notes:[
 'A line between two entries carried together moves as it is from the first frame of the carry, and keeps that shape when they are let go: its corners are written down, as a line laid by hand has them. Routed again, it went round the entries that had stayed behind and came out another shape every time the group was moved.',
 'Carrying part of the chart draws less on every frame: an array whose members are all in the hand is moved with them, and one the carry does not reach is not drawn again; either keeps its glow of being picked.',
