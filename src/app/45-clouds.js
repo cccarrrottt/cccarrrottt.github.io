@@ -229,6 +229,7 @@ window.addEventListener('message', ev=>{
   }).catch(()=> setStickerStatus('err', 'The write service could not be reached.'));
 });
 function forgetCloud(name, then){
+  if(name === 'mega') letMegaGo();
   cloudPost(`/cloud/${name}/forget`).then(({res, body})=>{
     if(res.ok && body) takeCloudAnswer(body);
     delete siteClouds.failed[name];
@@ -262,13 +263,33 @@ document.addEventListener('keydown', ev=>{
   (home ? home.parentNode : document.body).appendChild(cloudModal);
 }
 let cloudModalFor = null;
+/* MEGA's window, kept when it is closed (the owner's list of 16.12): a
+   frame taken out of the page is gone, and every preview it was fetching
+   with it, so it stays in the card, hidden, and goes on fetching them
+   into its own storage — and opened again, it is where it was. A frame
+   moved in the page loads again, so it is never moved: the card's other
+   contents come and go around it. It is let go of when MEGA is, and
+   after MEGA_KEPT_MS, past which its ticket would no longer seal a new
+   sign-in. */
+const MEGA_KEPT_MS = 45 * 60000;
+let megaKept = null;   // {body, frame, since}
+function letMegaGo(){
+  if(megaKept) megaKept.body.remove();
+  megaKept = null;
+}
 function closeCloudModal(){
   cloudModal.classList.remove('open');
   cloudModalFor = null;
   /* Yandex's folders go back where they live. */
   if(cloudOverlay && cloudOverlay.parentNode !== cloudOverlayHome){ cloudOverlay.classList.remove('open'); cloudOverlayHome.appendChild(cloudOverlay); }
   cloudAt = null;
-  cloudModalCard.textContent = '';
+  const keep = megaKept && megaKept.frame.isConnected && siteClouds.connected.indexOf('mega') >= 0 ? megaKept.body : null;
+  if(!keep) letMegaGo();
+  [...cloudModalCard.children].forEach(el=>{ if(el !== keep) el.remove(); });
+  if(keep && !keep.hidden){
+    keep.hidden = true;
+    try{ megaKept.frame.contentWindow.postMessage({rhizomeMegaShown: false}, siteApiOrigin()); }catch(e){}
+  }
 }
 /* The head: the drive, the account, and what can be done with it. */
 function cloudModalHead(name){
@@ -333,7 +354,7 @@ function openCloudModal(name){
   stickerOverlay.classList.remove('open');
   cloudModalFor = name;
   cloudModalCard.dataset.cloud = name;
-  cloudModalCard.appendChild(cloudModalHead(name));
+  cloudModalCard.insertBefore(cloudModalHead(name), cloudModalCard.firstChild);
   cloudModal.classList.add('open');
 }
 function openCloudPick(name){ cloudHasPicker(name) ? openCloudPicker(name) : openCloudBrowser(name); }
@@ -347,7 +368,12 @@ function openCloudPick(name){ cloudHasPicker(name) ? openCloudPicker(name) : ope
    exactly as a file chosen in the folders does. */
 function cloudHasPicker(name){ return (siteClouds.picker || []).indexOf(name) >= 0; }
 function openCloudPicker(name){
+  if(megaKept && name === 'mega' && Date.now() - megaKept.since > MEGA_KEPT_MS) letMegaGo();
   openCloudModal(name);
+  if(name === 'mega' && megaKept){
+    megaKept.body.hidden = false;
+    return;
+  }
   const body = document.createElement('div');
   body.className = 'cloud-frame-body';
   const say = document.createElement('div');
@@ -379,6 +405,7 @@ function openCloudPicker(name){
          keep): the frame says it is ready, and is handed the ticket by
          postMessage, to its own origin alone. */
       frame.src = SITE_API + '/cloud/mega/picker?origin=' + encodeURIComponent(location.origin);
+      megaKept = {body, frame, since: Date.now()};
       const hand = ev=>{
         if(!frame.isConnected){ window.removeEventListener('message', hand); return; }
         if(ev.source !== frame.contentWindow || ev.origin !== siteApiOrigin() || !ev.data || !ev.data.rhizomeMegaReady) return;
@@ -416,18 +443,7 @@ window.addEventListener('message', async ev=>{
     for(const f of links) if(!await sendMegaLink(f.link)) return;
     return;
   }
-  const files = got.files.filter(f=> f && typeof f.id === 'string' && f.id).slice(0, 50);
-  let put = 0, last = '';
-  if(files.length) openStickerLibrary();
-  for(const f of files){
-    setStickerStatus('', `Sharing ${String(f.name || 'the file')} by link…`);
-    const r = await shareCloudFile(got.cloud, {id: f.id, name: String(f.name || '')});
-    if(r.kind === 'err'){ setStickerStatus('err', r.msg); return; }
-    if(r.kind === 'ok' && r.added) put++;
-    last = r.msg;
-  }
-  if(files.length === 1) setStickerStatus('ok', last);
-  else if(files.length) setStickerStatus('ok', `${put} of ${files.length} files are now in My files, on their way to the chart with the next Save.`);
+  cloudFilesIn(got.cloud, got.files);
 });
 
 /* ---- MEGA, by a file's public link ---------------------------------- */
@@ -486,22 +502,37 @@ function openCloudBrowser(name){
   if(!cloudOverlay) return;
   closeToolbarMenus('cloudOverlay');
   openCloudModal(name);
-  cloudAt = {name, trail: []};
+  cloudAt = {name, trail: [], picked: new Map()};
+  showCloudPicked();
   document.getElementById('cloudTitle').textContent = '';
   cloudModalCard.appendChild(cloudOverlay);
   cloudOverlay.classList.add('open');
   listCloudFolder();
 }
 function closeCloudBrowser(){ closeCloudModal(); }
-function cloudPathText(){
-  return cloudAt.trail.length ? cloudAt.trail.map(f=> f.name).join(' / ') : 'The top of the drive';
+/* Where the folders are, as MEGA's window shows it: each folder on the
+   way down a button back to it. */
+function showCloudTrail(){
+  const path = document.getElementById('cloudPath');
+  path.textContent = '';
+  const steps = [{name: 'The top of the drive'}].concat(cloudAt.trail);
+  steps.forEach((f, i)=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cloud-crumb';
+    b.textContent = f.name;
+    if(i) b.setAttribute('translate', 'no');
+    b.disabled = i === steps.length - 1;
+    b.addEventListener('click', ev=>{ ev.stopPropagation(); cloudAt.trail.length = i; listCloudFolder(); });
+    path.appendChild(b);
+  });
 }
 async function listCloudFolder(){
   if(!cloudAt) return;
   const at = cloudAt;
   const folder = at.trail.length ? at.trail[at.trail.length - 1].id : null;
   document.getElementById('cloudUp').disabled = !at.trail.length;
-  document.getElementById('cloudPath').textContent = cloudPathText();
+  showCloudTrail();
   cloudGrid.textContent = '';
   setCloudStatus('', 'Looking…');
   const looking = cloudRing('cloud-ring cloud-looking');
@@ -556,33 +587,138 @@ function cloudItemCell(item){
     const ring = cloudRing('cloud-ring');
     pic.classList.add('coming');
     pic.appendChild(ring);
-    const img = document.createElement('img');
-    img.alt = ''; img.referrerPolicy = 'no-referrer';
-    img.onload = ()=>{ pic.classList.remove('coming'); pic.textContent = ''; pic.appendChild(img); };
-    img.onerror = ()=>{ pic.classList.remove('coming'); ring.remove(); };
-    img.src = item.thumb;
+    const gone = ()=>{ pic.classList.remove('coming'); ring.remove(); };
+    cloudPreview(cloudAt.name, item).then(u=>{
+      if(!u) return gone();
+      const img = document.createElement('img');
+      img.alt = ''; img.referrerPolicy = 'no-referrer';
+      img.onload = ()=>{ pic.classList.remove('coming'); pic.textContent = ''; pic.appendChild(img); };
+      img.onerror = gone;
+      img.src = u;
+    });
   }
   const name = document.createElement('div');
   name.className = 'file-name';
   name.textContent = item.name;
   name.setAttribute('translate', 'no');
   cell.append(pic, name);
-  cell.title = item.kind === 'folder' ? `Open ${item.name}` : `Put ${item.name} in My files`;
+  cell.title = item.kind === 'folder' ? `Open ${item.name}` : item.name;
+  /* A file is picked as in MEGA's window: marked, with others, and put
+     in My files together by Add. */
+  if(cloudAt.picked.has(item.id)) cell.classList.add('picked');
   cell.addEventListener('click', ev=>{
     ev.stopPropagation();
-    if(item.kind === 'folder'){ cloudAt.trail.push({id: item.id, name: item.name}); listCloudFolder(); }
-    else pickCloudFile(item, cell);
+    if(item.kind === 'folder'){ cloudAt.trail.push({id: item.id, name: item.name}); listCloudFolder(); return; }
+    if(cloudAt.picked.has(item.id)) cloudAt.picked.delete(item.id);
+    else cloudAt.picked.set(item.id, {id: item.id, name: item.name, mime: item.mime});
+    cell.classList.toggle('picked', cloudAt.picked.has(item.id));
+    showCloudPicked();
   });
   return cell;
 }
-async function pickCloudFile(item, cell){
-  if(!cloudAt || readOnlyView) return;
-  cell.disabled = true;
-  setCloudStatus('', `Sharing ${item.name} by link…`);
-  const r = await shareCloudFile(cloudAt.name, item, setCloudStatus);
-  cell.disabled = false;
-  if(r.added) cell.classList.add('picked');
-  setCloudStatus(r.kind, r.msg);
+function showCloudPicked(){
+  const add = document.getElementById('cloudAdd');
+  if(!add) return;
+  const n = cloudAt ? cloudAt.picked.size : 0;
+  add.disabled = !n || readOnlyView;
+  add.textContent = n > 1 ? `Add ${n}` : 'Add';
+}
+/* What was picked, shared and put in My files one by one, as what comes
+   back from a drive's own window is (cloudFilesIn). */
+function addCloudPicked(){
+  if(!cloudAt || !cloudAt.picked.size) return;
+  const name = cloudAt.name, files = [...cloudAt.picked.values()];
+  closeCloudModal();
+  cloudFilesIn(name, files);
+}
+async function cloudFilesIn(name, files){
+  files = files.filter(f=> f && typeof f.id === 'string' && f.id).slice(0, 50);
+  if(!files.length || readOnlyView) return;
+  let put = 0, last = '';
+  openStickerLibrary();
+  for(const f of files){
+    setStickerStatus('', `Sharing ${String(f.name || 'the file')} by link…`);
+    const r = await shareCloudFile(name, {id: f.id, name: String(f.name || ''), mime: f.mime});
+    if(r.kind === 'err'){ setStickerStatus('err', r.msg); return; }
+    if(r.kind === 'ok' && r.added) put++;
+    last = r.msg;
+  }
+  if(files.length === 1) setStickerStatus('ok', last);
+  else setStickerStatus('ok', `${put} of ${files.length} files are now in My files, on their way to the chart with the next Save.`);
+}
+
+/* ---- the drives' previews, kept --------------------------------------
+   As MEGA's window keeps its own (the owner's list of 16.12): a folder's
+   previews are all asked for, a few at a time, whether or not the window
+   is still open, and each that came is kept in this browser by the file
+   and the version the drive gave, so the next look shows it at once. A
+   preview address is the service's, good for a while and different on
+   every look, so the browser's own cache would never find one again. A
+   drive whose previews another site serves without letting this page
+   read them (Google's) is drawn from its address and not kept. */
+const cloudPreviews = new Map();
+let cloudPreviewRunning = 0;
+const cloudPreviewWaiting = [];
+function cloudPreviewTurn(){
+  return new Promise(go=>{ if(cloudPreviewRunning < 4){ cloudPreviewRunning++; go(); } else cloudPreviewWaiting.push(go); });
+}
+function cloudPreviewDone(){
+  const next = cloudPreviewWaiting.shift();
+  if(next) next(); else cloudPreviewRunning--;
+}
+function cloudPreview(name, item){
+  const key = name + ':' + item.id + ':' + (item.v || '');
+  if(!cloudPreviews.has(key)) cloudPreviews.set(key, cloudPreviewOf(key, item.thumb).then(u=>{
+    if(!u) cloudPreviews.delete(key);
+    return u;
+  }));
+  return cloudPreviews.get(key);
+}
+async function cloudPreviewOf(key, src){
+  const kept = await cloudPreviewKept(key);
+  if(kept) return URL.createObjectURL(kept);
+  if(!src.startsWith(SITE_API + '/')) return src;
+  await cloudPreviewTurn();
+  try{
+    for(let tries = 1; tries <= 2; tries++){
+      try{
+        const res = await fetch(src);
+        if(!res.ok) return null;
+        const blob = await res.blob();
+        if(!/^image\//.test(blob.type)) return null;
+        cloudPreviewKeep(key, blob);
+        return URL.createObjectURL(blob);
+      }catch(e){ if(tries === 2) return null; }
+    }
+    return null;
+  }finally{ cloudPreviewDone(); }
+}
+let cloudPreviewDb = null;
+function cloudPreviewStore(){
+  if(!cloudPreviewDb) cloudPreviewDb = new Promise(done=>{
+    try{
+      const rq = indexedDB.open('rhizome-cloud-previews', 1);
+      rq.onupgradeneeded = ()=> rq.result.createObjectStore('p');
+      rq.onsuccess = ()=> done(rq.result);
+      rq.onerror = ()=> done(null);
+    }catch(e){ done(null); }
+  });
+  return cloudPreviewDb;
+}
+async function cloudPreviewKept(key){
+  const db = await cloudPreviewStore();
+  if(!db) return null;
+  return new Promise(done=>{
+    try{
+      const rq = db.transaction('p').objectStore('p').get(key);
+      rq.onsuccess = ()=> done(rq.result instanceof Blob ? rq.result : null);
+      rq.onerror = ()=> done(null);
+    }catch(e){ done(null); }
+  });
+}
+async function cloudPreviewKeep(key, blob){
+  const db = await cloudPreviewStore();
+  try{ if(db) db.transaction('p', 'readwrite').objectStore('p').put(blob, key); }catch(e){}
 }
 /* Shares one file by link and puts it in My files: the folders' click and
    the Picker's answer both come here. Says how it went rather than saying
@@ -708,6 +844,8 @@ if(cloudOverlay){
     cloudAt.trail.pop();
     listCloudFolder();
   };
+  document.getElementById('cloudCancel').onclick = (ev)=>{ ev.stopPropagation(); closeCloudBrowser(); };
+  document.getElementById('cloudAdd').onclick = (ev)=>{ ev.stopPropagation(); addCloudPicked(); };
   document.getElementById('cloudBack').onclick = (ev)=>{
     ev.stopPropagation();
     closeCloudBrowser();

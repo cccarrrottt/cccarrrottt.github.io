@@ -194,10 +194,13 @@ service's address in each redirect URI:
 
 - Google: `https://rhizome-api.<subdomain>.workers.dev/cloud/gdrive/back`;
   Secrets `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_API_KEY`;
-  and, for Google's Picker (the service then reaches only the files
-  picked), `GOOGLE_PICKER_KEY` restricted to
-  `https://rhizome-api.<subdomain>.workers.dev/*` and `GOOGLE_APP_ID`, the
-  project's number.
+  the scope `https://www.googleapis.com/auth/drive` on the consent screen,
+  and the app *In production*, or the drive is connected again every week;
+  or, for Google's Picker instead (the service then reaches only the files
+  picked, but shows no preview of the others), `GOOGLE_PICKER_KEY`
+  restricted to `https://rhizome-api.<subdomain>.workers.dev/*`,
+  `GOOGLE_APP_ID`, the project's number, and the repository
+  variable `RHIZOME_GOOGLE_WINDOW = picker`.
 - Yandex: `https://rhizome-api.<subdomain>.workers.dev/cloud/yadisk/back`;
   Secrets `YANDEX_CLIENT_ID`, `YANDEX_CLIENT_SECRET`.
 - Dropbox: `https://rhizome-api.<subdomain>.workers.dev/cloud/dropbox/back`;

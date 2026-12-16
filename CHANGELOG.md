@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.32.9 — "One window for every drive" (2026-12-16)
+
+- Every drive is picked from in a window like MEGA's: the way down as buttons, pictures filling their cells, several files marked and put in My files together with Add. Google Drive is looked through here too, rather than in Google's own window, which could not be made to look like the others and showed no preview of a file not picked before; connected for the Picker, it asks once to be connected again, for the whole drive. Previews go on coming with the window closed, and are kept: MEGA's window is hidden rather than taken away, and every cell of its folder is asked for; the other drives' previews are fetched a few at a time whatever the window does, and kept in this browser, so the next look shows them at once. Google's previews are asked for with the drive's own token, so a file shared with nobody shows one too.
+
 ## 0.32.8 — "Every page in its cell" (2026-12-16)
 
 - Six of the owner's forty-five pages in MEGA's window stayed empty. A picture as large as 64 MB is now fetched whole for its preview (it was 32), the largest one at a time; a fetch is tried three times; a file whose check megajs disputes once every byte has come is shown all the same; and a cell left empty says why when pointed at, with a ↻ to try it again. The window the other drives are looked through in shows the same ring while a folder is read and while each preview comes.
