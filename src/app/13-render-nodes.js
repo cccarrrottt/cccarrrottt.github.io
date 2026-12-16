@@ -647,8 +647,44 @@ function flipLever(id, to){
     putEntry(w.index, w.entry, opts);
   });
 }
-function drawOrKeep(n, kept, draw){
+/* An entry that only something else moved is not even drawn.
+
+   drawOrKeep below draws every entry and keeps the old drawing when the
+   new one comes out the same, which saves the page from laying out what
+   did not change but still pays for the drawing: at a drop it drew all
+   sixty of the owner's entries to find forty of them as they were (90 ms
+   of a 300 ms drop at a phone's pace, 16.12). A pass that knows the
+   chart changed only where some entries stand (`still`, rebuildChart's
+   `moved`; every other whole pass writes down what it is asked) asks first whether the entry is the entry it drew last time —
+   the model's own record of it, before drawing writes its sizes in — and
+   if so keeps the drawing without drawing, and writes back what drawing
+   wrote (`patch`). A link circle is always drawn: its arrow turns to
+   face wherever its entry now stands.
+
+   The suite runs every scenario with `RHIZOME_VERIFY_KEPT` set, which
+   draws the entry anyway and records any whose drawing or sizes came out
+   different from what was kept (`keptMisses`, nearlyTheSame); a scenario
+   with one fails. */
+var keptMisses = [];
+/* …the same but for a fraction of a unit here and there: an underline is
+   laid along the words as the browser measures them at the view's zoom,
+   and the same words measured at another zoom come out up to a tenth of
+   a unit longer or shorter (a drawing pass made them so before as well). */
+function nearlyTheSame(a, b){
+  if(a === b) return true;
+  const num = /-?\d+(?:\.\d+)?/g;
+  if(a.replace(num, '#') !== b.replace(num, '#')) return false;
+  const x = a.match(num) || [], y = b.match(num) || [];
+  return x.length === y.length && x.every((v, i)=> Math.abs(v - y[i]) <= 0.25);
+}
+function entryInputKey(n){
+  if(isLinkNode(n)) return null;
+  try{ return JSON.stringify(n); } catch(e){ return null; }
+}
+function drawOrKeep(n, kept, draw, still){
   const old = kept.get(n.id);
+  const inKey = still !== undefined ? entryInputKey(n) : null;
+  const before = inKey !== null ? Object.assign({}, n) : null;
   const layers = ENTRY_LAYERS();
   const marks = layers.map(L=> L.lastChild);
   /* Only a drawing nothing has touched since. Its own attributes go back
@@ -668,22 +704,38 @@ function drawOrKeep(n, kept, draw){
   /* The old drawing is out of sight of anything that looks an entry up by
      its id while the new one is drawn — renamed, not unnamed, so the
      attribute keeps its place and the markup stays what it was. */
+  const verify = !!window.RHIZOME_VERIFY_KEPT;
+  const same = !!still && inKey !== null && intact && old.inKey === inKey && !!old.patch;
+  if(same && !verify){
+    Object.assign(n, old.patch);
+    nodeControlsWanted.delete(n.id);
+    if(wantedBeforePass.has(n.id)) nodeControlsWanted.set(n.id, wantedBeforePass.get(n.id));
+    drawnEntries.set(n.id, old);
+    return;
+  }
   if(old) old.pieces.forEach((p, i)=>{ if(old.ids[i] !== null) p.setAttribute('data-id', '\u0000'); });
   draw(n);
+  let patch = null;
+  if(before){
+    patch = {};
+    Object.keys(n).forEach(k=>{ if(n[k] !== before[k]) patch[k] = n[k]; });
+  }
   if(old) old.pieces.forEach((p, i)=>{ if(old.ids[i] !== null) p.setAttribute('data-id', old.ids[i]); });
   const pieces = [];
   layers.forEach((L, i)=>{
     for(let e = marks[i] ? marks[i].nextSibling : L.firstChild; e; e = e.nextSibling) pieces.push(e);
   });
   const sig = drawingSig(pieces);
+  if(same && !(nearlyTheSame(old.sig, sig) && nearlyTheSame(JSON.stringify(old.patch), JSON.stringify(patch)))) keptMisses.push(n.id);
   if(intact && old.sig === sig){
     pieces.forEach(p=> p.remove());
     nodeControlsWanted.delete(n.id);
     if(wantedBeforePass.has(n.id)) nodeControlsWanted.set(n.id, wantedBeforePass.get(n.id));
+    old.inKey = inKey; old.patch = patch;
     drawnEntries.set(n.id, old);
     return;
   }
-  drawnEntries.set(n.id, {sig, pieces,
+  drawnEntries.set(n.id, {sig, pieces, inKey, patch,
     ids: pieces.map(p=> p.getAttribute('data-id')),
     attrs: pieces.map(p=> [p.getAttribute('class'), p.getAttribute('style'), p.getAttribute('transform')])});
 }
@@ -2995,7 +3047,7 @@ if(!arraysOnly){
   const kept = drawnEntries;
   drawnEntries = new Map();
   [...nodes.values()].filter(n=> !isArrayNode(n))
-    .sort((a,b)=> (a.z||0) - (b.z||0)).forEach(n=> drawOrKeep(n, kept, drawOne));
+    .sort((a,b)=> (a.z||0) - (b.z||0)).forEach(n=> drawOrKeep(n, kept, drawOne, !!(opts && opts.still)));
   settleEntryLayers();
 }
 /* The arrays last, once every entry in them has its size, and innermost

@@ -228,12 +228,12 @@ function syncUndoButtons(){
    time it is dropped, so a snapshot taken at the drop is a snapshot of the
    result, and undoing to it undid nothing. Those gestures take their
    snapshot on the first frame that moves and hand it in here. */
-function applyEdit(mutate, before){
+function applyEdit(mutate, before, how){
   if(readOnlyView) return;
   pushUndo(before);
   const was = ignoredBendRoutes();
   mutate();
-  rebuildChart();
+  rebuildChart(how);
   dropIgnoredBends(null, was);
   refreshSaveUI();
 }
