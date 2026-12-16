@@ -702,6 +702,12 @@ function settleEntryLayers(){
     list.forEach(p=>{ if(p === cur) cur = cur.nextSibling; else L.insertBefore(p, cur); });
   });
 }
+/* Where each array's drawing was made, and the hatched arrays something
+   carried stood over last frame: what a carry asks to keep a frame
+   (refitArraysForDrag). Here, since the first chart is drawn as this
+   part runs. */
+var arrayDrawnAt = new Map();
+var arraysUnderCarry = new Set();
 function renderNodes(opts){
 /* `arraysOnly` draws the arrays again and nothing else: a drag moves the
    entries themselves by a transform, and only the frames round them have
@@ -725,7 +731,7 @@ const only = opts && opts.only;
 if(preview){
   /* Nothing: the passes' bookkeeping below is the chart's. */
 } else if(arraysOnly){
-  nodeDefs.querySelectorAll('[data-array-def]').forEach(d=> d.remove());
+  nodeDefs.querySelectorAll('[data-array-def]').forEach(d=>{ if(!arrayKept(opts, d.getAttribute('data-array-def'))) d.remove(); });
 } else if(only){
   wantedBeforePass = new Map(nodeControlsWanted);
   only.forEach(id=> nodeControlsWanted.delete(id));
@@ -736,7 +742,7 @@ if(preview){
   wantedBeforePass = new Map(nodeControlsWanted);
   nodeControlsWanted.clear();
 }
-if(!preview && !only) while(arrayLayer.firstChild) arrayLayer.removeChild(arrayLayer.firstChild);
+if(!preview && !only) [...arrayLayer.children].forEach(g=>{ if(!(arraysOnly && arrayKept(opts, g.dataset.id))) g.remove(); });
 /* Drawn in stacking order rather than in the order the entries happen to be
    listed, so "send to back" and "bring to front" mean something. Anything
    sent behind the connectors is drawn into a layer of its own that sits
@@ -2994,12 +3000,17 @@ if(!arraysOnly){
 }
 /* The arrays last, once every entry in them has its size, and innermost
    first, so an array round an array fits round a box that is there. */
+const fitted = [];
 arraysInFitOrder().forEach(a=>{
   if(!fitArray(a)) return;
+  fitted.push(a.id);
+  /* Kept as it was drawn, or moved with everything in it (refitArraysForDrag). */
+  if(arraysOnly && arrayKept(opts, a.id)){ moveKeptArray(a, opts.keep.get(a.id)); return; }
   const mark = nodeDefs.lastChild;
   drawOne(a);
+  arrayDrawnAt.set(a.id, {x: a.x, y: a.y, w: a.w, h: a.h});
   for(let d = mark ? mark.nextSibling : nodeDefs.firstChild; d; d = d.nextSibling){
-    d.setAttribute('data-array-def', '');
+    d.setAttribute('data-array-def', a.id);
   }
   if(arraysOnly){
     const g = arrayLayer.querySelector(`.node[data-id="${CSS.escape(a.id)}"]`);
@@ -3015,6 +3026,9 @@ arraysInFitOrder().forEach(a=>{
    with the next movement. That one is built now, so its grips do not
    blink out on every edit; the selected one is built when the selection
    is painted again, which every redraw is followed by. */
+/* Each drawn array goes behind those drawn before it; with some kept
+   where they stood, the order is put back as a whole pass makes it. */
+if(arraysOnly && opts.keep && opts.keep.size) orderArrays(fitted);
 nodeControlsOn(nodeUnderPointer);
 }
 renderNodes();
