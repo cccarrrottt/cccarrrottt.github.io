@@ -5,7 +5,7 @@
    current chart back into a complete copy of the document and hands it to
    you as a download. That file is the whole thing — drawing, editor,
    contents — and opens with no server, no account and no runtime. Import
-   is the way back in: point it at any Rhizome Project page and this one takes
+   is the way back in: point it at any Encyclopedia Rizomatica page and this one takes
    on that chart.
 
    Import reads only the chart — the JSON a page or Export the contents
@@ -94,7 +94,7 @@ async function exportChart(){
   setFileStatus('ok', 'Exported as ' + name + '.');
 }
 
-/* Pull the four regions out of another Rhizome Project page.
+/* Pull the four regions out of another Encyclopedia Rizomatica page.
 
    The regions are JavaScript literals in the file, but they are read here
    as JSON — the two overlap for exactly the shapes this chart stores, and
@@ -231,7 +231,7 @@ function chartOfText(text){
     let d;
     try{ d = JSON.parse(text); }catch(e){ throw new Error('that file is not a chart: it reads as JSON, but not as JSON that parses.'); }
     const c = chartOfJson(d);
-    if(!c) throw new Error('that file has no Rhizome Project chart in it.');
+    if(!c) throw new Error('that file has no Encyclopedia Rizomatica chart in it.');
     return c;
   }
   const at = chartSpanIn(text);
@@ -239,7 +239,7 @@ function chartOfText(text){
     let d;
     try{ d = JSON.parse(text.slice(at.from, at.to)); }catch(e){ throw new Error('that page’s chart is not JSON that parses.'); }
     const c = chartOfJson(d);
-    if(!c) throw new Error('that page has no Rhizome Project chart in it.');
+    if(!c) throw new Error('that page has no Encyclopedia Rizomatica chart in it.');
     return c;
   }
   return {nodes: readRegionArray(text, 'NODES'), edgeStyles: readRegionArray(text, 'EDGESTYLES'),
@@ -272,7 +272,7 @@ function importChartFromText(text){
   const c = chartOfText(text);
   const listed = c.nodes;
   if(!listed || !listed.length){
-    throw new Error('that file has no Rhizome Project chart in it.');
+    throw new Error('that file has no Encyclopedia Rizomatica chart in it.');
   }
   const nodesIn = listed.map(entryInMemory);
   const stylesIn = c.edgeStyles || [];

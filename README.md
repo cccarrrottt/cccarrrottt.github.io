@@ -1,6 +1,6 @@
-# Rhizome Project
+# Encyclopedia Rizomatica
 
-**Version 0.32.9** — see `CHANGELOG.md`, and the version history at the foot of
+**Version 0.33.0** — see `CHANGELOG.md`, and the version history at the foot of
 the chart's own About panel (both are generated from `VERSION_LOG` in
 `src/app/20-about.js`, which is the single source of truth).
 
@@ -9,10 +9,17 @@ interactive chart and published at <https://cccarrrottt.github.io>. It began
 as a Claude artifact; as of 0.22.0 it is not published there any more, and
 the repository is the only place the chart lives.
 
-> Formerly *Axiom Nexus*. As of 0.9.20 the browser storage keys carry the new
-> name as well; each one reads the old key first and never deletes it, so a
-> chart saved under the old name opens unaltered and an older copy of the file
-> still finds its own work.
+> Formerly *Rhizome Project* (until 0.33.0), and before that *Axiom Nexus*.
+> The rename of 0.33.0 is of what a reader sees — the wordmark, the tab, the
+> home-screen name and icon, the link preview, the schema's title. The names
+> nobody sees stay as they were: the service at `rhizome-api`, the repository
+> variables `RHIZOME_*`, the browser storage keys `rhizome.*`, the build's
+> `dist/nexus.html`. Each of those is an address or a key something outside
+> the program holds (GitHub's callback URLs, Cloudflare, a reader's browser),
+> and renaming one would break the thing holding it for no difference anyone
+> could see. As of 0.9.20 the storage keys carried the then-new name; each
+> reads the old *Axiom Nexus* key first and never deletes it, so a chart saved
+> under that name opens unaltered.
 
 ## Layout
 

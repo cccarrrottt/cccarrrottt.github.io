@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Rhizome Project — regression suite.
+/* Encyclopedia Rizomatica — regression suite.
  *
  *   node tests/regression.js              test dist/nexus.html
  *   node tests/regression.js src          test src/index.html instead
@@ -285,7 +285,7 @@ async function main(){
   page.on('console', m => { if(m.type() === 'error' && !NOISE.test(m.text())) errors.push('console: ' + m.text()); });
   page.on('requestfailed', () => {});
 
-  console.log(`\nRhizome Project regression — ${MODE}/${PAGE}${ENGINE === 'chromium' ? '' : ', in ' + ENGINE}\n`);
+  console.log(`\nEncyclopedia Rizomatica regression — ${MODE}/${PAGE}${ENGINE === 'chromium' ? '' : ', in ' + ENGINE}\n`);
 
   await page.goto(`http://127.0.0.1:${PORT}/${PAGE}`, {waitUntil:'networkidle'});
   await page.evaluate(WAVE_HELPERS);

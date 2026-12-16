@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Rhizome Project — what the chart looks like, compared by the pixel.
+/* Encyclopedia Rizomatica — what the chart looks like, compared by the pixel.
  *
  *   node tests/snapshots.js            compare with tests/snapshots/*.png
  *   node tests/snapshots.js --update   draw them again and keep what was drawn

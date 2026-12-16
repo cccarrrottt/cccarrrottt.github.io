@@ -1673,7 +1673,7 @@
   check('one entry to a line, so two exports compare line by line', r.oneToALine);
   check('Import reads it back to the same chart', r.back, JSON.stringify(r.diff));
   check('a JSON chart from a newer page is refused', /newer version/.test(r.newer), r.newer);
-  check('and JSON that is not a chart, or does not parse, says so', /no Rhizome Project chart/.test(r.notChart) && /not a chart/.test(r.broken),
+  check('and JSON that is not a chart, or does not parse, says so', /no Encyclopedia Rizomatica chart/.test(r.notChart) && /not a chart/.test(r.broken),
         JSON.stringify([r.notChart, r.broken]));
   check('a merged arrow\'s style, with no entry at its start, is read back, and a style with no end is not',
         r.back && JSON.parse(r.full).edgeStyles.some(st=> st.from === '' && st.to === 'js_c') && /needs the ids/.test(r.noEnd),
