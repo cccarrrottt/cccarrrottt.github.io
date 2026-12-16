@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 214909,
-  "page": 21197,
+  "reader": 214907,
+  "page": 21196,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -112,19 +112,18 @@
     },
     {
       "date": "2026-12-15",
-      "version": "0.32.6",
-      "reader": 213712,
-      "page": 21197,
-      "why": "0.32.5 and 0.32.6, the owner's two lists of 15.12: a split's focus and ports, a character's card at its rim's weight; a split's inherited colour and gradient (splitArriving, splitInks), one-colour gradients skipped (oneColourOf), a sum's result grown about its middle, places along a line by its length, numbers drawn as strokes (STROKE_CHARS, strokeLabel), a template's picture framed on what is drawn, a ✕ in a manager asking first (confirmThen)",
-      "notLazy": "a split's colours and gradient, the one-colour gradients, the sum's middle and the places along a line are drawn for every reader; the stroke labels are built with the style bar, which every page builds at start (37-style-bar.js is not lazy); the deletes asked about are in drawers a reader has open, refused to readers, the asking a few lines in 17-ask-refs.js"
+      "version": "0.32.5",
+      "reader": 213334,
+      "page": 21196,
+      "why": "0.32.5, a phone smooth under the finger (15.12): what a carry keeps undrawn is in the editor's file, but keepEdgeDrawings has to put a kept drawing back in its place on every page, every whole pass keeps its routes for a carry to start from, and a pocket's outline is remembered"
     },
     {
       "date": "2026-12-15",
       "version": "0.32.7",
-      "reader": 214909,
-      "page": 21197,
-      "why": "0.32.5, the owner's mobile list of 15.12 (PR #129, smooth under the finger on a phone), whose entry was lost when 0.32.6 merged main over it, so main has been red since: what it added to 14-edges-draw.js (drawn connectors kept and moved as a whole during a carry) and the parts beside it; and 0.32.7, the loading rings in the drives' window, 2 bytes",
-      "notLazy": "how connectors are drawn and kept (14-edges-draw.js, 06-edge-geometry.js, 12-ports-draw.js, 13-render-nodes.js) is every reader's drawing; carrying itself stayed in the lazy 18b-carry.js"
+      "reader": 214907,
+      "page": 21196,
+      "why": "0.32.6 and 0.32.7, the owner's two lists of 15.12: a split's focus and ports, a character's card at its rim's weight; a split's inherited colour and gradient (splitArriving, splitInks), one-colour gradients skipped (oneColourOf), a sum's result grown about its middle, places along a line by its length, numbers drawn as strokes (STROKE_CHARS, strokeLabel), a template's picture framed on what is drawn, a ✕ in a manager asking first (confirmThen); recorded on top of 0.32.5, merged into main beside them",
+      "notLazy": "a split's colours and gradient, the one-colour gradients, the sum's middle and the places along a line are drawn for every reader; the stroke labels are built with the style bar, which every page builds at start (37-style-bar.js is not lazy); the deletes asked about are in drawers a reader has open, refused to readers, the asking a few lines in 17-ask-refs.js"
     }
   ]
 }
