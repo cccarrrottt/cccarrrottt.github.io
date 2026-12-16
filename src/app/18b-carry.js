@@ -211,6 +211,24 @@ function dropCarryPlate(){
 function pinCarriedShapes(st){
   const ids = new Set(st.members.map(m=> m.id));
   const memo = st.routeMemo || seedCarryRoutes();
+  /* A carry of everything moved the drawing and drew nothing
+     (carryPlate), so what the router steers clear of, the other lines as
+     last drawn, still stands where the carry began. Each trial below is
+     routed among them as they will be drawn, moved by the plate's step:
+     among them as they were, it came out another shape than the drop
+     then drew, and a carry of everything was pinned to corners where an
+     ordinary carry was not — when no frame had happened to draw. */
+  const plate = carryPlateNow;
+  // …and the entries too: the boxes it keeps out of are kept between passes (obstacleAll).
+  invalidateObstacles();
+  const was = plate && (plate.x || plate.y) ? new Map(drawnRoutes) : null;
+  if(was) was.forEach((r, k)=>{
+    if(r && r.pts) drawnRoutes.set(k, Object.assign({}, r, {pts: r.pts.map(q=> ({x: q.x + plate.x, y: q.y + plate.y}))}));
+  });
+  try{ pinCarriedShapesAmong(st, ids, memo); }
+  finally{ if(was) was.forEach((r, k)=> drawnRoutes.set(k, r)); }
+}
+function pinCarriedShapesAmong(st, ids, memo){
   structEdges.forEach(e=>{
     if(!ids.has(e.from) || !ids.has(e.to) || isMergePart(e.from, e.to)) return;
     const style = edgeStyleFor(e.from, e.to);
