@@ -11,13 +11,13 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.7';
+const APP_VERSION = '0.32.8';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
-  {v:'0.32.7', date:'2026-12-15', title:'Every page in its cell', notes:[
+  {v:'0.32.8', date:'2026-12-16', title:'Every page in its cell', notes:[
 'Six of the owner\'s forty-five pages in MEGA\'s window stayed empty. A picture as large as 64 MB is now fetched whole for its preview (it was 32), the largest one at a time; a fetch is tried three times; a file whose check megajs disputes once every byte has come is shown all the same; and a cell left empty says why when pointed at, with a ↻ to try it again. The window the other drives are looked through in shows the same ring while a folder is read and while each preview comes.'
   ]},
-  {v:'0.32.6', date:'2026-12-15', title:'Drawn as it comes', notes:[
+  {v:'0.32.7', date:'2026-12-15', title:'Drawn as it comes', notes:[
 'A line drawn out of a split and left to inherit its colour goes on in the colour its line arrives in — a gradient\'s last colour, a colour chosen for it, or the entry it comes from — and follows it as it is drawn: recolour that entry, and every inheriting line after it, through split after split, changes with it.',
 'A split is drawn in the colours of its lines, as a merge is: the colour arriving and those going on, left to right, as a gradient — and as one plain colour while they are all the same. Anything else whose gradient would be one colour over and over (a merge\'s bar, a connector, the field\'s ground) is that colour too, with nothing put in the page to work out on every paint.',
 'A box\'s chips stand two and a half units apart, clear of each other, rather than so close that their outlines overlapped into a dark line between every pair; a chip, and a link\'s tab, is drawn in the border\'s colour made solid, and its foot runs into the border it stands on.',
@@ -29,11 +29,17 @@ const VERSION_LOG = [
 'A custom entry\'s picture, in its maker and on its button, is framed on what is drawn: a figure stands in the middle of the stage, not off to a side or squeezed, a figure is shown as large as the plain box, and the plain box is shown as a box rather than the small square an empty entry starts as.',
 'Every ✕ in a manager asks first: a category, a tag nothing carries, a reference nothing cites, a sticker, a picture or a font of the chart\'s, a kind of medium or one of its fields, a scenario.'
   ]},
-  {v:'0.32.5', date:'2026-12-15', title:'Point, not person', notes:[
+  {v:'0.32.6', date:'2026-12-15', title:'Point, not person', notes:[
 'A split is picked as a connector is: it glows, and nothing else on the chart steps back. A reader does not pick it at all.',
 'A split\'s ports are drawn as an entry\'s own ports are: paper and ink, the same size and weight, growing the same way under the pointer.',
 'A character\'s card and the line to it are drawn at the weight of the portrait\'s rim, not thinner: 2 beside 2 at the stock weight, where they were 1 and 1.2.'
   ]},
+  {v:'0.32.5', date:'2026-12-15', title:'Smooth under the finger', notes:[
+'Carrying an entry on a phone is smooth: a frame draws again only the connectors that change, and the rest stand as they were. Before, every connector was drawn afresh on every frame, and the page restyled whole for one rule of its stylesheet.',
+'A letter typed into an entry on a phone shows at once: the entry written in is drawn again, and its connectors only when it grows, rather than the whole chart on every key.',
+'A word typed by a phone\'s keyboard into an entry with a reading is no longer written twice: nothing in the field moves while the word is being composed, and the readings are seated once it is done.',
+'Carrying the whole chart is smooth on a phone: with every entry in the hand the drawing is moved as it is and nothing is drawn until the drop, which draws it where it now stands. A group carried moves the lines between its own entries rather than drawing them again.'
+]},
   {v:'0.32.4', date:'2026-12-15', title:'Every picture in its cell', notes:[
 'In MEGA\'s window every picture shows its preview: a cell is fetched once it is in view, and only while its folder is open, rather than behind every folder opened before it; what came is kept small, so a folder opened again, or the window opened again, draws at once; a fetch that failed is tried once more; and a ring in the cell turns while it waits and fills as the file comes.'
   ]},
