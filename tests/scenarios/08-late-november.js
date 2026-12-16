@@ -490,15 +490,26 @@
     browsing.row = await rowOf();
     await site.click('#cloudGrid .cloud-item[data-kind="folder"]');
     await site.waitForFunction(() => document.querySelector('#cloudGrid .cloud-item[data-id="pic1"]'), null, {timeout: 8000});
-    const inFolder = await site.evaluate(() => ({path: document.getElementById('cloudPath').textContent, up: document.getElementById('cloudUp').disabled}));
+    const inFolder = await site.evaluate(() => ({path: [...document.querySelectorAll('#cloudPath .cloud-crumb')].map(b => b.textContent).join(' › '),
+                                                 up: document.getElementById('cloudUp').disabled}));
+    /* Picked as in MEGA's window (16.12): marked, then added from the foot. */
     await site.click('#cloudGrid .cloud-item[data-id="pic1"]');
+    const marking = await site.evaluate(() => ({on: document.querySelector('#cloudGrid .cloud-item[data-id="pic1"]').classList.contains('picked'),
+                                                add: !document.getElementById('cloudAdd').disabled, none: !MEDIA.some(m => /pic1\?/.test(m.src))}));
+    await site.click('#cloudAdd');
     await site.waitForFunction(() => MEDIA.some(m => /\/cloud\/gdrive\/file\/pic1\?/.test(m.src)), null, {timeout: 8000});
+    await wait(200);
+    const firstStatus = await site.evaluate(() => document.getElementById('stickerStatus').textContent);
+    await site.click('#filesClouds .cloud-btn[data-cloud="gdrive"]');
+    await site.waitForFunction(() => document.querySelector('#cloudGrid .cloud-item[data-kind="folder"]'), null, {timeout: 8000});
+    await site.click('#cloudGrid .cloud-item[data-kind="folder"]');
+    await site.waitForFunction(() => document.querySelector('#cloudGrid .cloud-item[data-id="pic1"]'), null, {timeout: 8000});
     await site.click('#cloudGrid .cloud-item[data-id="pic1"]');
-    await wait(300);
+    await site.click('#cloudAdd');
+    await wait(400);
     const picked = await site.evaluate(() => {
       const m = MEDIA.filter(x => /\/cloud\/gdrive\/file\/pic1\?/.test(x.src));
-      const status = document.getElementById('cloudStatus').textContent;
-      document.getElementById('cloudBack').click();
+      const status = document.getElementById('stickerStatus').textContent;
       const cell = [...document.querySelectorAll('#filesGrid .file-cell')].find(x => x.querySelector('img') && /pic1\?/.test(x.querySelector('img').src));
       return {n: m.length, src: m[0] && m[0].src, kind: m[0] && m[0].kind, name: m[0] && m[0].name, status,
               mark: !!cell && !!cell.querySelector('.file-cloud[data-cloud="gdrive"] svg'),
@@ -547,6 +558,29 @@
                                                    field: !!document.querySelector('#filesClouds .cloud-link-field')}));
     await site.waitForFunction(() => MEDIA.some(m => /\/cloud\/mega\/file\?/.test(m.src)), null, {timeout: 8000});
     const megaPicked = await site.evaluate(() => (MEDIA.find(x => /\/cloud\/mega\/file\?/.test(x.src)) || {}).name);
+    /* Closed, MEGA's window is kept, hidden, so its previews go on coming,
+       and opened again it is the same window (the owner's list of 16.12). */
+    await site.evaluate(() => setCloudsFromService({ready: ['gdrive', 'yadisk'], connected: ['gdrive', 'mega'], picker: ['gdrive', 'mega'], mega: true,
+                            accounts: {gdrive: {name: 'The Owner', email: 'owner@example.com', photo: null}}}));
+    /* A drive's previews are kept in this browser, the window closed or
+       not, so the next look shows them at once (16.12). */
+    const previewKept = await site.evaluate(async () => { closeCloudModal(); await new Promise(ok => setTimeout(ok, 300));
+                                                          return (await cloudPreviewKept('gdrive:vid1:')) instanceof Blob; });
+    const framesAsked = () => api.asked.filter(a => /^mega picker for /.test(a)).length;
+    const askedBefore = framesAsked();
+    await site.click('#filesClouds .cloud-btn[data-cloud="mega"]');
+    await site.waitForFunction(() => !!document.querySelector('#cloudModal.open iframe.cloud-frame'), null, {timeout: 8000});
+    await site.waitForFunction(() => !document.getElementById('cloudModal').classList.contains('open'), null, {timeout: 8000});
+    const megaKeptAt = await site.evaluate(() => { const f = document.querySelector('#cloudModal iframe.cloud-frame'); window.__keptFrame = f;
+                                                   return {there: !!f, hidden: !!f && !!f.closest('[hidden]')}; });
+    await site.click('#filesClouds .cloud-btn[data-cloud="mega"]');
+    await wait(300);
+    const megaAgain = await site.evaluate(() => { const f = document.querySelector('#cloudModal.open iframe.cloud-frame');
+                                                  return {same: !!f && f === window.__keptFrame, shown: !!f && !f.closest('[hidden]')}; });
+    const megaReasked = framesAsked() - askedBefore;
+    await site.evaluate(() => { closeCloudModal(); forgetCloud('mega'); });
+    await wait(200);
+    const megaLetGo = await site.evaluate(() => !document.querySelector('#cloudModal iframe.cloud-frame'));
     await site.evaluate(() => setCloudsFromService({ready: ['gdrive', 'yadisk'], connected: [], picker: [], mega: true}));
     const reader = await site.evaluate(async () => {
       setReaderPreview(true); await new Promise(ok => setTimeout(ok, 150));
@@ -576,7 +610,13 @@
           browsing.coming && browsing.rings === 0, JSON.stringify(browsing));
     check('…with the account it is signed in to, and the ways to change it or sign out',
           /The Owner/.test(browsing.account) && /owner@example\.com/.test(browsing.account) && browsing.head, JSON.stringify(browsing));
-    check('…a folder opens in the same window, and the way back up with it', inFolder.path === 'Pictures' && !inFolder.up, JSON.stringify(inFolder));
+    check('…a folder opens in the same window, and the way back up with it', inFolder.path === 'The top of the drive › Pictures' && !inFolder.up, JSON.stringify(inFolder));
+    check('…a drive\'s previews are kept in this browser, to be shown at once next time (16.12)', previewKept);
+    check('…MEGA\'s window, closed, is kept hidden and goes on fetching, and opened again is the same window; let go of with MEGA (16.12)',
+          megaKeptAt.there && megaKeptAt.hidden && megaAgain.same && megaAgain.shown && megaReasked === 1 && megaLetGo,
+          JSON.stringify({megaKeptAt, megaAgain, megaReasked, megaLetGo}));
+    check('…a file is marked rather than added at once, and Add puts it in My files (16.12, as in MEGA\'s window)',
+          marking.on && marking.add && marking.none && /Optimus/.test(firstStatus), JSON.stringify({marking, firstStatus}));
     check('…a picture picked is in My files once, at the service\'s address, with the drive\'s mark and its format, waiting for Save',
           picked.n === 1 && picked.src === SITE_API + '/cloud/gdrive/file/pic1?mark=m&fmt=png' && picked.kind === 'image' && picked.name === 'Optimus' &&
           picked.mark && picked.format === 'png' && picked.open && !picked.modal && picked.dirty && /already/.test(picked.status), JSON.stringify(picked));
