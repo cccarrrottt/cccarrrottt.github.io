@@ -3287,13 +3287,17 @@
   .cloud-item[data-kind="folder"] .cloud-thumb{color:var(--accent);}
   .cloud-item .cloud-thumb{position:relative;}
   .cloud-item .cloud-thumb.coming > svg{display:none;}
-  .cloud-ring{position:absolute;width:26px;height:26px;animation:cloud-turn 1s linear infinite;}
+  /* MEGA's window's ring, in its own colours (mega-picker.frame.css). */
+  .cloud-ring{position:absolute;width:30px;height:30px;transform:rotate(-90deg);}
   .cloud-ring svg, .cloud-item .cloud-thumb .cloud-ring svg{width:100%;height:100%;display:block;}
-  .cloud-ring circle{fill:none;stroke-width:3;stroke:var(--line);}
-  .cloud-ring circle + circle{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:62.8;stroke-dashoffset:47;}
+  .cloud-ring circle{fill:none;stroke-width:3;}
+  .cloud-ring .track{stroke:#dcdcdc;}
+  .cloud-ring .arc{stroke:#d9272e;stroke-linecap:round;transition:stroke-dashoffset .2s;}
+  .cloud-ring.wait{animation:cloud-turn 1s linear infinite;}
+  .cloud-ring.wait .arc{transition:none;stroke:#aaa;}
   .cloud-looking{position:static;grid-column:1/-1;justify-self:center;margin:18px auto;}
-  @keyframes cloud-turn{to{transform:rotate(360deg);}}
-  @media (prefers-reduced-motion: reduce){.cloud-ring{animation-duration:3s;}}
+  @keyframes cloud-turn{from{transform:rotate(-90deg);}to{transform:rotate(270deg);}}
+  @media (prefers-reduced-motion: reduce){.cloud-ring.wait{animation-duration:3s;}}
   .cloud-item.picked{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);}
   .cloud-item:disabled{opacity:0.5;cursor:progress;}
   /* A face of the chart's own is shown set in itself. */

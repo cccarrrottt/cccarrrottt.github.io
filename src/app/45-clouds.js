@@ -559,12 +559,30 @@ async function listCloudFolder(){
   body.items.forEach(item=> cloudGrid.appendChild(cloudItemCell(item)));
 }
 /* A turning ring, said to be loading, as MEGA's window draws one. */
+/* The ring is MEGA's window's own, drawn and working as it does there
+   (the owner's list of 16.12: the other drives' turned red all the
+   while, as MEGA's does not): grey and turning while a preview waits its
+   turn or its size is not known, and filling in red as it comes.
+   `spin`, `at` and `done` are what MEGA's `ringIn` answers too. */
+const CLOUD_RING_LEN = 2 * Math.PI * 10;
 function cloudRing(cls){
   const ring = document.createElement('span');
-  ring.className = cls;
+  ring.className = cls + ' wait';
   ring.setAttribute('role', 'progressbar');
   ring.setAttribute('aria-label', 'Loading');
-  ring.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="10"/></svg>';
+  ring.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="track" cx="12" cy="12" r="10"/>' +
+                   '<circle class="arc" cx="12" cy="12" r="10"/></svg>';
+  const arc = ring.querySelector('.arc');
+  arc.style.strokeDasharray = CLOUD_RING_LEN;
+  arc.style.strokeDashoffset = CLOUD_RING_LEN * 0.75;
+  ring.spin = ()=>{ ring.className = cls + ' wait'; arc.style.strokeDashoffset = CLOUD_RING_LEN * 0.75; ring.removeAttribute('aria-valuenow'); };
+  ring.at = f=>{
+    f = Math.max(0, Math.min(1, f || 0));
+    ring.className = cls;
+    arc.style.strokeDashoffset = CLOUD_RING_LEN * (1 - Math.max(f, 0.03));
+    ring.setAttribute('aria-valuenow', Math.round(f * 100));
+  };
+  ring.done = ()=> ring.remove();
   return ring;
 }
 function cloudItemCell(item){
@@ -588,7 +606,7 @@ function cloudItemCell(item){
     pic.classList.add('coming');
     pic.appendChild(ring);
     const gone = ()=>{ pic.classList.remove('coming'); ring.remove(); };
-    cloudPreview(cloudAt.name, item).then(u=>{
+    cloudPreview(cloudAt.name, item, ring).then(u=>{
       if(!u) return gone();
       const img = document.createElement('img');
       img.alt = ''; img.referrerPolicy = 'no-referrer';
@@ -666,15 +684,15 @@ function cloudPreviewDone(){
   const next = cloudPreviewWaiting.shift();
   if(next) next(); else cloudPreviewRunning--;
 }
-function cloudPreview(name, item){
+function cloudPreview(name, item, ring){
   const key = name + ':' + item.id + ':' + (item.v || '');
-  if(!cloudPreviews.has(key)) cloudPreviews.set(key, cloudPreviewOf(key, item.thumb).then(u=>{
+  if(!cloudPreviews.has(key)) cloudPreviews.set(key, cloudPreviewOf(key, item.thumb, ring).then(u=>{
     if(!u) cloudPreviews.delete(key);
     return u;
   }));
   return cloudPreviews.get(key);
 }
-async function cloudPreviewOf(key, src){
+async function cloudPreviewOf(key, src, ring){
   const kept = await cloudPreviewKept(key);
   if(kept) return URL.createObjectURL(kept);
   if(!src.startsWith(SITE_API + '/')) return src;
@@ -684,7 +702,7 @@ async function cloudPreviewOf(key, src){
       try{
         const res = await fetch(src);
         if(!res.ok) return null;
-        const blob = await res.blob();
+        const blob = await cloudBodyOf(res, ring);
         if(!/^image\//.test(blob.type)) return null;
         cloudPreviewKeep(key, blob);
         return URL.createObjectURL(blob);
@@ -692,6 +710,22 @@ async function cloudPreviewOf(key, src){
     }
     return null;
   }finally{ cloudPreviewDone(); }
+}
+/* An answer's body, read as it comes, so the ring fills with it where
+   the size is said; where it is not, the ring goes on turning. */
+async function cloudBodyOf(res, ring){
+  const size = Number(res.headers.get('Content-Length')) || 0;
+  if(!ring || !size || !res.body || !res.body.getReader) return res.blob();
+  const parts = [], reader = res.body.getReader();
+  let got = 0;
+  ring.at(0);
+  for(;;){
+    const {done, value} = await reader.read();
+    if(done) break;
+    parts.push(value); got += value.length;
+    ring.at(got / size);
+  }
+  return new Blob(parts, {type: res.headers.get('Content-Type') || ''});
 }
 let cloudPreviewDb = null;
 function cloudPreviewStore(){

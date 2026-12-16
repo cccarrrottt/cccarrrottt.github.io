@@ -10,6 +10,7 @@ Releases before 0.9.0 were not numbered.
 
 - A line between two entries carried together moves as it is from the first frame of the carry, and keeps that shape when they are let go: its corners are written down, as a line laid by hand has them. Routed again, it went round the entries that had stayed behind and came out another shape every time the group was moved.
 - Carrying part of the chart draws less on every frame: an array whose members are all in the hand is moved with them, and one the carry does not reach is not drawn again; either keeps its glow of being picked.
+- The other drives' windows show MEGA's ring as MEGA's window does: the same size and colours, grey and turning while a preview waits its turn, then filling in red as its bytes come.
 
 ## 0.32.9 — "One window for every drive" (2026-12-16)
 

@@ -485,7 +485,10 @@
       up: document.getElementById('cloudUp').disabled,
       rings: document.querySelectorAll('#cloudGrid .cloud-ring').length,
       coming: (() => { const c = cloudItemCell({id: 'x', name: 'x.png', kind: 'image', thumb: 'https://x.invalid/t'});
-                       return !!c.querySelector('.cloud-thumb.coming .cloud-ring[role="progressbar"]'); })()
+                       return !!c.querySelector('.cloud-thumb.coming .cloud-ring[role="progressbar"]'); })(),
+      ring: (() => { const r = cloudRing('cloud-ring'); const waits = r.classList.contains('wait'); r.at(0.5);
+                     return {waits, fills: !r.classList.contains('wait') && r.getAttribute('aria-valuenow') === '50',
+                             size: getComputedStyle(document.body.appendChild(r)).width, gone: (r.done(), !r.isConnected)}; })()
     }));
     browsing.row = await rowOf();
     await site.click('#cloudGrid .cloud-item[data-kind="folder"]');
@@ -608,6 +611,8 @@
     check('…a file with a preview shows it in its cell (5.12)', browsing.thumb);
     check('…with a ring in the cell while it comes, gone once it has, as MEGA\'s window shows (15.12)',
           browsing.coming && browsing.rings === 0, JSON.stringify(browsing));
+    check('…the ring as MEGA\'s works: grey and turning while it waits, filling as it comes, its size (16.12)',
+          browsing.ring.waits && browsing.ring.fills && browsing.ring.size === '30px' && browsing.ring.gone, JSON.stringify(browsing.ring));
     check('…with the account it is signed in to, and the ways to change it or sign out',
           /The Owner/.test(browsing.account) && /owner@example\.com/.test(browsing.account) && browsing.head, JSON.stringify(browsing));
     check('…a folder opens in the same window, and the way back up with it', inFolder.path === 'The top of the drive › Pictures' && !inFolder.up, JSON.stringify(inFolder));
