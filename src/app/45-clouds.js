@@ -504,10 +504,13 @@ async function listCloudFolder(){
   document.getElementById('cloudPath').textContent = cloudPathText();
   cloudGrid.textContent = '';
   setCloudStatus('', 'Looking…');
+  const looking = cloudRing('cloud-ring cloud-looking');
+  cloudGrid.appendChild(looking);
   let answer;
   try{ answer = await cloudPost(`/cloud/${at.name}/list`, {folder}); }
-  catch(e){ setCloudStatus('err', 'The write service could not be reached.'); return; }
+  catch(e){ looking.remove(); setCloudStatus('err', 'The write service could not be reached.'); return; }
   if(cloudAt !== at) return;
+  looking.remove();
   const {res, body} = answer;
   if(!res.ok || !body || !Array.isArray(body.items)){
     if(res.status === 409){ siteClouds.connected = siteClouds.connected.filter(k=> k !== at.name); renderCloudRow(); }
@@ -524,6 +527,15 @@ async function listCloudFolder(){
   }
   body.items.forEach(item=> cloudGrid.appendChild(cloudItemCell(item)));
 }
+/* A turning ring, said to be loading, as MEGA's window draws one. */
+function cloudRing(cls){
+  const ring = document.createElement('span');
+  ring.className = cls;
+  ring.setAttribute('role', 'progressbar');
+  ring.setAttribute('aria-label', 'Loading');
+  ring.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="10"/></svg>';
+  return ring;
+}
 function cloudItemCell(item){
   const cell = document.createElement('button');
   cell.type = 'button';
@@ -539,9 +551,15 @@ function cloudItemCell(item){
      once it has loaded, and a lazy one out of the page is never asked
      for at all — no preview ever showed (5.12). */
   if(item.thumb && /^https:\/\//.test(item.thumb)){
+    /* While it comes, the ring MEGA's window shows turns over the drawn
+       mark (the owner's list of 15.12), and goes either way. */
+    const ring = cloudRing('cloud-ring');
+    pic.classList.add('coming');
+    pic.appendChild(ring);
     const img = document.createElement('img');
     img.alt = ''; img.referrerPolicy = 'no-referrer';
-    img.onload = ()=>{ pic.textContent = ''; pic.appendChild(img); };
+    img.onload = ()=>{ pic.classList.remove('coming'); pic.textContent = ''; pic.appendChild(img); };
+    img.onerror = ()=>{ pic.classList.remove('coming'); ring.remove(); };
     img.src = item.thumb;
   }
   const name = document.createElement('div');
