@@ -1,6 +1,6 @@
 # Rhizome Project
 
-**Version 0.32.8** — see `CHANGELOG.md`, and the version history at the foot of
+**Version 0.32.9** — see `CHANGELOG.md`, and the version history at the foot of
 the chart's own About panel (both are generated from `VERSION_LOG` in
 `src/app/20-about.js`, which is the single source of truth).
 
@@ -329,20 +329,32 @@ stores nothing.
   *API key* restricted to the Drive API. The Secrets are
   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_API_KEY`.
 
-  *Better, and optional: Google's own Picker.* Without it the service asks
-  for the whole drive, since it lists folders itself. With it the owner
-  picks in Google's own window, and the service is given only the files
-  picked (`drive.file`), which also spares the app Google's review of a
-  drive-wide scope. Enable the *Google Picker API* in the same project,
+  Google Drive is looked through in the service's own window, as the
+  other drives are: it lists folders itself, so the service asks for the
+  whole drive (`https://www.googleapis.com/auth/drive`). Add that scope
+  under the consent screen's *Data access*, and put the app *In
+  production* under *Audience*: unverified, Google shows a warning once
+  when it is connected, but a refresh token of an app still *Testing*
+  lasts seven days, and the drive would have to be connected again every
+  week.
+
+  *Optional, and not what this chart uses: Google's own Picker.* With it
+  the owner picks in Google's own window and the service is given only
+  the files picked (`drive.file`), which spares the app Google's review of
+  a drive-wide scope; but that window cannot look like the other drives',
+  and it shows no preview of a file the app has not been given yet. The
+  owner chose the service's window over it (16.12.2026). To use it anyway,
+  enable the *Google Picker API* in the same project,
   make a second *API key* restricted to the Picker API and to the website
   `https://rhizome-api.wowwodptr2.workers.dev/*` (the window is the
   service's page, not the site's), and add the service's address to the
   OAuth client's *Authorized JavaScript origins*. The Secrets are
   `GOOGLE_PICKER_KEY` (that key) and `GOOGLE_APP_ID` (the project
-  *number*, on the project's dashboard). A drive connected before them was
-  connected for the whole drive; the first press after asks to connect it
-  again, for the files picked, and what was picked before stays on the
-  chart.
+  *number*, on the project's dashboard), and the repository
+  variable `RHIZOME_GOOGLE_WINDOW` is `picker` (handed to the service as
+  `GOOGLE_WINDOW`). A drive connected for one window is
+  connected again, once, for the other; what was picked before stays on
+  the chart.
 - **Yandex Disk.** At <https://oauth.yandex.ru/client/new>, make an app
   for the web with the redirect URI
   `https://rhizome-api.wowwodptr2.workers.dev/cloud/yadisk/back` and the

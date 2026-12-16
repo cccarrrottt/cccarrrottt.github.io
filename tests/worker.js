@@ -750,7 +750,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const asked = [];
     const drive = {
       root: [{id: 'fold1', name: 'Pictures', mimeType: 'application/vnd.google-apps.folder'},
-             {id: 'pic1', name: 'Optimus.png', mimeType: 'image/png', thumbnailLink: 'https://lh3.example/t'},
+             {id: 'pic1', name: 'Optimus.png', mimeType: 'image/png', thumbnailLink: 'https://lh3.googleusercontent.com/t=s220'},
              {id: 'doc1', name: 'Notes.pdf', mimeType: 'application/pdf'},
              {id: 'vid1', name: 'Clip.mp4', mimeType: 'video/mp4'},
              {id: 'svg1', name: 'Logo.svg', mimeType: 'image/svg+xml'}],
@@ -776,6 +776,10 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
         if(f.get('grant_type') === 'refresh_token' && f.get('refresh_token') === pre + '-rt')
           return jsonRes({access_token: pre + '-at-' + (++grants), expires_in: 3600});
         return jsonRes({error: 'invalid_grant'}, 400);
+      }
+      if(u.host === 'lh3.googleusercontent.com'){
+        asked.push('gthumb ' + u.pathname + ' ' + auth);
+        return /^Bearer g-at-/.test(auth) ? new Response('JPEG', {status: 200, headers: {'Content-Type': 'image/jpeg'}}) : new Response('no', {status: 403});
       }
       if(u.host === 'www.googleapis.com'){
         if(u.searchParams.get('alt') === 'media'){
@@ -932,6 +936,18 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('a folder of the drive lists its folders, pictures and clips, and nothing else',
           r.status === 200 && body.items.map(i => i.kind + ':' + i.name).join() === 'folder:Pictures,image:Optimus.png,video:Clip.mp4',
           JSON.stringify(body));
+    { /* Google's preview, asked for with the drive's token (16.12: some
+         cells stayed empty), at an address here the page may read to keep. */
+      const th = (body.items.find(i => i.id === 'pic1') || {}).thumb || '';
+      const tr = await ccall(th.slice(SVC.length), {headers: {Origin: SITE}});
+      const tbody = await tr.text();
+      check('a Google preview is named by an address here, fetched with the drive\'s token, larger, and readable by the site alone (16.12)',
+            th.startsWith(SVC + '/cloud/gdrive/thumb?t=') && !/g-at-/.test(th) && tr.status === 200 && tbody === 'JPEG' &&
+            tr.headers.get('Access-Control-Allow-Origin') === SITE && asked.some(a => /^gthumb \/t=s400 Bearer g-at-/.test(a)),
+            JSON.stringify([th.slice(0, 60), tr.status, tr.headers.get('Access-Control-Allow-Origin'), asked.slice(-2)]));
+      const other = await ccall(th.slice(SVC.length), {headers: {Origin: 'https://elsewhere.example'}});
+      check('…and another site is not let read it', !other.headers.get('Access-Control-Allow-Origin'));
+    }
     r = await post('/cloud/gdrive/list', tok, {folder: "x' or '1'='1"});
     check('…and a folder that is not an id is the drive\'s top, not a question put to Google',
           r.status === 200 && /^list 'root' in parents/.test(asked.filter(a => /^list/.test(a)).pop()), asked.slice(-1)[0]);
@@ -1094,12 +1110,20 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     /* Google's Picker (0.27.1): with its key and the project's number set,
        Google Drive is connected for drive.file — the files picked — and the
        owner picks in Google's window, which is this service's page. */
-    const PENV = {...CENV, GOOGLE_PICKER_KEY: 'p-key', GOOGLE_APP_ID: '4242'};
+    const PENV = {...CENV, GOOGLE_PICKER_KEY: 'p-key', GOOGLE_APP_ID: '4242', GOOGLE_WINDOW: 'picker'};
     const pcall = (p, init) => svc.fetch(new Request(SVC + p, init), PENV);
     const ppost = (p, tok, b, origin) => pcall(p, {method: 'POST', headers: {Authorization: 'Bearer ' + tok, Origin: origin || SITE,
                                                    'Content-Type': 'application/json'}, body: JSON.stringify(b || {})});
     body = await (await ccall('/me', auth(own))).json();
     check('without the Picker\'s keys Google Drive offers no Picker (MEGA has its own)', !(body.clouds.picker || []).includes('gdrive'), JSON.stringify(body.clouds));
+    {
+      /* The owner chose this service's own window over Google's (16.12):
+         the Picker's keys alone no longer open it. */
+      const KENV = {...CENV, GOOGLE_PICKER_KEY: 'p-key', GOOGLE_APP_ID: '4242'};
+      const kb = await (await svc.fetch(new Request(SVC + '/me', auth(own)), KENV)).json();
+      check('…nor with its keys but not asked for (GOOGLE_WINDOW), the drive being looked through here (16.12)',
+            !(kb.clouds.picker || []).includes('gdrive'), JSON.stringify(kb.clouds));
+    }
     body = await (await pcall('/me', auth(own))).json();
     check('with them, /me says Google Drive is picked in Google\'s window', (body.clouds.picker || []).includes('gdrive'), JSON.stringify(body.clouds));
     r = await post('/cloud/gdrive/picker-ticket', own);
@@ -1115,6 +1139,13 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const pgrant = /"grant":"([^"]+)"/.exec(pback)[1];
     body = await (await ppost('/cloud/gdrive/attach', own, {grant: pgrant})).json();
     const small = body.session;
+    {
+      r = await svc.fetch(new Request(SVC + '/cloud/gdrive/list', {method: 'POST', headers: {Authorization: 'Bearer ' + small, Origin: SITE,
+                          'Content-Type': 'application/json'}, body: '{}'}), CENV);
+      const lb = await r.json();
+      check('a drive connected for the Picker, looked through here, is let go and asked for again for the whole drive (16.12)',
+            r.status === 409 && /whole drive/.test(lb.error) && !(await w.unseal(ENV, 'session', lb.session)).clouds.gdrive, JSON.stringify(lb).slice(0, 160));
+    }
     check('the grant keeps what Google said it reaches',
           (await w.unseal(ENV, 'session', small)).clouds.gdrive.sc === 'https://www.googleapis.com/auth/drive.file');
     r = await ppost('/cloud/gdrive/picker-ticket', small, {}, 'https://elsewhere.example');
@@ -1373,6 +1404,8 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
       check('…and a cell whose folder is no longer shown gives its turn up, to be asked again (15.12)',
             ran && typeof ctx.out[5] === 'symbol' && ctx.out[8] === false, String(ctx.out && ctx.out[5]));
     }
+    check('…and, its window closed and kept hidden, asks for every cell of the folder last shown (16.12)',
+          /rhizomeMegaShown !== false/.test(html) && /if\(askRest\) askRest\(\)/.test(html) && /askRest = \(\) => cells\.forEach/.test(html));
     check('the picker asks for a cell\'s preview once it is in view, and shows a ring while it comes (15.12)',
           /new IntersectionObserver\(/.test(html) && /ringIn\(pic\)/.test(html) && /\.ring \.arc\{/.test(html));
     check('the picker is framed by the site alone, and runs megajs only as pinned by its hash',

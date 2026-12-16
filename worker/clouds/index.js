@@ -76,7 +76,7 @@ export const CLOUDS = {
          then looked through here, and only that scope may change who can
          see a file the app did not make — a session that could be taken
          would open every picture on the drive. */
-      u.searchParams.set('scope', pickerReady(env) ? DRIVE_FILE_SCOPE : 'https://www.googleapis.com/auth/drive');
+      u.searchParams.set('scope', pickerReady(env) ? DRIVE_FILE_SCOPE : DRIVE_SCOPE);
       u.searchParams.set('access_type', 'offline');
       // Which account, every time: connecting again is how it is changed.
       u.searchParams.set('prompt', 'select_account consent');
@@ -128,7 +128,16 @@ export const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
    Picker API on (GOOGLE_PICKER_KEY, restricted to the service's address)
    and the Cloud project's number (GOOGLE_APP_ID); both are shown to the
    owner's browser, which is what they are for. */
-export function pickerReady(env){ return !!(String(env.GOOGLE_PICKER_KEY || '').trim() && String(env.GOOGLE_APP_ID || '').trim()); }
+/* Google's Picker, only where it is asked for (GOOGLE_WINDOW = "picker")
+   as well as set up. The owner chose the service's own window over it
+   (16.12): Google's cannot be made to look like the other drives', and
+   with drive.file it draws no preview of a file the app has not been
+   given yet, which is every file not picked before. */
+export function pickerReady(env){
+  return !!(String(env.GOOGLE_PICKER_KEY || '').trim() && String(env.GOOGLE_APP_ID || '').trim()) &&
+         String(env.GOOGLE_WINDOW || '').trim() === 'picker';
+}
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
 export const grantScopes = g => String((g && g.sc) || '').split(/\s+/).filter(Boolean);
 export function cloudsReady(env){ return Object.keys(CLOUDS).filter(k => CLOUDS[k].ready(env)); }
 export function cloudOf(env, name){
@@ -322,6 +331,17 @@ export async function cloudList(env, request, ctx, name){
   cloudOf(env, name);
   const s = await session(env, request, ctx, 'owner');
   const body = await readJson(request, MAX_SMALL_BODY, 'the folder');
+  /* A drive connected for Google's Picker reaches only the files picked
+     in it, and lists nothing else: it is let go of, and connected again
+     for the whole drive, as the Picker's ticket does the other way. */
+  if(name === 'gdrive' && !pickerReady(env)){
+    const sc = grantScopes(s.clouds && s.clouds.gdrive);
+    if(sc.length && sc.indexOf(DRIVE_SCOPE) < 0){
+      const clouds = Object.assign({}, s.clouds); delete clouds.gdrive;
+      ctx.session = await sealClouds(env, s, clouds);
+      throw httpError(409, 'Google Drive was connected for the files picked in Google\'s window; connect it again, for the whole drive.');
+    }
+  }
   const at = await cloudAccess(env, s, name, ctx);
   const folder = typeof body.folder === 'string' && body.folder ? body.folder : null;
   const items = [];
@@ -330,13 +350,21 @@ export async function cloudList(env, request, ctx, name){
     const q = `'${parent}' in parents and trashed = false and (mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'image/' or mimeType contains 'video/')`;
     const u = new URL('https://www.googleapis.com/drive/v3/files');
     u.searchParams.set('q', q);
-    u.searchParams.set('fields', 'files(id,name,mimeType,thumbnailLink)');
+    u.searchParams.set('fields', 'files(id,name,mimeType,thumbnailLink,modifiedTime)');
     u.searchParams.set('pageSize', String(CLOUD_LIST_MAX));
     u.searchParams.set('orderBy', 'folder,name');
     const got = await cloudApi(u.toString(), at);
+    /* Google's preview of a file not shared with anyone is answered only
+       to a request with the drive's token (some cells stayed empty, 16.12),
+       so it is named by an address here, as Yandex's is. */
+    const self = new URL(request.url).origin;
+    const exp = Date.now() + STATE_MINUTES * 60000;
     for(const f of (got && got.files) || []){
       const kind = f.mimeType === 'application/vnd.google-apps.folder' ? 'folder' : kindOfMime(f.mimeType);
-      if(kind) items.push({id: f.id, name: String(f.name || ''), kind, mime: f.mimeType, thumb: f.thumbnailLink || null});
+      if(!kind) continue;
+      const link = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(f.thumbnailLink || '') ? f.thumbnailLink.replace(/=s\d+$/, '=s400') : null;
+      const thumb = link ? `${self}/cloud/gdrive/thumb?t=${await seal(env, 'cloud-thumb', {g: link, at, exp})}` : null;
+      items.push({id: f.id, name: String(f.name || ''), kind, mime: f.mimeType, thumb, v: String(f.modifiedTime || '')});
     }
   } else if(name === 'dropbox'){
     const path = folder && /^\/[^\0]{0,1000}$/.test(folder) ? folder : '';
@@ -352,7 +380,7 @@ export async function cloudList(env, request, ctx, name){
          it (cloudThumb). A clip has none worth asking for. */
       const thumb = kind === 'image'
         ? `${self}/cloud/dropbox/thumb?t=${await seal(env, 'cloud-thumb', {p: f.path_lower, at, exp})}` : null;
-      all.push({id: f.path_lower, name: String(f.name || ''), kind, mime: kind === 'folder' ? null : megaTypeOf(f.name), thumb});
+      all.push({id: f.path_lower, name: String(f.name || ''), kind, mime: kind === 'folder' ? null : megaTypeOf(f.name), thumb, v: String(f.rev || '')});
     }
     all.sort((a, b) => a.name.localeCompare(b.name));
     items.push(...all.filter(i => i.kind === 'folder'), ...all.filter(i => i.kind !== 'folder'));
@@ -362,7 +390,7 @@ export async function cloudList(env, request, ctx, name){
     u.searchParams.set('path', path);
     u.searchParams.set('limit', String(CLOUD_LIST_MAX));
     u.searchParams.set('sort', 'name');
-    u.searchParams.set('fields', '_embedded.items.name,_embedded.items.path,_embedded.items.type,_embedded.items.mime_type,_embedded.items.preview');
+    u.searchParams.set('fields', '_embedded.items.name,_embedded.items.path,_embedded.items.type,_embedded.items.mime_type,_embedded.items.preview,_embedded.items.modified');
     u.searchParams.set('preview_size', 'M');
     const got = await cloudApi(u.toString(), at, null, 'OAuth');
     /* A Yandex preview is answered only with the owner's token, which an
@@ -377,7 +405,7 @@ export async function cloudList(env, request, ctx, name){
       if(!kind) return null;
       const thumb = kind !== 'folder' && /^https:\/\/[a-z0-9.-]+\.yandex\.(net|ru)\//.test(f.preview || '')
         ? `${self}/cloud/yadisk/thumb?t=${await seal(env, 'cloud-thumb', {u: f.preview, at, exp})}` : null;
-      return {id: f.path, name: String(f.name || ''), kind, mime: f.mime_type || null, thumb};
+      return {id: f.path, name: String(f.name || ''), kind, mime: f.mime_type || null, thumb, v: String(f.modified || '')};
     }))).filter(Boolean);
     items.push(...all.filter(i => i.kind === 'folder'), ...all.filter(i => i.kind !== 'folder'));
   }
@@ -514,10 +542,23 @@ export async function cloudPick(env, request, ctx, name){
   return {src: `${self}/cloud/yadisk/file?key=${encodeURIComponent(f.public_key)}&mark=${await fileMark(env, 'yadisk', f.public_key)}`, name: String(f.name || ''), kind, mime: String(f.mime_type || '')};
 }
 
-/* A Yandex preview, for the owner looking through a folder (cloudList). */
-export async function cloudThumb(env, url){
+/* A Yandex or Dropbox preview, for the owner looking through a folder
+   (cloudList). The page reads it to keep it (the owner's list of 16.12),
+   so it is answered to the chart's own sites, as anything else of this
+   service's is to them alone. */
+export async function cloudThumb(env, url, request){
   const no = new Response('not found', {status: 404});
+  const origin = request && request.headers.get('Origin');
+  const readBy = origin && list(env.ALLOWED_ORIGINS).indexOf(origin) >= 0 ? {'Access-Control-Allow-Origin': origin, 'Vary': 'Origin'} : {};
   const t = await unseal(env, 'cloud-thumb', url.searchParams.get('t') || '');
+  if(t && typeof t.g === 'string'){
+    if(!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(t.g)) return no;
+    const res = await fetch(t.g, {headers: {Authorization: 'Bearer ' + t.at}});
+    const type = res.headers.get('Content-Type') || '';
+    if(!res.ok || !/^image\//.test(type) || /svg/i.test(type)) return no;
+    return new Response(res.body, {status: 200, headers: {'Content-Type': type, 'Cache-Control': 'private, max-age=600',
+                                                           'X-Content-Type-Options': 'nosniff', ...readBy}});
+  }
   if(t && typeof t.p === 'string'){
     // Dropbox's: asked of its content host, the path in a header.
     const res = await fetch('https://content.dropboxapi.com/2/files/get_thumbnail_v2', {method: 'POST',
@@ -525,7 +566,7 @@ export async function cloudThumb(env, url){
                 format: 'jpeg', size: 'w256h256', mode: 'fitone_bestfit'}).replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))}});
     if(!res.ok) return no;
     return new Response(res.body, {status: 200, headers: {'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600',
-                                                           'X-Content-Type-Options': 'nosniff'}});
+                                                           'X-Content-Type-Options': 'nosniff', ...readBy}});
   }
   if(!t || !/^https:\/\/[a-z0-9.-]+\.yandex\.(net|ru)\//.test(t.u || '')) return no;
   /* Yandex may send the preview on to another of its hosts, and a
@@ -542,7 +583,7 @@ export async function cloudThumb(env, url){
   const type = res.headers.get('Content-Type') || '';
   if(!res.ok || !/^image\//.test(type)) return no;
   return new Response(res.body, {status: 200, headers: {'Content-Type': type, 'Cache-Control': 'private, max-age=600',
-                                                         'X-Content-Type-Options': 'nosniff'}});
+                                                         'X-Content-Type-Options': 'nosniff', ...readBy}});
 }
 /* What a reader's browser asks for. Anyone may: it reaches only files
    the owner picked, by the mark their address carries (fileMark). The range a video asks for is passed on, and so is
