@@ -484,3 +484,24 @@ Left: a carry that leaves entries behind still draws every line with
 one end in the hand, ~36 fps at ×3 for half the chart; and the drop is
 one whole pass, as before.
 
+## What a frame of a carry draws of the arrays
+
+16.12.2026, the owner's next step after the whole chart: carrying part
+of it. The same bench, the 30 entries nearest the carried one picked
+(`BENCH_GROUP=30`), CPU ×3, second carry: every frame that reached an
+array drew all of them again (`renderNodes({arraysOnly})`), 159 ms in 25
+frames. An array whose members are all in the hand is now moved with
+them, and one the carry does not reach is kept as it stands
+(`refitArraysForDrag`): 59 ms in 9. The frames a second stay within the
+bench's spread (44–54 at ×2): what is left of a frame is the lines with
+one end in the hand, a merge with a carried parent most of all
+(`drawAmalgam`, about a third of the redraw), and they are drawn whole.
+
+A line with both ends in the hand was routed again on the first frame,
+and again at the drop, round entries that had stayed behind, so it came
+out another shape every time (the owner's note of 16.12). It is moved
+from the first frame (`notePassRoute` holds the last whole pass's route
+as `carriedRoute` holds one) and its shape is written down as corners at
+the drop (`pinCarriedShapes`); the drop no longer prunes the corners of
+a line carried whole.
+

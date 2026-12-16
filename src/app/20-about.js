@@ -11,9 +11,13 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.32.8';
+const APP_VERSION = '0.32.10';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.32.10', date:'2026-12-16', title:'Carried as it is', notes:[
+'A line between two entries carried together moves as it is from the first frame of the carry, and keeps that shape when they are let go: its corners are written down, as a line laid by hand has them. Routed again, it went round the entries that had stayed behind and came out another shape every time the group was moved.',
+'Carrying part of the chart draws less on every frame: an array whose members are all in the hand is moved with them, and one the carry does not reach is not drawn again; either keeps its glow of being picked.'
+]},
   {v:'0.32.8', date:'2026-12-16', title:'Every page in its cell', notes:[
 'Six of the owner\'s forty-five pages in MEGA\'s window stayed empty. A picture as large as 64 MB is now fetched whole for its preview (it was 32), the largest one at a time; a fetch is tried three times; a file whose check megajs disputes once every byte has come is shown all the same; and a cell left empty says why when pointed at, with a ↻ to try it again. The window the other drives are looked through in shows the same ring while a folder is read and while each preview comes.'
   ]},
