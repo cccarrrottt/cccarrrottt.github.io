@@ -233,29 +233,9 @@ function arrayHatchHoles(a){
   });
   return `url(#${id})`;
 }
-/* The arrays again, from where their members are now — for a drag, which
-   moves entries without drawing the chart again. Returns the arrays that
-   moved, so their connectors are routed afresh with the rest.
- *
- * An entry carried over an array it is not in moves no frame, but it
- * moves a hole in the hatching: drawn only from where the chart stood,
- * the lines ran over the carried entry's border, and stayed where it had
- * been (the owner's list of 28.11). So the hatched arrays are drawn again
- * while anything carried is over one, and once more as it leaves. */
-let hatchUnderCarry = false;
-function refitArraysForDrag(moving){
-  const arrays = [...nodes.values()].filter(isArrayNode);
-  if(!arrays.length) return new Set();
-  const touched = arraysHolding(moving);
-  const over = arrays.some(a=> a.hatch && a.fitted !== false && moving.some(id=>{
-    const m = nodes.get(id);
-    return m && !isArrayNode(m) && m.x < a.x + a.w + 4 && m.x + m.w > a.x - 4 &&
-           m.y - 20 < a.y + a.h + 4 && m.y + m.h > a.y - 4;
-  }));
-  if(touched.size || over || hatchUnderCarry) renderNodes({arraysOnly: true});
-  hatchUnderCarry = over;
-  return touched;
-}
+/* Whether a pass that draws the arrays again leaves this one as it
+   stands (refitArraysForDrag). */
+function arrayKept(opts, id){ return !!(opts && opts.keep && opts.keep.has(id)); }
 
 /* Making one: round whatever is picked, two entries or more. The new
    array is selected, so the bar for its look is a pointer away. */

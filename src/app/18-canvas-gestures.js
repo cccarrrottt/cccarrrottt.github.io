@@ -1224,11 +1224,16 @@ window.addEventListener('mouseup', ()=>{
      see pruneHandBends. Settled against the drawing just made, and inside
      the same step of undo as the move itself. */
   const ids = new Set(st.members.map(m=> m.id));
+  // A line carried whole keeps the shape it was carried in; see pinCarriedShapes.
+  pinCarriedShapes(st);
   redrawEdges();
   const touched = structEdges.filter(e=> ids.has(e.from) || ids.has(e.to))
                              .map(e=> ({from: e.from, to: e.to}));
   dropIgnoredBends(new Set(touched.map(e=> calloutEdgeKey(e.from, e.to))));
-  pruneHandBends(touched);
+  /* Not a line with both ends carried: its corners went with it as they
+     were, and taking out those the router would come near enough to
+     moved the line by up to half a step at every drop (16.12). */
+  pruneHandBends(touched.filter(e=> !(ids.has(e.from) && ids.has(e.to))));
   // One step of undo for the whole gesture.
   // An array's place is its members'; it has none of its own to write.
   saveNodePositions(st.members.filter(m=> !isArrayNode(m.node))

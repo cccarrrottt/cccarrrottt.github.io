@@ -265,6 +265,7 @@ function carriedRoute(e, a, b, style, rec, hold){
   const before = routedSegments.length;
   const result = routeEdge(a, b, style, rec);
   hold.memo.set(key, {look, lane: rec.lane || 0, p1: {x: rec.p1.x, y: rec.p1.y}, p2: {x: rec.p2.x, y: rec.p2.y},
+                      fromAt: {x: a.x, y: a.y},
                       result, pts: result.pts.map(q=> ({x: q.x, y: q.y})), registered: routedSegments.length > before});
   return result;
 }
