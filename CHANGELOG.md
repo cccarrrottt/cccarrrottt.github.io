@@ -9,6 +9,7 @@ Releases before 0.9.0 were not numbered.
 ## 0.33.1 — "Let go lightly" (2026-12-16)
 
 - A drop draws only the entries it moved. Every other entry was drawn again to find it as it was, and the drawers' lists with it, though where an entry stands changes nothing they list: the page is held about half as long after letting go of one entry, a quarter less after a group.
+- Carrying the whole chart now and then wrote corners into lines carried in it that an ordinary carry left as they were: the drop routed them among the other lines and entries where they had stood before the carry, which a carry of everything does not draw again.
 
 ## 0.32.10 — "Carried as it is" (2026-12-16)
 
