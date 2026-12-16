@@ -443,11 +443,11 @@ if(ON_SITE){
     head.appendChild(el);
   };
   link('manifest', 'manifest.webmanifest');
-  // The tab's own icon, R·P, is in the head already (build.py, favicon_link).
+  // The tab's own icon, E·R, is in the head already (build.py, favicon_link).
   link('apple-touch-icon', 'apple-touch-icon.png');
   meta('theme-color', '#141c2b');
   meta('apple-mobile-web-app-capable', 'yes');
-  meta('apple-mobile-web-app-title', 'Rhizome');
+  meta('apple-mobile-web-app-title', 'Rizomatica');
   if(navigator.serviceWorker){
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   }

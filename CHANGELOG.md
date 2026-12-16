@@ -1,10 +1,14 @@
 # Changelog
 
-All notable changes to the Rhizome Project. The same list is shown in the
+All notable changes to Encyclopedia Rizomatica (formerly the Rhizome Project). The same list is shown in the
 chart's own About panel; both are generated from `VERSION_LOG` in
 `src/app.js`, so this file and the page can never disagree.
 
 Releases before 0.9.0 were not numbered.
+
+## 0.33.0 — "Encyclopedia Rizomatica" (2026-12-16)
+
+- The project is called Encyclopedia Rizomatica now, rather than Rhizome Project: on the top bar, on the browser's tab, under the icon a phone puts on its home screen, in a link's preview and in the chart file's schema. The icon is E·R rather than R·P. A chart that names itself keeps its own name; one that names nothing is called by the new one. Nothing a reader or the owner has kept changes: saved charts, drafts, settings and a signed-in session are where they were, and so are the service's address and the repository's variables, which nobody sees.
 
 ## 0.32.9 — "One window for every drive" (2026-12-16)
 

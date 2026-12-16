@@ -3928,9 +3928,9 @@
         r23.headOfBase === '**Bold [[Xbase|anno]] tail**', r23.headOfBase);
   check('and at the head of its annotation, into the annotation',
         r23.headOfAnno === '**[[base|Xanno]]**', r23.headOfAnno);
-  check('the project is called Rhizome Project, and says which version it is',
-        r23.brand.replace(/\s/g,'') === 'Rhizome·Project' &&
-        r23.docTitle === 'Rhizome Project' &&
+  check('the project is called Encyclopedia Rizomatica, and says which version it is',
+        r23.brand.replace(/\s/g,'') === 'Encyclopedia·Rizomatica' &&
+        r23.docTitle === 'Encyclopedia Rizomatica' &&
         /version \d+\.\d+\.\d+/.test(r23.versionLine) && r23.versionLog >= 1,
         JSON.stringify({brand:r23.brand, title:r23.docTitle,
                         v:r23.versionLine, log:r23.versionLog}));

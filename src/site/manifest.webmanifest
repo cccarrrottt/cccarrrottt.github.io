@@ -1,6 +1,6 @@
 {
-  "name": "Rhizome Project",
-  "short_name": "Rhizome",
+  "name": "Encyclopedia Rizomatica",
+  "short_name": "Rizomatica",
   "description": "An interactive chart of the Transformers G1 continuity.",
   "start_url": "./",
   "scope": "./",

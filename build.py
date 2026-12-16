@@ -337,7 +337,7 @@ SHA_META = 'rhizome-data-sha'
 
 
 def favicon_link():
-    """The tab's icon, "R·P", written into the head.
+    """The tab's icon, "E·R" (it was "R·P" before 0.33.0), written into the head.
 
     The drawing itself (src/favicon.svg), sharp at every size a tab, a
     bookmark or an installed app asks for — it used to be an 87-pixel PNG,
@@ -897,7 +897,7 @@ def analytics_beacon():
 
 # The platform's name, which a chart that names itself nothing is called by
 # (APP_NAME in src/app/20-about.js says the same).
-APP_NAME = 'Rhizome Project'
+APP_NAME = 'Encyclopedia Rizomatica'
 OG_IMAGE = 'og-image.png'
 
 

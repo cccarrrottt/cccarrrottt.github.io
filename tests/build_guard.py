@@ -134,7 +134,7 @@ def main():
     # declaration written in here would travel with every copy exported
     # from the site and freeze it on the reader's disk.
     check('with no read-only declaration built into it',
-          '@@SHARE' not in built and '<title>Rhizome Project</title>' in built)
+          '@@SHARE' not in built and '<title>Encyclopedia Rizomatica</title>' in built)
 
     # The chart is src/chart.json and nothing else. A build used to carry the
     # chart over from the dist/nexus.html it was about to replace, because
@@ -672,7 +672,7 @@ def main():
     site_page = (tmp / 'dist' / 'site' / 'index.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     head = site_page[:site_page.index('<!-- @@PAGE:BEGIN@@ -->')] if site_page else ''
     check('a chart that names nothing is called by the platform\'s name, and says no sentence',
-          'og:title" content="Rhizome Project"' in head and 'og:description' not in head
+          'og:title" content="Encyclopedia Rizomatica"' in head and 'og:description' not in head
           and 'name="description"' not in head, r.stdout + r.stderr)
     chart_file.write_text(chart_text, encoding='utf-8')
 
