@@ -485,7 +485,10 @@
       up: document.getElementById('cloudUp').disabled,
       rings: document.querySelectorAll('#cloudGrid .cloud-ring').length,
       coming: (() => { const c = cloudItemCell({id: 'x', name: 'x.png', kind: 'image', thumb: 'https://x.invalid/t'});
-                       return !!c.querySelector('.cloud-thumb.coming .cloud-ring[role="progressbar"]'); })()
+                       return !!c.querySelector('.cloud-thumb.coming .cloud-ring[role="progressbar"]'); })(),
+      ring: (() => { const r = cloudRing('cloud-ring'); const waits = r.classList.contains('wait'); r.at(0.5);
+                     return {waits, fills: !r.classList.contains('wait') && r.getAttribute('aria-valuenow') === '50',
+                             size: getComputedStyle(document.body.appendChild(r)).width, gone: (r.done(), !r.isConnected)}; })()
     }));
     browsing.row = await rowOf();
     await site.click('#cloudGrid .cloud-item[data-kind="folder"]');
@@ -608,6 +611,8 @@
     check('…a file with a preview shows it in its cell (5.12)', browsing.thumb);
     check('…with a ring in the cell while it comes, gone once it has, as MEGA\'s window shows (15.12)',
           browsing.coming && browsing.rings === 0, JSON.stringify(browsing));
+    check('…the ring as MEGA\'s works: grey and turning while it waits, filling as it comes, its size (16.12)',
+          browsing.ring.waits && browsing.ring.fills && browsing.ring.size === '30px' && browsing.ring.gone, JSON.stringify(browsing.ring));
     check('…with the account it is signed in to, and the ways to change it or sign out',
           /The Owner/.test(browsing.account) && /owner@example\.com/.test(browsing.account) && browsing.head, JSON.stringify(browsing));
     check('…a folder opens in the same window, and the way back up with it', inFolder.path === 'The top of the drive › Pictures' && !inFolder.up, JSON.stringify(inFolder));
@@ -5011,6 +5016,10 @@
        as an ordinary carry draws, the same way by the same hand. */
     const whole = async (plate) => {
       await freshPage();
+      /* Settled first: a face that lands in the middle of a carry sizes
+         entries again, and the two carries would not be of one chart. */
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(400);
       at = await pick(1, plate);
       // Counted from the press: a page still settling may draw before it.
       await page.mouse.move(at.x, at.y); await page.mouse.down();
@@ -5227,4 +5236,85 @@
     check('a template\'s plain box is shown as a box, not a square', r.box > 2, String(r.box));
     check('…and a figure stands in the middle of its picture', r.framed.every(d => Math.abs(d) < 0.6), JSON.stringify(r.framed));
     check('a manager\'s ✕ asks first, keeps on No and takes away on Yes', r.asked && r.kept && r.gone, JSON.stringify([r.asked, r.kept, r.gone]));
+  });
+
+  await scenario("16.12: a line between two entries carried together keeps its shape, while carried and once let go", async () => {
+    /* n4 → n8 is a curve across the fixture, routed round entries that
+       stay behind when the two are carried: routed again, it came out
+       another shape at the first frame and again at the drop. */
+    const shape = () => page.evaluate(() => {
+      const r = drawnRoutes.get(calloutEdgeKey('n4', 'n8')), a = nodes.get('n4');
+      return r.pts.map(q => [Math.round((q.x - a.x) * 10) / 10, Math.round((q.y - a.y) * 10) / 10]);
+    });
+    const same = (p, q) => JSON.stringify(p.filter((v, i) => !i || i === p.length - 1 || !(v[0] === p[i-1][0] && v[0] === p[i+1][0] || v[1] === p[i-1][1] && v[1] === p[i+1][1])))
+      === JSON.stringify(q.filter((v, i) => !i || i === q.length - 1 || !(v[0] === q[i-1][0] && v[0] === q[i+1][0] || v[1] === q[i-1][1] && v[1] === q[i+1][1])));
+    const carry = async (pin) => {
+      await freshPage();
+      await page.evaluate((pin) => {
+        if(!pin) pinCarriedShapes = () => {};
+        fitToView(20); setSelection(['n4', 'n8'], 'n4');
+        const r = document.querySelector('#canvas .node[data-id="n4"]').getBoundingClientRect();
+        return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+      }, pin);
+      const before = await shape(), seen = [];
+      for(let k = 0; k < 3; k++){
+        const p = await page.evaluate(() => { const r = document.querySelector('#canvas .node[data-id="n4"]').getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
+        await page.mouse.move(p.x, p.y); await page.mouse.down();
+        await page.mouse.move(p.x + 25, p.y + 14, {steps: 5}); await page.waitForTimeout(200);
+        const during = await shape();
+        await page.mouse.up(); await page.waitForTimeout(300);
+        seen.push([same(during, before), same(await shape(), before)]);
+      }
+      return {seen, bends: await page.evaluate(() => bendListOf('n4', 'n8').length)};
+    };
+    const kept = await carry(true), routed = await carry(false);
+    check('a line between two entries carried together moves as it is from the first frame', kept.seen.every(s => s[0]), JSON.stringify(kept));
+    check('…and keeps that shape when they are let go, written down as its corners', kept.seen.every(s => s[1]) && kept.bends > 0, JSON.stringify(kept));
+    check('…where routed again at the drop it would have come out another shape', routed.seen.some(s => !s[1]), JSON.stringify(routed));
+
+    /* An array whose members are all carried is moved, not drawn, and
+       one the carry does not reach is kept: by the picture, against
+       every array drawn again. */
+    await freshPage();
+    await page.evaluate(() => {
+      fitToView(20);
+      const st = document.createElement('style');
+      st.textContent = 'image{visibility:hidden!important} *{animation:none!important;transition:none!important} #styleBar{display:none!important}';
+      document.head.appendChild(st);
+      setSelection(['n21', 'n22', 'n24'], 'n21');
+    });
+    const p = await page.evaluate(() => { const r = document.querySelector('#canvas .node[data-id="n21"]').getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
+    const look = async () => (await page.screenshot()).toString('base64');
+    const spots = (a, b) => page.evaluate(async ([a, b]) => {
+      const load = async s => createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob());
+      const read = img => { const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, img.width, img.height).data; };
+      const [x, y] = (await Promise.all([load(a), load(b)])).map(read);
+      let n = 0;
+      for(let i = 0; i < x.length; i += 4) if(Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i+1] - y[i+1]), Math.abs(x[i+2] - y[i+2])) > 40) n++;
+      return n;
+    }, [a, b]);
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    const frames = [];
+    for(let i = 1; i <= 3; i++){
+      await page.mouse.move(p.x + i * 21, p.y + i * 9, {steps: 2}); await page.waitForTimeout(150);
+      // The frame round n21, n22 and n24 moved as it was; n27 not drawn again either.
+      const held = await page.evaluate(() => ({ids: [...arrayLayer.children].map(g => g.dataset.id + (g.getAttribute('transform') ? '+' : ''))}));
+      const a = await look();
+      await page.evaluate(() => {
+        const st = nodeDragState, moving = new Set(st.members.map(m => m.id));
+        renderNodes({arraysOnly: true});
+        drawnEdges = new Map();
+        dragRouteHold = {memo: st.routeMemo, moving};
+        try{ redrawEdges(); } finally{ dragRouteHold = null; }
+        applyVisibility({edgesOnly: true});
+        // Picked and lit as the page had them, which drawing an array again forgets.
+        paintMultiSelection();
+        if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId);
+      });
+      const b = await look();
+      frames.push(Object.assign(held, {spots: await spots(a, b)}));
+    }
+    await page.mouse.up();
+    check('an array whose members are all carried is moved rather than drawn again, and looks as drawing it again draws it',
+          frames.every(f => f.spots < 50 && f.ids.includes('n25+') && f.ids.includes('n27')), JSON.stringify(frames));
   });
