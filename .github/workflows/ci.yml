@@ -565,6 +565,9 @@ jobs:
           S_GOOGLE_API_KEY: ${{ secrets.RHIZOME_GOOGLE_API_KEY }}
           S_GOOGLE_PICKER_KEY: ${{ secrets.RHIZOME_GOOGLE_PICKER_KEY }}
           S_GOOGLE_APP_ID: ${{ secrets.RHIZOME_GOOGLE_APP_ID }}
+          # Which window Google Drive is picked in: the service's own unless
+          # this repository variable says "picker" (pickerReady).
+          S_GOOGLE_WINDOW: ${{ vars.RHIZOME_GOOGLE_WINDOW }}
           S_YANDEX_CLIENT_ID: ${{ secrets.RHIZOME_YANDEX_CLIENT_ID }}
           S_YANDEX_CLIENT_SECRET: ${{ secrets.RHIZOME_YANDEX_CLIENT_SECRET }}
           S_DROPBOX_APP_KEY: ${{ secrets.RHIZOME_DROPBOX_APP_KEY }}

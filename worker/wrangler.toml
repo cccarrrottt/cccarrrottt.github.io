@@ -47,7 +47,9 @@ fallthrough = false
 # So are the cloud drives' (see CLOUDS in index.js), each optional — a
 # drive whose two or three are not set is simply not offered:
 #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_API_KEY
-#   GOOGLE_PICKER_KEY, GOOGLE_APP_ID (Google's Picker, and drive.file)
+#   GOOGLE_PICKER_KEY, GOOGLE_APP_ID (Google's Picker, and drive.file, used
+#   only with GOOGLE_WINDOW = "picker", the repository variable
+#   RHIZOME_GOOGLE_WINDOW: see pickerReady)
 #   YANDEX_CLIENT_ID, YANDEX_CLIENT_SECRET
 #   DROPBOX_APP_KEY, DROPBOX_APP_SECRET
 # tests/worker.js refuses this file if any of them appears in it.

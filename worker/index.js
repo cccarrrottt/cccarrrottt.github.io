@@ -160,7 +160,7 @@ export default {
       if(cl){
         const [, name, what] = cl;
         if(request.method === 'GET' && what === 'file') return name === 'dropbox' ? await dropboxFile(env, request, url) : await cloudFile(env, request, url, name);
-        if(request.method === 'GET' && what === 'thumb' && name !== 'gdrive') return await cloudThumb(env, url);
+        if(request.method === 'GET' && what === 'thumb') return await cloudThumb(env, url, request);
         if(request.method === 'GET' && what === 'connect') return await cloudConnect(env, url, name);
         if(request.method === 'GET' && what === 'back') return await cloudBack(env, url, name);
         if(request.method === 'GET' && what === 'picker') return await cloudPickerPage(env, url, name);
