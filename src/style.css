@@ -3267,11 +3267,23 @@
     padding:0;font:inherit;font-size:12px;line-height:1;color:var(--ink-dim);cursor:pointer;}
   .cloud-nav:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
   .cloud-nav:disabled{opacity:0.35;cursor:default;}
-  .cloud-path{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-faint);margin:2px 0 4px;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .cloud-item .cloud-thumb{width:100%;height:64px;display:flex;align-items:center;justify-content:center;color:var(--ink-dim);}
+  /* As MEGA's window is (the owner's list of 16.12): the way down as
+     buttons, pictures filling their cells, several picked and added
+     together from the foot. */
+  .cloud-path{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:2px 0 6px;}
+  .cloud-crumb{border:0;background:none;padding:2px 4px;font:inherit;font-size:12px;color:var(--ink-dim);cursor:pointer;border-radius:4px;}
+  .cloud-crumb + .cloud-crumb::before{content:'› ';color:var(--ink-faint);}
+  .cloud-crumb:hover:not(:disabled){color:var(--accent);}
+  .cloud-crumb:disabled{color:var(--ink);cursor:default;opacity:1;}
+  .cloud-grid{grid-template-columns:repeat(auto-fill, minmax(112px, 1fr));gap:8px;}
+  .cloud-item{align-items:stretch;text-align:left;}
+  .cloud-item .cloud-thumb{width:100%;height:84px;display:flex;align-items:center;justify-content:center;color:var(--ink-dim);
+    border-radius:5px;background:var(--panel);overflow:hidden;}
   .cloud-item .cloud-thumb svg{width:34px;height:34px;}
-  .cloud-item .cloud-thumb img{width:100%;height:64px;object-fit:contain;}
+  .cloud-item .cloud-thumb img{width:100%;height:84px;object-fit:cover;}
+  .cloud-item .file-name{font-size:10.5px;text-align:left;}
+  .cloud-foot{display:flex;justify-content:flex-end;gap:8px;padding:8px 0 2px;border-top:1px solid var(--line);margin-top:6px;}
+  .cloud-modal-card > .cloud-pop{flex-direction:column;}
   .cloud-item[data-kind="folder"] .cloud-thumb{color:var(--accent);}
   .cloud-item .cloud-thumb{position:relative;}
   .cloud-item .cloud-thumb.coming > svg{display:none;}
@@ -3282,7 +3294,7 @@
   .cloud-looking{position:static;grid-column:1/-1;justify-self:center;margin:18px auto;}
   @keyframes cloud-turn{to{transform:rotate(360deg);}}
   @media (prefers-reduced-motion: reduce){.cloud-ring{animation-duration:3s;}}
-  .cloud-item.picked{border-color:var(--accent);}
+  .cloud-item.picked{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);}
   .cloud-item:disabled{opacity:0.5;cursor:progress;}
   /* A face of the chart's own is shown set in itself. */
   .font-cell{cursor:pointer;}
@@ -4911,11 +4923,12 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .cloud-account-email{font-size:11px;color:var(--ink-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .cloud-modal-head .editor-btn{font-size:10px;padding:4px 8px;white-space:nowrap;}
 .cloud-frame-body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;}
+.cloud-frame-body[hidden]{display:none;}
 .cloud-frame{flex:1;width:100%;border:0;background:var(--panel);}
 .cloud-frame-say{margin:16px;}
 .cloud-modal-card > .cloud-pop{position:static;display:flex;flex:1;min-height:0;box-shadow:none;border:0;border-radius:0;
   width:auto;max-width:none;overflow:auto;}
-.cloud-modal-card > .cloud-pop .files-body{overflow:auto;}
+.cloud-modal-card > .cloud-pop .files-body{overflow:auto;flex:1;min-height:0;}
 @media (max-width: 720px){
   .cloud-modal-head{flex-wrap:wrap;}
   .cloud-modal-card{width:calc(100vw - 16px);height:calc(100% - 16px);}

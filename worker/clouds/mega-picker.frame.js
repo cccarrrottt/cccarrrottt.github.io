@@ -16,6 +16,15 @@ const ticketCame = new Promise(got => {
     got();
   });
 });
+/* Closed, this window is kept, hidden, by the page that framed it (the
+   owner's list of 16.12: previews should go on coming with the window
+   closed), and told so; hidden, no cell is in view to be asked for, so
+   every cell of the folder last shown is asked for at once (`askRest`). */
+let askRest = null;
+window.addEventListener('message', ev => {
+  if(ev.origin !== conf.origin || ev.source !== window.parent || !ev.data || ev.data.rhizomeMegaShown !== false) return;
+  if(askRest) askRest();
+});
 tell({rhizomeMegaReady: true});
 const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 /* The calls megajs makes for the folders carry each file's attributes,
@@ -226,7 +235,9 @@ function show(dir){
      and only while this folder is the one shown. */
   shownDir = dir;
   const still = () => shownDir === dir;
+  const asked = new Set();
   const ask = c => {
+    asked.add(c);
     const {k, pic} = cells.get(c);
     const ring = ringIn(pic);
     preview(k, ring, still).then(u => {
@@ -251,6 +262,7 @@ function show(dir){
                                {root: grid, rootMargin: '200px 0px'})
     : null;
   cells.forEach((_, c) => seen ? seen.observe(c) : ask(c));
+  askRest = () => cells.forEach((_, c) => { if(!asked.has(c)){ if(seen) seen.unobserve(c); ask(c); } });
   const link = app().querySelector('.link'), add = app().querySelector('.add');
   link.addEventListener('input', () => { add.disabled = !picked.size && !link.value.trim(); });
   app().querySelector('.cancel').addEventListener('click', () => tell({rhizomePicked: {cloud: 'mega', files: [], closed: true}}));
