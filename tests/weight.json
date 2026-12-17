@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 214907,
-  "page": 21196,
+  "reader": 215611,
+  "page": 21099,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -124,6 +124,13 @@
       "page": 21196,
       "why": "0.32.6 and 0.32.7, the owner's two lists of 15.12: a split's focus and ports, a character's card at its rim's weight; a split's inherited colour and gradient (splitArriving, splitInks), one-colour gradients skipped (oneColourOf), a sum's result grown about its middle, places along a line by its length, numbers drawn as strokes (STROKE_CHARS, strokeLabel), a template's picture framed on what is drawn, a ✕ in a manager asking first (confirmThen); recorded on top of 0.32.5, merged into main beside them",
       "notLazy": "a split's colours and gradient, the one-colour gradients, the sum's middle and the places along a line are drawn for every reader; the stroke labels are built with the style bar, which every page builds at start (37-style-bar.js is not lazy); the deletes asked about are in drawers a reader has open, refused to readers, the asking a few lines in 17-ask-refs.js"
+    },
+    {
+      "date": "2026-12-17",
+      "version": "0.34.0",
+      "reader": 215611,
+      "page": 21099,
+      "why": "0.34.0, the rename to Rizomatica API: the wordmark written from the chart's name (wordmarkHtml), the once-only carry of every rhizome.* key in a browser to rizomatica.* (carryOverRhizome), and the longer names; with 0.33.1's drop, which stayed within the slack unrecorded"
     }
   ]
 }
