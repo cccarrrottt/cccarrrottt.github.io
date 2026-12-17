@@ -459,10 +459,16 @@ function makeGradient(colors, vertical, target){
    of the connectors, which is why it lives in edgeDefs.
    ------------------------------------------------------------------ */
 let edgeGradSeq = 0;
+/* …named by the drawing it belongs to, while redrawEdges draws one
+   (edgeGradFor): numbered through the whole pass, every gradient after a
+   line drawn with one more or one fewer was named again, and no drawing
+   after it could be kept as it stood (keepCarriedDrawing, carryMayWait). */
+let edgeGradFor = null, edgeGradOf = 0;
+function nextEdgeGradId(){ return edgeGradFor ? edgeGradFor + '-' + (edgeGradOf++) : 'edgegrad-' + (edgeGradSeq++); }
 function makeEdgeGradient(colors, pts){
   const same = oneColourOf(colors);
   if(same) return same;
-  const id = 'edgegrad-' + (edgeGradSeq++);
+  const id = nextEdgeGradId();
   const list = colors.length >= 2 ? colors : [colors[0], colors[0]];
   // Along the straight line between the connector's two ends, in user
   // space, so the sweep follows the direction of travel rather than the
@@ -485,10 +491,10 @@ function makeEdgeGradient(colors, pts){
    stand on). Anything that is not one of the connectors' gradients is
    handed back as it came. */
 function ownGradientOf(paint){
-  const m = /^url\(#(edgegrad-\d+)\)$/.exec(paint || '');
+  const m = /^url\(#(edgegrad-[\w-]+)\)$/.exec(paint || '');
   const src = m && document.getElementById(m[1]);
   if(!src) return paint;
-  const id = 'edgegrad-' + (edgeGradSeq++);
+  const id = nextEdgeGradId();
   const grad = el('linearGradient', {id, x1: 0, y1: 0, x2: 1, y2: 0}, edgeDefs);
   src.querySelectorAll('stop').forEach(st=>{
     el('stop', {offset: st.getAttribute('offset'), 'stop-color': st.getAttribute('stop-color')}, grad);

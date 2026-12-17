@@ -37,6 +37,7 @@ const EDITING = 'asked only on an editing path a reader cannot take (readOnlyVie
 const KNOWN = {
   keepCarriedDrawing: 'undefined is "draw it afresh", what every pass that is not a carry does; only a carry asks, and a reader carries nothing',
   keepCarriedAmalgam: 'the same as keepCarriedDrawing, for a merge',
+  carryMayWait: 'the same as keepCarriedDrawing: undefined is "draw it now", and only a carry asks',
   carryStash: 'undefined is "nothing written down to keep it by", so a reader\'s page keeps nothing undrawn, and it never carries',
   amalgamStash: 'the same as carryStash, for a merge',
   stashDrawnGroup: 'asked only of a stash amalgamStash made, which a reader\'s page never has',
