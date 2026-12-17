@@ -87,7 +87,7 @@
     const errs = [], violations = [];
     p.on('pageerror', e => errs.push(e.message));
     p.on('console', m => { if(/Content Security Policy/i.test(m.text())) violations.push(m.text()); });
-    if(opts.view) await p.addInitScript(v => { try{ localStorage.setItem('rhizome.view:' + (location.pathname + location.search || 'default'), JSON.stringify(v)); }catch(e){} }, opts.view);
+    if(opts.view) await p.addInitScript(v => { try{ localStorage.setItem('rizomatica.view:' + (location.pathname + location.search || 'default'), JSON.stringify(v)); }catch(e){} }, opts.view);
     if(opts.noProgram) await p.route(/app\.[0-9a-f]+\.js$/, r => r.abort());
     await p.goto(at, {waitUntil: 'load'});
     if(!opts.noProgram) await p.waitForFunction(() => typeof rebuildChart === 'function');
@@ -107,7 +107,7 @@
     if(!opts.noProgram){
       out.exportClean = await p.evaluate(async () => {
         const src = await readOwnSource();
-        return !src.includes('<g id="prerendered"') && !src.includes('rhizome:prerendered--' + '>') &&
+        return !src.includes('<g id="prerendered"') && !src.includes('rizomatica:prerendered--' + '>') &&
                !src.includes('prerenderedView\').setAttribute') && chartSpanIn(src) !== null;
       });
       /* The version log is a file beside the program on the site, fetched

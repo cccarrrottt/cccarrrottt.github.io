@@ -414,7 +414,7 @@
     cv.dispatchEvent(new PointerEvent('pointerup', {clientX: cx, clientY: cy, pointerId: 1, bubbles: true}));
     const after = viewCentre();
     out.moved = Math.hypot(after.x - tx, after.y - ty) < 3 / fit.k + 2 && Math.hypot(before.x - tx, before.y - ty) > 5;
-    out.remembered = localStorage.getItem('rhizome.minimap');
+    out.remembered = localStorage.getItem('rizomatica.minimap');
     setMinimap(false);
     applyEdit(()=>{
       for(let i = workingNodes.length - 1; i >= 0; i--) if(/^lq/.test(workingNodes[i][0])) workingNodes.splice(i, 1);
@@ -1673,7 +1673,7 @@
   check('one entry to a line, so two exports compare line by line', r.oneToALine);
   check('Import reads it back to the same chart', r.back, JSON.stringify(r.diff));
   check('a JSON chart from a newer page is refused', /newer version/.test(r.newer), r.newer);
-  check('and JSON that is not a chart, or does not parse, says so', /no Encyclopedia Rizomatica chart/.test(r.notChart) && /not a chart/.test(r.broken),
+  check('and JSON that is not a chart, or does not parse, says so', /no Rizomatica API chart/.test(r.notChart) && /not a chart/.test(r.broken),
         JSON.stringify([r.notChart, r.broken]));
   check('a merged arrow\'s style, with no entry at its start, is read back, and a style with no end is not',
         r.back && JSON.parse(r.full).edgeStyles.some(st=> st.from === '' && st.to === 'js_c') && /needs the ids/.test(r.noEnd),
@@ -1696,7 +1696,7 @@
     try{ localStorage.setItem(key, JSON.stringify({v: 1, settings: {format: 2, tagColors: {coloured: '#cc2222'}},
       nodes: [['oa', 'Tagged', null, null, null, null, {tags: ['coloured'], pos: [0, 0]}],
               ['ob', 'Pictured', 'oa', null, null, 'ellipse', {image: 'https://pictures.example/p.png', pos: [300, 0]}]]})); }catch(e){}
-  }, 'rhizome.chart:/' + PAGE);
+  }, 'rizomatica.chart:/' + PAGE);
   const p = await c.newPage();
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));

@@ -45,7 +45,7 @@ def sandbox():
     they were never taken away, so every run left half a gigabyte in the
     temporary directory until a machine that runs the guard often filled
     its disk (31.10: 2958 of them, 30 GB). They go when the guard ends."""
-    tmp = Path(tempfile.mkdtemp(prefix='rhizome-build-'))
+    tmp = Path(tempfile.mkdtemp(prefix='rizomatica-build-'))
     atexit.register(shutil.rmtree, tmp, True)
     for part in ('src', 'dist', 'tools'):
         if (ROOT / part).exists():
@@ -124,10 +124,10 @@ def main():
     tmp = sandbox()
     r = run(tmp)
     check('the sources build', r.returncode == 0, r.stdout + r.stderr)
-    check('dist/nexus.html is the only page the build writes, beside the site and its pictures',
-          sorted(f.name for f in (tmp / 'dist').iterdir()) == ['media', 'nexus.html', 'site'],
+    check('dist/rizomatica.html is the only page the build writes, beside the site and its pictures',
+          sorted(f.name for f in (tmp / 'dist').iterdir()) == ['media', 'rizomatica.html', 'site'],
           str(sorted(f.name for f in (tmp / 'dist').iterdir())))
-    built = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8')
+    built = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8')
     check('and it is a whole document',
           built.lstrip().lower().startswith('<!doctype html>'), built[:80])
     # Read-only is the page's own decision, from where it was opened; a
@@ -137,14 +137,14 @@ def main():
           '@@SHARE' not in built and '<title>Encyclopedia Rizomatica</title>' in built)
 
     # The chart is src/chart.json and nothing else. A build used to carry the
-    # chart over from the dist/nexus.html it was about to replace, because
+    # chart over from the dist/rizomatica.html it was about to replace, because
     # a copy on claude.ai saved into its own page and that page was where
     # the newest chart lived. That copy is gone, and with it every reason
     # for the page a build makes to be anything but a function of src/: a
     # build that read its own previous output could only ever put back
     # something src/chart.json no longer says.
     tmp = sandbox()
-    old = tmp / 'dist' / 'nexus.html'
+    old = tmp / 'dist' / 'rizomatica.html'
     old.write_text(edit_one_label(old.read_text(encoding='utf-8')), encoding='utf-8')
     seed = (tmp / 'src' / 'chart.json').read_text(encoding='utf-8')
     r = run(tmp)
@@ -247,7 +247,7 @@ def main():
     sys.path.insert(0, str(tmp)); import build as sandboxed  # noqa: E402
     joined = ''.join(sandboxed.part_text(n) for n in parts)
     sys.path.pop(0)
-    built = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8')
+    built = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8')
     check('and the built page contains the parts concatenated verbatim',
           joined in built, f'{len(joined)} chars of parts, {len(built)} of page')
 
@@ -308,9 +308,9 @@ def main():
     r = run(tmp)
     raw = (tmp / 'src' / 'chart.json').read_bytes()
     want = hashlib.sha1(b'blob %d\0' % len(raw) + raw).hexdigest()
-    built = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8')
+    built = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8')
     site = (tmp / 'dist' / 'site' / 'index.html').read_text(encoding='utf-8')
-    meta = f'<meta name="rhizome-data-sha" content="{want}">'
+    meta = f'<meta name="rizomatica-data-sha" content="{want}">'
     check('the page names the chart.json it was built from, as git names it',
           meta in built and meta in site, want)
     # In the wrapper, outside the page's own markers: what is cut out of the
@@ -320,16 +320,16 @@ def main():
     app_before = site_files(tmp)
     (tmp / 'src' / 'chart.json').write_bytes(raw + b'\n')
     run(tmp)
-    again = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8')
+    again = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8')
     check('and a different chart.json gives a different name',
-          meta not in again and '<meta name="rhizome-data-sha" content="' in again)
+          meta not in again and '<meta name="rizomatica-data-sha" content="' in again)
     # The point of the site's files: a Save changes the chart and nothing a
     # reader's browser has kept.
     check('while the site\'s program and stylesheet keep their names, and their bytes',
           site_files(tmp) == app_before, f'{app_before} -> {site_files(tmp)}')
     part = tmp / 'src' / 'app' / '01-store.js'
     kept = part.read_text(encoding='utf-8')
-    part.write_text(kept.replace('meta[name="rhizome-data-sha"]', 'meta[name="something-else"]'),
+    part.write_text(kept.replace('meta[name="rizomatica-data-sha"]', 'meta[name="something-else"]'),
                     encoding='utf-8')
     r = run(tmp)
     check('a program that no longer reads the name stops the build and says where it lived',
@@ -337,13 +337,13 @@ def main():
     part.write_text(kept, encoding='utf-8')
 
     # 10e. The site is the same page with its program and stylesheet beside
-    #      it. Put back where their tags stand, they give dist/nexus.html's
+    #      it. Put back where their tags stand, they give dist/rizomatica.html's
     #      content byte for byte. (There used to be one seam: the chart was
     #      code in the program's script, which the site closed and reopened
     #      as two. The chart is its own element now, in both.)
     tmp = sandbox()
     r = run(tmp)
-    built = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8')
+    built = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8')
     site = (tmp / 'dist' / 'site' / 'index.html').read_text(encoding='utf-8')
     files = site_files(tmp)
     check('the site names a program and a stylesheet, each by the hash of its bytes',
@@ -414,7 +414,7 @@ def main():
     check('they are the program and the stylesheet, minified and nothing else', minified)
     app_name = next(n for n in files if n.endswith('.js'))
     app_text = (tmp / 'dist' / 'site' / app_name).read_text(encoding='utf-8')
-    tail = re.search(re.escape(built_by.EDITOR_OPEN) + r'\n(.*?)\nvar RHIZOME_EDITOR = "(editor\.[0-9a-f]{16}\.js)";\n'
+    tail = re.search(re.escape(built_by.EDITOR_OPEN) + r'\n(.*?)\nvar RIZOMATICA_EDITOR = "(editor\.[0-9a-f]{16}\.js)";\n'
                      + re.escape(built_by.EDITOR_CLOSE) + r'\n', app_text, re.S)
     editor_name = tail and tail.group(2)
     editor_file = editor_name and (tmp / 'dist' / 'site' / editor_name)
@@ -438,7 +438,7 @@ def main():
         mapped = re.search(r'//# sourceMappingURL=([\w.-]+)\n$', js_text)
         check('and the program names its source map, which is beside it',
               bool(mapped) and (tmp / 'dist' / 'site' / mapped.group(1)).exists(), js_text[-120:])
-    # Put back as written, they give dist/nexus.html.
+    # Put back as written, they give dist/rizomatica.html.
     inlined = site
     for n in files:
         text = sources[n.rsplit('.', 1)[1]]
@@ -447,7 +447,7 @@ def main():
         else:
             inlined = inlined.replace(f'<script src="{n}" data-inline></script>', f'<script>\n{text}</script>')
     cut = lambda p: p[p.index('<!-- @@PAGE:BEGIN@@ -->'):p.index('<!-- @@PAGE:END@@ -->')]
-    check('and put back inside it, they make the page dist/nexus.html is', cut(inlined) == cut(built),
+    check('and put back inside it, they make the page dist/rizomatica.html is', cut(inlined) == cut(built),
           f'{len(cut(inlined))} chars against {len(cut(built))}')
     check('beside the files src/site/ holds, the preview picture among them',
           all((tmp / 'dist' / 'site' / f.name).read_bytes() == f.read_bytes()
@@ -509,7 +509,7 @@ def main():
           r.returncode == 0 and 'static.cloudflareinsights.com/beacon.min.js' in head and f'"token": "{token}"' in head,
           r.stdout + r.stderr)
     check('and only the site: not the single page, nor an export cut from it',
-          'cloudflareinsights' not in (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8')
+          'cloudflareinsights' not in (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8')
           and 'cloudflareinsights' not in cut(counted))
     snippet = ("<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js'"
                f" data-cf-beacon='{{\"token\": \"{token}\"}}'></script><!-- End Cloudflare Web Analytics -->")
@@ -526,11 +526,11 @@ def main():
     #      beside the one that is: one of them is exactly the file somebody
     #      would reach for to publish.
     tmp = sandbox()
-    for gone in ('nexus-share.html', 'nexus-standalone.html', 'nexus-share-standalone.html'):
+    for gone in ('nexus-share.html', 'nexus-standalone.html', 'nexus-share-standalone.html', 'nexus.html'):
         (tmp / 'dist' / gone).write_text('an old build', encoding='utf-8')
     r = run(tmp)
     check('a build removes what the four-build days left in dist/',
-          r.returncode == 0 and sorted(f.name for f in (tmp / 'dist').iterdir()) == ['media', 'nexus.html', 'site'],
+          r.returncode == 0 and sorted(f.name for f in (tmp / 'dist').iterdir()) == ['media', 'rizomatica.html', 'site'],
           str(sorted(f.name for f in (tmp / 'dist').iterdir())))
 
     # The pictures beside the chart go beside the built page, where the
@@ -614,7 +614,7 @@ def main():
     r = run(tmp)
     site_page = (tmp / 'dist' / 'site' / 'index.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     schema = (tmp / 'dist' / 'site' / 'chart.schema.json').read_text(encoding='utf-8') if r.returncode == 0 else ''
-    nexus = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
+    nexus = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     # Only the preview's own tags: the chart may well link to the site in
     # its entries, and those are the chart's words, not the build's.
     check('another site in the config is the site the preview names',
@@ -656,7 +656,7 @@ def main():
     chart_file.write_text(json.dumps(ch), encoding='utf-8')
     r = run(tmp)
     site_page = (tmp / 'dist' / 'site' / 'index.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
-    nexus = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
+    nexus = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     manifest = json.loads((tmp / 'dist' / 'site' / 'manifest.webmanifest').read_text(encoding='utf-8')) if r.returncode == 0 else {}
     check("the chart's name and sentence are what a link to the site shows",
           'og:title" content="A &lt;Map&gt; of Rivers"' in site_page and 'og:description" content="Where the water goes."' in site_page
@@ -672,7 +672,7 @@ def main():
     site_page = (tmp / 'dist' / 'site' / 'index.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     head = site_page[:site_page.index('<!-- @@PAGE:BEGIN@@ -->')] if site_page else ''
     check('a chart that names nothing is called by the platform\'s name, and says no sentence',
-          'og:title" content="Encyclopedia Rizomatica"' in head and 'og:description' not in head
+          'og:title" content="Rizomatica API"' in head and 'og:description' not in head
           and 'name="description"' not in head, r.stdout + r.stderr)
     chart_file.write_text(chart_text, encoding='utf-8')
 
@@ -680,10 +680,10 @@ def main():
     # CI (tools/where.py), not by a file it had to change: the build writes
     # what the environment says in place of 00-config.js's lines, in the
     # single page and the site alike, and the file stays as it was.
-    told = {'RHIZOME_SITE': 'https://alice.github.io/rhizome', 'RHIZOME_API': '',
-            'RHIZOME_REPO': 'alice/rhizome', 'RHIZOME_DATA': 'alice/charts/data/chart.json@trunk'}
+    told = {'RIZOMATICA_SITE': 'https://alice.github.io/rhizome', 'RIZOMATICA_API': '',
+            'RIZOMATICA_REPO': 'alice/rhizome', 'RIZOMATICA_DATA': 'alice/charts/data/chart.json@trunk'}
     r = run(tmp, extra_env=told)
-    nexus = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
+    nexus = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     site_page = (tmp / 'dist' / 'site' / 'index.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     program = ''.join((tmp / 'dist' / 'site' / n).read_text(encoding='utf-8') for n in site_files(tmp) if n.endswith('.js')) if r.returncode == 0 else ''
     said = ["site: 'https://alice.github.io/rhizome'", "api: ''", "repo: 'alice/rhizome'", "data: 'alice/charts/data/chart.json@trunk'"]
@@ -695,15 +695,15 @@ def main():
     check('and names that site in its preview, with no service in its policy',
           'og:url" content="https://alice.github.io/rhizome/"' in site_page and config.get('api', '-') not in site_page.split('<!-- @@PAGE:BEGIN@@ -->')[0])
     check('and leaves 00-config.js as it was', part.read_text(encoding='utf-8') == text)
-    r = run(tmp, extra_env={'RHIZOME_SITE': "https://x.example/'+alert(1)+'"})
+    r = run(tmp, extra_env={'RIZOMATICA_SITE': "https://x.example/'+alert(1)+'"})
     check('an address that would end the string it is written into stops the build',
-          r.returncode != 0 and 'RHIZOME_SITE' in (r.stdout + r.stderr), r.stdout + r.stderr)
-    r = run(tmp, extra_env={'RHIZOME_DATA': 'alice/charts'})
+          r.returncode != 0 and 'RIZOMATICA_SITE' in (r.stdout + r.stderr), r.stdout + r.stderr)
+    r = run(tmp, extra_env={'RIZOMATICA_DATA': 'alice/charts'})
     check('and so does a place for the chart that names no file',
           r.returncode != 0 and 'data must say' in (r.stdout + r.stderr), r.stdout + r.stderr)
 
     # The chart may be kept in another repository; CI fetches it and names
-    # the file (RHIZOME_CHART). The build draws that one, takes its
+    # the file (RIZOMATICA_CHART). The build draws that one, takes its
     # pictures from the media/ beside it, and names it as the file the
     # page was built from.
     away = tmp / 'away' / 'data'
@@ -714,8 +714,8 @@ def main():
     (away / 'chart.json').write_text(away_text, encoding='utf-8')
     picture = 'f' * 64 + '.png'
     (away / 'media' / picture).write_bytes(b'not really a png')
-    r = run(tmp, extra_env={'RHIZOME_CHART': str(away / 'chart.json')})
-    nexus = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
+    r = run(tmp, extra_env={'RIZOMATICA_CHART': str(away / 'chart.json')})
+    nexus = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     raw = away_text.encode('utf-8')
     check('a chart kept elsewhere is the chart the page draws, and the one it says it was built from',
           '<title>Kept elsewhere</title>' in nexus
@@ -728,24 +728,24 @@ def main():
     # A fork's chart before its first Save is no file at all (data/chart.json
     # in a repository that has never saved): the page draws an empty chart
     # and says it was built from nothing, which is what the service finds.
-    r = run(tmp, extra_env={'RHIZOME_CHART': str(tmp / 'never' / 'chart.json')})
-    nexus = (tmp / 'dist' / 'nexus.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
+    r = run(tmp, extra_env={'RIZOMATICA_CHART': str(tmp / 'never' / 'chart.json')})
+    nexus = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     published = (tmp / 'dist' / 'site' / 'chart.json').read_text(encoding='utf-8') if r.returncode == 0 else ''
     check('a chart that is not there yet builds as the empty chart, built from nothing',
-          f'name="rhizome-data-sha" content="{"0" * 40}"' in nexus and json.loads(published) == {'nodes': []}
+          f'name="rizomatica-data-sha" content="{"0" * 40}"' in nexus and json.loads(published) == {'nodes': []}
           and not (tmp / 'never').exists(), r.stdout + r.stderr)
     worker_src = (ROOT / 'worker' / 'place.js').read_text(encoding='utf-8')
     check('and the service says the same of a place with no chart',
           "export const NO_CHART = '0'.repeat(40);" in worker_src
           and "export const EMPTY_CHART_TEXT = '{\\n  \"nodes\": []\\n}\\n';" in worker_src)
     r = subprocess.run(['node', str(ROOT / 'tools' / 'chart_check.js')], capture_output=True, text=True,
-                       env=dict(os.environ, RHIZOME_CHART=str(tmp / 'never' / 'chart.json')))
+                       env=dict(os.environ, RIZOMATICA_CHART=str(tmp / 'never' / 'chart.json')))
     check('and the chart check lets it through', r.returncode == 0, r.stdout + r.stderr)
 
     # tools/where.py, which tells CI those things. This repository is what
     # its files say; a fork is what it can see of itself, and its variables.
     def where(**env):
-        e = {k: v for k, v in os.environ.items() if not k.startswith(('RHIZOME_', 'CLOUDFLARE_', 'GITHUB_'))}
+        e = {k: v for k, v in os.environ.items() if not k.startswith(('RIZOMATICA_', 'CLOUDFLARE_', 'GITHUB_'))}
         e.update(env)
         got = subprocess.run([sys.executable, str(ROOT / 'tools' / 'where.py')], capture_output=True, text=True, env=e)
         return got.returncode, dict(l.split('=', 1) for l in got.stdout.splitlines() if '=' in l), got.stderr
@@ -767,15 +767,15 @@ def main():
     code, user_site, err = where(GITHUB_REPOSITORY='bob/Bob.github.io')
     check('a fork named <owner>.github.io is served at the top of that address',
           code == 0 and user_site.get('site') == 'https://bob.github.io', str(user_site) + err)
-    code, told, err = where(GITHUB_REPOSITORY='Alice/rhizome', RHIZOME_DATA='alice/charts/chart.json',
-                            RHIZOME_SITE='https://charts.example/', RHIZOME_API='https://api.charts.example',
-                            RHIZOME_EDITORS='carol')
+    code, told, err = where(GITHUB_REPOSITORY='Alice/rhizome', RIZOMATICA_DATA='alice/charts/chart.json',
+                            RIZOMATICA_SITE='https://charts.example/', RIZOMATICA_API='https://api.charts.example',
+                            RIZOMATICA_EDITORS='carol')
     check("a fork's variables win, and its chart may be in another repository, at its top",
           code == 0 and told.get('site') == 'https://charts.example' and told.get('api') == 'https://api.charts.example'
           and told.get('data_repo') == 'alice/charts' and told.get('data_here') == 'false' and told.get('media_dir') == 'media'
           and told.get('editors') == 'carol' and told.get('data') == 'alice/charts/chart.json@main', str(told) + err)
-    code, _, err = where(GITHUB_REPOSITORY='Alice/rhizome', RHIZOME_DATA='alice/charts')
-    check('a place for the chart with no file in it is refused', code != 0 and 'RHIZOME_DATA' in err, err)
+    code, _, err = where(GITHUB_REPOSITORY='Alice/rhizome', RIZOMATICA_DATA='alice/charts')
+    check('a place for the chart with no file in it is refused', code != 0 and 'RIZOMATICA_DATA' in err, err)
 
     part.write_text(text.replace("site: '", "site: \"").replace(f"{old_site}',", f'{old_site}",'), encoding='utf-8')
     r = run(tmp)

@@ -26,7 +26,7 @@
  */
 const fs = require('fs'), path = require('path'), http = require('http');
 
-const BEGIN = '<!--rhizome:prerendered-->', END = '<!--/rhizome:prerendered-->';
+const BEGIN = '<!--rizomatica:prerendered-->', END = '<!--/rizomatica:prerendered-->';
 const VIEWPORT = '<g id="viewport"></g>';
 
 /* Everything the program drew into the world: its definitions and the
@@ -65,11 +65,11 @@ function snapshotInPage(){
 const place = stats => `(function(){try{
 ['statNodes','statEdges','statClusters'].forEach(function(id,i){document.getElementById(id).textContent=${JSON.stringify(stats.map(String))}[i];});
 var key=location.pathname+location.search||'default',v=null,x=0,y=0,s=1,t=null;
-try{v=JSON.parse(localStorage.getItem('rhizome.view:'+key)||localStorage.getItem('rhizome.view')||'null');}catch(e){}
+try{v=JSON.parse(localStorage.getItem('rizomatica.view:'+key)||localStorage.getItem('rizomatica.view')||'null');}catch(e){}
 if(v&&isFinite(v.x)&&isFinite(v.y)&&isFinite(v.s)&&v.s>0){x=v.x;y=v.y;s=Math.min(3,Math.max(0.08,v.s));}
 var r=document.getElementById('canvas').getBoundingClientRect();
 document.getElementById('prerenderedView').setAttribute('transform','translate('+(r.width/2-x*s)+','+(r.height/2-y*s)+') scale('+s+')');
-try{t=localStorage.getItem('rhizome.theme');}catch(e){}
+try{t=localStorage.getItem('rizomatica.theme');}catch(e){}
 if(t==='dark')document.documentElement.setAttribute('data-theme','dark');
 }catch(e){}})();`;
 

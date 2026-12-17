@@ -37,7 +37,7 @@ var LOD_INK = '#8a8f98';
 var lodLevel = 0, lodStale = true, lodLayerEl = null, lodHeightMemo = null;
 /* The patches can be turned off from the bar, for whoever wants the
    entries themselves at every distance; kept between visits. */
-var LOD_KEY = 'rhizome.lod';
+var LOD_KEY = 'rizomatica.lod';
 var lodOn = true;
 try{ lodOn = localStorage.getItem(LOD_KEY) !== '0'; }catch(e){}
 function setLod(on){
@@ -339,7 +339,7 @@ syncLod();
    `var` and function declarations, like the rest of this part: the view
    asks for a redraw on its very first move, before this part has run.
    ========================================================================= */
-var MINIMAP_KEY = 'rhizome.minimap';
+var MINIMAP_KEY = 'rizomatica.minimap';
 var MINIMAP_PAD = 30;                 // chart units round the outermost entries
 var minimapFrame = 0, minimapFit = null;
 /* How much closer than the whole chart the overview is drawn, and where

@@ -19,17 +19,17 @@ here instead, and a fork changes no file of ours:
   repo     the repository this runs in (GITHUB_REPOSITORY)
   site     where Pages serves it: https://<owner>.github.io for a repository
            named <owner>.github.io, https://<owner>.github.io/<name> for any
-           other — or the variable RHIZOME_SITE, for a domain of one's own
+           other — or the variable RIZOMATICA_SITE, for a domain of one's own
   api      the write service on the copy's own Cloudflare account,
            https://<worker>.<subdomain>.workers.dev, the subdomain asked of
-           Cloudflare with the copy's own token — or RHIZOME_API. With no
+           Cloudflare with the copy's own token — or RIZOMATICA_API. With no
            Cloudflare secrets there is no service: '' (read-only for all)
   data     where the chart is kept, owner/name/path/chart.json@branch — the
-           variable RHIZOME_DATA, or data/chart.json in this repository (in
+           variable RIZOMATICA_DATA, or data/chart.json in this repository (in
            the original, src/chart.json, as 00-config.js says). Not there
            yet, it is an empty chart, and the first Save makes it
-  owners   who may edit: RHIZOME_OWNERS, or the repository's owner
-  editors  RHIZOME_EDITORS, or nobody
+  owners   who may edit: RIZOMATICA_OWNERS, or the repository's owner
+  editors  RIZOMATICA_EDITORS, or nobody
 
 Repository variables, not files, because a fork does not copy variables: a
 fork can never inherit where our chart is kept, or who may edit ours.
@@ -80,7 +80,7 @@ def workers_subdomain(token, account):
         return (got.get('result') or {}).get('subdomain') or None
     except Exception as e:  # noqa: BLE001 — any failure means "not known"
         print(f'::warning::Cloudflare did not say the account\'s workers.dev subdomain ({e}); '
-              'set the variable RHIZOME_API to the write service\'s address', file=sys.stderr)
+              'set the variable RIZOMATICA_API to the write service\'s address', file=sys.stderr)
         return None
 
 
@@ -111,15 +111,15 @@ def where(env):
         data = f'{repo}/data/chart.json@{branch}'
         owners, editors = var('GITHUB_REPOSITORY_OWNER') or repo.split('/')[0], ''
     # A variable the repository sets wins over all of the above, here too.
-    site = (var('RHIZOME_SITE') or site).rstrip('/')
-    api = (var('RHIZOME_API') or api).rstrip('/')
-    data = var('RHIZOME_DATA') or data
-    owners = var('RHIZOME_OWNERS') or owners
-    editors = var('RHIZOME_EDITORS') or editors
+    site = (var('RIZOMATICA_SITE') or site).rstrip('/')
+    api = (var('RIZOMATICA_API') or api).rstrip('/')
+    data = var('RIZOMATICA_DATA') or data
+    owners = var('RIZOMATICA_OWNERS') or owners
+    editors = var('RIZOMATICA_EDITORS') or editors
 
     m = DATA_RE.fullmatch(data)
     if not m:
-        sys.exit(f'where: RHIZOME_DATA must say owner/name/path/chart.json@branch, not {data!r}')
+        sys.exit(f'where: RIZOMATICA_DATA must say owner/name/path/chart.json@branch, not {data!r}')
     data_repo, data_path, data_branch = m.group(1), m.group(2), m.group(3) or branch
     data = f'{data_repo}/{data_path}@{data_branch}'
     origin = re.match(r'https?://[^/]+', site)
@@ -141,7 +141,7 @@ def where(env):
 def toml_var_name():
     text = (ROOT / 'worker' / 'wrangler.toml').read_text(encoding='utf-8')
     m = re.search(r'^name\s*=\s*"([^"]+)"', text, re.M)
-    return m.group(1) if m else 'rhizome-api'
+    return m.group(1) if m else 'rizomatica-api'
 
 
 if __name__ == '__main__':

@@ -48,7 +48,7 @@
    ========================================================================= */
 const SITE_CONFIG = {
   site: 'https://cccarrrottt.github.io',
-  api: 'https://rhizome-api.wowwodptr2.workers.dev',
+  api: 'https://rizomatica-api.wowwodptr2.workers.dev',
   repo: 'cccarrrottt/cccarrrottt.github.io',
   data: 'cccarrrottt/cccarrrottt.github.io/src/chart.json@main',
 };

@@ -52,7 +52,7 @@ function chartOf(n){
 }
 
 function pageWith(chart){
-  const html = fs.readFileSync(path.join(ROOT, 'dist', 'nexus.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'dist', 'rizomatica.html'), 'utf8');
   const text = JSON.stringify(chart).replace(/</g, '\\u003c');
   return html.replace(/(<script type="application\/json" id="chart-data">\n)[\s\S]*?(\n<\/script>)/, (_, a, b) => a + text + b);
 }
@@ -83,7 +83,7 @@ function timeIn(profile){
 (async () => {
   const srv = http.createServer((q, r) => {
     const rel = decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '');
-    if(rel === '' || rel === 'nexus.html'){ r.setHeader('content-type', 'text/html; charset=utf-8'); return r.end(srv.page); }
+    if(rel === '' || rel === 'rizomatica.html'){ r.setHeader('content-type', 'text/html; charset=utf-8'); return r.end(srv.page); }
     fs.readFile(path.join(ROOT, 'dist', rel), (e, b) => { if(e){ r.statusCode = 404; return r.end(); } r.end(b); });
   });
   await new Promise(r => srv.listen(PORT, r));
@@ -106,7 +106,7 @@ function timeIn(profile){
           if(document.querySelector('#nodeLayer .node')){ window.__drawn = performance.now(); o.disconnect(); }
         }).observe(document, {subtree: true, childList: true});
       });
-      await page.goto(`http://127.0.0.1:${PORT}/nexus.html`, {waitUntil: 'load'});
+      await page.goto(`http://127.0.0.1:${PORT}/rizomatica.html`, {waitUntil: 'load'});
       const t = await page.evaluate(() => new Promise(res => {
         // Idle: the first moment nothing of start-up is left to run.
         const done = () => res({drawn: window.__drawn, idle: performance.now()});

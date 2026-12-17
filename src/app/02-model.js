@@ -1414,7 +1414,7 @@ workingNodes.forEach(item=>{
 // Once per set of names, not on every redraw.
 if(twice.length && buildModel.twice !== twice.join('\n')){
   buildModel.twice = twice.join('\n');
-  console.warn('Encyclopedia Rizomatica: more than one entry is called ' + twice.map(t=> JSON.stringify(t)).join(', ') + '; only the first of each is drawn.');
+  console.warn('Rizomatica API: more than one entry is called ' + twice.map(t=> JSON.stringify(t)).join(', ') + '; only the first of each is drawn.');
 }
 settleArrayMembers();
 settleMath();

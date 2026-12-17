@@ -1,14 +1,14 @@
 # Changelog
 
-All notable changes to Encyclopedia Rizomatica (formerly the Rhizome Project). The same list is shown in the
+All notable changes to Rizomatica API (formerly the Rhizome Project), the platform that draws Encyclopedia Rizomatica. The same list is shown in the
 chart's own About panel; both are generated from `VERSION_LOG` in
 `src/app.js`, so this file and the page can never disagree.
 
 Releases before 0.9.0 were not numbered.
 
-## 0.33.0 — "Encyclopedia Rizomatica" (2026-12-16)
+## 0.33.0 — "Rizomatica" (2026-12-17)
 
-- The project is called Encyclopedia Rizomatica now, rather than Rhizome Project: on the top bar, on the browser's tab, under the icon a phone puts on its home screen, in a link's preview and in the chart file's schema. The icon is E·R rather than R·P. A chart that names itself keeps its own name; one that names nothing is called by the new one. Nothing a reader or the owner has kept changes: saved charts, drafts, settings and a signed-in session are where they were, and so are the service's address and the repository's variables, which nobody sees.
+- The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart's name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.
 
 ## 0.32.10 — "Carried as it is" (2026-12-16)
 

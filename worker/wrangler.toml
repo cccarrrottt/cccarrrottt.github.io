@@ -10,7 +10,7 @@
 # root directory `worker`), and a connected build refuses a config whose name
 # differs from the Worker it is connected to — so this is that Worker's name,
 # renamed in the dashboard. The address it makes,
-# https://rhizome-api.<account>.workers.dev, has to match `api` in
+# https://rizomatica-api.<account>.workers.dev, has to match `api` in
 # src/app/00-config.js.
 #
 # It was called cccarrrottt-github-io, after the repository, and the address
@@ -21,7 +21,7 @@
 # worker/package-lock.json is there for that build, though the service has no
 # dependencies: once the repository's root carries a lockfile, Workers Builds
 # installs with `npm clean-install`, which refuses a directory without one.
-name = "rhizome-api"
+name = "rizomatica-api"
 main = "index.js"
 compatibility_date = "2026-09-01"
 workers_dev = true
@@ -49,7 +49,7 @@ fallthrough = false
 #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_API_KEY
 #   GOOGLE_PICKER_KEY, GOOGLE_APP_ID (Google's Picker, and drive.file, used
 #   only with GOOGLE_WINDOW = "picker", the repository variable
-#   RHIZOME_GOOGLE_WINDOW: see pickerReady)
+#   RIZOMATICA_GOOGLE_WINDOW: see pickerReady)
 #   YANDEX_CLIENT_ID, YANDEX_CLIENT_SECRET
 #   DROPBOX_APP_KEY, DROPBOX_APP_SECRET
 # tests/worker.js refuses this file if any of them appears in it.

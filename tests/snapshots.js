@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Encyclopedia Rizomatica — what the chart looks like, compared by the pixel.
+/* Rizomatica API — what the chart looks like, compared by the pixel.
  *
  *   node tests/snapshots.js            compare with tests/snapshots/*.png
  *   node tests/snapshots.js --update   draw them again and keep what was drawn
@@ -44,7 +44,7 @@ const ROOT = path.join(__dirname, '..');
 const DIR = path.join(ROOT, 'dist');
 const HERE = path.join(__dirname, 'snapshots');
 const OUT = path.join(HERE, 'out');
-const PORT = Number(process.env.RHIZOME_TEST_PORT) || 8840;
+const PORT = Number(process.env.RIZOMATICA_TEST_PORT) || 8840;
 const ARGS = process.argv.slice(2);
 const UPDATE = ARGS.includes('--update');
 const ONLY = ((ARGS.find(a => a.startsWith('--only=')) || '').slice(7)).toLowerCase();
@@ -82,7 +82,7 @@ const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; char
 /* The built page with the reference chart in place of the owner's: the
    chart goes where build.py puts it, written as chart_script writes it. */
 function referencePage(){
-  const html = fs.readFileSync(path.join(DIR, 'nexus.html'), 'utf8');
+  const html = fs.readFileSync(path.join(DIR, 'rizomatica.html'), 'utf8');
   const chart = fs.readFileSync(path.join(HERE, 'reference.json'), 'utf8').trimEnd().replace(/</g, '\\u003c');
   const at = /(<script type="application\/json" id="chart-data">\n)[\s\S]*?(\n<\/script>)/;
   if(!at.test(html)){ console.error('snapshots: the built page has no chart element to put the reference chart in.'); process.exit(2); }
@@ -129,11 +129,11 @@ async function compare(page, kept, got){
 }
 
 async function main(){
-  if(!fs.existsSync(path.join(DIR, 'nexus.html'))){ console.error('snapshots: build first (python3 build.py).'); process.exit(2); }
+  if(!fs.existsSync(path.join(DIR, 'rizomatica.html'))){ console.error('snapshots: build first (python3 build.py).'); process.exit(2); }
   const page0 = referencePage();
   const srv = http.createServer((q, r) => {
     const rel = decodeURIComponent(q.url.split('?')[0]);
-    if(rel === '/' || rel === '/nexus.html'){ r.writeHead(200, {'Content-Type': MIME['.html']}); r.end(page0); return; }
+    if(rel === '/' || rel === '/rizomatica.html'){ r.writeHead(200, {'Content-Type': MIME['.html']}); r.end(page0); return; }
     let body; try { body = fs.readFileSync(path.join(DIR, rel)); }
     catch(e){ r.writeHead(404); r.end('not found'); return; }
     r.writeHead(200, {'Content-Type': MIME[path.extname(rel)] || 'application/octet-stream'});
@@ -152,7 +152,7 @@ async function main(){
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`http://127.0.0.1:${PORT}/nexus.html`, {waitUntil: 'networkidle'});
+  await page.goto(`http://127.0.0.1:${PORT}/rizomatica.html`, {waitUntil: 'networkidle'});
   await page.waitForFunction(() => typeof nodes !== 'undefined' && nodes.size > 0);
   /* Only the drawing: no text (see above), no grid or field behind it, no
      pointer anywhere near it, and nothing of the page's own over it. */
