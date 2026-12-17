@@ -26,7 +26,7 @@ export function placeText(d){ return `${d.repo}/${d.path}@${d.branch}`; }
 
 /* Where the owner keeps the chart NOW. DATA is what the service was
    deployed with; the owner may have moved the chart since (POST /place),
-   which writes the site repository's variable RHIZOME_DATA — the same one
+   which writes the site repository's variable RIZOMATICA_DATA — the same one
    CI reads to publish (tools/where.py) — and the next deploy carries it.
    Until then the variable is asked directly, so a save made a minute
    after a move goes where the chart now is.
@@ -43,17 +43,22 @@ export function placeText(d){ return `${d.repo}/${d.path}@${d.branch}`; }
    the worker that moved it is never behind; another worker can be, for
    that minute at most. A token that still may not read it gets the
    deployed place, as before. */
-export const PLACE_VARIABLE = 'RHIZOME_DATA';
+export const PLACE_VARIABLE = 'RIZOMATICA_DATA';
+/* What the variable was called before the rename of 0.33.0. A repository
+   whose owner chose a place then has only this one, and it is still where
+   the chart is: read when the new one is not there. Only the new one is
+   ever written, and CI reads the two the same way (ci.yml). */
+export const FORMER_PLACE_VARIABLE = 'RHIZOME_DATA';
 export const PLACE_KEPT_MS = 60e3;
 const placeKept = new Map();
 export function keepPlace(env, value){ placeKept.set(String(env.REPO), {value, until: Date.now() + PLACE_KEPT_MS}); }
 export function forgetPlaces(){ placeKept.clear(); }
 const withPlace = (env, value) => value && parseDataPlace(value) ? Object.assign({}, env, {DATA: value}) : env;
-async function readPlaceVariable(env, token){
-  const res = await fetch(`https://api.github.com/repos/${env.REPO}/actions/variables/${PLACE_VARIABLE}`, {
-    headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token, 'User-Agent': 'rhizome-edit'}});
+async function readPlaceVariable(env, token, name = PLACE_VARIABLE){
+  const res = await fetch(`https://api.github.com/repos/${env.REPO}/actions/variables/${name}`, {
+    headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token, 'User-Agent': 'rizomatica-edit'}});
   // Not there is an answer: the chart is where the service was deployed to.
-  if(res.status === 404) return '';
+  if(res.status === 404) return name === PLACE_VARIABLE ? readPlaceVariable(env, token, FORMER_PLACE_VARIABLE) : '';
   if(!res.ok) return null;
   const v = await res.json();
   return v && typeof v.value === 'string' ? v.value.trim() : '';
@@ -84,7 +89,7 @@ export const EMPTY_CHART_TEXT = '{\n  "nodes": []\n}\n';
 
 export function sameRepo(a, b){ return String(a || '').toLowerCase() === String(b || '').toLowerCase(); }
 const GH_HEADERS = token => ({'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token,
-                              'User-Agent': 'rhizome-edit', 'Content-Type': 'application/json'});
+                              'User-Agent': 'rizomatica-edit', 'Content-Type': 'application/json'});
 
 /* The site publishes again: its workflow, run on its branch. A run that
    changes no code goes straight to publishing (the `changes` job), so it
@@ -100,7 +105,7 @@ export async function askToPublish(env, token, service){
   }catch(e){ return false; }
 }
 
-/* The site repository's RHIZOME_DATA, written: what CI publishes from and
+/* The site repository's RIZOMATICA_DATA, written: what CI publishes from and
    what livePlace reads. Made when it is not there yet. */
 export async function setPlaceVariable(env, token, value){
   const base = `https://api.github.com/repos/${env.REPO}/actions/variables`;

@@ -25,7 +25,7 @@ export function sessionValue(login, got, as){
 export async function renew(env, s, ctx){
   const res = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
-    headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'rhizome-edit'},
+    headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'rizomatica-edit'},
     body: JSON.stringify({client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET,
                           grant_type: 'refresh_token', refresh_token: s.rt})
   });
@@ -96,7 +96,7 @@ export async function callback(env, url){
   if(!state || !code) return page('<p>This sign-in link has expired. Close this window and press Sign in again.</p>', 400);
   const res = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
-    headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'rhizome-edit'},
+    headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'rizomatica-edit'},
     body: JSON.stringify({client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET,
                           code, redirect_uri: url.origin + '/callback'})
   });
@@ -119,9 +119,9 @@ export async function callback(env, url){
   // Opened as a popup: hand the session to the page that opened it, and
   // only if that page is the site. Opened as a redirect: go back to the
   // site with the session in the fragment, which never reaches a server.
-  const payload = JSON.stringify({rhizomeSession: token}).replace(/</g, '\\u003c');
+  const payload = JSON.stringify({rizomaticaSession: token}).replace(/</g, '\\u003c');
   const target = JSON.stringify(state.origin).replace(/</g, '\\u003c');
-  const back = JSON.stringify((state.back || state.origin) + '#rhizome-session=' + encodeURIComponent(token)).replace(/</g, '\\u003c');
+  const back = JSON.stringify((state.back || state.origin) + '#rizomatica-session=' + encodeURIComponent(token)).replace(/</g, '\\u003c');
   return page(`<p>Signed in. You can close this window.</p><script>
     if(window.opener){ window.opener.postMessage(${payload}, ${target}); window.close(); }
     else { location.replace(${back}); }

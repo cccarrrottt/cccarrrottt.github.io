@@ -5,7 +5,7 @@
    current chart back into a complete copy of the document and hands it to
    you as a download. That file is the whole thing — drawing, editor,
    contents — and opens with no server, no account and no runtime. Import
-   is the way back in: point it at any Encyclopedia Rizomatica page and this one takes
+   is the way back in: point it at any Rizomatica API page and this one takes
    on that chart.
 
    Import reads only the chart — the JSON a page or Export the contents
@@ -26,7 +26,7 @@ function clearFileStatus(){ fileStatusEl.className = 'editor-status'; fileStatus
 
 function chartFileName(){
   const stamp = new Date().toISOString().slice(0,10);
-  return `rhizome-project-${stamp}.html`;
+  return `rizomatica-api-${stamp}.html`;
 }
 
 /* Handing the person a file: a blob URL on an <a download>. It used to
@@ -94,7 +94,7 @@ async function exportChart(){
   setFileStatus('ok', 'Exported as ' + name + '.');
 }
 
-/* Pull the four regions out of another Encyclopedia Rizomatica page.
+/* Pull the four regions out of another Rizomatica API page.
 
    The regions are JavaScript literals in the file, but they are read here
    as JSON — the two overlap for exactly the shapes this chart stores, and
@@ -231,7 +231,7 @@ function chartOfText(text){
     let d;
     try{ d = JSON.parse(text); }catch(e){ throw new Error('that file is not a chart: it reads as JSON, but not as JSON that parses.'); }
     const c = chartOfJson(d);
-    if(!c) throw new Error('that file has no Encyclopedia Rizomatica chart in it.');
+    if(!c) throw new Error('that file has no Rizomatica API chart in it.');
     return c;
   }
   const at = chartSpanIn(text);
@@ -239,7 +239,7 @@ function chartOfText(text){
     let d;
     try{ d = JSON.parse(text.slice(at.from, at.to)); }catch(e){ throw new Error('that page’s chart is not JSON that parses.'); }
     const c = chartOfJson(d);
-    if(!c) throw new Error('that page has no Encyclopedia Rizomatica chart in it.');
+    if(!c) throw new Error('that page has no Rizomatica API chart in it.');
     return c;
   }
   return {nodes: readRegionArray(text, 'NODES'), edgeStyles: readRegionArray(text, 'EDGESTYLES'),
@@ -272,7 +272,7 @@ function importChartFromText(text){
   const c = chartOfText(text);
   const listed = c.nodes;
   if(!listed || !listed.length){
-    throw new Error('that file has no Encyclopedia Rizomatica chart in it.');
+    throw new Error('that file has no Rizomatica API chart in it.');
   }
   const nodesIn = listed.map(entryInMemory);
   const stylesIn = c.edgeStyles || [];
@@ -1246,7 +1246,7 @@ function markEditable(){
   if(lookBackSha()) return;
   /* On the site the editing parts come in a file of their own; a page
      asked to become an editor before it has them gets them first. */
-  if(window.RHIZOME_EDITOR){ loadEditorParts().then(ok=>{ if(ok) markEditable(); }); return; }
+  if(window.RIZOMATICA_EDITOR){ loadEditorParts().then(ok=>{ if(ok) markEditable(); }); return; }
   readOnlyView = false;
   document.body.classList.remove('read-only');
   /* A look as a reader ends here too, if the site's answer comes in

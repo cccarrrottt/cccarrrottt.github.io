@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* Encyclopedia Rizomatica — regression suite.
+/* Rizomatica API — regression suite.
  *
- *   node tests/regression.js              test dist/nexus.html
+ *   node tests/regression.js              test dist/rizomatica.html
  *   node tests/regression.js src          test src/index.html instead
  *
  * Every scenario is a real browser driving the real built page. There are no
@@ -29,10 +29,10 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const ROOT = path.join(__dirname, '..');
 const MODE = process.argv[2] === 'src' ? 'src' : 'dist';
 const DIR  = path.join(ROOT, MODE);
-const PAGE = MODE === 'src' ? 'index.html' : 'nexus.html';
+const PAGE = MODE === 'src' ? 'index.html' : 'rizomatica.html';
 /* 8830 unless told otherwise — the override is for running two suites at
    once, which is the only way they collide. */
-const PORT = Number(process.env.RHIZOME_TEST_PORT) || 8830;
+const PORT = Number(process.env.RIZOMATICA_TEST_PORT) || 8830;
 
 const MIME = {'.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
               '.js':'text/javascript; charset=utf-8'};
@@ -54,7 +54,7 @@ const FIXTURE_SHA = require('crypto').createHash('sha1')
   .update(Buffer.concat([Buffer.from(`blob ${FIXTURE_RAW.length}\0`), FIXTURE_RAW])).digest('hex');
 /* A built page with the fixture where its chart stood: the chart's script
    element as build.py writes it (chart_script), and the id of the file it
-   was built from (rhizome-data-sha), which a Save is checked against. */
+   was built from (rizomatica-data-sha), which a Save is checked against. */
 function withFixture(html){
   const text = String(html);
   const open = '<script type="application/json" id="chart-data">\n';
@@ -65,7 +65,7 @@ function withFixture(html){
   const body = FIXTURE_RAW.toString('utf8').replace(/\n+$/, '').replace(/</g, '\\u003c')
     .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   return (text.slice(0, a + open.length) + body + text.slice(b))
-    .replace(/(<meta name="rhizome-data-sha" content=")[0-9a-f]*(")/, `$1${FIXTURE_SHA}$2`);
+    .replace(/(<meta name="rizomatica-data-sha" content=")[0-9a-f]*(")/, `$1${FIXTURE_SHA}$2`);
 }
 /* A picture, font or film the fixture names, from beside it; anything else
    from where the page was built. */
@@ -285,7 +285,7 @@ async function main(){
   page.on('console', m => { if(m.type() === 'error' && !NOISE.test(m.text())) errors.push('console: ' + m.text()); });
   page.on('requestfailed', () => {});
 
-  console.log(`\nEncyclopedia Rizomatica regression — ${MODE}/${PAGE}${ENGINE === 'chromium' ? '' : ', in ' + ENGINE}\n`);
+  console.log(`\nRizomatica API regression — ${MODE}/${PAGE}${ENGINE === 'chromium' ? '' : ', in ' + ENGINE}\n`);
 
   await page.goto(`http://127.0.0.1:${PORT}/${PAGE}`, {waitUntil:'networkidle'});
   await page.evaluate(WAVE_HELPERS);

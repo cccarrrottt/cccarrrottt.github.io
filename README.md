@@ -1,25 +1,35 @@
-# Encyclopedia Rizomatica
+# Rizomatica API
 
 **Version 0.33.0** — see `CHANGELOG.md`, and the version history at the foot of
 the chart's own About panel (both are generated from `VERSION_LOG` in
 `src/app/20-about.js`, which is the single source of truth).
 
-A hand-drawn continuity map of the Transformers G1 "OG World", redrawn as an
-interactive chart and published at <https://cccarrrottt.github.io>. It began
-as a Claude artifact; as of 0.22.0 it is not published there any more, and
-the repository is the only place the chart lives.
+Rizomatica API is the platform: a program that draws, edits and publishes a
+chart. *Encyclopedia Rizomatica* is the chart it publishes here — a
+hand-drawn continuity map of the Transformers G1 "OG World", redrawn as an
+interactive chart at <https://cccarrrottt.github.io>. It began as a Claude
+artifact; as of 0.22.0 it is not published there any more, and the
+repository is the only place the chart lives.
 
 > Formerly *Rhizome Project* (until 0.33.0), and before that *Axiom Nexus*.
-> The rename of 0.33.0 is of what a reader sees — the wordmark, the tab, the
-> home-screen name and icon, the link preview, the schema's title. The names
-> nobody sees stay as they were: the service at `rhizome-api`, the repository
-> variables `RHIZOME_*`, the browser storage keys `rhizome.*`, the build's
-> `dist/nexus.html`. Each of those is an address or a key something outside
-> the program holds (GitHub's callback URLs, Cloudflare, a reader's browser),
-> and renaming one would break the thing holding it for no difference anyone
-> could see. As of 0.9.20 the storage keys carried the then-new name; each
-> reads the old *Axiom Nexus* key first and never deletes it, so a chart saved
-> under that name opens unaltered.
+> As of 0.33.0 the platform is Rizomatica API throughout: the write service
+> is `rizomatica-api`, the variables and secrets CI reads are `RIZOMATICA_*`,
+> the browser storage keys `rizomatica.*`, the built page
+> `dist/rizomatica.html`. What the chart is called is the chart's own
+> (`settings.title`), and the wordmark on the top bar shows it.
+>
+> What an older name is still read for, so nothing kept is lost: a
+> repository variable or secret named `RHIZOME_*` when there is no
+> `RIZOMATICA_*` one (ci.yml, and `RHIZOME_DATA` in `worker/place.js`);
+> every `rhizome.*` key in a browser, copied once to its `rizomatica.*` name
+> at boot (`carryOverRhizome`, `01-store.js`); the IndexedDB databases,
+> which keep their old names (`rhizome.drafts` holds the outbox); and the
+> suggestions' mark in GitHub issues (`rhizome-suggestion:`). A picture
+> picked from a drive before the rename is still served by the old service,
+> `rhizome-api`, at the address the chart names, as long as that service is
+> left running. As of 0.9.20 the storage keys carried the name *Rhizome*;
+> each read the old *Axiom Nexus* key first and never deleted it, so a chart
+> saved under that name opens unaltered.
 
 ## Layout
 
@@ -62,7 +72,7 @@ package.json   npm run build / test / test:src / test:fast / test:list /
                both suites in four shards each; on main, publishes the page
                to Pages and deploys the write service
 dist/          GENERATED — not in the repository, see "The repository" below
-  nexus.html   the chart, one whole document, for everywhere: the site, a
+  rizomatica.html   the chart, one whole document, for everywhere: the site, a
                disk, another host. Who may edit it is decided when it opens,
                not when it is built — see "The published site" below
   site/        the same page as the site serves it: the program and the
@@ -94,7 +104,7 @@ is exactly what the published page is. A function declaration hoists over the
 script it is written in, so as separate scripts the program's start-up reaches
 for hundreds of names whose part has not run yet. (It therefore has to be
 served over HTTP; for a file you can open by double-clicking, build and use
-`dist/nexus.html`.)
+`dist/rizomatica.html`.)
 
 Three things could quietly break the order, and the build refuses all three: a
 part `APP_PARTS` names that `src/app/` does not have, a part `src/app/` has
@@ -161,7 +171,7 @@ rather than six. The built files are attached to each run as an artifact, so
 a copy is always downloadable without building.
 
 On `main`, and only after everything above is green, `dist/site/` is
-published to GitHub Pages: `dist/nexus.html` with its program and stylesheet
+published to GitHub Pages: `dist/rizomatica.html` with its program and stylesheet
 kept beside it, each named by the hash of its bytes. A Save changes only the
 chart, so a reader's browser keeps those two and fetches about 15 KB rather
 than 550; Export puts them back inside, so a copy is still one file. Before
@@ -242,12 +252,12 @@ service it deploys — see DISTRIBUTING.md, step 2.
 1. **Cloudflare.** Make a free account and open *Workers & Pages* once, which
    gives the account its `*.workers.dev` subdomain. The service will live at
    `https://<worker name>.<subdomain>.workers.dev` — here
-   `https://rhizome-api.wowwodptr2.workers.dev`, which is what
+   `https://rizomatica-api.wowwodptr2.workers.dev`, which is what
    `api` in `src/app/00-config.js` names. Another account or Worker name
    means changing it there and `name` in `worker/wrangler.toml`.
 2. **A GitHub App** (GitHub → Settings → Developer settings → GitHub Apps →
    New). Homepage: the site. Callback URL:
-   `https://rhizome-api.wowwodptr2.workers.dev/callback`. Keep *Expire user
+   `https://rizomatica-api.wowwodptr2.workers.dev/callback`. Keep *Expire user
    authorization tokens* on. Webhook: off. Repository permissions:
    **Contents — Read and write** and **Issues — Read and write**, nothing
    else. Installable only on this account. Generate a client secret, then
@@ -274,7 +284,7 @@ service it deploys — see DISTRIBUTING.md, step 2.
    the app, and `SESSION_SECRET`, any random string of 32 characters or more
    (`openssl rand -hex 32`). They stay in Cloudflare; a deploy does not touch
    them, and nobody else needs to see them. (A copy may keep them as Actions
-   secrets instead, named `RHIZOME_` and the secret's name, which CI hands
+   secrets instead, named `RIZOMATICA_` and the secret's name, which CI hands
    to the service on each deploy; and with no `SESSION_SECRET` anywhere,
    the first deploy makes one.)
 
@@ -332,7 +342,7 @@ stores nothing.
   grant after seven days. Google will warn that the app is unverified, which
   is expected for an app only its owner uses. Under *Credentials*, make an
   *OAuth client ID* of type *Web application* with the redirect URI
-  `https://rhizome-api.wowwodptr2.workers.dev/cloud/gdrive/back`, and an
+  `https://rizomatica-api.wowwodptr2.workers.dev/cloud/gdrive/back`, and an
   *API key* restricted to the Drive API. The Secrets are
   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_API_KEY`.
 
@@ -353,24 +363,24 @@ stores nothing.
   owner chose the service's window over it (16.12.2026). To use it anyway,
   enable the *Google Picker API* in the same project,
   make a second *API key* restricted to the Picker API and to the website
-  `https://rhizome-api.wowwodptr2.workers.dev/*` (the window is the
+  `https://rizomatica-api.wowwodptr2.workers.dev/*` (the window is the
   service's page, not the site's), and add the service's address to the
   OAuth client's *Authorized JavaScript origins*. The Secrets are
   `GOOGLE_PICKER_KEY` (that key) and `GOOGLE_APP_ID` (the project
   *number*, on the project's dashboard), and the repository
-  variable `RHIZOME_GOOGLE_WINDOW` is `picker` (handed to the service as
+  variable `RIZOMATICA_GOOGLE_WINDOW` is `picker` (handed to the service as
   `GOOGLE_WINDOW`). A drive connected for one window is
   connected again, once, for the other; what was picked before stays on
   the chart.
 - **Yandex Disk.** At <https://oauth.yandex.ru/client/new>, make an app
   for the web with the redirect URI
-  `https://rhizome-api.wowwodptr2.workers.dev/cloud/yadisk/back` and the
+  `https://rizomatica-api.wowwodptr2.workers.dev/cloud/yadisk/back` and the
   Yandex Disk REST API permissions to read the whole disk and to write
   anywhere on it (writing is what publishing a file needs). The Secrets are
   `YANDEX_CLIENT_ID` and `YANDEX_CLIENT_SECRET`.
 - **Dropbox.** At <https://www.dropbox.com/developers/apps>, make an app
   with scoped access to the full Dropbox, add the redirect URI
-  `https://rhizome-api.wowwodptr2.workers.dev/cloud/dropbox/back`, and on
+  `https://rizomatica-api.wowwodptr2.workers.dev/cloud/dropbox/back`, and on
   its Permissions tab tick `account_info.read`, `files.metadata.read`,
   `files.content.read` and `sharing.write`. The Secrets are the app key
   and secret, `DROPBOX_APP_KEY` and `DROPBOX_APP_SECRET`. A file picked is
@@ -454,7 +464,7 @@ page or a contents file from before then opens as it did.
 
 It used to be two places, too. A copy published on claude.ai saved by
 rewriting its own page, so the newest chart lived in a page nobody had
-committed; a build carried the chart over from the `dist/nexus.html` it
+committed; a build carried the chart over from the `dist/rizomatica.html` it
 replaced, `build.py --pull` brought it back into the sources by hand, and
 `tools/data_check.py` asked whether the two had drifted. As of 0.22.0 that
 copy is gone, and all of that with it.
@@ -515,7 +525,7 @@ Everything works offline. Served like this the page is your own copy, so
 
 ## Running it anywhere
 
-The chart does not need any server. `dist/nexus.html`
+The chart does not need any server. `dist/rizomatica.html`
 is a complete document: put it on any web space, or open it straight off a disk, and it works —
 the same archetypes, the same routing, the same editing. Nothing loads from a network. (The two
 webfonts do, when a network is there; without one the page falls back to system faces and is
@@ -885,10 +895,10 @@ Both cost real bugs in this codebase, and both look fine in the source:
     node tests/worker.js              # the write service, against a GitHub in memory
     python3 tests/build_guard.py      # the built page against what src/ says
     python3 tools/lint.py             # the assembled program, reported per part
-    node tests/regression.js          # against dist/nexus.html
+    node tests/regression.js          # against dist/rizomatica.html
     node tests/regression.js src      # against the split sources
 
-The browser suite is 216 named scenarios, and they are independent of one
+The browser suite is 217 named scenarios, and they are independent of one
 another — checked rather than assumed, by running it in shards and confirming
 the shards print exactly the checks one whole run prints. So it need not be
 waited through:

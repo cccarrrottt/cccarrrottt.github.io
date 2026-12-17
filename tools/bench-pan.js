@@ -1,6 +1,6 @@
 /* What a frame of panning costs, and what it is spent on.
  *
- * Drives dist/nexus.html in a real browser, replaces the chart with a
+ * Drives dist/rizomatica.html in a real browser, replaces the chart with a
  * synthetic chain of N entries, and pans across it one animation frame at
  * a time — the way a drag does — timing the frames. Chromium is started
  * without its frame-rate cap, so a frame takes as long as its work and not
@@ -31,7 +31,7 @@ const FRAMES = 120, RUNS = 3;
 const MODES = ['as built', 'coord free', '+ culled'];
 
 const srv = http.createServer((req, res) => {
-  const rel = decodeURIComponent(req.url).split('?')[0].replace(/^\/+/, '') || 'nexus.html';
+  const rel = decodeURIComponent(req.url).split('?')[0].replace(/^\/+/, '') || 'rizomatica.html';
   fs.readFile(path.join(ROOT, 'dist', rel), (e, b) => {
     if(e){ res.statusCode = 404; return res.end('no'); }
     res.setHeader('content-type', 'text/html; charset=utf-8');
@@ -47,7 +47,7 @@ const srv = http.createServer((req, res) => {
   const page = await (await browser.newContext({viewport: {width: 1500, height: 950}})).newPage();
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.route('https://fonts.gstatic.com/**', r => r.abort());
-  await page.goto(`http://127.0.0.1:${srv.address().port}/nexus.html`, {waitUntil: 'load'});
+  await page.goto(`http://127.0.0.1:${srv.address().port}/rizomatica.html`, {waitUntil: 'load'});
   await page.waitForFunction(() => typeof rebuildChart === 'function');
 
   console.log('entries  ' + 'row'.padEnd(12) + 'frame (median)   frame (p90)');

@@ -44,7 +44,7 @@ const ENV = {
   ALLOWED_ORIGINS: 'https://owner.github.io'
 };
 const SITE = 'https://owner.github.io';
-const SVC = 'https://rhizome-edit.test.workers.dev';
+const SVC = 'https://rizomatica-edit.test.workers.dev';
 
 /* ---- GitHub, in memory ---- */
 function fakeGitHub(){
@@ -254,7 +254,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   const st = to && to.searchParams.get('state');
   r = await call(`/callback?code=code-other&state=${st}`);
   const other = await r.text();
-  check('an account that is not the owner gets no session', r.status === 403 && !/rhizomeSession/.test(other), r.status);
+  check('an account that is not the owner gets no session', r.status === 403 && !/rizomaticaSession/.test(other), r.status);
   r = await call(`/callback?code=code-nouser&state=${st}`);
   check('a GitHub that will not say who signed in gets a page that says so, not JSON',
         r.status === 502 && /text\/html/.test(r.headers.get('Content-Type') || '') && /would not say who/.test(await r.text()),
@@ -263,9 +263,9 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   check('a forged state is refused', r.status === 400);
   r = await call(`/callback?code=code-owner&state=${st}`);
   const html = await r.text();
-  const handed = /"rhizomeSession":"([^"]+)"/.exec(html);
+  const handed = /"rizomaticaSession":"([^"]+)"/.exec(html);
   check('the owner gets a session, handed only to the site',
-        r.status === 200 && !!handed && html.includes(`postMessage({"rhizomeSession":"${handed[1]}"}, "${SITE}")`), html.slice(0, 300));
+        r.status === 200 && !!handed && html.includes(`postMessage({"rizomaticaSession":"${handed[1]}"}, "${SITE}")`), html.slice(0, 300));
   check('and the page it arrives on cannot run anything else, or be framed',
         /frame-ancestors 'none'/.test(r.headers.get('Content-Security-Policy') || ''));
   const real = handed ? await w.unseal(ENV, 'session', handed[1]) : null;
@@ -573,7 +573,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   check('the owner\'s sign-in is not', !!to && !to.searchParams.has('prompt'), to && to.toString());
   r = await call(`/callback?code=code-reader&state=${rto && rto.searchParams.get('state')}`);
   const rhtml = await r.text();
-  const rhanded = /"rhizomeSession":"([^"]+)"/.exec(rhtml);
+  const rhanded = /"rizomaticaSession":"([^"]+)"/.exec(rhtml);
   const reader = rhanded ? rhanded[1] : '';
   const rreal = reader ? await w.unseal(ENV, 'session', reader) : null;
   check('a reader who asks to sign in gets a session marked as a reader\'s',
@@ -581,7 +581,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   r = await call('/login?as=reader&origin=' + encodeURIComponent(SITE));
   const oto = new URL(r.headers.get('Location'));
   r = await call(`/callback?code=code-owner&state=${oto.searchParams.get('state')}`);
-  const ohanded = /"rhizomeSession":"([^"]+)"/.exec(await r.text());
+  const ohanded = /"rizomaticaSession":"([^"]+)"/.exec(await r.text());
   const oreal = ohanded ? await w.unseal(ENV, 'session', ohanded[1]) : null;
   check('the owner signing in to suggest is signed in as the owner', !!oreal && oreal.login === 'TheOwner' && !oreal.as);
 
@@ -1174,7 +1174,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           /window\.parent/.test(pickHtml) && /setOrigin\(conf\.origin\)/.test(pickHtml) && /closed: true/.test(pickHtml));
     check('…and answers only the site the ticket was asked from, with what was picked',
           pickHtml.includes(`"origin":"${SITE}"`) && pickHtml.includes('"key":"p-key"') && pickHtml.includes('"app":"4242"') &&
-          /postMessage\(\{rhizomePicked/.test(pickHtml));
+          /postMessage\(\{rizomaticaPicked/.test(pickHtml));
     check('the Picker\'s window names its origin to Google, and only its origin',
           pick.headers.get('Referrer-Policy') === 'strict-origin', pick.headers.get('Referrer-Policy'));
     /* An inline handler looks a bare name up on the element and the document
@@ -1405,14 +1405,14 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
             ran && typeof ctx.out[5] === 'symbol' && ctx.out[8] === false, String(ctx.out && ctx.out[5]));
     }
     check('…and, its window closed and kept hidden, asks for every cell of the folder last shown (16.12)',
-          /rhizomeMegaShown !== false/.test(html) && /if\(askRest\) askRest\(\)/.test(html) && /askRest = \(\) => cells\.forEach/.test(html));
+          /rizomaticaMegaShown !== false/.test(html) && /if\(askRest\) askRest\(\)/.test(html) && /askRest = \(\) => cells\.forEach/.test(html));
     check('the picker asks for a cell\'s preview once it is in view, and shows a ring while it comes (15.12)',
           /new IntersectionObserver\(/.test(html) && /ringIn\(pic\)/.test(html) && /\.ring \.arc\{/.test(html));
     check('the picker is framed by the site alone, and runs megajs only as pinned by its hash',
           r.status === 200 && csp.includes('frame-ancestors ' + SITE) && csp.includes('https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js') &&
           /integrity="sha384-[A-Za-z0-9+\/=]{64}"/.test(html) && !/<script src="https:\/\/(?!cdn\.jsdelivr\.net\/npm\/megajs@1\.3\.10\/)/.test(html), csp);
     check('…and its address and page carry no ticket and no session, which come by postMessage and a POST (8.12)',
-          !/"mg"|ticket=/.test(html) && /rhizomeMegaTicket/.test(html) && /fetch\('open'/.test(html));
+          !/"mg"|ticket=/.test(html) && /rizomaticaMegaTicket/.test(html) && /fetch\('open'/.test(html));
     const openAsk = (b, origin) => ccall('/cloud/mega/open', {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'},
                                                                 origin === null ? {} : {Origin: origin || SVC}), body: JSON.stringify(b)});
     r = await openAsk({ticket: mticket});
@@ -1422,7 +1422,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('…and only the frame itself may ask, not the site nor anything with no origin',
           r.status === 403 && (await openAsk({ticket: mticket}, null)).status === 403, r.status);
     check('an empty folder tells the owner so, and what MEGA sent goes to the console, not the page (8.12)',
-          /No folders, pictures or clips here\./.test(html) && /console\.log\('\[rhizome\] here: .{0,120}megaCensus\(\)\)/.test(html) &&
+          /No folders, pictures or clips here\./.test(html) && /console\.log\('\[rizomatica\] here: .{0,120}megaCensus\(\)\)/.test(html) &&
           !/textContent = [^;]*megaCensus\(\)/.test(html));
     r = await openAsk({ticket: 'nonsense'});
     check('…and a ticket it did not give is refused', r.status === 400);
@@ -1586,7 +1586,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   const st2 = new URL(r.headers.get('Location')).searchParams.get('state');
   r = await asEditor(`/callback?code=code-other&state=${st2}`);
   const edHtml = await r.text();
-  const edHanded = /"rhizomeSession":"([^"]+)"/.exec(edHtml);
+  const edHanded = /"rizomaticaSession":"([^"]+)"/.exec(edHtml);
   const edSealed = edHanded ? await w.unseal(ENV, 'session', edHanded[1]) : null;
   check('an editor signing in gets a session, sealed as a reader\'s so that it is only ever as much as the lists say',
         r.status === 200 && !!edSealed && edSealed.login === 'someone' && edSealed.as === 'reader', r.status + ' ' + edHtml.slice(0, 200));
@@ -1669,7 +1669,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
       'Content-Type': 'application/json'}, body: JSON.stringify({base: gitSha(movedNow), chart: edit(movedNow, c => c.refs.push({key: 'kept-place', title: 'And again'}))})}), AENV);
     check('and a save a moment later is told the place it read, without asking again',
           r.status === 200 && /kept-place/.test(gh.dataAt(gh.head, 'moved/chart.json')) && placeAsks().length === 0, r.status + ' ' + JSON.stringify(asked));
-    gh.variables.delete('RHIZOME_DATA');
+    gh.variables.delete('RIZOMATICA_DATA');
     w.forgetPlaces();
     globalThis.fetch = plain;
   }
@@ -1763,7 +1763,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
 
   /* Choosing where the chart is kept (0.32.0). A fork starts with no
      chart at all; the owner picks a place from the page, which writes the
-     site repository's RHIZOME_DATA, and from then on every save goes
+     site repository's RIZOMATICA_DATA, and from then on every save goes
      there — at once, before any deploy carries the variable (livePlace). */
   {
     const g = fakeGitHub();
@@ -1774,10 +1774,17 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const get = (p, t) => svc.fetch(new Request(SVC + p, {headers: H(t)}), ENV);
     const send = (p, t, b) => svc.fetch(new Request(SVC + p, {method: 'POST', headers: H(t), body: JSON.stringify(b)}), ENV);
 
-    // Where a fork's chart is before its first Save: nowhere, which is a
-    // chart with nothing in it.
+    // The place as the variable was called before the rename of 0.33.0
+    // is still the place, while the new one is not there.
     g.variables.set('RHIZOME_DATA', 'owner/site/data/chart.json@main');
     let res = await get('/me', tok), got = await res.json();
+    check('a place kept under the variable\'s former name, RHIZOME_DATA, is still where the chart is',
+          res.status === 200 && got.data === 'owner/site/data/chart.json@main', JSON.stringify(got));
+    g.variables.delete('RHIZOME_DATA');
+    // Where a fork's chart is before its first Save: nowhere, which is a
+    // chart with nothing in it.
+    g.variables.set('RIZOMATICA_DATA', 'owner/site/data/chart.json@main');
+    res = await get('/me', tok); got = await res.json();
     check('a place with no chart yet is the empty chart, named as nothing, and /me says where it is',
           res.status === 200 && got.sha === w.NO_CHART && got.data === 'owner/site/data/chart.json@main', JSON.stringify(got));
     const first = w.chartText({nodes: [{id: 'a', label: 'The first entry'}]});
@@ -1814,19 +1821,19 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           && Buffer.compare(Buffer.from(moved.values().next().value), picture) === 0 && got.sha === gitSha(withPic),
           res.status + ' ' + JSON.stringify(got));
     check('the site repository\'s variable now names it, and the site is asked to publish again',
-          g.variables.get('RHIZOME_DATA') === 'owner/site/elsewhere/chart.json@main' && got.published === true && g.dispatches.join() === 'main+service', g.dispatches.join());
+          g.variables.get('RIZOMATICA_DATA') === 'owner/site/elsewhere/chart.json@main' && got.published === true && g.dispatches.join() === 'main+service', g.dispatches.join());
     res = await send('/save', tok, {base: got.sha, chart: edit(withPic, c => c.nodes.push({id: 'b', label: 'After the move'}))});
     check('a save right after goes to the new place', res.status === 200 && /After the move/.test(g.dataAt(g.head, 'elsewhere/chart.json'))
           && !/After the move/.test(g.dataAt(g.head, 'data/chart.json')), res.status);
     res = await send('/place', tok, {data: 'owner/site/data/chart.json@main', mode: 'move'});
     got = await res.json();
     check('a move onto a place that already holds a chart is refused, and nothing is written',
-          res.status === 409 && /already holds a chart/.test(got.error) && g.variables.get('RHIZOME_DATA') === 'owner/site/elsewhere/chart.json@main',
+          res.status === 409 && /already holds a chart/.test(got.error) && g.variables.get('RIZOMATICA_DATA') === 'owner/site/elsewhere/chart.json@main',
           res.status + ' ' + JSON.stringify(got));
     res = await send('/place', tok, {data: 'owner/site/data/chart.json', mode: 'use'});
     got = await res.json();
     check('opening the chart kept there instead switches to it, and hands it over',
-          res.status === 200 && got.sha === gitSha(withPic) && got.chart === withPic && g.variables.get('RHIZOME_DATA') === 'owner/site/data/chart.json@main',
+          res.status === 200 && got.sha === gitSha(withPic) && got.chart === withPic && g.variables.get('RIZOMATICA_DATA') === 'owner/site/data/chart.json@main',
           res.status + ' ' + JSON.stringify(got).slice(0, 200));
     res = await send('/place', tok, {data: 'owner/site/data/chart.json@main', mode: 'use'});
     got = await res.json();
@@ -1847,7 +1854,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     g.variablesAllowed = true;
 
     // Kept in another repository, a save asks the site to publish again.
-    g.variables.set('RHIZOME_DATA', 'TheOwner/charts/chart.json@main');
+    g.variables.set('RIZOMATICA_DATA', 'TheOwner/charts/chart.json@main');
     const before = g.dispatches.length;
     res = await send('/save', tok, {base: w.NO_CHART, chart: first});
     got = await res.json();
@@ -1865,7 +1872,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
        one repository the pictures are named by the blobs they are; to
        another they are carried in parts, each request to the service
        making fewer than the fifty requests a Worker may make. */
-    g.variables.set('RHIZOME_DATA', 'owner/site/many/chart.json@main');
+    g.variables.set('RIZOMATICA_DATA', 'owner/site/many/chart.json@main');
     const pics = Array.from({length: 30}, (_, k) => Buffer.from('picture number ' + k));
     const refs = pics.map(b => 'media/' + nodeCrypto.createHash('sha256').update(b).digest('hex') + '.png');
     const many = w.chartText({nodes: [{id: 'a', label: 'Thirty pictures'}],
@@ -1895,7 +1902,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('a move to another repository goes in parts, each under the fifty requests a Worker may make, and ends with the chart',
           res.status === 200 && !got.more && parts.length === Math.ceil(30 / w.MOVE_PICTURES)
           && parts.every(p => parseInt(p, 10) < 50) && g.dataAt(g.head, 'far/chart.json') === many
-          && g.mediaAt(g.head, 'far/').size === 30 && g.variables.get('RHIZOME_DATA') === 'TheOwner/charts/far/chart.json@main',
+          && g.mediaAt(g.head, 'far/').size === 30 && g.variables.get('RIZOMATICA_DATA') === 'TheOwner/charts/far/chart.json@main',
           res.status + ' ' + parts.join(' ') + ' ' + JSON.stringify(got));
     check('and until the last part the place is not changed, so a move cut short leaves the chart where it was',
           parts.slice(0, -1).every(p => p.includes('+')));

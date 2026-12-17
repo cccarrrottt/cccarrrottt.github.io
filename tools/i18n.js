@@ -62,7 +62,7 @@ function isWords(s){
   if(/[{}]|;(?!\s|$)|=>|\$\{|^\s*[a-z-]+\s*:\s*[^ ]+;?$/.test(s.replace(/\{\d+\}/g, ''))) return false;
   if(/^[MmLlHhVvCcSsQqTtAaZz0-9 ,.\-e]+$/.test(s)) return false;           // path data
   if(/^[\w.-]+\.(js|css|json|png|svg|gif|jpe?g|webp|mp4|webm|html|map|md|py)$/i.test(s)) return false;
-  if(/^[a-z0-9_.:-]+$/.test(s)) return false;                               // a name: node-split, rhizome.view
+  if(/^[a-z0-9_.:-]+$/.test(s)) return false;                               // a name: node-split, rizomatica.view
   if(/^[A-Z0-9_]+$/.test(s) && s.length <= 5) return false;                 // DIV, LI, SVG
   if(/^[A-Z][A-Z0-9_]+$/.test(s)) return false;                             // CONSTANT_NAMES
   if(/^[a-z]+[A-Z]\w*$/.test(s)) return false;                              // camelCase

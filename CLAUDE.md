@@ -29,7 +29,7 @@ So:
   `//# sourceURL=app.js`. It does not use a `<script>` tag per part: as
   separate scripts, start-up reaches for hundreds of names whose part has not
   run yet. It therefore needs an HTTP server; for double-click use, build
-  `dist/nexus.html`.
+  `dist/rizomatica.html`.
 - One part is not in `src/app/`: the chart's core, `src/core/chart.js`,
   first in `APP_PARTS` as `'../core/chart.js'`. It is what a chart is as a
   file — `CHART_KEYS`, `chartText`, `ENTRY_FIELDS`, `entryOfRecord`,
@@ -111,7 +111,7 @@ Every `<` in the element is written `\u003c` (`chart_script` in `build.py`,
 It used to be two places, and it is worth knowing why it is not. A copy on
 claude.ai saved by rewriting its own `@@EDIT@@` regions, so the newest chart
 lived in a page nobody had committed; a build carried the chart over from the
-`dist/nexus.html` it replaced, `build.py --pull` brought it back into the
+`dist/rizomatica.html` it replaced, `build.py --pull` brought it back into the
 sources by hand, and `tools/data_check.py` asked whether the two had drifted —
 because a clean checkout, which is what CI is, built from `src/data.js` alone
 however far behind it was. The owner dropped the claude.ai copy (0.22.0), and
@@ -154,7 +154,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 216 named scenarios, and they do not depend on one another —
+The suite is 217 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -217,7 +217,7 @@ the editor; later an exported copy carried the read-only declaration onto
 readers' disks and froze it there. Both were consequences of deciding at
 build time.
 
-Now `build.py` writes one page, `dist/nexus.html`, a whole document, and the
+Now `build.py` writes one page, `dist/rizomatica.html`, a whole document, and the
 page decides when it opens:
 
 | where it is opened | what it is |
@@ -248,7 +248,7 @@ site") and `build_guard`:
   which is `versions.<hash>.js` beside it, fetched the first time the
   history in About is unfolded (`lift_version_log`; 207 KB gzipped
   became 177). A build without esbuild writes
-  them unminified and says so; CI sets `RHIZOME_MINIFY=required`, so a
+  them unminified and says so; CI sets `RIZOMATICA_MINIFY=required`, so a
   publish cannot. 491 KB gzipped became 200, and the first drawing on a
   cold load 588 ms → 269 together with the fonts below. A Save changes
   only the chart, so readers keep both and fetch ~15 KB instead of ~200.
@@ -259,7 +259,7 @@ site") and `build_guard`:
   site's `<head>` also says what a link to it is (og/twitter tags, and
   `src/site/og-image.png`, drawn by `tools/og-image.js`). `build_guard`
   checks that the site, with the files put back unminified, is
-  `nexus.html` byte for byte but for the one seam between the chart's
+  `rizomatica.html` byte for byte but for the one seam between the chart's
   script and the program's, and that the files ARE the program and the
   stylesheet minified — so an export from the site carries the minified
   program, which the suite drives as it drives any other.
@@ -307,19 +307,19 @@ site") and `build_guard`:
   repository is told where it lives by CI (`tools/where.py`, the `where`
   job): the Pages address, the service on its own Cloudflare account, its
   repository, its owner as `OWNERS` — or the repository variables
-  `RHIZOME_SITE`, `RHIZOME_API`, `RHIZOME_DATA`, `RHIZOME_OWNERS`,
-  `RHIZOME_EDITORS`, which a fork does not copy. Only the publishing build
-  is told (`RHIZOME_SITE` … in the `pages` job; `config_part` writes them in
+  `RIZOMATICA_SITE`, `RIZOMATICA_API`, `RIZOMATICA_DATA`, `RIZOMATICA_OWNERS`,
+  `RIZOMATICA_EDITORS`, which a fork does not copy. Only the publishing build
+  is told (`RIZOMATICA_SITE` … in the `pages` job; `config_part` writes them in
   place of the file's lines), and the service gets them as `--var` on
   deploy; the checks build with 00-config.js as it stands, because the
   suite reads it. So a fork changes no file of ours for its addresses.
 - **Where the chart is kept is `data`** in 00-config.js,
   `owner/name/path/chart.json@branch` (`DATA_PLACE`, `01-store.js`;
-  `dataOf`, `worker/place.js`; `RHIZOME_DATA` for a copy). Save commits
+  `dataOf`, `worker/place.js`; `RIZOMATICA_DATA` for a copy). Save commits
   there, the history of edits is that file's, suggestions are that
   repository's issues, and the pictures are the `media/` beside the file.
   Kept in another repository, CI fetches it and names it to the build
-  (`RHIZOME_CHART`, also read by `tools/chart_check.js`). It is still one
+  (`RIZOMATICA_CHART`, also read by `tools/chart_check.js`). It is still one
   home: a repository of its own is not a second copy of the chart.
   A fork's default is `data/chart.json`, absent until its first Save: the
   build draws the empty chart and writes `NO_CHART` (forty zeros) as
@@ -327,7 +327,7 @@ site") and `build_guard`:
   (`NO_CHART`, `EMPTY_CHART_TEXT`), so the first Save is made on what it
   finds. The owner chooses the place from the page (`36c-place.js`, a
   lazy part: asked at the first Save, kept in About): `POST /place`
-  writes the site repository's variable `RHIZOME_DATA`, which the service
+  writes the site repository's variable `RIZOMATICA_DATA`, which the service
   reads again on every request (`livePlace`) and CI reads to publish, and
   dispatches CI (`service: true`, so the service is redeployed with the
   new `DATA`). The owner's request reads it with the owner's token;
@@ -363,7 +363,7 @@ site") and `build_guard`:
   replaced.
 - **A page that is behind the repository may not save.** `build.py` writes
   the git blob id of `src/chart.json` into the page — as a
-  `<meta name="rhizome-data-sha">` in the wrapper's head, outside the
+  `<meta name="rizomatica-data-sha">` in the wrapper's head, outside the
   page's markers, which `DATA_SHA` (`01-store.js`) reads. Not into the
   program, which would then change with every Save and the site's program
   file with it. An exported copy carries none. The service refuses a
@@ -592,7 +592,7 @@ editor from 45 to 57.
 
 How it holds together, since the page is still one scope:
 
-- **Only the site is split.** `dist/nexus.html`, `src/index.html` and an
+- **Only the site is split.** `dist/rizomatica.html`, `src/index.html` and an
   export have every part where `APP_PARTS` puts it, so the suite drives
   the one program it always did; `inlineSiteFiles` puts each part back
   where its mark (`/*! @lazy … */`) stands. `build_guard` checks both

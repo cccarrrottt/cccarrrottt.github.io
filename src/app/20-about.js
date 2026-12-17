@@ -12,10 +12,10 @@
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
 const APP_VERSION = '0.33.0';
-const APP_NAME = 'Encyclopedia Rizomatica';
+const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
-  {v:'0.33.0', date:'2026-12-16', title:'Encyclopedia Rizomatica', notes:[
-'The project is called Encyclopedia Rizomatica now, rather than Rhizome Project: on the top bar, on the browser\'s tab, under the icon a phone puts on its home screen, in a link\'s preview and in the chart file\'s schema. The icon is E·R rather than R·P. A chart that names itself keeps its own name; one that names nothing is called by the new one. Nothing a reader or the owner has kept changes: saved charts, drafts, settings and a signed-in session are where they were, and so are the service\'s address and the repository\'s variables, which nobody sees.'
+  {v:'0.33.0', date:'2026-12-17', title:'Rizomatica', notes:[
+'The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart\'s name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.'
   ]},
   {v:'0.32.10', date:'2026-12-16', title:'Carried as it is', notes:[
 'A line between two entries carried together moves as it is from the first frame of the carry, and keeps that shape when they are let go: its corners are written down, as a line laid by hand has them. Routed again, it went round the entries that had stayed behind and came out another shape every time the group was moved.',
@@ -975,6 +975,13 @@ aboutOverlay.addEventListener('click', e=>{ if(e.target===aboutOverlay) aboutOve
    the words they brought. Not before this part has run: the first rebuild
    is in part 02, before APP_NAME exists. */
 var chartWordsReady = false;
+/* The wordmark is the chart's name too (the owner's list of 17.12: the
+   platform is Rizomatica API, the chart Encyclopedia Rizomatica), its words
+   joined by the red dot, after which a phone may break the line. The build
+   writes the same (wordmark_html, build.py), so the first paint is right. */
+function wordmarkHtml(name){
+  return String(name).trim().split(/\s+/).map(w=> escapeHtml(w)).join('<span>·</span><wbr>');
+}
 function chartWord(key){
   const v = SETTINGS && typeof SETTINGS[key] === 'string' ? SETTINGS[key].trim() : '';
   return v;
@@ -983,6 +990,8 @@ function showChartWords(){
   if(!chartWordsReady) return;
   const title = chartWord('title');
   document.title = title || APP_NAME;
+  const mark = document.getElementById('wordmark');
+  if(mark){ const html = wordmarkHtml(title || APP_NAME); if(mark.innerHTML !== html) mark.innerHTML = html; }
   const box = document.getElementById('aboutChart');
   if(box){
     const about = chartWord('about');
@@ -1116,7 +1125,7 @@ async function readOwnSource(){
    stood, the region of stand-ins naming the editor's file, and the mark
    before each part in that file. Spelled with escapes, so that this part,
    written out in the program, holds none of them itself. */
-const EDITOR_REGION_RE = /\n?\/\*! @editor \*\/[\s\S]*?var RHIZOME_EDITOR = "(editor\.[0-9a-f]{16}\.js)";\n\/\*! @editor-end \*\/\n?/;
+const EDITOR_REGION_RE = /\n?\/\*! @editor \*\/[\s\S]*?var RIZOMATICA_EDITOR = "(editor\.[0-9a-f]{16}\.js)";\n\/\*! @editor-end \*\/\n?/;
 const EDITOR_MARK_RE = /\/\*! @lazy ([\w.-]+) \*\//g;
 const EDITOR_PART_RE = /\/\*! @part ([\w.-]+) \*\//;
 const SITE_FILE_RE = /<script src="([\w.-]+\.js)" data-inline><\/script>|<link rel="stylesheet" href="([\w.-]+\.css)" data-inline>/g;
@@ -1128,7 +1137,7 @@ const SITE_FILE_RE = /<script src="([\w.-]+\.js)" data-inline><\/script>|<link r
    changes how the parser reads the rest of it — and a sum of two strings
    is folded back into one by the minifier, so the bracket is a character
    code. */
-const PRERENDER_MARKS = ['!--rhizome:prerendered--', '!--/rhizome:prerendered--'].map(m=> String.fromCharCode(60) + m + '>');
+const PRERENDER_MARKS = ['!--rizomatica:prerendered--', '!--/rizomatica:prerendered--'].map(m=> String.fromCharCode(60) + m + '>');
 function withoutPrerendered(src){
   const [begin, end] = PRERENDER_MARKS;
   return src.split(begin).map((piece, i)=> i ? piece.slice(piece.indexOf(end) + end.length) : piece).join('');

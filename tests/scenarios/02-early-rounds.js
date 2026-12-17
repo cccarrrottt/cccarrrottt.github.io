@@ -3928,9 +3928,9 @@
         r23.headOfBase === '**Bold [[Xbase|anno]] tail**', r23.headOfBase);
   check('and at the head of its annotation, into the annotation',
         r23.headOfAnno === '**[[base|Xanno]]**', r23.headOfAnno);
-  check('the project is called Encyclopedia Rizomatica, and says which version it is',
-        r23.brand.replace(/\s/g,'') === 'Encyclopedia·Rizomatica' &&
-        r23.docTitle === 'Encyclopedia Rizomatica' &&
+  check('the platform is called Rizomatica API, and says which version it is',
+        r23.brand.replace(/\s/g,'') === 'Rizomatica·API' &&
+        r23.docTitle === 'Rizomatica API' &&
         /version \d+\.\d+\.\d+/.test(r23.versionLine) && r23.versionLog >= 1,
         JSON.stringify({brand:r23.brand, title:r23.docTitle,
                         v:r23.versionLine, log:r23.versionLog}));
@@ -8253,26 +8253,26 @@
     /* The project changed its name; a browser holding the only copy of a
        chart must not lose it to that. */
     try{
-      localStorage.removeItem('rhizome.__probeA');
+      localStorage.removeItem('rizomatica.__probeA');
       localStorage.removeItem('axiomNexus.__probeA');
       localStorage.setItem('axiomNexus.__probeA', 'kept');
-      out.carriedName  = carryOverKey('axiomNexus.__probeA', 'rhizome.__probeA')
-                         === 'rhizome.__probeA';
-      out.carriedValue = localStorage.getItem('rhizome.__probeA') === 'kept';
+      out.carriedName  = carryOverKey('axiomNexus.__probeA', 'rizomatica.__probeA')
+                         === 'rizomatica.__probeA';
+      out.carriedValue = localStorage.getItem('rizomatica.__probeA') === 'kept';
       // The old key stays: an older copy of this same file must still open.
       out.oldLeftAlone = localStorage.getItem('axiomNexus.__probeA') === 'kept';
       // And a stale pre-rename value must never overwrite newer work.
-      localStorage.setItem('rhizome.__probeA', 'newer');
-      carryOverKey('axiomNexus.__probeA', 'rhizome.__probeA');
-      out.newerWins = localStorage.getItem('rhizome.__probeA') === 'newer';
-      localStorage.removeItem('rhizome.__probeA');
+      localStorage.setItem('rizomatica.__probeA', 'newer');
+      carryOverKey('axiomNexus.__probeA', 'rizomatica.__probeA');
+      out.newerWins = localStorage.getItem('rizomatica.__probeA') === 'newer';
+      localStorage.removeItem('rizomatica.__probeA');
       localStorage.removeItem('axiomNexus.__probeA');
     }catch(e){ out.carryThrew = String(e); }
-    out.keysRenamed = STORE_PREFIX === 'rhizome.chart:' &&
-                      ALIGN_GRID_KEY.indexOf('rhizome.') === 0 &&
-                      CLIP_KEY.indexOf('rhizome.') === 0;
+    out.keysRenamed = STORE_PREFIX === 'rizomatica.chart:' &&
+                      ALIGN_GRID_KEY.indexOf('rizomatica.') === 0 &&
+                      CLIP_KEY.indexOf('rizomatica.') === 0;
     out.fileName  = chartFileName();
-    out.fileNamed = /^rhizome-project-\d{4}-\d{2}-\d{2}\.html$/.test(out.fileName);
+    out.fileNamed = /^rizomatica-api-\d{4}-\d{2}-\d{2}\.html$/.test(out.fileName);
 
     /* Every region is snapshotted with its long strings lifted out and held
        by reference, so an undo step costs the small text that is left and

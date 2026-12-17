@@ -10,7 +10,7 @@ and it must open from their disk with nothing beside it — so the page is one
 file with the CSS and JavaScript inside it. That is a bad way to WRITE the
 thing, so the sources live apart — src/index.html, src/style.css,
 src/chart.json, and the ordered parts in src/app/ — and this script welds them
-into dist/nexus.html. The site is the same page with its program beside it
+into dist/rizomatica.html. The site is the same page with its program beside it
 (build_site). See APP_PARTS for what "ordered" means and why it is not a
 module system.
 
@@ -20,7 +20,7 @@ Only the built file has them inlined.
 
 ONE OUTPUT
 
-  dist/nexus.html        the chart, as a whole <!doctype html> document.
+  dist/rizomatica.html        the chart, as a whole <!doctype html> document.
 
 There used to be four: editable or read-only, fragment or document, because
 whether a copy could be edited was decided here, at build time. It is decided
@@ -43,7 +43,7 @@ parser of its own to be sure a save held nothing that would run.
 
 It used to be otherwise. A copy published on claude.ai saved by rewriting
 its own page, so the newest chart lived in a page nobody had committed, a
-build carried the chart over from the dist/nexus.html it was replacing, and
+build carried the chart over from the dist/rizomatica.html it was replacing, and
 `--pull` brought it back into the sources by hand. That copy is gone, and
 the carrying, the pull, the backups it needed and tools/data_check.py went
 with it: there is no second place for the chart to be ahead.
@@ -333,7 +333,7 @@ def slice_between(text, begin, end, what):
     return text[a + len(begin):b]
 
 
-SHA_META = 'rhizome-data-sha'
+SHA_META = 'rizomatica-data-sha'
 
 
 def favicon_link():
@@ -370,7 +370,7 @@ def wrap(page, head_extra=''):
 # CI tells a fork where it lives (tools/where.py), so no fork changes that
 # file. Each is the whole value; set and empty is empty (a copy with no
 # service has api ''), unset is the file's.
-CONFIG_ENV = {'site': 'RHIZOME_SITE', 'api': 'RHIZOME_API', 'repo': 'RHIZOME_REPO', 'data': 'RHIZOME_DATA'}
+CONFIG_ENV = {'site': 'RIZOMATICA_SITE', 'api': 'RIZOMATICA_API', 'repo': 'RIZOMATICA_REPO', 'data': 'RIZOMATICA_DATA'}
 CONFIG_LINE = r"^(\s*{key}: ')([^']*)('.*)$"
 
 
@@ -394,7 +394,7 @@ def site_config():
                 sys.exit(f'build: {name} has a quote, a backslash, a space or an angle bracket in it: {value!r}')
             found[key] = value
     if not found['site'] or not found['repo']:
-        sys.exit('build: the site has no address or no repository (00-config.js, or RHIZOME_SITE / RHIZOME_REPO)')
+        sys.exit('build: the site has no address or no repository (00-config.js, or RIZOMATICA_SITE / RIZOMATICA_REPO)')
     if found['data'] and not re.fullmatch(r'[\w.-]+/[\w.-]+/(?:[^@\s/]+/)*[^@\s/]+\.json(?:@[^@\s]+)?', found['data']):
         sys.exit(f"build: data must say owner/name/path/chart.json@branch, not {found['data']!r}")
     return found
@@ -412,10 +412,10 @@ def config_part(text):
 
 
 def chart_file():
-    """The chart this build draws: src/chart.json, or the file RHIZOME_CHART
+    """The chart this build draws: src/chart.json, or the file RIZOMATICA_CHART
     names — the chart CI fetched from the repository `data` names, when that
     is not this one. Its pictures are the media/ folder beside it."""
-    named = os.environ.get('RHIZOME_CHART', '').strip()
+    named = os.environ.get('RIZOMATICA_CHART', '').strip()
     return Path(named) if named else SRC / 'chart.json'
 
 
@@ -497,13 +497,13 @@ def minify_for_site(text, kind):
     The program gets a source map beside it, so a stack trace from a
     reader's browser can still be read against the source. Without esbuild
     the files go out as they are — locally that is fine, and CI says it must
-    have one (RHIZOME_MINIFY=required), so the site is never published
+    have one (RIZOMATICA_MINIFY=required), so the site is never published
     unminified by accident.
 
     Returns (text, map_text or None)."""
     exe = esbuild_path()
     if not exe:
-        if os.environ.get('RHIZOME_MINIFY') == 'required':
+        if os.environ.get('RIZOMATICA_MINIFY') == 'required':
             sys.exit('build: esbuild is required to build the site (npm install)')
         return text, None
     with tempfile.TemporaryDirectory() as d:
@@ -704,7 +704,7 @@ CHART_ID = 'chart-data'
 def build_site(head_rest, css, body, chart, app_js, data_sha):
     """dist/site/: the published site, as CI puts it on Pages.
 
-    The same page as dist/nexus.html but for where the program and the
+    The same page as dist/rizomatica.html but for where the program and the
     stylesheet are: beside it, in files named by the hash of their bytes,
     instead of inside it. A Save on the site changes src/chart.json and nothing
     else, and Pages publishes the result at once — so with everything in one
@@ -742,7 +742,7 @@ def build_site(head_rest, css, body, chart, app_js, data_sha):
         text, smap = minify_for_site(text, ext)
         if kind == 'app':
             text = (text.rstrip('\n') + f'\n{EDITOR_OPEN}\n' + '\n'.join(stubs)
-                    + f'\nvar RHIZOME_EDITOR = "{editor_name}";\n{EDITOR_CLOSE}\n')
+                    + f'\nvar RIZOMATICA_EDITOR = "{editor_name}";\n{EDITOR_CLOSE}\n')
         if smap:
             # Named by the program it maps, before the line naming it is
             # added — that line is part of the bytes the program is named by.
@@ -897,8 +897,16 @@ def analytics_beacon():
 
 # The platform's name, which a chart that names itself nothing is called by
 # (APP_NAME in src/app/20-about.js says the same).
-APP_NAME = 'Encyclopedia Rizomatica'
+APP_NAME = 'Rizomatica API'
 OG_IMAGE = 'og-image.png'
+
+
+def wordmark_html(name):
+    """The wordmark on the top bar: the chart's name, its words joined by
+    the red dot, where a line may break on a phone. The same as wordmarkHtml
+    (src/app/20-about.js), which writes it again for a chart renamed or
+    imported since the build."""
+    return '<span>·</span><wbr>'.join(html.escape(w, quote=False) for w in name.split())
 
 
 def html_attr(text):
@@ -940,6 +948,9 @@ def build():
     # it runs (showChartWords), for a chart imported or renamed since.
     head_rest = re.sub(r'<title>[^<]*</title>', lambda m: f'<title>{html.escape(chart_words()[0], quote=False)}</title>',
                        head_rest, count=1)
+    # And so does the wordmark on the top bar (wordmarkHtml says how).
+    body = re.sub(r'(<div class="mark" id="wordmark">)[\s\S]*?(</div>)',
+                  lambda m: m.group(1) + wordmark_html(chart_words()[0]) + m.group(2), body, count=1)
     page = (f'{charset}\n{PAGE_BEGIN}\n{head_rest}\n\n<style>{css}</style>{body}\n\n'
             f'{chart}\n<script>\n{app_js}</script>\n{PAGE_END}\n')
 
@@ -968,8 +979,8 @@ def build():
     page = wrap(page, f'<meta name="{SHA_META}" content="{data_sha}">\n')
 
     DIST.mkdir(exist_ok=True)
-    (DIST / 'nexus.html').write_text(page, encoding='utf-8')
-    print(f'  dist/nexus.html        {len(page):>8,} chars')
+    (DIST / 'rizomatica.html').write_text(page, encoding='utf-8')
+    print(f'  dist/rizomatica.html        {len(page):>8,} chars')
 
     build_site(head_rest, css, body, chart, app_js, data_sha)
 
@@ -994,7 +1005,9 @@ def build():
     # The files the other three builds used to be. Left behind by an older
     # build they would still be sitting in dist/, looking current, and one of
     # them is exactly the file somebody would reach for to publish.
-    for gone in ('nexus-share.html', 'nexus-standalone.html', 'nexus-share-standalone.html'):
+    # And the page itself, which was dist/nexus.html until the rename of
+    # 0.33.0.
+    for gone in ('nexus-share.html', 'nexus-standalone.html', 'nexus-share-standalone.html', 'nexus.html'):
         if (DIST / gone).exists():
             (DIST / gone).unlink()
             print(f'  removed dist/{gone}, which this build no longer makes')

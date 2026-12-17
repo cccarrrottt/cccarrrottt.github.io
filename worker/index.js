@@ -89,7 +89,7 @@
                                               owner/name/path/chart.json@branch
                                               (dataOf); src/chart.json in REPO
                                               without it. The site repository's
-                                              variable RHIZOME_DATA wins, read
+                                              variable RIZOMATICA_DATA wins, read
                                               live with the owner's token
      OWNERS                                   GitHub logins, comma-separated
      EDITORS                                  GitHub logins, comma-separated;
