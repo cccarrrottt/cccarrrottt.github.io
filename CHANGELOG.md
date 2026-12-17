@@ -10,6 +10,10 @@ Releases before 0.9.0 were not numbered.
 
 - The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart's name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.
 
+## 0.33.2 — "Lines may wait" (2026-12-17)
+
+- While part of the chart is carried, the entries move on every frame, and a line that would make the frame late may keep its last drawing for a frame or two and be drawn in the next; none waits longer than three frames, a hand held still sees every line in place within a frame or two, and once let go the chart is exact. A group of twenty on a slow phone moves about a seventh more smoothly.
+
 ## 0.33.1 — "Let go lightly" (2026-12-16)
 
 - A drop draws only the entries it moved. Every other entry was drawn again to find it as it was, and the drawers' lists with it, though where an entry stands changes nothing they list: the page is held about half as long after letting go of one entry, a quarter less after a group.
