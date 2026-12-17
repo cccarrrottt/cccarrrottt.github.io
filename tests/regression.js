@@ -220,6 +220,7 @@ async function scenario(name, body){
   try{
     if(sceneRan++ && freshPage) await freshPage();
     await body();
+    if(afterScene) await afterScene(name);
   }catch(e){
     // Counted as a failure of this scenario, not as the end of the run.
     check(`scenario “${name}” threw`, false, (e && e.message) || String(e));
@@ -228,7 +229,7 @@ async function scenario(name, body){
 }
 
 /* Set by main() once the page is up: see there. */
-let freshPage = null;
+let freshPage = null, afterScene = null;
 
 async function main(){
   const srv = http.createServer((q, r) => {
@@ -277,6 +278,15 @@ async function main(){
   await ctx.route('https://icons.duckduckgo.com/**', r => r.fulfill({status: 200, contentType: 'image/png', body: TINY_PNG}));
 
   const page = await ctx.newPage();
+  /* Every page the suite opens draws every entry a drop leaves where it
+     was, and says whether it came out as the drawing kept without drawing
+     it would have been (drawOrKeep): a scenario that finds one that did
+     not fails, whatever else it checks. */
+  await page.addInitScript(() => { window.RHIZOME_VERIFY_KEPT = true; });
+  afterScene = async (name) => {
+    const miss = await page.evaluate(() => typeof keptMisses === 'undefined' ? [] : keptMisses.splice(0)).catch(() => []);
+    if(miss.length) check(`“${name}”: every entry kept undrawn is the entry drawing makes`, false, miss.slice(0, 6).join(', '));
+  };
   page.on('pageerror', e => errors.push(e.message));
   /* The server answers /favicon.ico with a 204, so nothing here is about
      it any more; what is left is filtered because a machine may still have
