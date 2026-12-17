@@ -5437,3 +5437,24 @@
     check('…a hand held still sees every line where a fresh pass draws it', out.still < 50, JSON.stringify(out));
     check('…and the drop leaves the chart as drawing all of it again draws it', out.drop < 50, JSON.stringify(out));
   });
+
+  await scenario("17.12, evening: #fps puts a meter of a carry's frames on the page, and nothing without it", async () => {
+    const carry = async () => {
+      const p = await page.evaluate(() => { fitToView(20); const r = document.querySelector('#canvas .node[data-id="n4"]').getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
+      await page.mouse.move(p.x, p.y); await page.mouse.down();
+      for(let i = 1; i <= 8; i++){ await page.mouse.move(p.x + i * 5, p.y + i * 3); await page.waitForTimeout(20); }
+      const during = await page.evaluate(() => { const b = document.querySelector('.carry-meter'); return b ? b.textContent : null; });
+      await page.mouse.up(); await page.waitForTimeout(300);
+      const after = await page.evaluate(() => { const b = document.querySelector('.carry-meter'); return b ? b.textContent : null; });
+      return {during, after};
+    };
+    const plain = await carry();
+    await freshPage();
+    await page.evaluate(() => { location.hash = 'fps'; });
+    const metered = await carry();
+    const moved = await page.evaluate(() => !!workingEntry('n4') && nodes.get('n4').x);
+    check('without #fps a carry puts no meter on the page', plain.during === null && plain.after === null, JSON.stringify(plain));
+    check('with #fps the meter counts the frames while carrying', /^carrying: \d+ fps$/.test(metered.during || ''), JSON.stringify(metered));
+    check('…and once let go says the carry\'s frame rate, its longest frame and the drop',
+          /^carry: \d+ fps · longest frame \d+ ms · drop \d+ ms$/.test(metered.after || ''), JSON.stringify([metered, moved]));
+  });
