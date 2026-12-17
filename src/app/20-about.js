@@ -11,9 +11,12 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.33.2';
+const APP_VERSION = '0.33.3';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.33.3', date:'2026-12-17', title:'A meter for a carry', notes:[
+'Opened with #fps at the end of the address, the page shows a meter of a carry\'s frames in its corner: while an entry is carried, the frames drawn over the last second; once it is let go, the carry\'s middle frame rate, its longest frame and how long the drop held the page. It is for measuring a carry on a phone, where there is no profiler to hand.'
+]},
   {v:'0.33.2', date:'2026-12-17', title:'Lines may wait', notes:[
 'While part of the chart is carried, the entries move on every frame, and a line that would make the frame late may keep its last drawing for a frame or two and be drawn in the next; none waits longer than three frames, a hand held still sees every line in place within a frame or two, and once let go the chart is exact. A group of twenty on a slow phone moves about a seventh more smoothly.'
 ]},
