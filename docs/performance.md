@@ -568,3 +568,29 @@ browser's own style, paint and layering, about 45% of the main thread.
 
 Tried and not kept: drawing a frame of a carry less often
 (`DRAG_REDRAW_BUDGET` at 8 and 12 ms) — no frame came sooner.
+
+## What a carry pays the browser for its lines, and why not a canvas
+
+17.12.2026, evening: asked whether a carry had reached its ceiling, the
+owner chose to paint the lines a carry changes on a canvas. Measured
+first, at CPU ×3 with the 20 nearest picked: with every line, head and
+merge taken out of the browser's hands for the whole carry
+(`#edgeLayer`, `#arrowLayer` and `#leaderHitLayer` at `display:none`),
+"while moving" was 40.5 → 34.8 and 39.8 → 38.4 frames a second, that is
+noise. Styling, laying out and painting the lines costs a carry
+nothing a canvas could take back; the frame is our own script working
+out each line's route, notes, merges and heads, spread over tens of
+functions at 1–3% each. A prototype that painted the ordinary lines on
+a canvas (in a `foreignObject` the size of the screen; one resized
+every frame ran at 10) came out at the same ~34, its time going to the
+merges. Not drawing the changed lines at all, which no canvas does,
+gave 47–50.
+
+Also measured and left, each within the bench's noise of ±7%: the
+style bar reading the layout on every frame (the layout is needed in
+that frame anyway); the rules `:where(button, …) svg *` that were a
+third of the selector time; the fading, the clips under heads and the
+filters; listing the carried boxes once a pass for `heldRoute`.
+
+The phone is what decides now: `#fps` on the address puts a meter of a
+carry's frames on the page (`carryMeterShow`).

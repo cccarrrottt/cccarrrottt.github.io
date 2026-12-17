@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.33.3 — "A meter for a carry" (2026-12-17)
+
+- Opened with #fps at the end of the address, the page shows a meter of a carry's frames in its corner: while an entry is carried, the frames drawn over the last second; once it is let go, the carry's middle frame rate, its longest frame and how long the drop held the page. It is for measuring a carry on a phone, where there is no profiler to hand.
+
 ## 0.33.2 — "Lines may wait" (2026-12-17)
 
 - While part of the chart is carried, the entries move on every frame, and a line that would make the frame late may keep its last drawing for a frame or two and be drawn in the next; none waits longer than three frames, a hand held still sees every line in place within a frame or two, and once let go the chart is exact. A group of twenty on a slow phone moves about a seventh more smoothly.
