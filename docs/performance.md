@@ -505,3 +505,36 @@ as `carriedRoute` holds one) and its shape is written down as corners at
 the drop (`pinCarriedShapes`); the drop no longer prunes the corners of
 a line carried whole.
 
+
+## What a drop draws of the entries
+
+16.12.2026, night: the owner found a carry still heavy and asked for the
+whole of it to be looked at again. `tools/bench-phone.js` at CPU ×3 on
+the owner's chart: one entry carried runs at ~45 frames a second, the 20
+nearest it picked at ~33, the whole chart at ~58, and the drop holds the
+page for 300–450 ms. A frame of a partial carry has no one cost to take
+away; it is spread over about ten, all drawing the lines with one end in
+the hand (their route, notes, callouts, merges — a merge a quarter of
+it). At the drop the chart is drawn again, and `drawOrKeep` drew every
+entry to find most of them as they were: 90 ms of the drop for 60
+entries, and the drawers' lists (`buildSideTabs`) 40 ms more, though
+nothing they list depends on where an entry stands.
+
+A drop (`saveNodePositions`) now says so (`rebuildChart({moved})`): an
+entry whose model is the one it was last drawn from is kept without
+being drawn, and the drawers are left. `rebuildChart` at the drop, same
+bench, second carry, before → after: one entry 191 → 94 ms, twenty
+171 → 132–155, all sixty 210–234 → 153–170. Every scenario of the suite
+draws such an entry anyway and fails if it came out other than kept
+(`RHIZOME_VERIFY_KEPT`); none does.
+
+Tried and not kept: keeping undrawn on EVERY pass, not only a drop. The
+suite's first scenario fails at once — an entry's drawing also depends on
+what its record does not say (a picture's size once it has loaded, a
+face once it has landed), which every other pass may be the one to see.
+
+Measured and left: touch moves are one a frame already (the bench sends
+23 in two seconds, a browser aligns them to frames), and the style bar
+following a carry is ~4% of a frame. Compositing the carried entries
+(`will-change`) cut a toy SVG's raster sixfold but raised the whole
+chart's, and only the phone itself can say what its GPU makes of it.

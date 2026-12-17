@@ -1084,16 +1084,21 @@ updateStats();
    node you had selected if it still exists, so the drawer doesn't shut
    itself every time you change something in it.
    ------------------------------------------------------------------ */
-function rebuildChart(){
+/* `moved` says the edit only put entries somewhere else (saveNodePositions):
+   an entry it did not move is kept without being drawn (drawOrKeep), and
+   the drawers, which list tags, references and kinds of media and nothing
+   about where anything stands, are left as they are. */
+function rebuildChart(how){
   const keepSelected = selectedId;
+  const moved = !!(how && how.moved);
   fontOptions();
   applyGroundColors();
   buildModel();
-  renderNodes();
+  renderNodes(moved ? {still: true} : undefined);
   syncField();
   redrawEdges();
   drawInk();
-  buildSideTabs();
+  if(!moved) buildSideTabs();
   updateStats();
   applyVisibility();
   // The selection survives a rebuild, minus anything that no longer exists.
