@@ -69,6 +69,7 @@ function slideBends(c, offX, offY){
   return c.reversed ? chain.reverse() : chain;
 }
 function queueDragRedraw(st){
+  if(st && !st.meter) st.meter = carryMeterStart(st);
   // A page more as the carry reaches the field's edge, at once (see syncField).
   syncField(st);
   if(dragRedrawFrame || dragRedrawTimer) return;
@@ -403,6 +404,7 @@ function orderArrays(ids){
 // snapping into place is its own confirmation; only failures speak up.
 // One undo step for the whole move, however many nodes it covered.
 function saveNodePositions(list, before){
+  const dropAt = performance.now();
   applyEdit(()=>{
     list.forEach(({id, x, y})=>{
       const found = workingEntry(id);
@@ -420,6 +422,7 @@ function saveNodePositions(list, before){
       putEntry(found.index, found.entry, opts);
     });
   }, before, {moved: true});
+  carryMeterDrop(dropAt);
 }
 function beginNodeResize(ev, n, g, corner){
   if(ev.button !== 0 || readOnlyView) return;
@@ -975,4 +978,56 @@ function notePassRoute(e, portRec, style, routed, registered){
     fromAt: from ? {x: from.x, y: from.y} : null,
     lane: portRec.lane || 0, p1: {x: portRec.p1.x, y: portRec.p1.y}, p2: {x: portRec.p2.x, y: portRec.p2.y},
     result: routed, pts: routed.pts.map(q=> ({x: q.x, y: q.y})), registered});
+}
+
+/* A meter of a carry's frames, for a phone, where there is no profiler
+ * to hand (the owner's choice of 17.12: the bench's slowed processor
+ * cannot say what the owner's own phone does). Opened with #fps at the
+ * end of the address; it says, while an entry is carried, how many
+ * frames a second the page has drawn over the last second, and once it
+ * is let go the whole carry's middle frame rate, its longest frame and
+ * how long the drop held the page until the next frame. It only counts
+ * frames; nothing of the carry waits on it. */
+let carryMeterBox = null, carryMeterLast = null;
+function carryMeterOn(){ return /(?:^#|&)fps(?=&|$)/.test(location.hash || ''); }
+function carryMeterShow(text){
+  if(!carryMeterBox){
+    carryMeterBox = document.createElement('div');
+    carryMeterBox.className = 'carry-meter';
+    carryMeterBox.setAttribute('translate', 'no');
+    document.body.appendChild(carryMeterBox);
+  }
+  carryMeterBox.textContent = text;
+}
+function carryMeterStart(st){
+  if(!carryMeterOn()) return {off: true};
+  const m = {times: [performance.now()]};
+  // The frame after the hand lets go is the drop's, counted apart.
+  const tick = t=>{
+    if(nodeDragState !== st){ carryMeterEnd(m); return; }
+    m.times.push(t);
+    carryMeterShow(`carrying: ${m.times.filter(x=> x > t - 1000).length} fps`);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  carryMeterLast = m;
+  return m;
+}
+/* The middle gap between frames, as frames a second, and the longest:
+   an average would let one long frame hide among many short ones. */
+function carryMeterEnd(m){
+  const gaps = m.times.slice(1).map((t, i)=> t - m.times[i]).sort((a, b)=> a - b);
+  if(!gaps.length) return;
+  m.summary = `carry: ${Math.round(1000 / gaps[gaps.length >> 1])} fps · longest frame ${Math.round(gaps[gaps.length - 1])} ms`;
+  carryMeterShow(m.summary + (m.drop != null ? ` · drop ${m.drop} ms` : ''));
+}
+function carryMeterDrop(at){
+  const m = carryMeterLast;
+  if(!m) return;
+  carryMeterLast = null;
+  // Read in the frame itself: its own time stamp is when it was due, which may be before the drop.
+  requestAnimationFrame(()=>{
+    m.drop = Math.round(performance.now() - at);
+    if(m.summary) carryMeterShow(m.summary + ` · drop ${m.drop} ms`);
+  });
 }
