@@ -526,7 +526,7 @@ being drawn, and the drawers are left. `rebuildChart` at the drop, same
 bench, second carry, before → after: one entry 191 → 94 ms, twenty
 171 → 132–155, all sixty 210–234 → 153–170. Every scenario of the suite
 draws such an entry anyway and fails if it came out other than kept
-(`RHIZOME_VERIFY_KEPT`); none does.
+(`RIZOMATICA_VERIFY_KEPT`); none does.
 
 Tried and not kept: keeping undrawn on EVERY pass, not only a drop. The
 suite's first scenario fails at once — an entry's drawing also depends on
@@ -538,3 +538,33 @@ Measured and left: touch moves are one a frame already (the bench sends
 following a carry is ~4% of a frame. Compositing the carried entries
 (`will-change`) cut a toy SVG's raster sixfold but raised the whole
 chart's, and only the phone itself can say what its GPU makes of it.
+
+## What a frame of a carry may leave for the next
+
+17.12.2026: the owner chose that a line may lag its entries by a frame
+or two while carried, if that keeps the entries moving every frame; once
+let go, everything is exact. `carryBudget` (`18b-carry.js`) takes what
+the last frame had to draw, longest waiting first and then cheapest, up
+to `CARRY_LINE_BUDGET` ms; a line past it keeps last frame's drawing
+(`carryMayWait`), and one that has waited `CARRY_MAX_WAIT` frames is
+drawn whatever the budget. A frame in which a line waited asks for
+another, so a hand held still is caught up in a frame or two. A line's
+gradients are named by the line (`edgeGradFor`) rather than by a count
+of every gradient the pass drew, so one that waits and one drawn beside
+it cannot take each other's.
+
+`tools/bench-phone.js` now also counts the frames in which the entry
+in the hand was seen to move ("the entry moved on"), and carries off the
+grid unless `BENCH_GRID` is set: on the grid an entry moves in steps,
+about thirty a second at the bench's pace however fast the frames are.
+Owner's chart, the 20 nearest picked, median of several runs, before →
+after: CPU ×3, "while moving" ~37 → ~42 frames a second with a lower
+95th percentile; the entry moved on ~25 → 26–29 frames a second; ×2,
+~30 → ~34. One entry carried, or the whole chart, is as it was: little
+there waits. What a frame still pays whatever it draws is about 13 ms
+at ×3 of passing over the lines to keep them (`keepCarriedDrawing`,
+`keepEdgeDrawings`, `resolvePorts`, `clipLinesUnderHeads`), and the
+browser's own style, paint and layering, about 45% of the main thread.
+
+Tried and not kept: drawing a frame of a carry less often
+(`DRAG_REDRAW_BUDGET` at 8 and 12 ms) — no frame came sooner.

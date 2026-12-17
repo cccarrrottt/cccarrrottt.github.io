@@ -5363,6 +5363,81 @@
     check('…and the chart comes out as drawing all of it again draws it', out.spots < 50, JSON.stringify(out));
   });
 
+  await scenario("17.12: a line may wait a frame or two in a carry, and none waits longer, and the hand at rest sees every line in place", async () => {
+    /* The frame's budget for lines (CARRY_LINE_BUDGET) is spent at the
+       bench's pace and rarely here; at nothing, every line that may wait
+       does, so the waiting is what is checked: that lines do wait, that
+       none waits past CARRY_MAX_WAIT frames, that a hand held still is
+       caught up by frames of its own, and that the drop is exact. */
+    await page.evaluate(() => {
+      fitToView(20);
+      const st = document.createElement('style');
+      st.textContent = 'image{visibility:hidden!important} *{animation:none!important;transition:none!important} #styleBar{display:none!important}';
+      document.head.appendChild(st);
+      CARRY_LINE_BUDGET = 0;
+      window.__budgets = [];
+      const budget = carryBudget;
+      carryBudget = st => { const b = budget(st); __budgets.push(b); return b; };
+      setSelection(['n4', 'n8'], 'n4');
+    });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(200);
+    const p = await page.evaluate(() => { const r = document.querySelector('#canvas .node[data-id="n4"]').getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
+    /* The lines alone: the entries, the frames and their lit outlines
+       are what other checks hold, and an array carried with its members
+       is drawn undimmed until the drop. */
+    const look = async () => {
+      await page.evaluate(() => { const s = document.createElement('style'); s.id = 'linesOnly'; s.textContent = '#nodeLayer,#arrayLayer,#bgLayer,#frontLayer{visibility:hidden!important}'; document.head.appendChild(s); });
+      const shot = (await page.screenshot()).toString('base64');
+      await page.evaluate(() => document.getElementById('linesOnly').remove());
+      return shot;
+    };
+    const spots = (a, b) => page.evaluate(async ([a, b]) => {
+      const load = async s => createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob());
+      const read = img => { const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, img.width, img.height).data; };
+      const [x, y] = (await Promise.all([load(a), load(b)])).map(read);
+      let n = 0;
+      for(let i = 0; i < x.length; i += 4) if(Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i+1] - y[i+1]), Math.abs(x[i+2] - y[i+2])) > 40) n++;
+      return n;
+    }, [a, b]);
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    for(let i = 1; i <= 12; i++){ await page.mouse.move(p.x + i * 7, p.y - i * 6); await page.waitForTimeout(20); }
+    await page.waitForTimeout(400);
+    const out = await page.evaluate(() => {
+      const streak = new Map();
+      let longest = 0, waited = 0;
+      for(const b of __budgets){
+        waited += b.waited;
+        for(const k of b.need.keys()){
+          const n = b.chosen.has(k) ? 0 : (streak.get(k) || 0) + 1;
+          streak.set(k, n); longest = Math.max(longest, n);
+        }
+      }
+      return {passes: __budgets.length, waited, longest, most: CARRY_MAX_WAIT};
+    });
+    // The hand at rest: what is on screen against every line drawn afresh.
+    const a = await look();
+    await page.evaluate(() => {
+      const st = nodeDragState, moving = new Set(st.members.map(m => m.id));
+      drawnEdges = new Map();
+      dragRouteHold = {memo: st.routeMemo, moving};
+      try{ redrawEdges(); } finally{ dragRouteHold = null; }
+      applyVisibility({edgesOnly: true});
+      paintMultiSelection();
+      if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId);
+    });
+    out.still = await spots(a, await look());
+    await page.mouse.up(); await page.waitForTimeout(300);
+    const c = await look();
+    await page.evaluate(() => { rebuildChart(); });
+    await page.waitForTimeout(200);
+    out.drop = await spots(c, await look());
+    check('in a carry over its budget, lines wait for a later frame', out.waited > 0, JSON.stringify(out));
+    check('…and none waits more than CARRY_MAX_WAIT frames', out.longest > 0 && out.longest < out.most, JSON.stringify(out));
+    check('…a hand held still sees every line where a fresh pass draws it', out.still < 50, JSON.stringify(out));
+    check('…and the drop leaves the chart as drawing all of it again draws it', out.drop < 50, JSON.stringify(out));
+  });
+
   await scenario("17.12: Rizomatica — the wordmark is the chart's name, and what a browser kept as Rhizome is carried over once", async () => {
     // The chart's name is the wordmark; none is the platform's.
     const named = await page.evaluate(() => {
