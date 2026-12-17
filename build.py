@@ -337,7 +337,7 @@ SHA_META = 'rizomatica-data-sha'
 
 
 def favicon_link():
-    """The tab's icon, "E·R" (it was "R·P" before 0.33.0), written into the head.
+    """The tab's icon, "E·R" (it was "R·P" before 0.34.0), written into the head.
 
     The drawing itself (src/favicon.svg), sharp at every size a tab, a
     bookmark or an installed app asks for — it used to be an 87-pixel PNG,
@@ -1006,7 +1006,7 @@ def build():
     # build they would still be sitting in dist/, looking current, and one of
     # them is exactly the file somebody would reach for to publish.
     # And the page itself, which was dist/nexus.html until the rename of
-    # 0.33.0.
+    # 0.34.0.
     for gone in ('nexus-share.html', 'nexus-standalone.html', 'nexus-share-standalone.html', 'nexus.html'):
         if (DIST / gone).exists():
             (DIST / gone).unlink()

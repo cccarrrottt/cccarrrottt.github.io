@@ -11,12 +11,16 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.33.0';
+const APP_VERSION = '0.34.0';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
-  {v:'0.33.0', date:'2026-12-17', title:'Rizomatica', notes:[
+  {v:'0.34.0', date:'2026-12-17', title:'Rizomatica', notes:[
 'The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart\'s name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.'
   ]},
+  {v:'0.33.1', date:'2026-12-16', title:'Let go lightly', notes:[
+'A drop draws only the entries it moved. Every other entry was drawn again to find it as it was, and the drawers\' lists with it, though where an entry stands changes nothing they list: the page is held about half as long after letting go of one entry, a quarter less after a group.',
+'Carrying the whole chart now and then wrote corners into lines carried in it that an ordinary carry left as they were: the drop routed them among the other lines and entries where they had stood before the carry, which a carry of everything does not draw again.'
+]},
   {v:'0.32.10', date:'2026-12-16', title:'Carried as it is', notes:[
 'A line between two entries carried together moves as it is from the first frame of the carry, and keeps that shape when they are let go: its corners are written down, as a line laid by hand has them. Routed again, it went round the entries that had stayed behind and came out another shape every time the group was moved.',
 'Carrying part of the chart draws less on every frame: an array whose members are all in the hand is moved with them, and one the carry does not reach is not drawn again; either keeps its glow of being picked.',

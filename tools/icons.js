@@ -1,4 +1,4 @@
-/* The site's icons, drawn from the one drawing of E·R (src/favicon.svg; R·P before 0.33.0).
+/* The site's icons, drawn from the one drawing of E·R (src/favicon.svg; R·P before 0.34.0).
  *
  * The tab shows the SVG itself (build.py, favicon_link), sharp at any size.
  * What cannot be an SVG is drawn from it here: the PNG a browser without

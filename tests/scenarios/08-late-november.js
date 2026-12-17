@@ -5041,7 +5041,7 @@
     };
     const moved = await whole(true), drawn = await whole(false);
     out.whole = {plate: moved.plate, drawn: moved.drawn, moved: moved.moved, ordinary: [drawn.plate, drawn.drawn],
-                 after: moved.after, sameChart: moved.chart === drawn.chart, spots: await spots(moved.picture, drawn.picture)};
+                 after: moved.after, sameChart: moved.chart === drawn.chart, diff: (()=>{const A=JSON.parse(moved.chart),B=JSON.parse(drawn.chart);const d=[];A[0].forEach((r,i)=>{if(JSON.stringify(r)!==JSON.stringify(B[0][i]))d.push(JSON.stringify(r).slice(0,400)+' VS '+JSON.stringify(B[0][i]).slice(0,400))});A[1].forEach((r,i)=>{if(JSON.stringify(r)!==JSON.stringify(B[1][i]))d.push(JSON.stringify(r)+' VS '+JSON.stringify(B[1][i]))});if(A[1].length!==B[1].length)d.push('len');return d.slice(0,3);})(), spots: await spots(moved.picture, drawn.picture)};
 
     /* 3: one entry left on the paper makes it an ordinary carry. */
     await freshPage();
@@ -5317,6 +5317,50 @@
     await page.mouse.up();
     check('an array whose members are all carried is moved rather than drawn again, and looks as drawing it again draws it',
           frames.every(f => f.spots < 50 && f.ids.includes('n25+') && f.ids.includes('n27')), JSON.stringify(frames));
+  });
+
+  await scenario("16.12, night: a drop draws only the entries it moved, and the chart comes out as a whole pass draws it", async () => {
+    /* Every scenario checks that an entry kept undrawn is the entry
+       drawing makes (RIZOMATICA_VERIFY_KEPT, drawOrKeep); this one turns
+       that off, so a drop really keeps what it did not move, and holds
+       the picture against a whole pass. */
+    await page.evaluate(() => {
+      window.RIZOMATICA_VERIFY_KEPT = false;
+      fitToView(20);
+      const st = document.createElement('style');
+      st.textContent = 'image{visibility:hidden!important} *{animation:none!important;transition:none!important} #styleBar{display:none!important}';
+      document.head.appendChild(st);
+      window.__texts = 0;
+      const text = renderNodeText;
+      renderNodeText = (...a) => { __texts++; return text(...a); };
+    });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300);
+    const p = await page.evaluate(() => { const r = document.querySelector('#canvas .node[data-id="n4"]').getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
+    const look = async () => (await page.screenshot()).toString('base64');
+    const spots = (a, b) => page.evaluate(async ([a, b]) => {
+      const load = async s => createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob());
+      const read = img => { const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, img.width, img.height).data; };
+      const [x, y] = (await Promise.all([load(a), load(b)])).map(read);
+      let n = 0;
+      for(let i = 0; i < x.length; i += 4) if(Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i+1] - y[i+1]), Math.abs(x[i+2] - y[i+2])) > 40) n++;
+      return n;
+    }, [a, b]);
+    // A pass of the whole chart, for how many texts drawing every entry writes.
+    const all = await page.evaluate(() => { __texts = 0; rebuildChart(); return __texts; });
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    await page.mouse.move(p.x + 30, p.y + 18, {steps: 4}); await page.waitForTimeout(150);
+    await page.evaluate(() => { __texts = 0; });
+    await page.mouse.up(); await page.waitForTimeout(300);
+    const out = await page.evaluate(() => ({drop: __texts, moved: !!workingEntry('n4')}));
+    out.all = all;
+    const a = await look();
+    out.picked = await page.evaluate(() => selectedId || null);
+    await page.evaluate(() => { rebuildChart(); });
+    await page.waitForTimeout(200);
+    out.spots = await spots(a, await look());
+    check('a drop draws the entry it moved and not the rest of the chart', out.drop > 0 && out.drop < out.all / 4, JSON.stringify(out));
+    check('…and the chart comes out as drawing all of it again draws it', out.spots < 50, JSON.stringify(out));
   });
 
   await scenario("17.12: Rizomatica — the wordmark is the chart's name, and what a browser kept as Rhizome is carried over once", async () => {

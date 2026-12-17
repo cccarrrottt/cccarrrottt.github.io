@@ -44,7 +44,7 @@ export function placeText(d){ return `${d.repo}/${d.path}@${d.branch}`; }
    that minute at most. A token that still may not read it gets the
    deployed place, as before. */
 export const PLACE_VARIABLE = 'RIZOMATICA_DATA';
-/* What the variable was called before the rename of 0.33.0. A repository
+/* What the variable was called before the rename of 0.34.0. A repository
    whose owner chose a place then has only this one, and it is still where
    the chart is: read when the new one is not there. Only the new one is
    ever written, and CI reads the two the same way (ci.yml). */

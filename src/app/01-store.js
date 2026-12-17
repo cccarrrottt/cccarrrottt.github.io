@@ -210,7 +210,7 @@ function carryOverKey(oldKey, newKey){
   return newKey;
 }
 
-/* Every key the program wrote as Rhizome (until 0.33.0) is copied to the
+/* Every key the program wrote as Rhizome (until 0.34.0) is copied to the
    same key as Rizomatica, once, at boot — before any part reads one: the
    chart kept in this browser, the view, the theme, the language, and on the
    site the owner's session and the drafts' keys. Once, because the new page
