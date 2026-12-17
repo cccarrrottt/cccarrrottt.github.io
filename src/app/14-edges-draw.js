@@ -184,8 +184,8 @@ function heldRoute(e, a, b, style, rec){
    was most of a frame's work (the owner's video of 14.12). A connector
    whose route is the one it was drawn with last frame (heldRoute hands
    back the very same answer), whose ports and look are as they were,
-   which has no callout or pending one on it, and whose gradients would
-   be numbered as they were, would be drawn as it was: it is passed over,
+   and which has no callout or pending one on it, would be drawn as it
+   was (its gradients are named by it, edgeGradFor): it is passed over,
    its drawing standing where it stands. What a drawing does to the rest
    of the pass is done for it — the route it lays down for those after it
    (heldRoute already did that), the gradients and clips it names put
@@ -381,8 +381,9 @@ function redrawEdges(){
   // group holding them is cleared first — otherwise every live-preview
   // edit (routing/color/etc. change while the popover is open) would leak
   // another orphaned <linearGradient>/<marker> into the defs forever.
-  /* …and they are counted from nought, so a connector drawn as it was
-     names the gradient it named before, and can keep its drawing. */
+  /* …and a connector's gradients are named by the connector
+     (edgeGradFor), so one drawn as it was names the gradient it named
+     before, and can keep its drawing. */
   carriedDefs = dragRouteHold ? new Map() : null;
   carryShifts = new Map();
   if(!dragRouteHold) passRoutes = new Map();
@@ -478,9 +479,14 @@ function redrawEdges(){
     const a0 = !merged.has(e) && nodes.get(e.from), b0 = a0 && nodes.get(e.to);
     const held = b0 ? heldRoute(e, a0, b0, edgeStyleFor(e.from, e.to), ports.get(e)) : null;
     if(carrying && held && keepCarriedDrawing(pass, key, e, held, ports.get(e), hopLines, prevDefs)) return;
+    // …or, drawn again, may wait for a later frame (carryMayWait).
+    if(carrying && !merged.has(e) && carryMayWait(pass, key, null, hopLines, prevDefs)) return;
+    const began = carrying ? performance.now() : 0;
     let stash = null;
     const wrote = carrying ? carryLogStart() : null;
     let owner;
+    const nth = pass.seen.get(key) || 0;
+    edgeGradFor = defId('edgegrad-', nth ? key + '\u0001' + nth : key); edgeGradOf = 0;
     try{ owner = edgeDrawing(pass, key, ()=>{
     if(merged.has(e)) return;
     const a = nodes.get(e.from), b = nodes.get(e.to);
@@ -634,21 +640,26 @@ function redrawEdges(){
     edgeHit(d, e.from, e.to);
     if(stash) stashDrawn(stash, ignored, drawnLine, style, hopLines);
     }); }
-    finally{ carryLogStop(wrote); }
+    finally{ carryLogStop(wrote); edgeGradFor = null; }
     if(owner && stash && stash.line) owner.carry = stashWrote(stash, wrote, [e.from, e.to]);
+    if(carrying && owner) carryDrew(key, performance.now() - began);
   });
 
   amalgamGroups.forEach((list, key)=>{
     if(list.length <= 1) return;
     const gkey = 'a\u0001' + key;
     if(carrying && keepCarriedAmalgam(pass, gkey, list, ports, prevDefs)) return;
+    if(carrying && carryMayWait(pass, gkey, list, hopLines, prevDefs)) return;
+    const began = carrying ? performance.now() : 0;
     const stash = amalgamStash(list, ports);
     carriedRoutes = stash ? stash.routes : null;
     const wrote = carrying ? carryLogStart() : null;
     let owner;
+    edgeGradFor = defId('edgegrad-', gkey); edgeGradOf = 0;
     try{ owner = edgeDrawing(pass, gkey, ()=> drawAmalgam(list, ports)); }
-    finally{ carriedRoutes = null; carryLogStop(wrote); }
+    finally{ carriedRoutes = null; carryLogStop(wrote); edgeGradFor = null; }
     if(owner && stash) owner.carry = stashDrawnGroup(stash, wrote, list);
+    if(carrying && owner) carryDrew(gkey, performance.now() - began);
   });
   // Every line is down, so every crossing is known.
   /* The chart can do without them: the button beside the guides turns

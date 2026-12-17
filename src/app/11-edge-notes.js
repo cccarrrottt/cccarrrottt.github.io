@@ -233,7 +233,7 @@ function drawLeaderLine(g, a, b, ink, line){
    its stops, read off the gradient itself, at the point's share of the
    way along the gradient's axis. Null for a paint that is not a sweep. */
 function sweepColourAt(paint, p){
-  const id = /^url\(#(edgegrad-\d+)\)$/.exec(paint || '');
+  const id = /^url\(#(edgegrad-[\w-]+)\)$/.exec(paint || '');
   const grad = id && document.getElementById(id[1]);
   if(!grad) return null;
   const x1 = +grad.getAttribute('x1'), y1 = +grad.getAttribute('y1');
