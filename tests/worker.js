@@ -1774,7 +1774,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const get = (p, t) => svc.fetch(new Request(SVC + p, {headers: H(t)}), ENV);
     const send = (p, t, b) => svc.fetch(new Request(SVC + p, {method: 'POST', headers: H(t), body: JSON.stringify(b)}), ENV);
 
-    // The place as the variable was called before the rename of 0.33.0
+    // The place as the variable was called before the rename of 0.34.0
     // is still the place, while the new one is not there.
     g.variables.set('RHIZOME_DATA', 'owner/site/data/chart.json@main');
     let res = await get('/me', tok), got = await res.json();

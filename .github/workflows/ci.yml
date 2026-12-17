@@ -514,7 +514,7 @@ jobs:
   # The service's own secrets may be kept in Cloudflare (the dashboard), as
   # this repository's are, or here, as Actions secrets named RIZOMATICA_ and
   # the service's name (GitHub refuses secret names that begin GITHUB_; one
-  # named RHIZOME_, as they were before the rename of 0.33.0, is read when
+  # named RHIZOME_, as they were before the rename of 0.34.0, is read when
   # there is no RIZOMATICA_ one, and so is a variable):
   # those that are here are handed to the service on every deploy. A
   # SESSION_SECRET neither place has is made once, at random — never over
