@@ -17,6 +17,9 @@ const VERSION_LOG = [
   {v:'0.34.0', date:'2026-12-17', title:'Rizomatica', notes:[
 'The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart\'s name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.'
   ]},
+  {v:'0.33.3', date:'2026-12-17', title:'A meter for a carry', notes:[
+'Opened with #fps at the end of the address, the page shows a meter of a carry\'s frames in its corner: while an entry is carried, the frames drawn over the last second; once it is let go, the carry\'s middle frame rate, its longest frame and how long the drop held the page. It is for measuring a carry on a phone, where there is no profiler to hand.'
+]},
   {v:'0.33.2', date:'2026-12-17', title:'Lines may wait', notes:[
 'While part of the chart is carried, the entries move on every frame, and a line that would make the frame late may keep its last drawing for a frame or two and be drawn in the next; none waits longer than three frames, a hand held still sees every line in place within a frame or two, and once let go the chart is exact. A group of twenty on a slow phone moves about a seventh more smoothly.'
 ]},

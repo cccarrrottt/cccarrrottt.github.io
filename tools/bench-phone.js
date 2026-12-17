@@ -26,6 +26,7 @@
  *     BENCH_ONLY=carry                          # leave the typing out
  *     BENCH_PROFILE=/tmp/carry.cpuprofile       # V8's profile of the second carry
  *     BENCH_TRACE=/tmp/carry.json               # the browser's trace of it (style, layout, paint)
+ *     BENCH_EVAL='followStyleBar = () => {}'    # a trial, run in the page before each carry
  */
 const {chromium, devices} = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -151,11 +152,13 @@ function printWatch(rows){
        finger moves an entry a step at a time, which is the grid and not
        the page's speed (BENCH_GRID=1 keeps it). */
     if (!process.env.BENCH_GRID) await page.evaluate(() => { window.dragIsFree = () => true; });
+    // A trial: something run in the page before the carry (BENCH_EVAL='followStyleBar = () => {}').
+    if (process.env.BENCH_EVAL) await page.evaluate(process.env.BENCH_EVAL);
     console.log(`\nCarry ${pick.id}, round ${round + 1}`);
     await watch(page);
     const profile = process.env.BENCH_PROFILE && round === 1;
     const trace = process.env.BENCH_TRACE && round === 1;
-    if (trace) await browser.startTracing(page, {path: process.env.BENCH_TRACE, categories: ['devtools.timeline', 'blink', 'v8.execute']});
+    if (trace) await browser.startTracing(page, {path: process.env.BENCH_TRACE, categories: (process.env.BENCH_TRACE_CATS || 'devtools.timeline,blink,v8.execute').split(',')});
     if (profile) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', {interval: 200}); await cdp.send('Profiler.start'); }
     await frameProbe(true);
     const now = () => page.evaluate(() => performance.now());

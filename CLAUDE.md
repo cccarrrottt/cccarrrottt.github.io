@@ -154,7 +154,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 219 named scenarios, and they do not depend on one another —
+The suite is 220 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -538,7 +538,9 @@ What they decided, which is what a change has to know:
 - **Not worth doing, measured:** a Map for `edgeStyleFor`; the A\* lattice's
   obstacle fill (`latticeRoute` is not called on an ordinary chart);
   `applyVisibility` as a second pass; a two-phase render; incremental
-  rendering of connectors; preloading pictures; batching `inkBoxOf`.
+  rendering of connectors; preloading pictures; batching `inkBoxOf`;
+  painting a carry's lines on a canvas (17.12: hiding them from the
+  browser altogether changed nothing).
   Re-propose one with a new measurement, not an argument about the shape
   of the code. (Carrying a group's connectors by translation stood here
   until 15.12, when it was measured and done.)
