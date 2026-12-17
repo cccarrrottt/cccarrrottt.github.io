@@ -481,6 +481,8 @@ function redrawEdges(){
     if(carrying && held && keepCarriedDrawing(pass, key, e, held, ports.get(e), hopLines, prevDefs)) return;
     // …or, drawn again, may wait for a later frame (carryMayWait).
     if(carrying && !merged.has(e) && carryMayWait(pass, key, null, hopLines, prevDefs)) return;
+    // PROTOTYPE: a line the carry changes is painted on a canvas (carryCanvasLine).
+    if(carrying && !merged.has(e) && window.CARRY_CANVAS && carryCanvasLine(e, held, ports.get(e))) return;
     const began = carrying ? performance.now() : 0;
     let stash = null;
     const wrote = carrying ? carryLogStart() : null;
@@ -669,6 +671,7 @@ function redrawEdges(){
   hideTakenOwnPorts(ports);
   endRoutePass();
   keepEdgeDrawings(pass);
+  if(window.CARRY_CANVAS) paintCarryCanvas(carrying);
   clipLinesUnderHeads();
   flushPendingCallouts();
   // The bend handles stand on the route that has just been drawn.

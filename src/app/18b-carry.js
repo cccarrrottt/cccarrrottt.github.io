@@ -976,3 +976,67 @@ function notePassRoute(e, portRec, style, routed, registered){
     lane: portRec.lane || 0, p1: {x: portRec.p1.x, y: portRec.p1.y}, p2: {x: portRec.p2.x, y: portRec.p2.y},
     result: routed, pts: routed.pts.map(q=> ({x: q.x, y: q.y})), registered});
 }
+
+/* PROTOTYPE (17.12): the lines a carry changes, painted on one canvas
+   rather than made as SVG every frame. */
+let carryCanvasList = [], carryCanvasFO = null;
+function carryCanvasLine(e, held, rec){
+  const a = nodes.get(e.from), b = nodes.get(e.to);
+  if(!a || !b || !rec) return false;
+  const style = edgeStyleFor(e.from, e.to);
+  const routed = held || routeEdge(a, b, style, rec);
+  if(!routed || !routed.pts || routed.pts.length < 2) return false;
+  const color = style.colorFixed ? style.color : (portRingColor(a, style.fromRing) || style.color || e.color);
+  const grad = style.gradient;
+  const ink = grad && grad.length ? (grad[0].color || grad[0]) : color;
+  carryCanvasList.push({d: routed.d, pts: routed.pts, ink: solidInk(ink), dash: DASH_PATTERNS[style.dash],
+    head: style.arrow !== false, angle: routed.angleDeg});
+  return true;
+}
+function paintCarryCanvas(carrying){
+  if(!carrying){
+    if(carryCanvasFO){ carryCanvasFO.remove(); carryCanvasFO = null; }
+    carryCanvasList = [];
+    return;
+  }
+  const list = carryCanvasList;
+  carryCanvasList = [];
+  if(!carryCanvasFO){
+    carryCanvasFO = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+    carryCanvasFO.setAttribute('class', 'carry-canvas');
+    carryCanvasFO.style.pointerEvents = 'none';
+    const c = document.createElement('canvas');
+    c.style.cssText = 'display:block;width:100%;height:100%';
+    carryCanvasFO.appendChild(c);
+  }
+  if(carryCanvasFO.parentNode !== edgeLayer || edgeLayer.firstChild !== carryCanvasFO) edgeLayer.insertBefore(carryCanvasFO, edgeLayer.firstChild);
+  const cv = carryCanvasFO.firstChild;
+  /* The view, in the world: one canvas the size of the screen, which is
+     allocated once and only cleared after. */
+  const vw = svg.clientWidth, vh = svg.clientHeight, dpr = window.devicePixelRatio || 1;
+  const x0 = -vx / vs, y0 = -vy / vs, x1 = x0 + vw / vs, y1 = y0 + vh / vs;
+  carryCanvasFO.setAttribute('x', x0); carryCanvasFO.setAttribute('y', y0);
+  carryCanvasFO.setAttribute('width', x1 - x0); carryCanvasFO.setAttribute('height', y1 - y0);
+  const W = Math.round(vw * dpr), H = Math.round(vh * dpr);
+  if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, W, H);
+  if(!list.length) return;
+  g.setTransform(W / (x1 - x0), 0, 0, H / (y1 - y0), -x0 * W / (x1 - x0), -y0 * H / (y1 - y0));
+  const width = 1.6;
+  g.lineJoin = 'round'; g.lineCap = 'butt';
+  list.forEach(l=>{
+    g.strokeStyle = l.ink; g.lineWidth = width;
+    g.setLineDash(l.dash ? String(l.dash).split(/[ ,]+/).map(Number) : []);
+    g.stroke(new Path2D(l.d));
+    if(l.head){
+      const p = l.pts[l.pts.length - 1], r = l.angle * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+      g.setLineDash([]); g.fillStyle = l.ink; g.beginPath();
+      g.moveTo(p.x, p.y);
+      g.lineTo(p.x - ARROW_LEN * c + ARROW_HALF * s, p.y - ARROW_LEN * s - ARROW_HALF * c);
+      g.lineTo(p.x - ARROW_LEN * c - ARROW_HALF * s, p.y - ARROW_LEN * s + ARROW_HALF * c);
+      g.closePath(); g.fill();
+    }
+  });
+}
