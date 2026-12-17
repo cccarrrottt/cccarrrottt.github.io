@@ -89,7 +89,8 @@ function queueDragRedraw(st){
     const moving = new Set(st ? st.members.map(m=> m.id) : []);
     // The frames round what is carried, which move with it.
     refitArraysForDrag([...moving]).forEach(id=> moving.add(id));
-    dragRouteHold = st ? {memo: st.routeMemo, moving} : null;
+    const budget = st ? carryBudget(st) : null;
+    dragRouteHold = st ? {memo: st.routeMemo, moving, budget} : null;
     try{ redrawEdges(); }
     finally{ dragRouteHold = null; }
     applyVisibility({edgesOnly: true});
@@ -109,7 +110,87 @@ function queueDragRedraw(st){
        })) drawBioCard();
     followStyleBar();
     if(st){ st.redrawEnd = performance.now(); st.redrawCost = st.redrawEnd - began; }
+    /* A line that waited is drawn by a frame of its own if the hand has
+       stopped: it waits for a frame, not for the next move. */
+    if(budget && budget.waited && nodeDragState === st) queueDragRedraw(st);
   });
+}
+/* A frame of a carry draws only as many lines as a frame can afford
+ * (the owner's choice of 17.12): the entries follow the hand every frame,
+ * and a line that has to be drawn again may wait a frame or two, standing
+ * as it was last drawn, while the others are drawn.
+ *
+ * A carry of part of the chart draws again every line with one end in
+ * the hand, and every merge one of its lineages comes from, every frame:
+ * at a phone's pace twenty entries' worth was 45 ms a frame, spread over
+ * route, heads, notes, callouts and bars, none of it to be left out
+ * (docs/performance.md, "What a frame of a carry may leave for the next").
+ * So each line remembers what it cost and when it was last drawn, and a
+ * frame draws those that have waited longest, as many as
+ * CARRY_LINE_BUDGET ms of them, and any that has waited CARRY_MAX_WAIT
+ * frames whatever it costs. What waits is kept as keepCarriedDrawing keeps
+ * a drawing: its route laid down again for those after it, its hop handed
+ * on, its gradients put back (carryMayWait). The drop draws everything, so where a line
+ * ends up is never the frame's. */
+let CARRY_LINE_BUDGET = 4, CARRY_MAX_WAIT = 3;
+function carryBudget(st){
+  st.passNo = (st.passNo || 0) + 1;
+  if(!st.drewAt) st.drewAt = new Map();
+  const need = st.needs || new Map();
+  /* What the last frame had to draw is what this one will: the longest
+     waiting first, then the cheapest, until the budget is spent. */
+  const age = k=> st.passNo - (st.drewAt.get(k) || 0);
+  const order = [...need.keys()].sort((a, b)=> age(b) - age(a) || need.get(a) - need.get(b));
+  const chosen = new Set();
+  let spent = 0;
+  for(const k of order){
+    if(spent >= CARRY_LINE_BUDGET && age(k) < CARRY_MAX_WAIT) continue;
+    chosen.add(k);
+    spent += need.get(k);
+  }
+  st.needs = new Map();
+  return {st, need, chosen, waited: 0};
+}
+/* Whether the drawing a line had last frame may stand for it this one. */
+function carryMayWait(pass, key, list, hopLines, prevDefs){
+  const b = dragRouteHold && dragRouteHold.budget;
+  if(!b || !b.need.has(key) || b.chosen.has(key) || pass.seen.get(key)) return false;
+  const old = pass.kept.get(key), c = old && old.carry;
+  if(!c || !!list !== !!c.group || (!list && !c.line)) return false;
+  const ends = list ? list.map(e=> [e.from, e.to]).concat([['', list[0].to]]) : [key.split('\u0001').slice(1)];
+  if(ends.some(([f, t])=> !calloutsStill(f, t))) return false;
+  for(const want of pendingCallouts.values()) if(ends.some(([f, t])=> want.to === t && (!f || want.from === f))) return false;
+  const layers = EDGE_LAYERS();
+  if(!old.pieces.every(p=> p.isConnected && layers.includes(p.parentNode) && !touchedEdgeDrawings.has(p))) return false;
+  const missing = defsOfDrawing(old).filter(id=> !document.getElementById(id));
+  if(!prevDefs || missing.some(id=> !prevDefs.has(id))) return false;
+  missing.forEach(id=>{
+    edgeDefs.appendChild(prevDefs.get(id));
+    const owner = edgeDefKeys.get(id);
+    if(owner && !owner[0].has(owner[1])) owner[0].set(owner[1], id);
+  });
+  if(list){
+    c.routes.forEach(r=> r.segs.forEach(g=> registerRoutedSegments([{x: g.x1, y: g.y1}, {x: g.x2, y: g.y2}])));
+  } else {
+    const [f, t] = ends[0], ck = calloutEdgeKey(f, t), r = drawnRoutes.get(ck);
+    if(r && r.pts && edgeStyleFor(f, t).routing !== 'straight') registerRoutedSegments(r.pts);
+    if(c.ignored) redrawEdges.ignored.add(ck);
+    restoreAttrs(c.line, c.plain);
+    if(c.inner && c.innerPlain) restoreAttrs(c.inner, c.innerPlain);
+    if(c.hop) hopLines.push(c.hop);
+  }
+  b.st.needs.set(key, b.need.get(key));
+  b.waited++;
+  pass.seen.set(key, 1);
+  pass.owners.push({key, carried: old, at: layers.map(L=> L.lastChild)});
+  return true;
+}
+/* …and what a line drawn this frame cost, for the next. */
+function carryDrew(key, ms){
+  const b = dragRouteHold && dragRouteHold.budget;
+  if(!b) return;
+  b.st.needs.set(key, ms);
+  b.st.drewAt.set(key, b.st.passNo);
 }
 /* A carry of everything there is moves the drawing, not the lines in it.
  *
@@ -663,7 +744,7 @@ function keepCarriedDrawing(pass, key, e, held, portRec, hopLines, prevDefs){
   const k = n ? key + '\u0001' + n : key;
   const old = pass.kept.get(k);
   const c = old && old.carry;
-  if(!c || c.group || c.seq0 !== edgeGradSeq) return false;
+  if(!c || c.group) return false;
   const T = c.result === held ? null : carriedShift(c, held);
   if(c.result !== held && !T) return false;
   if(c.ports !== carriedPortSig(portRec, T)) return false;
@@ -680,7 +761,6 @@ function keepCarriedDrawing(pass, key, e, held, portRec, hopLines, prevDefs){
     const owner = edgeDefKeys.get(id);
     if(owner && !owner[0].has(owner[1])) owner[0].set(owner[1], id);
   });
-  edgeGradSeq = c.seq1;
   if(c.ignored) redrawEdges.ignored.add(ck);
   restoreAttrs(c.line, c.plain);
   if(c.inner && c.innerPlain) restoreAttrs(c.inner, c.innerPlain);
@@ -695,7 +775,7 @@ function keepCarriedAmalgam(pass, key, list, ports, prevDefs){
   const hold = dragRouteHold;
   const old = !pass.seen.get(key) && pass.kept.get(key);
   const c = old && old.carry;
-  if(!hold || !c || !c.group || c.seq0 !== edgeGradSeq) return false;
+  if(!hold || !c || !c.group) return false;
   /* Carried whole — every entry its drawing reaches carried — it is moved
      by the step its entry has gone since it was drawn; carried in part,
      it is drawn. */
@@ -727,14 +807,13 @@ function keepCarriedAmalgam(pass, key, list, ports, prevDefs){
   const dx = T ? T.x : 0, dy = T ? T.y : 0;
   c.routes.forEach(r=> r.segs.forEach(g=> registerRoutedSegments([{x: g.x1 + dx, y: g.y1 + dy}, {x: g.x2 + dx, y: g.y2 + dy}])));
   if(T){ moveDrawing(old, c, T); c.sigD = undefined; }
-  edgeGradSeq = c.seq1;
   pass.seen.set(key, 1);
   pass.owners.push({key, carried: old, at: layers.map(L=> L.lastChild)});
   return true;
 }
 
-/* What a drawing is kept by, written down as it is drawn: the gradient
-   number it started at and ended at, its ports, what it added to
+/* What a drawing is kept by, written down as it is drawn: its ports,
+   what it added to
    edgeDefs, its line as it was before any hop was cut into it. Only a
    page that can carry writes it down; a reader's answers undefined, and
    nothing is kept. */
@@ -786,7 +865,7 @@ function shiftCarriedDrawing(old, c, T, ck, hopLines){
   carryShifts.set(ck, T);
 }
 function carryStash(portRec, style){
-  return {seq0: edgeGradSeq, ports: carriedPortSig(portRec), defs0: edgeDefs.lastChild,
+  return {ports: carriedPortSig(portRec), defs0: edgeDefs.lastChild,
           look: style.sinusoid ? null : carriedLook(style)};
 }
 function amalgamInputSig(list, ports, T){
@@ -798,7 +877,7 @@ function amalgamInputSig(list, ports, T){
   }), (k, v)=> typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 }
 function amalgamStash(list, ports){
-  return {seq0: edgeGradSeq, ports: amalgamInputSig(list, ports), routes: [], defs0: edgeDefs.lastChild, group: true};
+  return {ports: amalgamInputSig(list, ports), routes: [], defs0: edgeDefs.lastChild, group: true};
 }
 /* The ids of what a drawing added to edgeDefs: a callout's card wears a
    gradient made with its line's, and names it from outside the drawing. */
@@ -808,7 +887,6 @@ function madeDefsSince(mark){
   return out;
 }
 function stashDrawnGroup(stash, wrote, list){
-  stash.seq1 = edgeGradSeq;
   stash.made = madeDefsSince(stash.defs0);
   const b = nodes.get(list[0].to);
   stash.anchor = b ? {x: b.x, y: b.y} : null;
@@ -873,7 +951,6 @@ function movedRecord(map, v, T){
 }
 function attrsOf(elm){ return [...elm.attributes].map(a=> [a.name, a.value]); }
 function stashDrawn(stash, ignored, line, style, hopLines){
-  stash.seq1 = edgeGradSeq;
   stash.made = madeDefsSince(stash.defs0);
   stash.ignored = !!ignored;
   stash.line = line;
