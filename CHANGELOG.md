@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.33.5 — "Carry without the glow" (2026-12-18)
+
+- On a touch screen a carry puts out the glow round the picked entries and the lit lines for as long as the finger is down, as a finger's pan already did, and it is back once the finger lets go. Measured on a phone with #fps&trial=noglow, a big group carried at 10 frames a second with its glow and 120 without: the phone's graphics blurred every glow again on every frame. A mouse keeps the glow.
+
 ## 0.33.4 — "Every carry metered" (2026-12-18)
 
 - The meter of a carry's frames (#fps) counts a carry of the whole chart too. That carry moves the drawing rather than drawing it, never came to where the meter started, and showed nothing.
