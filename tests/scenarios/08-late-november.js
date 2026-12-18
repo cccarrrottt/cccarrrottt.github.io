@@ -5457,4 +5457,20 @@
     check('with #fps the meter counts the frames while carrying', /^carrying: \d+ fps$/.test(metered.during || ''), JSON.stringify(metered));
     check('…and once let go says the carry\'s frame rate, its longest frame and the drop',
           /^carry: \d+ fps · longest frame \d+ ms · drop \d+ ms$/.test(metered.after || ''), JSON.stringify([metered, moved]));
+    /* A carry of the whole chart moves the drawing rather than drawing it
+       (carryPlate), and the meter stayed away (the owner's recording of
+       18.12, which carried everything). */
+    await freshPage();
+    await page.evaluate(() => { location.hash = 'fps'; const all = [...nodes.keys()]; setSelection(all, 'n4'); });
+    const whole = await carry();
+    // A trial puts one thing out for the carry only, and says so.
+    await freshPage();
+    await page.evaluate(() => { location.hash = 'fps&trial=noglow,nolines'; });
+    const trial = await page.evaluate(() => { window.__classes = []; new MutationObserver(() => __classes.push(document.body.className)).observe(document.body, {attributes: true, attributeFilter: ['class']}); return true; }) && await carry();
+    const seen = await page.evaluate(() => ({during: __classes.some(c => /carry-trial-noglow/.test(c) && /carry-trial-nolines/.test(c)),
+      after: !/carry-trial/.test(document.body.className)}));
+    check('a trial on the meter puts its things out while carrying and back once let go, and says it ran',
+          seen.during && seen.after && /^trial noglow, nolines · carry: \d+ fps/.test(trial.after || ''), JSON.stringify([trial, seen]));
+    check('…a carry of the whole chart is metered too', /^carrying: \d+ fps$/.test(whole.during || '') &&
+          /^carry: \d+ fps · longest frame \d+ ms · drop \d+ ms$/.test(whole.after || ''), JSON.stringify(whole));
   });

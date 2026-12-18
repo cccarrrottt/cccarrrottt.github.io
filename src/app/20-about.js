@@ -11,9 +11,13 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.33.3';
+const APP_VERSION = '0.33.4';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.33.4', date:'2026-12-18', title:'Every carry metered', notes:[
+'The meter of a carry\'s frames (#fps) counts a carry of the whole chart too. That carry moves the drawing rather than drawing it, never came to where the meter started, and showed nothing.',
+'With #fps&trial=noglow (or nolines, nodim, several by commas) the meter runs a trial: the glow round picked entries, the lines or the fading is put out for the carry only, so a phone can say which of them its frames pay for. The chart is drawn whole again once the carry ends.'
+]},
   {v:'0.33.3', date:'2026-12-17', title:'A meter for a carry', notes:[
 'Opened with #fps at the end of the address, the page shows a meter of a carry\'s frames in its corner: while an entry is carried, the frames drawn over the last second; once it is let go, the carry\'s middle frame rate, its longest frame and how long the drop held the page. It is for measuring a carry on a phone, where there is no profiler to hand.'
 ]},
