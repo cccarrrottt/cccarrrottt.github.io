@@ -14,9 +14,13 @@
 const APP_VERSION = '0.34.0';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
-  {v:'0.34.0', date:'2026-12-17', title:'Rizomatica', notes:[
+  {v:'0.34.0', date:'2026-12-18', title:'Rizomatica', notes:[
 'The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart\'s name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.'
   ]},
+  {v:'0.33.4', date:'2026-12-18', title:'Every carry metered', notes:[
+'The meter of a carry\'s frames (#fps) counts a carry of the whole chart too. That carry moves the drawing rather than drawing it, never came to where the meter started, and showed nothing.',
+'With #fps&trial=noglow (or nolines, nodim, several by commas) the meter runs a trial: the glow round picked entries, the lines or the fading is put out for the carry only, so a phone can say which of them its frames pay for. The chart is drawn whole again once the carry ends.'
+]},
   {v:'0.33.3', date:'2026-12-17', title:'A meter for a carry', notes:[
 'Opened with #fps at the end of the address, the page shows a meter of a carry\'s frames in its corner: while an entry is carried, the frames drawn over the last second; once it is let go, the carry\'s middle frame rate, its longest frame and how long the drop held the page. It is for measuring a carry on a phone, where there is no profiler to hand.'
 ]},

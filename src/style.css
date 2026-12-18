@@ -5044,3 +5044,7 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .carry-meter{position:fixed;right:8px;bottom:8px;z-index:100000;pointer-events:none;
   font:12px/1.3 var(--mono, monospace);padding:4px 8px;border-radius:6px;
   background:rgba(0,0,0,.75);color:#fff;}
+/* The meter's trials (carryTrials): one thing put out while carrying. */
+body.carry-trial-noglow #canvas, body.carry-trial-noglow #canvas *{filter:none !important;}
+body.carry-trial-nolines :is(#edgeLayer, #arrowLayer, #leaderHitLayer){display:none !important;}
+body.carry-trial-nodim #canvas .dim{opacity:1 !important;}
