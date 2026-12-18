@@ -69,7 +69,6 @@ function slideBends(c, offX, offY){
   return c.reversed ? chain.reverse() : chain;
 }
 function queueDragRedraw(st){
-  if(st && !st.meter) st.meter = carryMeterStart(st);
   // A page more as the carry reaches the field's edge, at once (see syncField).
   syncField(st);
   if(dragRedrawFrame || dragRedrawTimer) return;
@@ -999,9 +998,25 @@ function carryMeterShow(text){
   }
   carryMeterBox.textContent = text;
 }
+/* Asked on every move of a carry, a whole one (carryPlate) included,
+   which draws nothing and so never comes to queueDragRedraw. */
+function carryMeterBegin(st){
+  if(st && !st.meter) st.meter = carryMeterStart(st);
+}
+/* …and, with #fps&trial=noglow (or nolines, nodim, several by commas),
+   a trial: one thing the browser paints is put out for the carry only,
+   so the phone itself says what its frames cost, which a bench without
+   the phone's graphics cannot. The chart is not changed; it is drawn
+   whole again once the carry ends. */
+const CARRY_TRIALS = ['noglow', 'nolines', 'nodim'];
+function carryTrials(){
+  const m = /(?:^#|&)trial=([a-z,]+)(?=&|$)/.exec(location.hash || '');
+  return m ? m[1].split(',').filter(t=> CARRY_TRIALS.includes(t)) : [];
+}
 function carryMeterStart(st){
   if(!carryMeterOn()) return {off: true};
-  const m = {times: [performance.now()]};
+  const m = {times: [performance.now()], trials: carryTrials()};
+  m.trials.forEach(t=> document.body.classList.add('carry-trial-' + t));
   // The frame after the hand lets go is the drop's, counted apart.
   const tick = t=>{
     if(nodeDragState !== st){ carryMeterEnd(m); return; }
@@ -1016,9 +1031,11 @@ function carryMeterStart(st){
 /* The middle gap between frames, as frames a second, and the longest:
    an average would let one long frame hide among many short ones. */
 function carryMeterEnd(m){
+  m.trials.forEach(t=> document.body.classList.remove('carry-trial-' + t));
   const gaps = m.times.slice(1).map((t, i)=> t - m.times[i]).sort((a, b)=> a - b);
   if(!gaps.length) return;
-  m.summary = `carry: ${Math.round(1000 / gaps[gaps.length >> 1])} fps · longest frame ${Math.round(gaps[gaps.length - 1])} ms`;
+  m.summary = (m.trials.length ? `trial ${m.trials.join(', ')} · ` : '') +
+    `carry: ${Math.round(1000 / gaps[gaps.length >> 1])} fps · longest frame ${Math.round(gaps[gaps.length - 1])} ms`;
   carryMeterShow(m.summary + (m.drop != null ? ` · drop ${m.drop} ms` : ''));
 }
 function carryMeterDrop(at){

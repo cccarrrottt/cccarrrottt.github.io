@@ -6,9 +6,14 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
-## 0.34.0 — "Rizomatica" (2026-12-17)
+## 0.34.0 — "Rizomatica" (2026-12-18)
 
 - The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart's name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.
+
+## 0.33.4 — "Every carry metered" (2026-12-18)
+
+- The meter of a carry's frames (#fps) counts a carry of the whole chart too. That carry moves the drawing rather than drawing it, never came to where the meter started, and showed nothing.
+- With #fps&trial=noglow (or nolines, nodim, several by commas) the meter runs a trial: the glow round picked entries, the lines or the fading is put out for the carry only, so a phone can say which of them its frames pay for. The chart is drawn whole again once the carry ends.
 
 ## 0.33.3 — "A meter for a carry" (2026-12-17)
 
