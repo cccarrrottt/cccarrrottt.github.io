@@ -1145,6 +1145,7 @@ window.addEventListener('mousemove', e=>{
     if(!lined) clearGuides();
   }
   carryBends(st, offX, offY);
+  carryMeterBegin(st);
   /* Everything in the hand: the drawing is moved, not drawn (carryPlate). */
   if(st.plate === undefined) st.plate = carryPlate(st);
   if(st.plate){ movePlate(st, offX, offY); return; }
