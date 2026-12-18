@@ -855,6 +855,8 @@ function moveDrawing(old, c, T){
     old.attrs[i][1] = want;
     if(want === null) p.removeAttribute('style');
     else if(p.getAttribute('style') !== want) p.setAttribute('style', want);
+    // Its glow's picture goes where it goes (carryGlowPictures).
+    if(p.__glowPic) p.__glowPic.style.translate = p.style.translate;
   });
   c.keptUndrawn = true;
   moveWrote(c, T);
@@ -1046,5 +1048,403 @@ function carryMeterDrop(at){
   requestAnimationFrame(()=>{
     m.drop = Math.round(performance.now() - at);
     if(m.summary) carryMeterShow(m.summary + ` · drop ${m.drop} ms`);
+  });
+}
+/* The glow of a carry, as pictures.
+ *
+   A finger's carry puts the glow out (markCarryMoving), because a
+   phone blurs every glow again on every frame anything under it moves:
+   10 frames a second with it on the owner's phone, 120 without. So the
+   glow of whatever the carry moves whole — the entries in the hand, the
+   lit lines between them, and in a carry of everything, all of it — is
+   drawn once, as it is drawn on the chart, into a bitmap laid where it
+   shone, and the bitmap moves with its owner as the owner does. A glow is
+   the same light over and over; only the blur is dear, and a bitmap does
+   not blur again.
+
+   Each glowing piece is copied, with every style that shapes its light
+   written on it, into an SVG of its own with its own filter: #sel-halo as
+   it is (its light is all it draws), a row of drop-shadows as the shadows
+   alone, the piece itself being still on the chart, drawn over them as
+   its shadows were drawn under it. The browser draws that SVG into a
+   canvas at the screen's own scale, and the canvas becomes the picture.
+   A picture in the piece goes in as data (glowInlinePictures). A piece
+   the copy cannot carry faithfully — words, whose fonts a picture cannot
+   load, anything clipped or masked by the stylesheet — has no picture and stays unlit until the drop, as it did
+   before. A piece that is drawn anew while the hand is down loses its
+   picture with its old drawing (glowPicsCheck). Pictures are kept by
+   what they show (glowPicCache), so a group carried again is lit at once. */
+const GLOW_PIC_STYLE = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width',
+  'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
+  'opacity', 'display', 'visibility', 'vector-effect', 'paint-order', 'transform', 'transform-origin',
+  'transform-box', 'clip-rule', 'marker-start', 'marker-mid', 'marker-end'];
+const GLOW_PIC_MAX = 400;
+/* How long a drop-shadow's blur is for each deviation of the blur that
+   draws it. The stylesheet's own words would make it two; measured
+   against Chromium's drawing of the chart's glow it is one (a picture
+   made with two was visibly the narrower), at every zoom. */
+let GLOW_BLUR_PER_SD = 1;
+const glowPicCache = new Map();
+let glowPics = [], glowPicRun = 0;
+/* What carries a picture: the pieces of the moving drawing whose filter
+   is a glow, read before the carry puts the glow out. */
+function glowPieces(st){
+  /* An array carried whole is moved, not drawn, while its members go
+     (moveKeptArray), so its frame has a picture too; one drawn again
+     loses it (glowPicsCheck). */
+  const roots = st.plate ? [viewport] : [
+    ...st.members.flatMap(m=> [m.g, m.aura, ...(m.fan || []),
+      m.id && isArrayNode(nodes.get(m.id) || {}) ? arrayLayer.querySelector(`.node[data-id="${cssEscape(m.id)}"]`) : null]).filter(Boolean),
+    ...qEdges('.lit')];
+  const out = [], seen = new Set();
+  const look = (e)=>{
+    if(seen.has(e)) return;
+    seen.add(e);
+    const f = getComputedStyle(e).filter;
+    if(f && f !== 'none' && (/^url\(/.test(f) || /^(\s*drop-shadow\([^()]*(\([^()]*\)[^()]*)*\))+\s*$/.test(f))) out.push([e, f]);
+  };
+  roots.forEach(r=>{ look(r); r.querySelectorAll('*').forEach(look); });
+  // A piece inside another lit one is in its picture already.
+  return out.filter(([e])=> !out.some(([o])=> o !== e && o.contains(e)));
+}
+function carryGlowPictures(st){
+  const run = ++glowPicRun;
+  let pieces;
+  try{ pieces = glowPieces(st); }catch(e){ return; }
+  const dpr = window.devicePixelRatio || 1;
+  /* Everything read before anything is laid: a picture put in makes the
+     next reading of where a piece is lay the page out again. */
+  const plans = pieces.map(([e, f])=>{
+    const ready = glowPrepared(e, f, dpr);
+    return [e, f, ready, ready ? ready.job : glowPicJob(e, f, dpr)];
+  });
+  plans.forEach(([e, f, ready, job])=>{
+    if(!job) return;
+    const kept = ready ? ready.url : glowPicCache.get(job.key);
+    const lay = (url)=>{
+      if(run !== glowPicRun || !url || !e.isConnected || !e.parentNode) return;
+      const pic = document.createElementNS(NS, 'image');
+      pic.setAttribute('class', 'glow-pic');
+      pic.setAttribute('aria-hidden', 'true');
+      pic.setAttribute('preserveAspectRatio', 'none');
+      ['x', 'y', 'width', 'height'].forEach(k=> pic.setAttribute(k, job.box[k]));
+      pic.setAttribute('href', url);
+      if(job.opacity < 1) pic.style.opacity = job.opacity;
+      if(e.style.translate) pic.style.translate = e.style.translate;
+      e.parentNode.insertBefore(pic, e);
+      e.__glowPic = pic;
+      e.classList.add('glow-pictured');
+      glowPics.push({pic, e, sig: glowSig(e), f, where: glowWhere(e)});
+    };
+    if(kept && glowPicCache.get(job.key) === kept){ glowPicCache.delete(job.key); glowPicCache.set(job.key, kept); lay(kept); return; }
+    glowPicMade(job).then(lay, ()=>{});
+  });
+}
+/* A picture drawn and kept by what it shows; the oldest let go. */
+function glowPicMade(job){
+  return glowPicDraw(job).then(url=>{
+    if(!url) return null;
+    glowPicCache.set(job.key, url);
+    while(glowPicCache.size > GLOW_PIC_MAX){
+      const [k, u] = glowPicCache.entries().next().value;
+      glowPicCache.delete(k);
+      URL.revokeObjectURL(u);
+    }
+    return url;
+  });
+}
+/* Made ahead. A picture takes a moment to draw — on a phone, a group's
+   took the best part of a second, and the glow was out for as long — so
+   whatever is picked on a touch screen has its pictures drawn while the
+   page is idle, and a carry that starts on them lays them at once. What
+   was made is kept on the piece with what it was made from, its own
+   attributes, its filter and the scale; a piece drawn again since, or
+   the view zoomed, makes it again at the carry. */
+let glowPrepTimer = 0, glowPrepRun = 0;
+function glowPrepareSoon(){
+  if(!document.body.classList.contains('touch-input') || readOnlyView) return;
+  clearTimeout(glowPrepTimer);
+  const run = ++glowPrepRun;
+  glowPrepTimer = setTimeout(()=> glowIdle(()=> glowPrepare(run)), 120);
+}
+function glowIdle(fn){
+  if(window.requestIdleCallback) window.requestIdleCallback(fn, {timeout: 1000});
+  else setTimeout(()=> fn(null), 0);
+}
+function glowPrepare(run){
+  if(run !== glowPrepRun || nodeDragState) return;
+  const ids = multiSelection.size > 1 ? [...multiSelection] : selectedId ? [selectedId] : [];
+  if(!ids.length) return;
+  // What a carry of them would take in hand (beginNodeDrag).
+  const members = withArrayMembers(ids).filter(id=> nodes.has(id)).map(dragPiece);
+  let pieces;
+  try{ pieces = glowPieces({members}); }catch(e){ return; }
+  const dpr = window.devicePixelRatio || 1;
+  // A few at a time, between what the page has to do.
+  const step = (deadline)=>{
+    if(run !== glowPrepRun || nodeDragState) return;
+    while(pieces.length && (!deadline || deadline.timeRemaining() > 2)){
+      const [e, f] = pieces.shift();
+      if(!e.isConnected || glowPrepared(e, f, dpr)) continue;
+      const job = glowPicJob(e, f, dpr);
+      if(!job) continue;
+      const mark = glowPrepMark(e, f, dpr);
+      const kept = glowPicCache.get(job.key);
+      if(kept){ e.__glowPrep = {mark, job, url: kept}; continue; }
+      glowPicMade(job).then(url=>{ if(url) e.__glowPrep = {mark, job, url}; }, ()=>{});
+      if(!deadline) break;
+    }
+    if(pieces.length) glowIdle(step);
+  };
+  glowIdle(step);
+}
+function glowPrepMark(e, f, dpr){
+  const P = e.parentNode && e.parentNode.getScreenCTM && e.parentNode.getScreenCTM();
+  return glowSig(e) + '|' + f + '|' + (P ? Math.hypot(P.a, P.b) * dpr : 0).toFixed(4);
+}
+function glowPrepared(e, f, dpr){
+  const p = e.__glowPrep;
+  return p && glowPicCache.get(p.job.key) === p.url && p.mark === glowPrepMark(e, f, dpr) ? p : null;
+}
+/* What a piece's drawing is, so a piece drawn again shows: its own
+   attributes, but for the class and the style, which a carry changes
+   without changing its shape. */
+function glowSig(e){
+  let s = '';
+  for(const a of e.attributes) if(a.name !== 'class' && a.name !== 'style') s += a.name + '=' + a.value + ';';
+  return s;
+}
+function glowPicsCheck(){
+  const lost = [];
+  glowPics = glowPics.filter(g=>{
+    if(g.e.isConnected && g.e.previousSibling === g.pic && glowSig(g.e) === g.sig) return true;
+    glowPicGone(g);
+    lost.push(g);
+    return false;
+  });
+  lost.forEach(glowRelay);
+}
+/* An entry drawn again as it was — an array's frame, redrawn when the
+   carry begins — is another element with the same light: its piece is
+   found where the old one stood in it and given a picture of its own,
+   a few times a carry (GLOW_RELAYS): one drawn anew on every frame stays unlit, since drawing on
+   every frame is what the pictures are there to spare. */
+function glowWhere(e){
+  const g = e.closest('.node[data-id]');
+  if(!g || !g.parentNode) return null;
+  const path = [];
+  for(let at = e; at !== g; at = at.parentNode) path.unshift([...at.parentNode.children].filter(c=> !c.classList.contains('glow-pic')).indexOf(at));
+  return {id: g.dataset.id, layer: g.parentNode, path, tag: e.tagName};
+}
+const GLOW_RELAYS = 3;
+let glowRelays = new Map();
+function glowRelay(g){
+  const w = g.where;
+  if(!w) return;
+  const name = w.id + '/' + w.path.join('.');
+  const n = glowRelays.get(name) || 0;
+  if(n >= GLOW_RELAYS) return;
+  glowRelays.set(name, n + 1);
+  let at = w.layer.querySelector(`:scope > .node[data-id="${cssEscape(w.id)}"]`);
+  for(const i of w.path) at = at && [...at.children].filter(c=> !c.classList.contains('glow-pic'))[i];
+  if(!at || at === g.e || at.tagName !== w.tag || at.__glowPic) return;
+  const job = glowPicJob(at, g.f, window.devicePixelRatio || 1);
+  if(!job) return;
+  const run = glowPicRun, sig = glowSig(at);
+  const lay = (url)=>{
+    if(!url || run !== glowPicRun || !at.parentNode || at.__glowPic || glowSig(at) !== sig) return;
+    const pic = g.pic.cloneNode(false);
+    pic.setAttribute('href', url);
+    ['x', 'y', 'width', 'height'].forEach(k=> pic.setAttribute(k, job.box[k]));
+    pic.style.translate = at.style.translate || '';
+    at.parentNode.insertBefore(pic, at);
+    at.__glowPic = pic;
+    at.classList.add('glow-pictured');
+    glowPics.push({pic, e: at, sig, f: g.f, where: w});
+  };
+  // A few times a carry: a piece drawn anew on every frame is not drawn a picture on every frame.
+  const kept = glowPicCache.get(job.key);
+  if(kept) lay(kept); else glowPicMade(job).then(lay, ()=>{});
+}
+function glowPicGone(g){
+  g.pic.remove();
+  g.e.classList.remove('glow-pictured');
+  if(g.e.__glowPic === g.pic) g.e.__glowPic = null;
+}
+function dropGlowPictures(){
+  glowPicRun++;
+  glowRelays = new Map();
+  glowPics.forEach(glowPicGone);
+  glowPics = [];
+}
+/* One piece's picture, as a job: where it lies in its parent's space, the
+   scale it is drawn at, and the SVG that draws its light. */
+function glowPicJob(e, f, dpr){
+  const parent = e.parentNode;
+  if(!parent || !parent.getScreenCTM || !e.getScreenCTM) return null;
+  if(e.closest('text, foreignObject') || e.querySelector('text, foreignObject, use')) return null;
+  if(/^(text|foreignObject|use)$/i.test(e.tagName)) return null;
+  const cs = getComputedStyle(e);
+  /* A mask or a clip the piece names itself goes with it into the
+     picture, and is applied there after the light as it is here; one a
+     stylesheet gives it would not. */
+  const own = (k, v)=> !v || v === 'none' || (e.getAttribute(k) && v.includes('#' + e.getAttribute(k).replace(/^url\(["']?#|["']?\)$/g, '')));
+  if(cs.display === 'none' || !own('clip-path', cs.clipPath) || !own('mask', cs.mask)) return null;
+  const P = parent.getScreenCTM(), E = e.getScreenCTM();
+  if(!P || !E) return null;
+  const M = P.inverse().multiply(E);
+  let bb;
+  try{ bb = e.getBBox(); }catch(err){ return null; }
+  if(!(bb.width > 0 || bb.height > 0)) return null;
+  const filter = glowFilterOf(f);
+  if(!filter) return null;
+  /* Room for the light: the stroke, and three times the widest blur, in
+     the piece's own units, and the region #sel-halo gives itself. */
+  const sw = Math.max(0, ...[e, ...e.querySelectorAll('*')].map(n=> parseFloat(getComputedStyle(n).strokeWidth) || 0));
+  const pad = sw + filter.reach * 3 + 2;
+  const fx = filter.region ? Math.max(bb.width, bb.height) * 0.3 : 0;
+  const x0 = bb.x - pad - fx, y0 = bb.y - pad - fx, x1 = bb.x + bb.width + pad + fx, y1 = bb.y + bb.height + pad + fx;
+  const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y])=> [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f]);
+  const bx = Math.min(...corners.map(c=> c[0])), by = Math.min(...corners.map(c=> c[1]));
+  const bw = Math.max(...corners.map(c=> c[0])) - bx, bh = Math.max(...corners.map(c=> c[1])) - by;
+  const k = Math.hypot(P.a, P.b) * dpr;
+  const W = Math.ceil(bw * k), H = Math.ceil(bh * k);
+  if(!(W > 0 && H > 0) || W * H > 4096 * 4096) return null;
+  const copy = glowCopy(e);
+  copy.removeAttribute('transform');
+  copy.style.transform = 'none';
+  copy.style.filter = 'url(#glow-pic-f)';
+  const defs = glowDefsOf(copy, filter.def);
+  const box = {x: +bx.toFixed(3), y: +by.toFixed(3), width: +bw.toFixed(3), height: +bh.toFixed(3)};
+  /* Drawn from the corner of its own box, and with the names of what it
+     brings along numbered afresh: the same light somewhere else, or drawn
+     again under new names, is the same picture. */
+  let svg = `<svg xmlns="${NS}" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" ` +
+    `viewBox="0 0 ${box.width} ${box.height}" preserveAspectRatio="none"><defs>${defs}</defs>` +
+    `<g transform="translate(${-box.x},${-box.y}) matrix(${[M.a, M.b, M.c, M.d, M.e, M.f].map(v=> +v.toFixed(6)).join(' ')})">` +
+    new XMLSerializer().serializeToString(copy) + '</g></svg>';
+  [...new Set([...defs.matchAll(/\sid="([^"]+)"/g)].map(m=> m[1]))].filter(id=> id !== 'glow-pic-f').forEach((id, i)=>{
+    svg = svg.split(`id="${id}"`).join(`id="glow-pic-${i}"`).split(`#${id}`).join(`#glow-pic-${i}`);
+  });
+  const opacity = parseFloat(cs.opacity);
+  return {key: svg, svg, W, H, box, opacity: isFinite(opacity) ? opacity : 1};
+}
+/* The piece, and everything in it, with what shapes its light written on
+   it: the page's stylesheet does not reach a picture. */
+function glowCopy(e){
+  const copy = e.cloneNode(true);
+  const from = [e, ...e.querySelectorAll('*')], to = [copy, ...copy.querySelectorAll('*')];
+  to.forEach((c, i)=>{
+    const cs = getComputedStyle(from[i]);
+    c.removeAttribute('class');
+    c.removeAttribute('id');
+    c.removeAttribute('filter');
+    // A paint by a pattern or a gradient is named and brought along (glowDefsOf).
+    let s = 'filter:none;';
+    GLOW_PIC_STYLE.forEach(p=>{
+      let v = cs.getPropertyValue(p);
+      if(!v) return;
+      if(/^marker-/.test(p) && v !== 'none') return;
+      s += `${p}:${v.replace(/"/g, "'")};`;
+    });
+    c.setAttribute('style', s);
+  });
+  return copy;
+}
+/* The filter of a picture, from the piece's own: #sel-halo copied as it
+   is, or a row of drop-shadows as the shadows alone — each one cast by
+   what the ones before it have made, as the stylesheet casts them, then
+   laid together with the last one lowest. */
+function glowFilterOf(f){
+  const url = /^url\(["']?#([^"')]+)["']?\)$/.exec(f.trim());
+  if(url){
+    const src = document.getElementById(url[1]);
+    if(!src || src.tagName.toLowerCase() !== 'filter') return null;
+    const def = src.cloneNode(true);
+    def.setAttribute('id', 'glow-pic-f');
+    const blurs = [...def.querySelectorAll('feGaussianBlur')].map(b=> parseFloat(b.getAttribute('stdDeviation')) || 0);
+    return {def: new XMLSerializer().serializeToString(def), reach: blurs.reduce((a, b)=> a + b, 0), region: true};
+  }
+  const shadows = [...f.matchAll(/drop-shadow\(((?:[^()]|\([^()]*\))*)\)/g)].map(m=>{
+    const s = m[1];
+    const colour = (/(rgba?\([^()]*\)|#[0-9a-f]{3,8}|[a-z]+)/i.exec(s) || [])[1] || 'black';
+    const lengths = (s.replace(colour, '').match(/-?[\d.]+px/g) || []).map(v=> parseFloat(v));
+    return {colour, dx: lengths[0] || 0, dy: lengths[1] || 0, sd: (lengths[2] || 0) / GLOW_BLUR_PER_SD};
+  });
+  if(!shadows.length) return null;
+  let fe = '', last = 'SourceGraphic', reach = 0;
+  shadows.forEach((s, i)=>{
+    reach += s.sd + Math.hypot(s.dx, s.dy);
+    fe += `<feGaussianBlur in="${last}" stdDeviation="${s.sd}" result="b${i}"/>` +
+      `<feOffset in="b${i}" dx="${s.dx}" dy="${s.dy}" result="o${i}"/>` +
+      `<feFlood flood-color="${s.colour}"/><feComposite in2="o${i}" operator="in" result="s${i}"/>` +
+      `<feMerge result="r${i}"><feMergeNode in="s${i}"/><feMergeNode in="${last}"/></feMerge>`;
+    last = `r${i}`;
+  });
+  fe += '<feMerge>' + shadows.map((s, i)=> `<feMergeNode in="s${shadows.length - 1 - i}"/>`).join('') + '</feMerge>';
+  return {def: `<filter id="glow-pic-f" filterUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000" ` +
+    `color-interpolation-filters="sRGB">${fe}</filter>`, reach, region: false};
+}
+/* What the copy names by its id — a mask, a gradient — brought along. */
+function glowDefsOf(copy, filterDef){
+  let defs = filterDef;
+  const have = new Set(), want = [copy];
+  while(want.length){
+    const n = want.pop();
+    [n, ...n.querySelectorAll('*')].forEach(c=>{
+      [...c.attributes].forEach(a=>{
+        for(const m of a.value.matchAll(/url\(["']?#([^"')]+)["']?\)|^#(.+)$/g)){
+          const id = m[1] || m[2];
+          if(!id || have.has(id) || id === 'glow-pic-f') continue;
+          have.add(id);
+          const src = document.getElementById(id);
+          if(!src) continue;
+          const d = src.cloneNode(true);
+          defs += new XMLSerializer().serializeToString(d);
+          want.push(d);
+        }
+      });
+    });
+  }
+  return defs;
+}
+/* The SVG drawn into a canvas at the screen's scale, and the canvas made
+   a picture the page can name. */
+function glowPicDraw(job){
+  return glowInlinePictures(job.svg).then(svg=> glowPicPaint(job, svg));
+}
+function glowPicPaint(job, svg){
+  const svgUrl = URL.createObjectURL(new Blob([svg], {type: 'image/svg+xml'}));
+  const img = new Image();
+  img.src = svgUrl;
+  return img.decode().then(()=>{
+    const cv = document.createElement('canvas');
+    cv.width = job.W; cv.height = job.H;
+    cv.getContext('2d').drawImage(img, 0, 0, job.W, job.H);
+    return new Promise(res=> cv.toBlob(b=> res(b ? URL.createObjectURL(b) : null)));
+  }).finally(()=> URL.revokeObjectURL(svgUrl));
+}
+/* A picture inside a picture is not fetched: an SVG drawn as an image
+   loads nothing from outside itself. So a picture's own glow carries its
+   file inside, as data, read once a file (glowDataOf). One that cannot
+   be read — from another site that does not allow it — makes no glow. */
+const glowDataOf = new Map();
+function glowInlinePictures(svg){
+  const hrefs = [...new Set([...svg.matchAll(/<image\b[^>]*?\s(?:[a-z0-9]+:)?href="([^"]+)"/g)].map(m=> m[1]))]
+    .filter(h=> !/^data:/.test(h));
+  if(!hrefs.length) return Promise.resolve(svg);
+  return Promise.all(hrefs.map(h=>{
+    const raw = h.replace(/&amp;/g, '&');
+    // Named by what it is, should the server not say so: a data address
+    // whose type is not a picture's draws nothing.
+    const ext = (/\.([a-z0-9]+)(?:[?#]|$)/i.exec(raw) || [])[1];
+    const type = {png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif'}[(ext || '').toLowerCase()];
+    if(!glowDataOf.has(raw)) glowDataOf.set(raw, fetch(raw).then(r=> r.ok ? r.blob() : Promise.reject())
+      .then(b=> /^image\//.test(b.type) || !type ? b : new Blob([b], {type}))
+      .then(b=> new Promise((res, rej)=>{ const fr = new FileReader(); fr.onload = ()=> res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); })));
+    return glowDataOf.get(raw).then(d=> [h, d]);
+  })).then(pairs=>{
+    pairs.forEach(([h, d])=>{ svg = svg.split(`"${h}"`).join(`"${d}"`); });
+    return svg;
   });
 }

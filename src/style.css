@@ -1172,6 +1172,14 @@
   /* See markViewMoving: no shadows while a finger moves the view, nor
      while one carries entries (markCarryMoving). */
   body.touch-input:is(.view-moving, .carry-moving) #viewport *{filter:none !important;}
+  /* A selection's halo is there only for its light: unlit, it is a black
+     copy of the outline under the entry. */
+  body.touch-input:is(.view-moving, .carry-moving) #viewport .node-halo{display:none !important;}
+  /* The light a carry keeps, drawn once (carryGlowPictures): a picture of
+     the glow, which is no picture of the chart's, so the dark theme's
+     turn of every picture leaves it alone. */
+  #viewport image.glow-pic, :root[data-theme] body #viewport image.glow-pic.glow-pic.glow-pic{filter:none !important;}
+  .glow-pic{pointer-events:none;}
   /* …but a picture's filter in the dark is not a shadow: it is the second
      turn that puts it back the right way round under the drawing's (see
      the theme above). Taken off with the shadows, every picture on the
@@ -5044,5 +5052,6 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
   background:rgba(0,0,0,.75);color:#fff;}
 /* The meter's trials (carryTrials): one thing put out while carrying. */
 body.carry-trial-noglow #canvas, body.carry-trial-noglow #canvas *{filter:none !important;}
+body.carry-trial-noglow .glow-pic{display:none !important;}
 body.carry-trial-nolines :is(#edgeLayer, #arrowLayer, #leaderHitLayer){display:none !important;}
 body.carry-trial-nodim #canvas .dim{opacity:1 !important;}
