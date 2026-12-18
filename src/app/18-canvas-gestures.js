@@ -389,17 +389,22 @@ function markViewMoving(){
  * Measured on the owner's phone (18.12, #fps&trial=noglow): carrying a big
  * group with its glow went at 10 frames a second, without it at 120 —
  * the phone's graphics blur every picked entry's halo again on every
- * frame it moves, which no bench without those graphics can see. The
- * glow is back the frame after the hand lets go (or the carry is called
- * off), however it ends, since the class goes when the carry does. */
+ * frame it moves, which no bench without those graphics can see. What
+ * the carry moves whole keeps its glow as a picture drawn once
+ * (carryGlowPictures); the rest is unlit until the hand lets go. The glow
+ * is back the frame after the drop (or the carry is called off), however
+ * it ends, since the class goes when the carry does. */
 function markCarryMoving(st){
   const b = document.body;
   if(!st || st.glowOff || !b.classList.contains('touch-input')) return;
   st.glowOff = true;
+  // The glow drawn once instead, read while it still shines.
+  carryGlowPictures(st);
   b.classList.add('carry-moving');
   const watch = ()=>{
-    if(nodeDragState === st) requestAnimationFrame(watch);
-    else b.classList.remove('carry-moving');
+    if(nodeDragState === st){ glowPicsCheck(); requestAnimationFrame(watch); return; }
+    dropGlowPictures();
+    b.classList.remove('carry-moving');
   };
   requestAnimationFrame(watch);
 }
@@ -1203,6 +1208,7 @@ window.addEventListener('mouseup', ()=>{
   if(!st) return;
   // The layers a whole carry moved go back first; see carryPlate.
   dropCarryPlate();
+  dropGlowPictures();
   qEdges('.bead-carried').forEach(c=> c.classList.remove('bead-carried'));
   // A frame still owing from the drag would draw over what settling the
   // drag is about to draw, from a state that no longer exists.

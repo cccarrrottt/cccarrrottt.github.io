@@ -611,8 +611,22 @@ carried, the meter of 0.33.4 with a trial each):
 Every picked entry carries a glow (`#sel-halo`, the drop-shadows of
 `.multi`), and a lit line one too; the phone blurs each again on every
 frame it moves. Lines and fading cost little beside it. So a finger's
-carry puts the shadows out for as long as the hand is down
+carry puts the filters out for as long as the hand is down
 (`markCarryMoving`, `18-canvas-gestures.js`), with the same rule and
-the same exceptions a finger's pan already had; a mouse keeps them,
-since on a desktop the restyle of taking them off measured dearer than
-the glow (see `markViewMoving`).
+the same exceptions a finger's pan already had, and lays in their place
+a picture of each glow, drawn once (`carryGlowPictures`, `18b-carry.js`):
+the piece copied with its styles into an SVG of its own with the same
+filter (drop-shadows as the shadows alone), drawn into a canvas at the
+screen's scale. A picture moves for the price of a picture. Drawn ahead
+while the entries stand picked (`glowPrepareSoon`), they are laid in
+~7 ms for a group of twenty at CPU ×3; drawn cold, the group's took
+about two seconds there. The suite holds them to the glow they stand
+for: 4–10 pixels in 1.4 million differ by more than 24 levels. A mouse
+keeps the filters, since on a desktop the restyle of taking them off
+measured dearer than the glow (see `markViewMoving`).
+
+Measured against Chromium's drawing, a drop-shadow's blur length is the
+blur's deviation, not twice it (`GLOW_BLUR_PER_SD`); a picture made
+with twice was visibly narrower. Still to measure on the phone: what
+laying ~25 pictures costs a frame there, with `#fps` against
+`#fps&trial=noglow`.
