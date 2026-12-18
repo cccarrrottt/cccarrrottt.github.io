@@ -5474,3 +5474,31 @@
     check('…a carry of the whole chart is metered too', /^carrying: \d+ fps$/.test(whole.during || '') &&
           /^carry: \d+ fps · longest frame \d+ ms · drop \d+ ms$/.test(whole.after || ''), JSON.stringify(whole));
   });
+
+  /* The owner's phone, 18.12 (#fps&trial=noglow): a big group carried at
+     10 frames a second with its glow and 120 without, so a finger's carry
+     puts the glow out as a finger's pan already did, and the desktop keeps
+     it (markCarryMoving). */
+  await scenario("18.12, evening: a finger's carry puts the glow out for as long as the hand is down", async () => {
+    const carry = async () => {
+      const p = await page.evaluate(() => { fitToView(20); setSelection(['n4', 'n5'], 'n4');
+        const r = document.querySelector('#canvas .node[data-id="n4"]').getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
+      const halo = () => page.evaluate(() => { const lit = [...document.querySelectorAll('#canvas .node[data-id="n4"] *')].filter(e => getComputedStyle(e).filter !== 'none');
+        return {cls: document.body.classList.contains('carry-moving'), filter: lit.length ? getComputedStyle(lit[0]).filter : 'none', lit: lit.length}; });
+      await page.waitForTimeout(150); const before = await halo();
+      await page.mouse.move(p.x, p.y); await page.mouse.down();
+      for(let i = 1; i <= 6; i++){ await page.mouse.move(p.x + i * 5, p.y + i * 3); await page.waitForTimeout(20); }
+      const during = await halo();
+      await page.mouse.up(); await page.waitForTimeout(200);
+      return {before, during, after: await halo()};
+    };
+    const desk = await carry();
+    await freshPage();
+    await page.evaluate(() => document.body.classList.add('touch-input'));
+    const finger = await carry();
+    check('a carry on a desktop keeps the glow on the picked entries', !desk.during.cls && desk.during.lit > 0 &&
+          desk.during.filter === desk.before.filter, JSON.stringify(desk));
+    check('…a finger\'s carry puts it out while the hand is down', finger.before.lit > 0 && finger.during.cls &&
+          finger.during.lit === 0, JSON.stringify(finger));
+    check('…and it is back once the hand lets go', !finger.after.cls && finger.after.filter === finger.before.filter, JSON.stringify(finger));
+  });

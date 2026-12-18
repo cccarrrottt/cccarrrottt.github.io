@@ -385,6 +385,24 @@ function markViewMoving(){
   clearTimeout(markViewMoving.timer);
   markViewMoving.timer = setTimeout(()=> b.classList.remove('view-moving'), 160);
 }
+/* The same for a finger carrying entries, for as long as the hand is down.
+ * Measured on the owner's phone (18.12, #fps&trial=noglow): carrying a big
+ * group with its glow went at 10 frames a second, without it at 120 —
+ * the phone's graphics blur every picked entry's halo again on every
+ * frame it moves, which no bench without those graphics can see. The
+ * glow is back the frame after the hand lets go (or the carry is called
+ * off), however it ends, since the class goes when the carry does. */
+function markCarryMoving(st){
+  const b = document.body;
+  if(!st || st.glowOff || !b.classList.contains('touch-input')) return;
+  st.glowOff = true;
+  b.classList.add('carry-moving');
+  const watch = ()=>{
+    if(nodeDragState === st) requestAnimationFrame(watch);
+    else b.classList.remove('carry-moving');
+  };
+  requestAnimationFrame(watch);
+}
 /* On a phone the top bar gives the chart a row back while the chart is
  * being read, the way the sheet tabs of a spreadsheet app on a phone do:
  * a finger carrying the chart up, to see what is below, puts the row of
@@ -1146,6 +1164,7 @@ window.addEventListener('mousemove', e=>{
   }
   carryBends(st, offX, offY);
   carryMeterBegin(st);
+  markCarryMoving(st);
   /* Everything in the hand: the drawing is moved, not drawn (carryPlate). */
   if(st.plate === undefined) st.plate = carryPlate(st);
   if(st.plate){ movePlate(st, offX, offY); return; }

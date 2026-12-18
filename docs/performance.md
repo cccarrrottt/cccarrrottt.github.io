@@ -594,3 +594,25 @@ filters; listing the carried boxes once a pass for `heldRoute`.
 
 The phone is what decides now: `#fps` on the address puts a meter of a
 carry's frames on the page (`carryMeterShow`).
+
+## What a phone pays for the glow of a carry
+
+The bench has no graphics card, and so could not see this; the owner's
+phone could (18.12, a Dimensity 8400-Ultra at 120 Hz, a large group
+carried, the meter of 0.33.4 with a trial each):
+
+| address | carry | longest frame | drop |
+| --- | --- | --- | --- |
+| `#fps` | 10 fps | 208 ms | 66 ms |
+| `#fps&trial=noglow` | 120 fps | 42 ms | 68 ms |
+| `#fps&trial=nolines` | 15 fps | 92 ms | 65 ms |
+| `#fps&trial=nodim` | 9 fps | 142 ms | 73 ms |
+
+Every picked entry carries a glow (`#sel-halo`, the drop-shadows of
+`.multi`), and a lit line one too; the phone blurs each again on every
+frame it moves. Lines and fading cost little beside it. So a finger's
+carry puts the shadows out for as long as the hand is down
+(`markCarryMoving`, `18-canvas-gestures.js`), with the same rule and
+the same exceptions a finger's pan already had; a mouse keeps them,
+since on a desktop the restyle of taking them off measured dearer than
+the glow (see `markViewMoving`).
