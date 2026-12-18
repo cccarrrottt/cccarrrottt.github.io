@@ -567,7 +567,7 @@ function readFontFile(file){
   return file.arrayBuffer().then(async buf=>{
     /* Read as a face before it is kept: a file called .ttf that is not
        one would otherwise sit in the list and draw nothing. */
-    try{ await new FontFace('rhizome-probe', buf).load(); }
+    try{ await new FontFace('rizomatica-probe', buf).load(); }
     catch(e){ throw new Error(`"${file.name}" is not a font this browser can read.`); }
     const bytes = new Uint8Array(buf);
     let bin = '';

@@ -341,8 +341,8 @@ function centreViewOn(x, y, s){
    (STORE_KEY): two charts opened in one browser used to share one view,
    so the second opened wherever the first was left. The key everyone had
    before is read once, for a chart that has none of its own yet. */
-const VIEW_KEY = 'rhizome.view:' + STORE_KEY.slice(STORE_PREFIX.length);
-const OLD_VIEW_KEY = 'rhizome.view';
+const VIEW_KEY = 'rizomatica.view:' + STORE_KEY.slice(STORE_PREFIX.length);
+const OLD_VIEW_KEY = 'rizomatica.view';
 function rememberView(){
   clearTimeout(rememberView.timer);
   rememberView.timer = setTimeout(()=>{
@@ -727,7 +727,7 @@ setAlignGrid(alignGridOn);
 /* Light or dark ground, the reader's choice, remembered in this browser.
    Only a convenience: a page that cannot store it opens light, which is
    how every copy of this chart opened before the button existed. */
-const THEME_KEY = 'rhizome.theme';
+const THEME_KEY = 'rizomatica.theme';
 function setTheme(dark){
   const root = document.documentElement;
   if(dark) root.setAttribute('data-theme', 'dark');

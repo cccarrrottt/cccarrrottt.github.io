@@ -5,7 +5,7 @@
    all: its first Save makes one. Where that one lives is the owner's to
    say — the fork itself, or any repository the GitHub App has been let
    into — and the owner may move it later. The answer is the site
-   repository's variable RHIZOME_DATA (tools/where.py reads it to publish,
+   repository's variable RIZOMATICA_DATA (tools/where.py reads it to publish,
    and the write service reads it to save: livePlace, worker/index.js), so
    no file of the platform changes, and a fork's "Sync fork" never meets
    it.

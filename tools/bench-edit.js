@@ -27,7 +27,7 @@ const PARTS = (process.env.BENCH_PARTS ? process.env.BENCH_PARTS.split(',') : []
                'dropIgnoredBends', 'ignoredBendRoutes', 'paintSuggestionMarks', 'drawBioCard']);
 
 const srv = http.createServer((req, res) => {
-  const rel = decodeURIComponent(req.url).split('?')[0].replace(/^\/+/, '') || 'nexus.html';
+  const rel = decodeURIComponent(req.url).split('?')[0].replace(/^\/+/, '') || 'rizomatica.html';
   fs.readFile(path.join(ROOT, 'dist', rel), (e, b) => {
     if (e) { res.statusCode = 404; return res.end('no'); }
     res.setHeader('content-type', rel.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream');
@@ -43,7 +43,7 @@ const srv = http.createServer((req, res) => {
   const page = await ctx.newPage();
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.route('https://fonts.gstatic.com/**', r => r.abort());
-  await page.goto(`http://127.0.0.1:${PORT}/nexus.html`, {waitUntil: 'load'});
+  await page.goto(`http://127.0.0.1:${PORT}/rizomatica.html`, {waitUntil: 'load'});
   await page.waitForFunction(() => typeof rebuildChart === 'function');
 
   const rows = await page.evaluate(({sizes, repeats, parts}) => {

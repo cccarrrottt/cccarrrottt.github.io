@@ -208,7 +208,7 @@ const alignGridFine = el('rect', {fill:'url(#align-grid)'}, alignGrid);
 // that reads as "someone will need this", which nobody ever did.
 el('rect', {fill:'url(#align-grid-major)'}, alignGrid);
 
-const ALIGN_GRID_KEY = carryOverKey('axiomNexus.alignGrid', 'rhizome.alignGrid');
+const ALIGN_GRID_KEY = carryOverKey('axiomNexus.alignGrid', 'rizomatica.alignGrid');
 let alignGridOn = false;
 try{ alignGridOn = localStorage.getItem(ALIGN_GRID_KEY) === '1'; }catch(e){}
 // Deliberately `var`: applyTransform calls syncAlignGrid, and a `let` here

@@ -1,6 +1,6 @@
 {
-  "name": "rhizome-project",
-  "version": "0.33.4",
+  "name": "rizomatica-api",
+  "version": "0.34.0",
   "private": true,
   "license": "MIT",
   "description": "An interactive, editable chart of Transformers G1 continuity, built as one self-contained page.",

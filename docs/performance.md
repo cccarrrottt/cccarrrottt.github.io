@@ -526,7 +526,7 @@ being drawn, and the drawers are left. `rebuildChart` at the drop, same
 bench, second carry, before → after: one entry 191 → 94 ms, twenty
 171 → 132–155, all sixty 210–234 → 153–170. Every scenario of the suite
 draws such an entry anyway and fails if it came out other than kept
-(`RHIZOME_VERIFY_KEPT`); none does.
+(`RIZOMATICA_VERIFY_KEPT`); none does.
 
 Tried and not kept: keeping undrawn on EVERY pass, not only a drop. The
 suite's first scenario fails at once — an entry's drawing also depends on
