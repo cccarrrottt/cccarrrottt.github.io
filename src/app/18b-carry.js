@@ -1022,15 +1022,18 @@ function carryTrials(){
   const m = /(?:^#|&)trial=([a-z,]+)(?=&|$)/.exec(location.hash || '');
   return m ? m[1].split(',').filter(t=> CARRY_TRIALS.includes(t)) : [];
 }
-function carryMeterStart(st){
+/* The selection frame pulled by a finger is metered the same way
+   (markAreaMoving), as a frame rather than a carry, for as long as its
+   hand is down. */
+function carryMeterStart(st, name = 'carry', going = ()=> nodeDragState === st){
   if(!carryMeterOn()) return {off: true};
-  const m = {times: [performance.now()], trials: carryTrials()};
+  const m = {times: [performance.now()], trials: name === 'carry' ? carryTrials() : [], name};
   m.trials.forEach(t=> document.body.classList.add('carry-trial-' + t));
   // The frame after the hand lets go is the drop's, counted apart.
   const tick = t=>{
-    if(nodeDragState !== st){ carryMeterEnd(m); return; }
+    if(!going()){ carryMeterEnd(m); return; }
     m.times.push(t);
-    carryMeterShow(`carrying: ${m.times.filter(x=> x > t - 1000).length} fps` + glowMeterText(true));
+    carryMeterShow(`${name === 'carry' ? 'carrying' : name}: ${m.times.filter(x=> x > t - 1000).length} fps` + (name === 'carry' ? glowMeterText(true) : ''));
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -1044,8 +1047,8 @@ function carryMeterEnd(m){
   const gaps = m.times.slice(1).map((t, i)=> t - m.times[i]).sort((a, b)=> a - b);
   if(!gaps.length) return;
   m.summary = (m.trials.length ? `trial ${m.trials.join(', ')} · ` : '') +
-    `carry: ${Math.round(1000 / gaps[gaps.length >> 1])} fps · longest frame ${Math.round(gaps[gaps.length - 1])} ms` +
-    glowMeterText(false);
+    `${m.name}: ${Math.round(1000 / gaps[gaps.length >> 1])} fps · longest frame ${Math.round(gaps[gaps.length - 1])} ms` +
+    (m.name === 'carry' ? glowMeterText(false) : '');
   carryMeterShow(m.summary + (m.drop != null ? ` · drop ${m.drop} ms` : ''));
 }
 function glowMeterText(now){

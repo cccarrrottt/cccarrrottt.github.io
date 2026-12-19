@@ -672,3 +672,12 @@ A note's picture now carries its words — the copy keeps the font
 properties (`GLOW_PIC_STYLE`) and the id a `textPath` points at, renamed
 for the sheet — and hidden pieces are not counted. Lit against pictured,
 a note at ×3 on a Pixel 7: no pixel differs by more than 4 of 255.
+
+19.12, night (0.33.10): pulling the selection frame over the whole chart
+in the far view dropped the owner's frames too (a recording, no meter).
+The page's own work for it is small — Pixel 7 emulation at a third of
+the speed: `areaSelect` 5 ms in the middle, 19 at most, `setSelection`
+3–4 ms on the moves that change what is picked, 60 fps with one long
+frame of 83 ms — so, as with the carry, what costs is the phone blurring
+the glow of everything lit on every frame. The glow is out while the
+frame is pulled (`markAreaMoving`), and `#fps` meters it ("frame: N fps").
