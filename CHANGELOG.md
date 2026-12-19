@@ -6,9 +6,38 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
-## 0.34.0 — "Rizomatica" (2026-12-18)
+## 0.34.0 — "Rizomatica" (2026-12-19)
 
 - The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart's name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.
+
+## 0.33.10 — "The frame pulled lightly" (2026-12-19)
+
+- While a finger pulls the selection frame, the glow is out, as it is while one moves the view or carries entries, and it is back on what the frame picked once the hand lets go. The frame picks again as it goes, and a phone blurs the glow of everything lit afresh on every frame anything over it is drawn, which is where its frame rate went.
+- With #fps the meter also counts frames while the selection frame is pulled, and once it is let go gives their middle rate and the longest of them.
+
+## 0.33.9 — "Every glow carried" (2026-12-19)
+
+- A line's note keeps its glow while a finger carries it. Its picture was refused because the note is words, so the meter counted 155 of 165; the picture now holds the words too, in the faces the page draws them in, and a note that runs along its line keeps the path it runs along.
+- Glowing pieces the chart keeps hidden until they are wanted are no longer counted among those whose glow must be kept, so the meter reads all of them when all of them are kept.
+
+## 0.33.8 — "A sheet the phone can open" (2026-12-19)
+
+- The glow of a carry shows on a phone. A bead where lines merge keeps the pair of entries it joins in an attribute with a NUL between them; copied into the glow's picture, it made the whole sheet an SVG no browser opens, and the meter said "The source image cannot be decoded" with 0 of 165 pictures. The picture now copies nothing the page keeps for itself, and leaves out any character an SVG may not hold.
+- A sheet of pictures the browser still cannot open is made again as two halves, down to a single picture, so one piece that cannot show its glow costs only that one. Sheets are at most 2048 pixels square, and a piece bigger than that gets a sheet of its own instead of none.
+
+## 0.33.7 — "The far view carried whole" (2026-12-19)
+
+- In the far view, a carry of everything the selection frame holds kept none of its lines: drawn afresh on the first step, they lost the mark that keeps them shown round the frame and stayed hidden until the drop. Such a carry now moves the drawing whole, as it does nearer, and its lines and the pictures of their glow stay where they are.
+- With #fps the meter also says what became of the glow on a touch screen: how many glowing pieces have their picture now and at most, how many were made ahead, how many were lost as their piece was drawn again, and why a sheet of pictures could not be made, if it could not. A line drawn again during a carry gets its picture back, as an entry already did.
+
+## 0.33.6 — "The glow that shows" (2026-12-19)
+
+- A carry's glow pictures show on a phone. Each was written out as a PNG of its own, which for a big group took longer than the carry lasted, and the glow was out the whole time. Now they are drawn together on one sheet, written as lossless WebP (twice as quick to write), and made again ahead of the carry whenever the view is zoomed.
+- The pictures of what is picked are made again after a zoom, while the page is idle: they are drawn at the scale they are seen, and made ahead at the old scale they were thrown away at the carry and made from scratch. A carry that begins while they are still being made waits for those rather than making them a second time.
+
+## 0.33.5 — "The glow carried as a picture" (2026-12-18)
+
+- On a touch screen a carry no longer has the phone blur the glow round the picked entries again on every frame: measured with #fps&trial=noglow, a big group carried at 10 frames a second with its glow and 120 without. The glow of whatever the carry moves whole is drawn once, as a picture, and moves with its entry, looking as it did; it is drawn ahead while the entries stand picked, so it is there from the first step. What has no picture (words that glow, a piece drawn anew on every frame) is unlit until the finger lets go, as in a pan. A mouse keeps the glow as it was.
 
 ## 0.33.4 — "Every carry metered" (2026-12-18)
 

@@ -594,3 +594,90 @@ filters; listing the carried boxes once a pass for `heldRoute`.
 
 The phone is what decides now: `#fps` on the address puts a meter of a
 carry's frames on the page (`carryMeterShow`).
+
+## What a phone pays for the glow of a carry
+
+The bench has no graphics card, and so could not see this; the owner's
+phone could (18.12, a Dimensity 8400-Ultra at 120 Hz, a large group
+carried, the meter of 0.33.4 with a trial each):
+
+| address | carry | longest frame | drop |
+| --- | --- | --- | --- |
+| `#fps` | 10 fps | 208 ms | 66 ms |
+| `#fps&trial=noglow` | 120 fps | 42 ms | 68 ms |
+| `#fps&trial=nolines` | 15 fps | 92 ms | 65 ms |
+| `#fps&trial=nodim` | 9 fps | 142 ms | 73 ms |
+
+Every picked entry carries a glow (`#sel-halo`, the drop-shadows of
+`.multi`), and a lit line one too; the phone blurs each again on every
+frame it moves. Lines and fading cost little beside it. So a finger's
+carry puts the filters out for as long as the hand is down
+(`markCarryMoving`, `18-canvas-gestures.js`), with the same rule and
+the same exceptions a finger's pan already had, and lays in their place
+a picture of each glow, drawn once (`carryGlowPictures`, `18b-carry.js`):
+the piece copied with its styles into an SVG of its own with the same
+filter (drop-shadows as the shadows alone), drawn into a canvas at the
+screen's scale. A picture moves for the price of a picture. Drawn ahead
+while the entries stand picked (`glowPrepareSoon`), they are laid in
+~7 ms for a group of twenty at CPU ×3; drawn cold, the group's took
+about two seconds there. The suite holds them to the glow they stand
+for: 4–10 pixels in 1.4 million differ by more than 24 levels. A mouse
+keeps the filters, since on a desktop the restyle of taking them off
+measured dearer than the glow (see `markViewMoving`).
+
+Measured against Chromium's drawing, a drop-shadow's blur length is the
+blur's deviation, not twice it (`GLOW_BLUR_PER_SD`); a picture made
+with twice was visibly narrower. Still to measure on the phone: what
+laying ~25 pictures costs a frame there, with `#fps` against
+`#fps&trial=noglow`.
+
+19.12 (0.33.6): on the owner's phone the pictures never showed — `#fps`
+read the same as `#fps&trial=noglow`, with one 300 ms frame at the
+start. Drawn cold, a picture each was an SVG to open and a PNG to write,
+and the carry was over first. Now one sheet holds them all
+(`glowPicsMade`), written as lossless WebP and shown through an SVG
+viewport onto it. For the whole chart's 75 pieces at CPU ×3: the sheet
+(4075×2348) took 877 ms to write as PNG and 376 as WebP; laying 75
+prepared pictures takes ~20 ms. A zoom makes them again (`glowViewScaled`),
+since they are drawn at the scale they are seen. Tried and dropped: a
+canvas per picture in a `foreignObject`, which needed no file at all —
+while one stood in the drawing, double lines beside it moved by a pixel,
+and a canvas drawn by the graphics processor showed nothing.
+
+19.12, later (0.33.7): the owner's carry of the whole chart was in the
+far view, through the selection frame. There `carryPlate` refused
+(`lodLevel`), so the carry drew every line afresh on its first step; a
+line drawn afresh lost `lod-keep` and was hidden until the drop, and its
+glow picture went with the old element. Now a far-view carry whose every
+entry the frame keeps moves the drawing whole, the stylesheet shows a
+picture laid before a kept piece, and a line drawn again is found by its
+two ends and given its picture back (`glowRelay`). The meter (`#fps`)
+reports the glow's own count (`glowTally`), since a bench cannot see why
+a phone's glow is out.
+
+19.12, evening (0.33.8): the meter on the owner's phone read "glow 0/165,
+ahead 0 · The source image cannot be decoded". A merge's joint bead keeps
+`data-pair`, two ids joined by a NUL, which XML may not hold; copied into
+the picture, it made the whole sheet unreadable — and a group without a
+joint, which is what the benches carried, never met it. The copy now
+drops `data-*` and the job drops XML-forbidden characters; a sheet that
+still fails is made again in halves (`glowSheetsMade`), down to one
+picture. Sheets are 2048 square at most; a bigger piece has its own.
+
+19.12, night (0.33.9): the owner's meter then read "glow 155/165". The
+ten were five line notes, refused because a note is text (`glowPicJob`
+turned down any piece holding `<text>`), and five pieces hidden with
+`display: none`, which `glowPieces` counted though nothing shows them.
+A note's picture now carries its words — the copy keeps the font
+properties (`GLOW_PIC_STYLE`) and the id a `textPath` points at, renamed
+for the sheet — and hidden pieces are not counted. Lit against pictured,
+a note at ×3 on a Pixel 7: no pixel differs by more than 4 of 255.
+
+19.12, night (0.33.10): pulling the selection frame over the whole chart
+in the far view dropped the owner's frames too (a recording, no meter).
+The page's own work for it is small — Pixel 7 emulation at a third of
+the speed: `areaSelect` 5 ms in the middle, 19 at most, `setSelection`
+3–4 ms on the moves that change what is picked, 60 fps with one long
+frame of 83 ms — so, as with the carry, what costs is the phone blurring
+the glow of everything lit on every frame. The glow is out while the
+frame is pulled (`markAreaMoving`), and `#fps` meters it ("frame: N fps").
