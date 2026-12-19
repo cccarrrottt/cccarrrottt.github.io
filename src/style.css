@@ -1318,12 +1318,13 @@
   body.lod #fanLayer, body.lod #auraLayer, body.lod #backLayer, body.lod #arrayLayer, body.lod #edgeLayer,
   body.lod #leaderHitLayer, body.lod #nodeLayer, body.lod #arrowLayer, body.lod #frontLayer,
   body.lod #bioCardLayer, body.lod #bendLayer{display:none;}
-  /* …but for what the selection frame holds (lodKept, 39-lod.js). */
+  /* …but for what the selection frame holds (lodKept, 39-lod.js), and
+     the picture of its glow laid before it while it is carried
+     (carryGlowPictures). */
   body.lod.lod-keeping #edgeLayer, body.lod.lod-keeping #nodeLayer, body.lod.lod-keeping #arrowLayer,
   body.lod.lod-keeping #frontLayer, body.lod.lod-keeping #backLayer{display:inline;}
-  body.lod.lod-keeping #nodeLayer > :not(.lod-keep), body.lod.lod-keeping #frontLayer > :not(.lod-keep),
-  body.lod.lod-keeping #backLayer > :not(.lod-keep), body.lod.lod-keeping #edgeLayer > :not(.lod-keep),
-  body.lod.lod-keeping #arrowLayer > :not(.lod-keep){display:none;}
+  body.lod.lod-keeping :is(#nodeLayer, #frontLayer, #backLayer, #edgeLayer, #arrowLayer) >
+    :not(.lod-keep, .glow-pic:has(+ .lod-keep)){display:none;}
   #lodLayer{display:none;}
   body.lod #lodLayer{display:inline;}
   .lod-patch{opacity:0.5;cursor:zoom-in;}

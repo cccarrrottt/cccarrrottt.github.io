@@ -100,6 +100,10 @@ function queueDragRedraw(st){
        an entry up lit the whole chart for as long as the mouse was down and
        let it settle again the moment it was released. */
     if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId, {edgesOnly: true});
+    /* …nor which of them the far view keeps drawn round the selection
+       frame (markLodKept): drawn afresh, every line of it was hidden for
+       as long as the hand was down. */
+    if(document.body.classList.contains('lod-keeping')) markLodKept(lodKept());
     // A portrait's card is anchored beside its circle, so it has to travel
     // with it. Without this it sat where the circle used to be until the
     // mouse came up, and then jumped. Any card at all, since a portrait
@@ -215,10 +219,13 @@ function carryDrew(key, ms){
  * hatching is ruled on the paper too, so its pattern is moved back by
  * the same step and stays where an ordinary carry leaves it. A carry that
  * leaves anything behind, or carries by a bar or a track, or finds a
- * corner's grips standing, is an ordinary one (carryPlate answers null). */
+ * corner's grips standing, is an ordinary one (carryPlate answers null).
+ * So is one in the far view, where the patches would stay behind — but
+ * for one whose every entry the selection frame keeps drawn, which has
+ * no patch to leave (lodKept). */
 function carryPlate(st){
-  if(!st || st.members.length < 2 || st.alongBar || st.splitLine || lodLevel ||
-     bendLayer.firstChild) return null;
+  if(!st || st.members.length < 2 || st.alongBar || st.splitLine || bendLayer.firstChild) return null;
+  if(lodLevel && lodKept().size < nodes.size) return null;
   const ids = new Set(st.members.map(m=> m.id));
   const rides = (n)=> ids.has(n.id) ||
     (isArrayNode(n) && n.members.length > 0 && n.members.every(id=> rides(nodes.get(id) || {})));
@@ -1023,7 +1030,7 @@ function carryMeterStart(st){
   const tick = t=>{
     if(nodeDragState !== st){ carryMeterEnd(m); return; }
     m.times.push(t);
-    carryMeterShow(`carrying: ${m.times.filter(x=> x > t - 1000).length} fps`);
+    carryMeterShow(`carrying: ${m.times.filter(x=> x > t - 1000).length} fps` + glowMeterText(true));
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -1037,8 +1044,15 @@ function carryMeterEnd(m){
   const gaps = m.times.slice(1).map((t, i)=> t - m.times[i]).sort((a, b)=> a - b);
   if(!gaps.length) return;
   m.summary = (m.trials.length ? `trial ${m.trials.join(', ')} · ` : '') +
-    `carry: ${Math.round(1000 / gaps[gaps.length >> 1])} fps · longest frame ${Math.round(gaps[gaps.length - 1])} ms`;
+    `carry: ${Math.round(1000 / gaps[gaps.length >> 1])} fps · longest frame ${Math.round(gaps[gaps.length - 1])} ms` +
+    glowMeterText(false);
   carryMeterShow(m.summary + (m.drop != null ? ` · drop ${m.drop} ms` : ''));
+}
+function glowMeterText(now){
+  const g = glowTally;
+  if(!g || !document.body.classList.contains('touch-input')) return '';
+  return ` · glow ${now ? glowPics.length : g.most}/${g.pieces}, ahead ${g.ahead}` +
+    (g.lost ? `, lost ${g.lost}` : '') + (g.fail ? ` · ${g.fail}` : '');
 }
 function carryMeterDrop(at){
   const m = carryMeterLast;
@@ -1109,10 +1123,18 @@ function glowPieces(st){
   // A piece inside another lit one is in its picture already.
   return out.filter(([e])=> !out.some(([o])=> o !== e && o.contains(e)));
 }
+/* What became of a carry's glow, for the meter (#fps): how many pieces
+   glow, how many were made ahead, how many are laid now and at most,
+   how many were taken up as their piece was drawn again, and the last
+   reason a sheet could not be made. A bench has no phone's browser, so
+   the phone says itself why its glow is out. */
+let glowTally = null;
 function carryGlowPictures(st){
   const run = ++glowPicRun;
   let pieces;
-  try{ pieces = glowPieces(st); }catch(e){ return; }
+  glowTally = {pieces: 0, ahead: 0, most: 0, lost: 0, fail: ''};
+  try{ pieces = glowPieces(st); }catch(e){ glowTally.fail = 'scan: ' + e.message; return; }
+  glowTally.pieces = pieces.length;
   const dpr = window.devicePixelRatio || 1;
   /* Everything read before anything is laid: a picture put in makes the
      next reading of where a piece is lay the page out again. */
@@ -1128,6 +1150,7 @@ function carryGlowPictures(st){
       if(run !== glowPicRun || !rec || !e.isConnected || !e.parentNode || e.__glowPic) return;
       glowPicLay(e, f, job, rec, glowWhere(e));
     };
+    if(ready) glowTally.ahead++;
     if(kept) lay(kept); else cold.push([job, lay]);
   });
   // What was not made ahead is made now, all of it in one picture.
@@ -1157,6 +1180,7 @@ function glowPicLay(e, f, job, rec, where){
   e.__glowPic = pic;
   e.classList.add('glow-pictured');
   glowPics.push({pic, e, sig: glowSig(e), f, where});
+  if(glowTally) glowTally.most = Math.max(glowTally.most, glowPics.length);
 }
 /* A picture no longer kept: its sheet's file is let go with the last
    picture that is part of it. */
@@ -1207,7 +1231,7 @@ function glowPicsMade(jobs){
       .replace(/^<svg /, `<svg x="${ax}" y="${ay}" `)).join('');
     const svg = `<svg xmlns="${NS}" xmlns:xlink="http://www.w3.org/1999/xlink" width="${sh.W}" height="${sh.H}">${body}</svg>`;
     return glowInlinePictures(svg).then(full=> glowSheetPaint(full, sh.W, sh.H)).then(made=>{
-      if(!made) return;
+      if(!made){ if(glowTally) glowTally.fail = 'no file'; return; }
       const sheet = {url: made.url, img: made.img, W: sh.W, H: sh.H, kept: 0};
       sh.places.forEach(({i, ax, ay})=>{
         const rec = {sheet, ax, ay};
@@ -1217,7 +1241,7 @@ function glowPicsMade(jobs){
         sheet.kept++;
       });
       while(glowPicCache.size > GLOW_PIC_MAX) glowPicForget(glowPicCache.keys().next().value);
-    }, ()=>{});
+    }, e=>{ if(glowTally) glowTally.fail = String(e && (e.message || e.name) || e).slice(0, 60); });
   });
   sheets.forEach((sh, n)=> sh.places.forEach(({i})=>{
     const key = jobs[i].key;
@@ -1306,34 +1330,52 @@ function glowPicsCheck(){
   glowPics = glowPics.filter(g=>{
     if(g.e.isConnected && g.e.previousSibling === g.pic && glowSig(g.e) === g.sig) return true;
     glowPicGone(g);
+    if(glowTally) glowTally.lost++;
     lost.push(g);
     return false;
   });
   lost.forEach(glowRelay);
 }
-/* An entry drawn again as it was — an array's frame, redrawn when the
-   carry begins — is another element with the same light: its piece is
-   found where the old one stood in it and given a picture of its own,
+/* An entry or a line drawn again as it was — an array's frame, or every
+   line of a far view, redrawn when the carry begins — is another element
+   with the same light: its piece is found where the old one stood in it
+   and given a picture of its own,
    a few times a carry (GLOW_RELAYS): one drawn anew on every frame stays unlit, since drawing on
    every frame is what the pictures are there to spare. */
 function glowWhere(e){
   const g = e.closest('.node[data-id]');
-  if(!g || !g.parentNode) return null;
+  const line = !g && e.closest('[data-from][data-to]');
+  const top = g || line;
+  if(!top || !top.parentNode) return null;
   const path = [];
-  for(let at = e; at !== g; at = at.parentNode) path.unshift([...at.parentNode.children].filter(c=> !c.classList.contains('glow-pic')).indexOf(at));
-  return {id: g.dataset.id, layer: g.parentNode, path, tag: e.tagName};
+  for(let at = e; at !== top; at = at.parentNode) path.unshift(glowKin(at.parentNode).indexOf(at));
+  if(g) return {id: g.dataset.id, layer: g.parentNode, path, tag: e.tagName};
+  /* A line is found again by its two ends, among the pieces of its
+     layer drawn for the same two: a far view's carry draws every line
+     afresh on its first frame. */
+  const cls = glowClassOf(line);
+  const sel = `:scope > ${line.tagName}[data-from="${cssEscape(line.dataset.from)}"][data-to="${cssEscape(line.dataset.to)}"]`;
+  const nth = [...line.parentNode.querySelectorAll(sel)].filter(c=> glowClassOf(c) === cls).indexOf(line);
+  return {line: sel, cls, nth, layer: line.parentNode, path, tag: e.tagName};
 }
+function glowKin(parent){ return [...parent.children].filter(c=> !c.classList.contains('glow-pic')); }
+/* What a piece is drawn as, without what a pick, a fade or the far view
+   lays on it and takes off again: a line drawn afresh is lit a moment
+   after it is drawn. */
+const GLOW_PASSING = new Set(['glow-pictured', 'lit', 'lod-keep', 'dim', 'picked', 'no-fade', 'selected', 'active']);
+function glowClassOf(e){ return [...e.classList].filter(c=> !GLOW_PASSING.has(c)).join(' '); }
 const GLOW_RELAYS = 3;
 let glowRelays = new Map();
 function glowRelay(g){
   const w = g.where;
   if(!w) return;
-  const name = w.id + '/' + w.path.join('.');
+  const name = (w.line ? w.line + '#' + w.cls + '#' + w.nth : w.id) + '/' + w.path.join('.');
   const n = glowRelays.get(name) || 0;
   if(n >= GLOW_RELAYS) return;
   glowRelays.set(name, n + 1);
-  let at = w.layer.querySelector(`:scope > .node[data-id="${cssEscape(w.id)}"]`);
-  for(const i of w.path) at = at && [...at.children].filter(c=> !c.classList.contains('glow-pic'))[i];
+  let at = w.line ? [...w.layer.querySelectorAll(w.line)].filter(c=> glowClassOf(c) === w.cls)[w.nth]
+    : w.layer.querySelector(`:scope > .node[data-id="${cssEscape(w.id)}"]`);
+  for(const i of w.path) at = at && glowKin(at)[i];
   if(!at || at === g.e || at.tagName !== w.tag || at.__glowPic) return;
   const job = glowPicJob(at, g.f, window.devicePixelRatio || 1);
   if(!job) return;
