@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.33.8 — "A sheet the phone can open" (2026-12-19)
+
+- The glow of a carry shows on a phone. A bead where lines merge keeps the pair of entries it joins in an attribute with a NUL between them; copied into the glow's picture, it made the whole sheet an SVG no browser opens, and the meter said "The source image cannot be decoded" with 0 of 165 pictures. The picture now copies nothing the page keeps for itself, and leaves out any character an SVG may not hold.
+- A sheet of pictures the browser still cannot open is made again as two halves, down to a single picture, so one piece that cannot show its glow costs only that one. Sheets are at most 2048 pixels square, and a piece bigger than that gets a sheet of its own instead of none.
+
 ## 0.33.7 — "The far view carried whole" (2026-12-19)
 
 - In the far view, a carry of everything the selection frame holds kept none of its lines: drawn afresh on the first step, they lost the mark that keeps them shown round the frame and stayed hidden until the drop. Such a carry now moves the drawing whole, as it does nearer, and its lines and the pictures of their glow stay where they are.
