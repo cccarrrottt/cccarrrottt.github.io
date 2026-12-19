@@ -2580,10 +2580,12 @@
        what was typed, and Escape keeps nothing. No dialog either way. */
     {
       const plus = ()=> document.querySelector('#refsList button[title="Add a reference"]');
+      // The new row once it is there: a fixed wait came out too short on a loaded machine.
+      const newRow = async ()=>{ for(let i = 0; i < 40; i++){ const r = document.querySelector('#refsList .ref-item-new .ref-naming-text'); if(r) return r; await wait(50); } return null; };
       const n0 = REFS.length;
       plus().click();
       await wait(120);
-      const box = document.querySelector('#refsList .ref-item-new .ref-naming-text');
+      const box = await newRow();
       out.refRowFocused = !!box && document.activeElement === box &&
         !document.getElementById('askOverlay').classList.contains('open');
       out.refRowLast = !!box && box.closest('.ref-item') === [...document.querySelectorAll('#refsList .ref-item')].pop();
@@ -2594,7 +2596,7 @@
         !document.querySelector('#refsList .ref-item-new');
       plus().click();
       await wait(120);
-      const box2 = document.querySelector('#refsList .ref-item-new .ref-naming-text');
+      const box2 = await newRow();
       box2.textContent = 'never kept';
       box2.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
       await wait(150);
@@ -2602,7 +2604,7 @@
       // A click anywhere else keeps it, as Enter does.
       plus().click();
       await wait(120);
-      const box3 = document.querySelector('#refsList .ref-item-new .ref-naming-text');
+      const box3 = await newRow();
       box3.textContent = 'Kept by a click, 1914';
       box3.blur();
       await wait(150);

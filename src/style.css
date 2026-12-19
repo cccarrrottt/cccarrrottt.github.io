@@ -1169,26 +1169,36 @@
     filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95))
            drop-shadow(0 0 7px rgba(194,59,34,0.5));
   }
-  /* See markViewMoving: no shadows while a finger moves the view. */
-  body.touch-input.view-moving #viewport *{filter:none !important;}
+  /* See markViewMoving: no shadows while a finger moves the view, nor
+     while one carries entries (markCarryMoving) or pulls the selection
+     frame (markAreaMoving). */
+  body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport *{filter:none !important;}
+  /* A selection's halo is there only for its light: unlit, it is a black
+     copy of the outline under the entry. */
+  body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .node-halo{display:none !important;}
+  /* The light a carry keeps, drawn once (carryGlowPictures): a picture of
+     the glow, which is no picture of the chart's, so the dark theme's
+     turn of every picture leaves it alone. */
+  #viewport .glow-pic image, :root[data-theme] body #viewport .glow-pic.glow-pic.glow-pic image{filter:none !important;}
+  .glow-pic{pointer-events:none;}
   /* …but a picture's filter in the dark is not a shadow: it is the second
      turn that puts it back the right way round under the drawing's (see
      the theme above). Taken off with the shadows, every picture on the
      chart came out as its negative for as long as the view moved (the
      owner's list of 24.10). */
-  :root[data-theme="dark"] body.touch-input.view-moving #viewport image{filter:invert(1) hue-rotate(180deg) !important;}
+  :root[data-theme="dark"] body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport image{filter:invert(1) hue-rotate(180deg) !important;}
   /* The blurred band behind a card's picture is its blur, not a shadow,
      and keeps it through both of the above (see renderNodes). */
   svg#canvas .card-img-backdrop > image{filter:var(--card-blur);}
   :root[data-theme="dark"] svg#canvas .card-img-backdrop > image{filter:var(--card-blur) invert(1) hue-rotate(180deg);}
-  body.touch-input.view-moving #viewport .card-img-backdrop > image{filter:var(--card-blur) !important;}
-  :root[data-theme="dark"] body.touch-input.view-moving #viewport .card-img-backdrop > image{
+  body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .card-img-backdrop > image{filter:var(--card-blur) !important;}
+  :root[data-theme="dark"] body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .card-img-backdrop > image{
     filter:var(--card-blur) invert(1) hue-rotate(180deg) !important;}
   /* …and neither is the veil over an entry marked 18+: it is what keeps
      the entry from being read, and with the shadows it came off for as
      long as a finger moved the chart (the owner's list of 22.11, night). */
-  body.read-only.touch-input.view-moving #viewport .node.nsfw:not(.nsfw-open) > :not(.nsfw-veil),
-  body.read-only.touch-input.view-moving #viewport .nsfw-scenery:not(.nsfw-open){filter:url(#nsfw-blur) !important;}
+  body.read-only.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .node.nsfw:not(.nsfw-open) > :not(.nsfw-veil),
+  body.read-only.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .nsfw-scenery:not(.nsfw-open){filter:url(#nsfw-blur) !important;}
   .connector-rubber{
     fill:none;stroke:var(--accent);stroke-width:1.8;stroke-dasharray:5 4;
     pointer-events:none;
@@ -1309,12 +1319,13 @@
   body.lod #fanLayer, body.lod #auraLayer, body.lod #backLayer, body.lod #arrayLayer, body.lod #edgeLayer,
   body.lod #leaderHitLayer, body.lod #nodeLayer, body.lod #arrowLayer, body.lod #frontLayer,
   body.lod #bioCardLayer, body.lod #bendLayer{display:none;}
-  /* …but for what the selection frame holds (lodKept, 39-lod.js). */
+  /* …but for what the selection frame holds (lodKept, 39-lod.js), and
+     the picture of its glow laid before it while it is carried
+     (carryGlowPictures). */
   body.lod.lod-keeping #edgeLayer, body.lod.lod-keeping #nodeLayer, body.lod.lod-keeping #arrowLayer,
   body.lod.lod-keeping #frontLayer, body.lod.lod-keeping #backLayer{display:inline;}
-  body.lod.lod-keeping #nodeLayer > :not(.lod-keep), body.lod.lod-keeping #frontLayer > :not(.lod-keep),
-  body.lod.lod-keeping #backLayer > :not(.lod-keep), body.lod.lod-keeping #edgeLayer > :not(.lod-keep),
-  body.lod.lod-keeping #arrowLayer > :not(.lod-keep){display:none;}
+  body.lod.lod-keeping :is(#nodeLayer, #frontLayer, #backLayer, #edgeLayer, #arrowLayer) >
+    :not(.lod-keep, .glow-pic:has(+ .lod-keep)){display:none;}
   #lodLayer{display:none;}
   body.lod #lodLayer{display:inline;}
   .lod-patch{opacity:0.5;cursor:zoom-in;}
@@ -5046,5 +5057,6 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
   background:rgba(0,0,0,.75);color:#fff;}
 /* The meter's trials (carryTrials): one thing put out while carrying. */
 body.carry-trial-noglow #canvas, body.carry-trial-noglow #canvas *{filter:none !important;}
+body.carry-trial-noglow .glow-pic{display:none !important;}
 body.carry-trial-nolines :is(#edgeLayer, #arrowLayer, #leaderHitLayer){display:none !important;}
 body.carry-trial-nodim #canvas .dim{opacity:1 !important;}
