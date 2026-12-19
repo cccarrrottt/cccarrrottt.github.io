@@ -1093,7 +1093,10 @@ function carryMeterDrop(at){
 const GLOW_PIC_STYLE = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width',
   'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
   'opacity', 'display', 'visibility', 'vector-effect', 'paint-order', 'transform', 'transform-origin',
-  'transform-box', 'clip-rule', 'marker-start', 'marker-mid', 'marker-end'];
+  'transform-box', 'clip-rule', 'marker-start', 'marker-mid', 'marker-end',
+  // A line's note is words, and the light round words is their shape.
+  'font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'letter-spacing', 'word-spacing',
+  'text-anchor', 'dominant-baseline', 'alignment-baseline', 'baseline-shift', 'white-space'];
 const GLOW_PIC_MAX = 400;
 /* How long a drop-shadow's blur is for each deviation of the blur that
    draws it. The stylesheet's own words would make it two; measured
@@ -1116,7 +1119,9 @@ function glowPieces(st){
   const look = (e)=>{
     if(seen.has(e)) return;
     seen.add(e);
-    const f = getComputedStyle(e).filter;
+    const cs = getComputedStyle(e), f = cs.filter;
+    // One the chart does not show has no light to keep.
+    if(cs.display === 'none') return;
     if(f && f !== 'none' && (/^url\(/.test(f) || /^(\s*drop-shadow\([^()]*(\([^()]*\)[^()]*)*\))+\s*$/.test(f))) out.push([e, f]);
   };
   roots.forEach(r=>{ look(r); r.querySelectorAll('*').forEach(look); });
@@ -1428,7 +1433,12 @@ function dropGlowPictures(){
 function glowPicJob(e, f, dpr){
   const parent = e.parentNode;
   if(!parent || !parent.getScreenCTM || !e.getScreenCTM) return null;
-  if(e.closest('text, foreignObject') || e.querySelector('text, foreignObject, use')) return null;
+  /* Words are drawn in the picture as in the chart, but in the faces
+     the phone has: an SVG drawn as an image loads none from the page, so
+     a face the page fetched is stood in for by the next it names, which
+     a blur all but hides. Nothing of another document, and no use of
+     something outside the piece, can be drawn there. */
+  if(e.closest('foreignObject') || e.querySelector('foreignObject, use')) return null;
   if(/^(text|foreignObject|use)$/i.test(e.tagName)) return null;
   const cs = getComputedStyle(e);
   /* A mask or a clip the piece names itself goes with it into the
@@ -1482,10 +1492,28 @@ function glowPicJob(e, f, dpr){
 function glowCopy(e){
   const copy = e.cloneNode(true);
   const from = [e, ...e.querySelectorAll('*')], to = [copy, ...copy.querySelectorAll('*')];
+  /* What the piece names within itself — a note's words laid along a
+     path of its own — keeps a name, a new one, which the picture's are
+     numbered with (glowPicsMade); every other name goes. */
+  const hrefOf = c=> c.getAttribute('href') || c.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+  const inner = new Map();
+  to.forEach(c=>{
+    const h = hrefOf(c);
+    if(h && h[0] === '#' && copy.querySelector(`[id="${cssEscape(h.slice(1))}"]`) && !inner.has(h.slice(1)))
+      inner.set(h.slice(1), 'glow-pic-t' + inner.size);
+  });
+  to.forEach(c=>{
+    const h = hrefOf(c);
+    if(h && inner.has(h.slice(1))){
+      c.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
+      c.setAttribute('href', '#' + inner.get(h.slice(1)));
+    }
+  });
   to.forEach((c, i)=>{
     const cs = getComputedStyle(from[i]);
     c.removeAttribute('class');
-    c.removeAttribute('id');
+    if(inner.has(c.getAttribute('id'))) c.setAttribute('id', inner.get(c.getAttribute('id')));
+    else c.removeAttribute('id');
     c.removeAttribute('filter');
     /* What the page keeps on a piece for itself draws nothing, and a
        joint's pair is two ids joined by a NUL, which no XML may hold: one
