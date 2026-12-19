@@ -5474,3 +5474,103 @@
     check('…a carry of the whole chart is metered too', /^carrying: \d+ fps$/.test(whole.during || '') &&
           /^carry: \d+ fps · longest frame \d+ ms · drop \d+ ms$/.test(whole.after || ''), JSON.stringify(whole));
   });
+
+  /* The owner's phone, 18.12 (#fps&trial=noglow): a big group carried at
+     10 frames a second with its glow and 120 without, so a finger's carry
+     puts the glow out as a finger's pan already did, and the desktop keeps
+     it (markCarryMoving). */
+  await scenario("18.12, evening: a finger's carry puts the glow out for as long as the hand is down", async () => {
+    const carry = async () => {
+      const p = await page.evaluate(() => { fitToView(20); setSelection(['n4', 'n5'], 'n4');
+        const r = document.querySelector('#canvas .node[data-id="n4"]').getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
+      const halo = () => page.evaluate(() => { const lit = [...document.querySelectorAll('#canvas .node[data-id="n4"] *')].filter(e => getComputedStyle(e).filter !== 'none');
+        return {cls: document.body.classList.contains('carry-moving'), filter: lit.length ? getComputedStyle(lit[0]).filter : 'none', lit: lit.length}; });
+      await page.waitForTimeout(150); const before = await halo();
+      await page.mouse.move(p.x, p.y); await page.mouse.down();
+      for(let i = 1; i <= 6; i++){ await page.mouse.move(p.x + i * 5, p.y + i * 3); await page.waitForTimeout(20); }
+      const during = await halo();
+      await page.mouse.up(); await page.waitForTimeout(200);
+      return {before, during, after: await halo()};
+    };
+    const desk = await carry();
+    await freshPage();
+    await page.evaluate(() => document.body.classList.add('touch-input'));
+    const finger = await carry();
+    check('a carry on a desktop keeps the glow on the picked entries', !desk.during.cls && desk.during.lit > 0 &&
+          desk.during.filter === desk.before.filter, JSON.stringify(desk));
+    check('…a finger\'s carry puts it out while the hand is down', finger.before.lit > 0 && finger.during.cls &&
+          finger.during.lit === 0, JSON.stringify(finger));
+    check('…and it is back once the hand lets go', !finger.after.cls && finger.after.filter === finger.before.filter, JSON.stringify(finger));
+  });
+
+  /* What a finger's carry keeps of the glow: the light of every piece it
+     moves whole, drawn once as a picture (carryGlowPictures) — which must
+     look as the glow it stands for, or a carry would flicker at its
+     start and at its drop. Compared where nothing else changes: the same
+     picked entries, lit by the stylesheet and then by their pictures. */
+  await scenario("18.12, night: a carry's glow drawn as pictures looks as the glow does", async () => {
+    const setUp = () => page.evaluate(() => {
+      fitToView(20);
+      const ids = ['n4', ...[...document.querySelectorAll('#canvas .node[data-id]')].map(g => g.dataset.id).filter(id => id !== 'n4').slice(0, 7)];
+      multiSelection.clear(); ids.forEach(i => multiSelection.add(i)); paintMultiSelection();
+      document.body.classList.add('touch-input');
+      // A moving picture is never twice the same; the comparison leaves it out.
+      document.querySelectorAll('#canvas .node-bio image').forEach(im => { im.style.opacity = 0; });
+      return ids;
+    });
+    const ids = await setUp();
+    // Each picture once it has stopped changing: a loaded file or a late paint is not the glow's doing.
+    const still = async () => { let was = null;
+      for(let i = 0; i < 8; i++){ await page.waitForTimeout(150); const now = (await page.screenshot()).toString('base64'); if(now === was) return now; was = now; }
+      return was; };
+    const lit = await still();
+    const laid = await page.evaluate(async ids => {
+      const st = {plate: null, members: ids.map(id => ({g: document.querySelector(`#canvas .node[data-id="${CSS.escape(id)}"]`)}))};
+      const pieces = glowPieces(st), glowing = pieces.length, halos = pieces.filter(([, f]) => /^url/.test(f)).length;
+      carryGlowPictures(st);
+      document.body.classList.add('carry-moving');
+      for(let i = 0; i < 100 && document.querySelectorAll('.glow-pic').length < glowing; i++) await new Promise(r => setTimeout(r, 30));
+      return {glowing, halos, pics: document.querySelectorAll('.glow-pic').length,
+        unlit: [...document.querySelectorAll('.glow-pictured')].filter(e => getComputedStyle(e).filter !== 'none').length};
+    }, ids);
+    const pictured = await still();
+    const diff = await page.evaluate(async ([a, b]) => {
+      const load = async src => { const im = new Image(); im.src = 'data:image/png;base64,' + src; await im.decode();
+        const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+        const x = c.getContext('2d'); x.drawImage(im, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+      const A = await load(a), B = await load(b);
+      let off = 0, sum = 0;
+      for(let i = 0; i < A.length; i += 4){
+        const d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2]));
+        sum += d; if(d > 24) off++;
+      }
+      return {off, mean: +(sum / (A.length / 4)).toFixed(3)};
+    }, [lit, pictured]);
+    await page.evaluate(() => { dropGlowPictures(); document.body.classList.remove('carry-moving'); });
+    const gone = await page.evaluate(() => { document.querySelectorAll('#canvas .node-bio image').forEach(im => { im.style.opacity = ''; });
+      return document.querySelectorAll('.glow-pic, .glow-pictured').length; });
+    check('every glowing piece of the picked entries gets its picture', laid.glowing > 0 && laid.halos > 0 && laid.pics === laid.glowing, JSON.stringify(laid));
+    check('…which looks as the glow it stands for, by the pixel near enough', diff.off < 40 && diff.mean < 0.1, JSON.stringify(diff));
+    check('…and goes with the carry', gone === 0, String(gone));
+    /* And in a carry made by hand: pictures while the hand is down, none after. */
+    await page.evaluate(() => { window.dragIsFree = () => true; });
+    const p = await page.evaluate(id => { const r = document.querySelector(`#canvas .node[data-id="${CSS.escape(id)}"]`).getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; }, ids[0]);
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    for(let i = 1; i <= 6; i++){ await page.mouse.move(p.x + i * 4, p.y + i * 3); await page.waitForTimeout(25); }
+    await page.waitForTimeout(300);
+    const during = await page.evaluate(() => document.querySelectorAll('.glow-pic').length);
+    await page.mouse.up(); await page.waitForTimeout(200);
+    const after = await page.evaluate(() => document.querySelectorAll('.glow-pic, .glow-pictured').length);
+    check('a finger\'s carry lays the pictures while the hand is down and takes them up at the drop', during > 0 && after === 0, JSON.stringify({during, after}));
+    /* Made ahead while the entries stood picked (glowPrepareSoon), the
+       pictures are there with the first step of the next carry. */
+    await page.waitForTimeout(1500);
+    const q = await page.evaluate(id => { const r = document.querySelector(`#canvas .node[data-id="${CSS.escape(id)}"]`).getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; }, ids[0]);
+    await page.mouse.move(q.x, q.y); await page.mouse.down();
+    await page.mouse.move(q.x + 6, q.y + 6); await page.mouse.move(q.x + 12, q.y + 10);
+    // A moment: an array's frame is drawn again as the carry begins, and its picture is drawn after it.
+    await page.waitForFunction(n => document.querySelectorAll('.glow-pic').length >= n, during, {timeout: 1500}).catch(() => {});
+    const first = await page.evaluate(() => ({pics: document.querySelectorAll('.glow-pic').length, carrying: document.body.classList.contains('carry-moving')}));
+    await page.mouse.up(); await page.waitForTimeout(200);
+    check('…and, made while the entries stood picked, are there as the next begins', first.carrying && first.pics >= during, JSON.stringify([first, during]));
+  });
