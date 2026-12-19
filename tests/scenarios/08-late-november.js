@@ -5574,3 +5574,37 @@
     await page.mouse.up(); await page.waitForTimeout(200);
     check('…and, made while the entries stood picked, are there as the next begins', first.carrying && first.pics >= during, JSON.stringify([first, during]));
   });
+  await scenario("19.12: everything the selection frame keeps, carried in the far view, keeps its lines and their glow", async () => {
+    const set = await page.evaluate(() => {
+      document.body.classList.add('touch-input');
+      window.dragIsFree = () => true;
+      setAreaTool(true);
+      selArea = {x: -1e5, y: -1e5, w: 2e5, h: 2e5, base: new Set(), mode: 'set'};
+      areaSelect(); drawArea();
+      fitToView(20); vs = vs / 4; applyTransform();
+      // The frame lies over everything; the hand takes an entry under it.
+      document.querySelectorAll('.sel-area, .sel-area *').forEach(e => { e.style.pointerEvents = 'none'; });
+      const g = [...document.querySelectorAll('#canvas .node.lod-keep[data-id]')].find(g => g.getBoundingClientRect().width > 0);
+      const r = g.getBoundingClientRect();
+      return {lod: document.body.classList.contains('lod') && document.body.classList.contains('lod-keeping'),
+        all: lodKept().size === nodes.size, x: r.left + r.width / 2, y: r.top + r.height / 2};
+    });
+    await page.waitForTimeout(1500);
+    await page.mouse.move(set.x, set.y); await page.mouse.down();
+    for(let i = 1; i <= 6; i++){ await page.mouse.move(set.x + i * 4, set.y + i * 3); await page.waitForTimeout(30); }
+    await page.waitForTimeout(400);
+    const during = await page.evaluate(() => {
+      const shown = e => getComputedStyle(e).display !== 'none';
+      const lines = qEdges('.edge.struct.lod-keep');
+      const pics = [...document.querySelectorAll('#edgeLayer > .glow-pic')];
+      return {plate: !!(nodeDragState && nodeDragState.plate), lines: lines.length, hidden: lines.filter(e => !shown(e)).length,
+        pics: pics.length, picsHidden: pics.filter(e => !shown(e)).length};
+    });
+    await page.mouse.up(); await page.waitForTimeout(300);
+    const after = await page.evaluate(() => qEdges('.edge.struct.lod-keep').filter(e => getComputedStyle(e).display === 'none').length);
+    await page.evaluate(() => { selArea = null; setAreaTool(false); });
+    check('the far view, with every entry in the selection frame', set.lod && set.all, JSON.stringify(set));
+    check('…carries the drawing whole, as it does nearer', during.plate, JSON.stringify(during));
+    check('…and every line it keeps is still drawn while the hand is down, and after', during.lines > 0 && during.hidden === 0 && after === 0, JSON.stringify([during, after]));
+    check('…with the pictures of their glow shown beside them', during.pics > 0 && during.picsHidden === 0, JSON.stringify(during));
+  });
