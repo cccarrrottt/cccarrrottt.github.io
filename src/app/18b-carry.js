@@ -1067,7 +1067,9 @@ function carryMeterDrop(at){
    it is (its light is all it draws), a row of drop-shadows as the shadows
    alone, the piece itself being still on the chart, drawn over them as
    its shadows were drawn under it. The browser draws that SVG into a
-   canvas at the screen's own scale, and the canvas becomes the picture.
+   canvas at the screen's own scale — many pieces to a sheet, one canvas
+   (glowPicsMade) — and each piece's part of it is copied into a canvas
+   of its own, laid under the piece (glowPicLay).
    A picture in the piece goes in as data (glowInlinePictures). A piece
    the copy cannot carry faithfully — words, whose fonts a picture cannot
    load, anything clipped or masked by the stylesheet — has no picture and stays unlit until the drop, as it did
@@ -1118,40 +1120,112 @@ function carryGlowPictures(st){
     const ready = glowPrepared(e, f, dpr);
     return [e, f, ready, ready ? ready.job : glowPicJob(e, f, dpr)];
   });
+  const cold = [];
   plans.forEach(([e, f, ready, job])=>{
     if(!job) return;
-    const kept = ready ? ready.url : glowPicCache.get(job.key);
-    const lay = (url)=>{
-      if(run !== glowPicRun || !url || !e.isConnected || !e.parentNode) return;
-      const pic = document.createElementNS(NS, 'image');
-      pic.setAttribute('class', 'glow-pic');
-      pic.setAttribute('aria-hidden', 'true');
-      pic.setAttribute('preserveAspectRatio', 'none');
-      ['x', 'y', 'width', 'height'].forEach(k=> pic.setAttribute(k, job.box[k]));
-      pic.setAttribute('href', url);
-      if(job.opacity < 1) pic.style.opacity = job.opacity;
-      if(e.style.translate) pic.style.translate = e.style.translate;
-      e.parentNode.insertBefore(pic, e);
-      e.__glowPic = pic;
-      e.classList.add('glow-pictured');
-      glowPics.push({pic, e, sig: glowSig(e), f, where: glowWhere(e)});
+    const kept = ready ? ready.pic : glowPicKept(job);
+    const lay = (rec)=>{
+      if(run !== glowPicRun || !rec || !e.isConnected || !e.parentNode || e.__glowPic) return;
+      glowPicLay(e, f, job, rec, glowWhere(e));
     };
-    if(kept && glowPicCache.get(job.key) === kept){ glowPicCache.delete(job.key); glowPicCache.set(job.key, kept); lay(kept); return; }
-    glowPicMade(job).then(lay, ()=>{});
+    if(kept) lay(kept); else cold.push([job, lay]);
   });
+  // What was not made ahead is made now, all of it in one picture.
+  if(cold.length) glowPicsMade(cold.map(c=> c[0])).then(recs=> recs.forEach((r, i)=> cold[i][1](r)), ()=>{});
 }
-/* A picture drawn and kept by what it shows; the oldest let go. */
-function glowPicMade(job){
-  return glowPicDraw(job).then(url=>{
-    if(!url) return null;
-    glowPicCache.set(job.key, url);
-    while(glowPicCache.size > GLOW_PIC_MAX){
-      const [k, u] = glowPicCache.entries().next().value;
-      glowPicCache.delete(k);
-      URL.revokeObjectURL(u);
-    }
-    return url;
+/* A picture laid under its piece: the part of a sheet of pictures
+   (glowPicsMade) that is this piece's light, where the light shone — an
+   SVG viewport onto the sheet's image, which shows only its own part.
+   It is an image rather than a canvas in a foreignObject: one of those
+   in the drawing moved the lines beside it by a pixel while it stood
+   there, and a canvas drawn by the graphics processor showed nothing. */
+function glowPicLay(e, f, job, rec, where){
+  const pic = document.createElementNS(NS, 'svg');
+  pic.setAttribute('class', 'glow-pic');
+  pic.setAttribute('aria-hidden', 'true');
+  ['x', 'y', 'width', 'height'].forEach(k=> pic.setAttribute(k, job.box[k]));
+  pic.setAttribute('viewBox', `${rec.ax} ${rec.ay} ${job.W} ${job.H}`);
+  pic.setAttribute('preserveAspectRatio', 'none');
+  const im = document.createElementNS(NS, 'image');
+  im.setAttribute('href', rec.sheet.url);
+  im.setAttribute('width', rec.sheet.W);
+  im.setAttribute('height', rec.sheet.H);
+  pic.appendChild(im);
+  if(job.opacity < 1) pic.style.opacity = job.opacity;
+  if(e.style.translate) pic.style.translate = e.style.translate;
+  e.parentNode.insertBefore(pic, e);
+  e.__glowPic = pic;
+  e.classList.add('glow-pictured');
+  glowPics.push({pic, e, sig: glowSig(e), f, where});
+}
+/* A picture no longer kept: its sheet's file is let go with the last
+   picture that is part of it. */
+function glowPicForget(key){
+  const rec = glowPicCache.get(key);
+  if(!rec) return;
+  glowPicCache.delete(key);
+  if(--rec.sheet.kept <= 0) URL.revokeObjectURL(rec.sheet.url);
+}
+/* A picture kept by what it shows, the newest last. */
+function glowPicKept(job){
+  const rec = glowPicCache.get(job.key);
+  if(!rec) return null;
+  glowPicCache.delete(job.key);
+  glowPicCache.set(job.key, rec);
+  return rec;
+}
+/* Pictures made, as few sheets as hold them: each sheet is one SVG drawn
+   once into one file, and every picture is its part of it. Drawn one to
+   a picture, a group's took two seconds on a slowed processor, almost
+   all of it waiting on the browser to open each SVG; the drawing itself
+   was a few milliseconds a picture. A sheet's file is let go when no
+   kept picture is part of it (glowPicForget). */
+const GLOW_SHEET = 4096, GLOW_GAP = 2;
+/* Pictures being made, by what they show: a carry that starts while its
+   pictures are still being made ahead waits for those rather than making
+   them a second time beside them, which doubled the wait. */
+const glowPicMaking = new Map();
+function glowPicsMade(jobs){
+  const sheets = [], waits = [];
+  let sheet = null, x = 0, y = 0, row = 0;
+  [...jobs.keys()].sort((a, b)=> jobs[b].H - jobs[a].H).forEach(i=>{
+    if(glowPicMaking.has(jobs[i].key)){ waits.push([i, glowPicMaking.get(jobs[i].key)]); return; }
+    const j = jobs[i];
+    if(j.W > GLOW_SHEET || j.H > GLOW_SHEET) return;
+    if(sheet && x + j.W > GLOW_SHEET){ x = 0; y += row + GLOW_GAP; row = 0; }
+    if(!sheet || y + j.H > GLOW_SHEET){ sheet = {places: [], W: 0, H: 0}; sheets.push(sheet); x = 0; y = 0; row = 0; }
+    sheet.places.push({i, ax: x, ay: y});
+    sheet.W = Math.max(sheet.W, x + j.W);
+    sheet.H = Math.max(sheet.H, y + j.H);
+    x += j.W + GLOW_GAP;
+    row = Math.max(row, j.H);
   });
+  const out = jobs.map(()=> null);
+  const making = sheets.map(sh=>{
+    // Each picture's names its own, so two pictures' filters do not meet.
+    const body = sh.places.map(({i, ax, ay})=> jobs[i].svg.replace(/glow-pic-/g, `glow-pic-${i}-`)
+      .replace(/^<svg /, `<svg x="${ax}" y="${ay}" `)).join('');
+    const svg = `<svg xmlns="${NS}" xmlns:xlink="http://www.w3.org/1999/xlink" width="${sh.W}" height="${sh.H}">${body}</svg>`;
+    return glowInlinePictures(svg).then(full=> glowSheetPaint(full, sh.W, sh.H)).then(made=>{
+      if(!made) return;
+      const sheet = {url: made.url, img: made.img, W: sh.W, H: sh.H, kept: 0};
+      sh.places.forEach(({i, ax, ay})=>{
+        const rec = {sheet, ax, ay};
+        out[i] = rec;
+        glowPicForget(jobs[i].key);
+        glowPicCache.set(jobs[i].key, rec);
+        sheet.kept++;
+      });
+      while(glowPicCache.size > GLOW_PIC_MAX) glowPicForget(glowPicCache.keys().next().value);
+    }, ()=>{});
+  });
+  sheets.forEach((sh, n)=> sh.places.forEach(({i})=>{
+    const key = jobs[i].key;
+    const done = making[n].then(()=> out[i]);
+    glowPicMaking.set(key, done);
+    done.then(()=>{ if(glowPicMaking.get(key) === done) glowPicMaking.delete(key); });
+  }));
+  return Promise.all([...making, ...waits.map(([i, w])=> w.then(rec=>{ out[i] = rec; }))]).then(()=> out);
 }
 /* Made ahead. A picture takes a moment to draw — on a phone, a group's
    took the best part of a second, and the glow was out for as long — so
@@ -1167,6 +1241,15 @@ function glowPrepareSoon(){
   const run = ++glowPrepRun;
   glowPrepTimer = setTimeout(()=> glowIdle(()=> glowPrepare(run)), 120);
 }
+/* The pictures are drawn at the scale the view shows them, so a zoom
+   (a pinch, the wheel, a link) makes them again for what is picked; a
+   pan, which changes no scale, asks nothing. */
+let glowPrepScale = 0;
+function glowViewScaled(){
+  if(vs === glowPrepScale) return;
+  glowPrepScale = vs;
+  if(multiSelection.size || selectedId) glowPrepareSoon();
+}
 function glowIdle(fn){
   if(window.requestIdleCallback) window.requestIdleCallback(fn, {timeout: 1000});
   else setTimeout(()=> fn(null), 0);
@@ -1180,7 +1263,8 @@ function glowPrepare(run){
   let pieces;
   try{ pieces = glowPieces({members}); }catch(e){ return; }
   const dpr = window.devicePixelRatio || 1;
-  // A few at a time, between what the page has to do.
+  // Read a few at a time, between what the page has to do; drawn together.
+  const todo = [];
   const step = (deadline)=>{
     if(run !== glowPrepRun || nodeDragState) return;
     while(pieces.length && (!deadline || deadline.timeRemaining() > 2)){
@@ -1189,12 +1273,15 @@ function glowPrepare(run){
       const job = glowPicJob(e, f, dpr);
       if(!job) continue;
       const mark = glowPrepMark(e, f, dpr);
-      const kept = glowPicCache.get(job.key);
-      if(kept){ e.__glowPrep = {mark, job, url: kept}; continue; }
-      glowPicMade(job).then(url=>{ if(url) e.__glowPrep = {mark, job, url}; }, ()=>{});
+      const kept = glowPicKept(job);
+      if(kept) e.__glowPrep = {mark, job, pic: kept};
+      else todo.push([e, mark, job]);
       if(!deadline) break;
     }
-    if(pieces.length) glowIdle(step);
+    if(pieces.length){ glowIdle(step); return; }
+    if(todo.length) glowPicsMade(todo.map(t=> t[2])).then(recs=> recs.forEach((rec, i)=>{
+      if(rec) todo[i][0].__glowPrep = {mark: todo[i][1], job: todo[i][2], pic: rec};
+    }), ()=>{});
   };
   glowIdle(step);
 }
@@ -1204,7 +1291,7 @@ function glowPrepMark(e, f, dpr){
 }
 function glowPrepared(e, f, dpr){
   const p = e.__glowPrep;
-  return p && glowPicCache.get(p.job.key) === p.url && p.mark === glowPrepMark(e, f, dpr) ? p : null;
+  return p && glowPicCache.get(p.job.key) === p.pic && p.mark === glowPrepMark(e, f, dpr) ? p : null;
 }
 /* What a piece's drawing is, so a piece drawn again shows: its own
    attributes, but for the class and the style, which a carry changes
@@ -1251,20 +1338,13 @@ function glowRelay(g){
   const job = glowPicJob(at, g.f, window.devicePixelRatio || 1);
   if(!job) return;
   const run = glowPicRun, sig = glowSig(at);
-  const lay = (url)=>{
-    if(!url || run !== glowPicRun || !at.parentNode || at.__glowPic || glowSig(at) !== sig) return;
-    const pic = g.pic.cloneNode(false);
-    pic.setAttribute('href', url);
-    ['x', 'y', 'width', 'height'].forEach(k=> pic.setAttribute(k, job.box[k]));
-    pic.style.translate = at.style.translate || '';
-    at.parentNode.insertBefore(pic, at);
-    at.__glowPic = pic;
-    at.classList.add('glow-pictured');
-    glowPics.push({pic, e: at, sig, f: g.f, where: w});
+  const lay = (rec)=>{
+    if(!rec || run !== glowPicRun || !at.parentNode || at.__glowPic || glowSig(at) !== sig) return;
+    glowPicLay(at, g.f, job, rec, w);
   };
   // A few times a carry: a piece drawn anew on every frame is not drawn a picture on every frame.
-  const kept = glowPicCache.get(job.key);
-  if(kept) lay(kept); else glowPicMade(job).then(lay, ()=>{});
+  const kept = glowPicKept(job);
+  if(kept) lay(kept); else glowPicsMade([job]).then(r=> lay(r[0]), ()=>{});
 }
 function glowPicGone(g){
   g.pic.remove();
@@ -1408,21 +1488,28 @@ function glowDefsOf(copy, filterDef){
   }
   return defs;
 }
-/* The SVG drawn into a canvas at the screen's scale, and the canvas made
-   a picture the page can name. */
-function glowPicDraw(job){
-  return glowInlinePictures(job.svg).then(svg=> glowPicPaint(job, svg));
-}
-function glowPicPaint(job, svg){
+/* A sheet's SVG drawn into a canvas, pixel for pixel, and written out as
+   a file an image can name — decoded before it is handed on, so the
+   first frame it is laid in shows it. WebP without loss: as a PNG, a
+   whole chart's sheet took a second and a half to write on a slowed
+   processor, and the glow was out for as long; as WebP, a few tenths. A
+   browser that writes no WebP gives a PNG. */
+function glowSheetPaint(svg, W, H){
   const svgUrl = URL.createObjectURL(new Blob([svg], {type: 'image/svg+xml'}));
   const img = new Image();
   img.src = svgUrl;
   return img.decode().then(()=>{
     const cv = document.createElement('canvas');
-    cv.width = job.W; cv.height = job.H;
-    cv.getContext('2d').drawImage(img, 0, 0, job.W, job.H);
-    return new Promise(res=> cv.toBlob(b=> res(b ? URL.createObjectURL(b) : null)));
-  }).finally(()=> URL.revokeObjectURL(svgUrl));
+    cv.width = W; cv.height = H;
+    cv.getContext('2d').drawImage(img, 0, 0, W, H);
+    return new Promise(res=> cv.toBlob(res, 'image/webp', 1));
+  }).finally(()=> URL.revokeObjectURL(svgUrl)).then(blob=>{
+    if(!blob) return null;
+    const url = URL.createObjectURL(blob);
+    const shown = new Image();
+    shown.src = url;
+    return shown.decode().then(()=> ({url, img: shown}), ()=>{ URL.revokeObjectURL(url); return null; });
+  });
 }
 /* A picture inside a picture is not fetched: an SVG drawn as an image
    loads nothing from outside itself. So a picture's own glow carries its
