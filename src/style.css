@@ -946,7 +946,7 @@
      owner's ask, 23.10): every one of them used to stay unlit, so the
      thing being worked on was the one thing on the chart that did not
      say so. */
-  .edge-note.edge-picked > .edge-note-plate.bare ~ text:not(.edge-note-along-ring),
+  .edge-note.edge-picked:not(:has(> .edge-note-plate:not(.bare))) > text:not(.edge-note-along-ring),
   .edge-note.edge-picked > .edge-note-along-frame,
   .callout-leader.focused .leader-line, .callout-leader.focused .leader-dot,
   .node.selected > image,
@@ -1166,7 +1166,7 @@
   body.multi-picked .edge.lit:not(.dbl-inner):not(.edge-hit),
   body.multi-picked .edge-arrow.lit,
   body.multi-picked .callout-leader.lit,
-  body.multi-picked .edge-note.lit > .edge-note-plate.bare ~ text:not(.edge-note-along-ring), body.multi-picked .edge-note.lit > .edge-note-along-frame{
+  body.multi-picked .edge-note.lit:not(:has(> .edge-note-plate:not(.bare))){
     filter:drop-shadow(0 0 2.2px rgb(194 59 34 / min(0.95, calc(0.95 / pow(var(--gw, 1), 0.25)))))
            drop-shadow(0 0 7px rgb(194 59 34 / min(1, calc(0.5 / sqrt(var(--gw, 1))))));
   }

@@ -4865,7 +4865,11 @@
     const out = {};
     out.looks = ['hsA','hsB','hsC'].map(look);
     out.lines = ['hsA','hsB'].map(to=> [...document.querySelectorAll(`#edgeLayer path.edge.struct[data-to="${to === 'hsA' ? 'hsB' : 'hsC'}"]`)].every(glows));
-    out.note = [...document.querySelectorAll('.edge-note[data-from="hsB"][data-to="hsC"]')].map(glows);
+    /* A note on a plate glows from under the lines (19.12, seatUnderGlows);
+       one without, by its own text. */
+    seatUnderGlows();
+    out.note = [...document.querySelectorAll('.edge-note[data-from="hsB"][data-to="hsC"]')].map(n=> [...n.children].some(glows) ||
+      !!(n.querySelector('.edge-note-plate:not(.bare)') && underGlowLayer.querySelector('.under-glow')));
     out.leader = [...document.querySelectorAll('.callout-leader[data-id="hsK"]')].map(glows);
     out.callout = glows(border('hsK'));
     /* The primary's own lineage is not brought along: its parent is not
