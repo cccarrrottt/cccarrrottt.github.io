@@ -1178,7 +1178,7 @@
   /* The light a carry keeps, drawn once (carryGlowPictures): a picture of
      the glow, which is no picture of the chart's, so the dark theme's
      turn of every picture leaves it alone. */
-  #viewport image.glow-pic, :root[data-theme] body #viewport image.glow-pic.glow-pic.glow-pic{filter:none !important;}
+  #viewport .glow-pic image, :root[data-theme] body #viewport .glow-pic.glow-pic.glow-pic image{filter:none !important;}
   .glow-pic{pointer-events:none;}
   /* …but a picture's filter in the dark is not a shadow: it is the second
      turn that puts it back the right way round under the drawing's (see

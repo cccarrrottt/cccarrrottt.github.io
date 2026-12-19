@@ -630,3 +630,16 @@ blur's deviation, not twice it (`GLOW_BLUR_PER_SD`); a picture made
 with twice was visibly narrower. Still to measure on the phone: what
 laying ~25 pictures costs a frame there, with `#fps` against
 `#fps&trial=noglow`.
+
+19.12 (0.33.6): on the owner's phone the pictures never showed — `#fps`
+read the same as `#fps&trial=noglow`, with one 300 ms frame at the
+start. Drawn cold, a picture each was an SVG to open and a PNG to write,
+and the carry was over first. Now one sheet holds them all
+(`glowPicsMade`), written as lossless WebP and shown through an SVG
+viewport onto it. For the whole chart's 75 pieces at CPU ×3: the sheet
+(4075×2348) took 877 ms to write as PNG and 376 as WebP; laying 75
+prepared pictures takes ~20 ms. A zoom makes them again (`glowViewScaled`),
+since they are drawn at the scale they are seen. Tried and dropped: a
+canvas per picture in a `foreignObject`, which needed no file at all —
+while one stood in the drawing, double lines beside it moved by a pixel,
+and a canvas drawn by the graphics processor showed nothing.

@@ -288,6 +288,8 @@ function applyTransform(){
   rememberView();
   syncMinimap();
   scenariosInView();
+  // A zoom makes what glows its own size again, so its pictures too.
+  glowViewScaled();
 }
 /* The coordinates in the corner, rewritten on every frame of a pan.
 
