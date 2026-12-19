@@ -654,3 +654,12 @@ picture laid before a kept piece, and a line drawn again is found by its
 two ends and given its picture back (`glowRelay`). The meter (`#fps`)
 reports the glow's own count (`glowTally`), since a bench cannot see why
 a phone's glow is out.
+
+19.12, evening (0.33.8): the meter on the owner's phone read "glow 0/165,
+ahead 0 · The source image cannot be decoded". A merge's joint bead keeps
+`data-pair`, two ids joined by a NUL, which XML may not hold; copied into
+the picture, it made the whole sheet unreadable — and a group without a
+joint, which is what the benches carried, never met it. The copy now
+drops `data-*` and the job drops XML-forbidden characters; a sheet that
+still fails is made again in halves (`glowSheetsMade`), down to one
+picture. Sheets are 2048 square at most; a bigger piece has its own.
