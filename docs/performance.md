@@ -643,3 +643,14 @@ since they are drawn at the scale they are seen. Tried and dropped: a
 canvas per picture in a `foreignObject`, which needed no file at all —
 while one stood in the drawing, double lines beside it moved by a pixel,
 and a canvas drawn by the graphics processor showed nothing.
+
+19.12, later (0.33.7): the owner's carry of the whole chart was in the
+far view, through the selection frame. There `carryPlate` refused
+(`lodLevel`), so the carry drew every line afresh on its first step; a
+line drawn afresh lost `lod-keep` and was hidden until the drop, and its
+glow picture went with the old element. Now a far-view carry whose every
+entry the frame keeps moves the drawing whole, the stylesheet shows a
+picture laid before a kept piece, and a line drawn again is found by its
+two ends and given its picture back (`glowRelay`). The meter (`#fps`)
+reports the glow's own count (`glowTally`), since a bench cannot see why
+a phone's glow is out.

@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.33.7 — "The far view carried whole" (2026-12-19)
+
+- In the far view, a carry of everything the selection frame holds kept none of its lines: drawn afresh on the first step, they lost the mark that keeps them shown round the frame and stayed hidden until the drop. Such a carry now moves the drawing whole, as it does nearer, and its lines and the pictures of their glow stay where they are.
+- With #fps the meter also says what became of the glow on a touch screen: how many glowing pieces have their picture now and at most, how many were made ahead, how many were lost as their piece was drawn again, and why a sheet of pictures could not be made, if it could not. A line drawn again during a carry gets its picture back, as an entry already did.
+
 ## 0.33.6 — "The glow that shows" (2026-12-19)
 
 - A carry's glow pictures show on a phone. Each was written out as a PNG of its own, which for a big group took longer than the carry lasted, and the glow was out the whole time. Now they are drawn together on one sheet, written as lossless WebP (twice as quick to write), and made again ahead of the carry whenever the view is zoomed.

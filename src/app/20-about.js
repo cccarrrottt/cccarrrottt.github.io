@@ -11,9 +11,13 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.33.6';
+const APP_VERSION = '0.33.7';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.33.7', date:'2026-12-19', title:'The far view carried whole', notes:[
+'In the far view, a carry of everything the selection frame holds kept none of its lines: drawn afresh on the first step, they lost the mark that keeps them shown round the frame and stayed hidden until the drop. Such a carry now moves the drawing whole, as it does nearer, and its lines and the pictures of their glow stay where they are.',
+'With #fps the meter also says what became of the glow on a touch screen: how many glowing pieces have their picture now and at most, how many were made ahead, how many were lost as their piece was drawn again, and why a sheet of pictures could not be made, if it could not. A line drawn again during a carry gets its picture back, as an entry already did.'
+]},
   {v:'0.33.6', date:'2026-12-19', title:'The glow that shows', notes:[
 'A carry\'s glow pictures show on a phone. Each was written out as a PNG of its own, which for a big group took longer than the carry lasted, and the glow was out the whole time. Now they are drawn together on one sheet, written as lossless WebP (twice as quick to write), and made again ahead of the carry whenever the view is zoomed.',
 'The pictures of what is picked are made again after a zoom, while the page is idle: they are drawn at the scale they are seen, and made ahead at the old scale they were thrown away at the carry and made from scratch. A carry that begins while they are still being made waits for those rather than making them a second time.'
