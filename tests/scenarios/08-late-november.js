@@ -5654,3 +5654,106 @@
     check('while the frame is pulled the glow of what it picks is out, and the meter counts its frames', during.moving && during.picked > 1 && during.glowing === 0 && /^frame: \d+ fps/.test(during.meter), JSON.stringify(during));
     check('…and it is back once the hand lets go, on what the frame picked', !after.moving && after.picked === during.picked && after.glowing > 0 && /^frame: \d+ fps · longest frame/.test(after.meter), JSON.stringify(after));
   });
+
+  await scenario("19.12, the owner's list: light under the line, a curve on a merge, switches turned, a card on its side", async () => {
+    const r = await page.evaluate(async () => {
+      const wait = ms => new Promise(ok => setTimeout(ok, ms));
+      const out = {};
+      const near = (line, p) => {
+        let best = Infinity;
+        for(let i = 1; i < line.length; i++){
+          const a = line[i - 1], b = line[i], dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
+          const t = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0;
+          best = Math.min(best, Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y));
+        }
+        return best;
+      };
+      applyEdit(() => {
+        workingNodes.push(['u1P', 'Parent', null, null, null, null, {pos: [8400, 7800], colors: ['#cc2222']}]);
+        workingNodes.push(['u1S', '', 'u1P', null, null, 'split', {pos: [8440, 7920]}]);
+        workingNodes.push(['u1A', 'Kid A', 'u1S', null, null, null, {pos: [8360, 8040]}]);
+        workingNodes.push(['u1B', 'Kid B', 'u1S', null, null, null, {pos: [8520, 8040]}]);
+        workingNodes.push(['u1L', '', null, null, null, null, {pos: [8700, 7800], size: [64, 64], border: 'wavy', switch: {look: 'lever', count: 3}}]);
+        workingNodes.push(['u1W', 'Lamp', null, null, null, null, {pos: [8900, 7800], switch: {}}]);
+        workingNodes.push(['u1R', '', null, null, null, null, {pos: [8700, 7950], size: [64, 64], rot: 90, switch: {look: 'lever', count: 3}}]);
+      });
+      await wait(120);
+      /* 1: a split picked out glows from under its lines. */
+      selectNode('u1S');
+      await wait(80);
+      const dot = document.querySelector('.node[data-id="u1S"] > .bio-ring');
+      const trace = underGlowLayer.querySelector('.under-glow');
+      out.under = {dotLit: getComputedStyle(dot).filter, trace: !!trace, lit: trace && getComputedStyle(trace).filter,
+        below: !!(underGlowLayer.compareDocumentPosition(edgeLayer) & Node.DOCUMENT_POSITION_FOLLOWING)};
+      /* 5: …and its dot is its lines' colour, rim and all. */
+      out.dotInk = [getComputedStyle(dot).fill, getComputedStyle(dot).stroke];
+      /* 1: switches keep their light in a set, the pill with its box. */
+      setSelection(['u1L', 'u1W', 'u1P']);
+      await wait(80);
+      out.leverLit = getComputedStyle(document.querySelector('.node[data-id="u1L"] .lever-face')).filter;
+      out.pillLit = getComputedStyle(document.querySelector('.node[data-id="u1W"] .switch-bg')).filter;
+      deselect();
+      /* 4: a lever turned with its box; a wavy one draws no box. */
+      const face = document.querySelector('.node[data-id="u1R"] .lever-face');
+      out.turned = face && face.getAttribute('transform');
+      const wave = document.querySelector('.node[data-id="u1L"] > path:not(.node-hover-pad)');
+      out.noBox = !wave || getComputedStyle(wave).stroke === 'rgba(0, 0, 0, 0)' || getComputedStyle(wave).stroke === 'transparent';
+      /* 3: a heavier line's light is thinned by its weight. */
+      applyEdit(() => {
+        workingNodes.push(['u3a', 'A', null, null, null, null, {pos: [9300, 7800]}]);
+        workingNodes.push(['u3b', 'B', 'u3a', null, null, null, {pos: [9300, 7950]}]);
+        workingNodes.push(['u3c', 'C', null, null, null, null, {pos: [9450, 7800]}]);
+        workingNodes.push(['u3d', 'D', 'u3c', null, null, null, {pos: [9450, 7950]}]);
+        EDGE_STYLES.push({from: 'u3c', to: 'u3d', weight: 3});
+      });
+      await wait(60);
+      setSelection(['u3a', 'u3b', 'u3c', 'u3d']);
+      await wait(60);
+      const alpha = sel => (getComputedStyle(document.querySelector(sel)).filter.match(/[\d.]+\)\s+0px 0px 7px/) || [''])[0];
+      out.glows = [alpha('.edge.struct[data-from="u3a"]'), alpha('.edge.struct[data-from="u3c"]')];
+      deselect();
+      /* 2: a curve on a merge carries its callout on the curve. */
+      applyEdit(() => {
+        workingNodes.push(['u2A', 'Wars', null, null, null, null, {pos: [9000, 9000], size: [120, 40]}]);
+        workingNodes.push(['u2B', 'Beta', null, null, null, null, {pos: [9400, 9000]}]);
+        workingNodes.push(['u2C', 'Child', ['u2A', 'u2B'], null, null, null, {pos: [9300, 9300], merge: true}]);
+        EDGE_STYLES.push({from: 'u2A', to: 'u2C', routing: 'curve'});
+        workingNodes.push(['u2N', 'Remark', null, null, null, 'callout', {pos: [9150, 9150], leader: {from: 'u2A', to: 'u2C', at: 0.3}}]);
+      });
+      await wait(100);
+      const member = document.querySelector('.edge.amalgam-member[data-from="u2A"]');
+      const drawn = flattenPathD(member.getAttribute('d'));
+      const anchor = leaderAnchors.get('u2N');
+      out.onCurve = anchor ? near(drawn, anchor) : -1;
+      /* 7: a card on its side is met at its outline. */
+      const c = document.createElement('canvas'); c.width = 100; c.height = 200;
+      c.getContext('2d').fillRect(0, 0, 100, 200);
+      applyEdit(() => {
+        workingNodes.push(['u7P', 'Above', null, null, null, null, {pos: [9800, 8800]}]);
+        workingNodes.push(['u7C', 'A card on its side', 'u7P', null, 'words', null, {pos: [9760, 9000], card: true, cardCut: true, size: [260, 200], image: c.toDataURL(), rot: 270}]);
+      });
+      await wait(120);
+      const n7 = nodes.get('u7C'), route = drawnRoutes.get('u7P\u0000u7C') || [...drawnRoutes.values()].find(v => v.from === 'u7P' && v.to === 'u7C');
+      const end = route && route.pts[route.pts.length - 1];
+      // The outline the card is drawn with, upright, turned as the card is.
+      const outline = n7.cardCutRun.map(q => ({x: n7.x + q.y * n7.w, y: n7.y + (1 - q.x) * n7.h}));
+      out.met = end ? near(outline.concat([outline[0]]), end) : -1;
+      /* 6: with the keyboard up the sheet stands on it. */
+      const real = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+      Object.defineProperty(window, 'visualViewport', {configurable: true, value: {height: innerHeight - 300, offsetTop: 0, scale: 1, addEventListener(){}}});
+      measureSheetRoom();
+      out.lift = getComputedStyle(document.getElementById('detail')).getPropertyValue('--sheet-lift');
+      if(real) Object.defineProperty(window, 'visualViewport', real); else delete window.visualViewport;
+      measureSheetRoom();
+      return out;
+    });
+    check('a split picked out wears no glow of its own over its lines', r.under.dotLit === 'none', JSON.stringify(r.under));
+    check('…its light is a trace under every connector', r.under.trace && /url/.test(r.under.lit) && r.under.below, JSON.stringify(r.under));
+    check('a split\'s dot is its lines\' colour, its rim too', r.dotInk[0] === r.dotInk[1] && r.dotInk[0] === 'rgb(204, 34, 34)', JSON.stringify(r.dotInk));
+    check('a lever and a switch\'s pill keep their glow in a set', /drop-shadow/.test(r.leverLit) && /drop-shadow/.test(r.pillLit), JSON.stringify([r.leverLit, r.pillLit]));
+    check('a lever turns with its box, and a wavy one draws no box round it', /rotate\(90/.test(r.turned || '') && r.noBox, JSON.stringify(r.turned));
+    check('a line three times as heavy wears a fainter light, so the glow looks the same', r.glows[0] && r.glows[1] && parseFloat(r.glows[1]) < parseFloat(r.glows[0]), JSON.stringify(r.glows));
+    check('a curve on a merge carries its callout on the curve', r.onCurve >= 0 && r.onCurve < 1, String(r.onCurve));
+    check('a card on its side is met at its outline, not in the air beside the picture', r.met >= 0 && r.met < 2, String(r.met));
+    check('with the keyboard up the entry\'s sheet stands on the keys', /300px/.test(r.lift), r.lift);
+  });

@@ -808,8 +808,18 @@ function measureSheetRoom(){
   if(!entrySheet) return;
   const bar = document.querySelector('.topbar');
   const top = bar ? bar.getBoundingClientRect().bottom : 0;
-  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-  entrySheet.style.setProperty('--sheet-room', Math.max(160, Math.round(vh - top - 8)) + 'px');
+  /* With the keyboard up, Chrome on Android shrinks only the visual
+     viewport: the sheet stood on the page's bottom edge, behind the keys,
+     with the room measured above them, so typing in a field of it left
+     a strip of the sheet and a blank under it (the owner's list of
+     19.12). It stands on the keyboard instead: lifted by what the keys
+     cover, and its room what is left between them and the top bar. */
+  // Not the page zoomed in by a pinch, which shrinks it the same way.
+  const vv = window.visualViewport && !(window.visualViewport.scale > 1.01) ? window.visualViewport : null;
+  const seen = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  const lift = Math.max(0, Math.round(window.innerHeight - seen));
+  entrySheet.style.setProperty('--sheet-lift', lift + 'px');
+  entrySheet.style.setProperty('--sheet-room', Math.max(160, Math.round(seen - Math.max(top, vv ? vv.offsetTop : 0) - 8)) + 'px');
 }
 function measureSheetPeek(){
   if(!entrySheet || !entrySheetHead) return;
@@ -855,7 +865,11 @@ if(entrySheet && entrySheetHead){
     if(tags) ro.observe(tags);
   }
   window.addEventListener('resize', measureSheetRoom);
-  if(window.visualViewport) window.visualViewport.addEventListener('resize', measureSheetRoom);
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize', measureSheetRoom);
+    // The page scrolled under the keyboard moves what is seen as well.
+    window.visualViewport.addEventListener('scroll', measureSheetRoom);
+  }
   /* Anything in it being written in opens it: a field folded out of
      sight under the heading is a field nobody can see. */
   const unfold = ()=>{ if(entrySheetState() === 'peek') setEntrySheet('full'); };

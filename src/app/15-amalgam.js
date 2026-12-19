@@ -1169,7 +1169,21 @@ function drawBarLineage(m, e, i){
   const beyond = (p1raw.x - land.x) * nrm.x + (p1raw.y - land.y) * nrm.y >= 0;
   const target = {x: land.x, y: land.y, side: beyond ? side : OPPOSITE_SIDE[side],
                   ring: 0, stub: AMALGAM_APPROACH};
-  const { pts } = pathFromPorts(p1, target, style, new Set([a.id, b.id]), recM.lane || 0);
+  const routed = pathFromPorts(p1, target, style, new Set([a.id, b.id]), recM.lane || 0).pts;
+  /* A curve onto the bar's end turns once, as a curve onto an entry does
+     (the owner's list of 19.12). Routed, the way down could keep a jog a
+     few units wide on the approach the bar asks for, and the curve drawn
+     through that ran straight a long way out of the entry and turned
+     late and tight. Leaving straight at the bar, it comes down to the
+     bar's line under its port and turns there, the one corner a fillet
+     rounds as wide as the legs allow. */
+  const curved = onCurve(style) && (i === 0 || i === n-1);
+  const out = SIDE_OUT[p1raw.side];
+  const square = out && Math.abs(out[0] * nrm.x + out[1] * nrm.y) > 0.99;
+  const pts = curved && square
+    ? [routed[0], (()=>{ const k = (p1.x - land.x) * nrm.x + (p1.y - land.y) * nrm.y;
+                         return {x: p1.x - nrm.x * k, y: p1.y - nrm.y * k}; })()]
+    : routed;
   /* Only the two lineages at the ENDS of the bar round their turn onto
      it. For them the bar starts where they land, and a rounded corner is
      what any connector turning a corner does. For every lineage between
@@ -1215,7 +1229,22 @@ function drawBarLineage(m, e, i){
      note on it put a note on a MIDDLE lineage back on the short routed
      line — the very bug the anchor was changed to fix, still there for
      every lineage that was not at one end of the bar. */
-  const notePts = bar ? pts.concat([bar]) : pts;
+  /* …and a curve is what the reader sees, so its notes, callouts and
+     its part of a lit bar go along the curve, not along the corner it
+     was drawn through: they stood on a straight bar the line had left
+     (the owner's list of 19.12). */
+  const swung = curved && !style.sinusoid;
+  const notePts = swung ? curveThrough(bar ? pts.concat([bar]) : pts, CURVE_STEP)
+    : bar ? pts.concat([bar]) : pts;
+  /* The curve from where it is nearest the corner on: the stretch that
+     is its turn onto the bar and its run along it. */
+  const onBar = (line, end)=>{
+    let k = 0, best = Infinity;
+    line.forEach((q, j)=>{ const dd = Math.hypot(q.x - land.x, q.y - land.y); if(dd < best){ best = dd; k = j; } });
+    const run = line.slice(k);
+    if(end) run.push(end);
+    return polylinePath(run);
+  };
   // A gradient runs the length of the lineage, bar stretch and all.
   const paint = style.gradient ? makeEdgeGradient(style.gradient, notePts) : color;
   if(bar){
@@ -1225,10 +1254,12 @@ function drawBarLineage(m, e, i){
        ending in a T stops its gap short of the next one, and the paper
        tracing laid on to the point showed there as a white notch in the
        glow, the grid wiped out under it (the owner's list of 15.11). */
-    const lit = !own ? piece : style.sinusoid ? wavyPath([land, bar], 0, own.cut, true)
+    const lit = swung ? onBar(curveThrough(joined, CURVE_STEP))
+      : !own ? piece : style.sinusoid ? wavyPath([land, bar], 0, own.cut, true)
       : `M${land.x.toFixed(2)},${land.y.toFixed(2)} L${own.line.x.toFixed(2)},${own.line.y.toFixed(2)}`;
     m.barPieces.push({from: e.from, d: lit});
-    m.spans.push({lo: Math.min(o, inward), hi: Math.max(o, inward), d: piece, stroke: paint, style, from: e.from});
+    m.spans.push({lo: Math.min(o, inward), hi: Math.max(o, inward), d: swung ? onBar(notePts) : piece,
+                  stroke: paint, style, from: e.from});
   }
   m.starts.push({from: e.from, at: o});
   const attrs = {class:'edge struct amalgam-member', d, stroke: paint,

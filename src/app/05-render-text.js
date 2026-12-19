@@ -657,6 +657,12 @@ const backLayer = el('g',{id:'backLayer'}, viewport);
    Over a backdrop picture, which is the back of everything, and under the
    connectors, which run in and out of them to the entries they hold. */
 const arrayLayer = el('g',{id:'arrayLayer'}, viewport);
+/* The light of what stands ON a connector — a split's dot, a merge's
+   bead, the plate of a note or a sum's sign — picked out (the owner's
+   list of 19.12): laid on the thing itself, its glow lay over the line it
+   stands on, and the line looked lit where it ran into the dot. Drawn
+   here, under every connector, the line runs over it (seatUnderGlows). */
+const underGlowLayer = el('g',{id:'underGlowLayer', 'aria-hidden':'true', style:'pointer-events:none;'}, viewport);
 const edgeLayer = el('g',{id:'edgeLayer'}, viewport);
 /* The handles on the callout anchors, and nothing else.
  *

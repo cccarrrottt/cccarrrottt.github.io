@@ -11,9 +11,19 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.33.10';
+const APP_VERSION = '0.33.11';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.33.11', date:'2026-12-19', title:'Light from under the line', notes:[
+'A split\'s dot, a bead where lines merge and the plate of a note or a sum\'s sign, picked out, glow from under the connectors: their glow lay over the line they stand on, and the line looked lit for a finger\'s width either side of the dot.',
+'A lever keeps its glow when it is one of several picked, and a switch\'s pill glows with its box.',
+'A connector on a merge set to curve carries its callout and its notes along the curve, and its part of a lit merge is lit along the curve too, not along the corner it was drawn through. Onto the end of the bar it comes down under its port and turns once.',
+'The glow of a picked line or border is as strong at any weight: a line three times as heavy lit half as much again round it.',
+'A switch turned a quarter turns its pill or its lever with it, and a lever with a wavy border draws no wavy box round itself.',
+'A split\'s dot is its lines\' colour through and through; its rim was the entry\'s own ink, a black ring round a red middle on red lines.',
+'On a phone, the entry\'s sheet stands on the keyboard while a field of it is written in, instead of behind it with a blank strip above.',
+'A card cut to its picture and turned on its side is met at its outline: its lines were met in the air beside the picture.'
+]},
   {v:'0.33.10', date:'2026-12-19', title:'The frame pulled lightly', notes:[
 'While a finger pulls the selection frame, the glow is out, as it is while one moves the view or carries entries, and it is back on what the frame picked once the hand lets go. The frame picks again as it goes, and a phone blurs the glow of everything lit afresh on every frame anything over it is drawn, which is where its frame rate went.',
 'With #fps the meter also counts frames while the selection frame is pulled, and once it is let go gives their middle rate and the longest of them.'

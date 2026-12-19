@@ -398,7 +398,8 @@ function portOnSide(n, side, i, count, ring){
      there its upright sides are the body's alone: a line meeting the left
      or right side meets the words, spread over them, not the air beside
      the picture (the owner's sketch of 26.11). */
-  const bodyTop = n.card && n.cardBodyRun ? n.y + n.cardBodyRun[0].y * n.h + inset : y;
+  // Upright only: a turned card's words are met through its profile.
+  const bodyTop = n.card && n.cardBodyRun && !quarterTurnOf(n) ? n.y + n.cardBodyRun[0].y * n.h + inset : y;
   const sideY = bodyTop + (y + h - bodyTop) * t;
   /* Carried on the port so a cap and a run-out both know how much of the
      entry's own border still stands OUTSIDE this ring. */

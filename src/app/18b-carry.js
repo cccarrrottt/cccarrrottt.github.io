@@ -230,7 +230,7 @@ function carryPlate(st){
   const rides = (n)=> ids.has(n.id) ||
     (isArrayNode(n) && n.members.length > 0 && n.members.every(id=> rides(nodes.get(id) || {})));
   for(const n of nodes.values()) if(!rides(n)) return null;
-  const layers = [fanLayer, auraLayer, backLayer, arrayLayer, edgeLayer, leaderHitLayer,
+  const layers = [fanLayer, auraLayer, backLayer, arrayLayer, underGlowLayer, edgeLayer, leaderHitLayer,
                   nodeLayer, arrowLayer, frontLayer, bioCardLayer];
   const ruled = [...nodeDefs.querySelectorAll('pattern')].filter(p=> /^hatch-/.test(p.id));
   carryPlateNow = {st, layers, was: layers.map(l=> l.getAttribute('transform')),
