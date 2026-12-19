@@ -75,7 +75,7 @@ function tabBaseOf(n){
   /* A card cut to its picture has its frame round the words alone, and
      its tabs stand on that frame, the body's top (the owner's list of
      26.11), not up in the air over the picture's corners. */
-  const top = n.card && n.cardBodyRun ? n.y + n.cardBodyRun[0].y * n.h : n.y;
+  const top = n.card && n.cardBodyRun && !quarterTurnOf(n) ? n.y + n.cardBodyRun[0].y * n.h : n.y;
   return {y: top - own - out + sink, sink, left: n.x - own, right: n.x + n.w + own};
 }
 /* How far an entry's outermost border reaches past the line it is drawn
@@ -1528,7 +1528,11 @@ const drawOne = (n)=>{
   /* An array has no ground: the paper shows through it, because the
      chart under the frame is still the chart. Its colour is its frame's
      and its hatching's. */
-  const bgFillStyle = isArray ? 'fill:none;' : isSplit ? `fill:${(inks => inks.length > 1 ? makeGradient(inks, false, nodeDefs) : inks[0])(splitInks(n))};`
+  /* A split's dot is its lines' colours through and through: its rim
+     was the entry's own ink, so a dot on red lines came out a black
+     ring round a red middle (the owner's list of 19.12). */
+  const bgFillStyle = isArray ? 'fill:none;' : isSplit ? (paint=> `fill:${paint};stroke:${paint};`)(
+                        (inks => inks.length > 1 ? makeGradient(inks, false, nodeDefs) : inks[0])(splitInks(n)))
                     : bgPaint ? `fill:${bgPaint};` : '';
   /* One ring of the border, drawn in whatever style the entry wears.
      `make(inset)` gives the geometry for an outline that far inside the
@@ -1547,7 +1551,9 @@ const drawOne = (n)=>{
     const split = borderKey === 'double';
     const a = Object.assign({}, make(split ? -dblOffOf(n) : 0), {stroke: colour});
     const weight = split ? `stroke-width:${dblLineOf(n).toFixed(3)};`
-                 : borderWOf(n) !== NODE_BORDER_W ? `stroke-width:${borderWOf(n)};` : '';
+                 : borderWOf(n) !== NODE_BORDER_W
+                 // …and its glow, picked, thinned by its weight (see .edge's --gw).
+                 ? `stroke-width:${borderWOf(n)};--gw:${(borderWOf(n) / NODE_BORDER_W).toFixed(3)};` : '';
     if(fillStyle || weight) a.style = (fillStyle || '') + weight;
     if(borderDash) a['stroke-dasharray'] = borderDash;
     const first = el(tag, a, g);
@@ -1882,7 +1888,15 @@ const drawOne = (n)=>{
     /* …but a connector goes to the card's words, not to its picture (the
        owner's list of 25.11): it is met where the bands under the picture
        begin, as though the picture were not there, and runs in under it. */
-    n.cardBodyRun = cutPts ? [{x: 0, y: (cardImgB - n.y) / h}, {x: 1, y: (cardImgB - n.y) / h}, {x: 1, y: 1}, {x: 0, y: 1}] : null;
+    const bodyRun = cutPts ? [{x: 0, y: (cardImgB - n.y) / h}, {x: 1, y: (cardImgB - n.y) / h}, {x: 1, y: 1}, {x: 0, y: 1}] : null;
+    /* A card on its side (the owner's list of 19.12) has its words beside
+       the picture, where a line from above or below cannot reach them:
+       drawn upright and then turned, it kept the upright run, and its
+       lines were met in the air where the frame steps round the picture.
+       Turned, it is met at its outline, picture and words alike — the run
+       turned with it into the box the chart reasons with. */
+    const turnRun = {90: q=> ({x: 1 - q.y, y: q.x}), 180: q=> ({x: 1 - q.x, y: 1 - q.y}), 270: q=> ({x: q.y, y: 1 - q.x})}[turn];
+    n.cardBodyRun = bodyRun && turnRun ? n.cardCutRun.map(turnRun) : bodyRun;
     const cutD = (i, r)=>{
       const run = i ? offsetRun(cutPts, i) : cutPts;
       if(isWavy){ const wv = waveRun(run); if(wv) return smoothPath(wv, true); }
@@ -2681,8 +2695,22 @@ const drawOne = (n)=>{
     }
   });
 
-  if(n.switch && !isFree && !isLinkNode && !isSplit) drawSwitchPill(g, n, liveN);
-  if(n.lever && !isFree && !isLinkNode && !isSplit) drawLever(g, n, liveN);
+  /* A switch's pill and a lever are drawn on the upright box and turned
+     with the rest of the entry (the owner's list of 19.12): drawn after
+     the turn, they stood upright beside or inside a box on its side. */
+  const upright = (draw)=>{
+    if(!turn){ draw(n); return; }
+    const before = new Set(g.children);
+    const mx = n.x + n.w / 2, my = n.y + n.h / 2, uw = turned ? n.h : n.w, uh = turned ? n.w : n.h;
+    draw(Object.assign(Object.create(n), {x: mx - uw / 2, y: my - uh / 2, w: uw, h: uh}));
+    const spin = `rotate(${turn},${mx.toFixed(2)},${my.toFixed(2)})`;
+    [...g.children].filter(piece=> !before.has(piece)).forEach(piece=>{
+      const own = piece.getAttribute('transform');
+      piece.setAttribute('transform', own ? `${spin} ${own}` : spin);
+    });
+  };
+  if(n.switch && !isFree && !isLinkNode && !isSplit) upright(u=> drawSwitchPill(g, u, liveN));
+  if(n.lever && !isFree && !isLinkNode && !isSplit) upright(u=> drawLever(g, u, liveN));
   /* Ports fixed by hand are marked where they are, so it can be seen
      where a connector may meet the entry. */
   if(n.ports && !isFree && !isLinkNode && !isSplit){

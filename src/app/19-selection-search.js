@@ -1094,6 +1094,7 @@ updateStats();
 function rebuildChart(how){
   const keepSelected = selectedId;
   const moved = !!(how && how.moved);
+  underGlowsHold();
   fontOptions();
   applyGroundColors();
   buildModel();
@@ -1109,6 +1110,7 @@ function rebuildChart(how){
   if(keepSelected && nodes.has(keepSelected)) selectNode(keepSelected, {keepEditForm:true, keepSelection:true});
   else if(keepSelected) deselect();
   paintMultiSelection();
+  underGlowsWatch();
   if(bioCardNodeId && !nodes.has(bioCardNodeId)) closeBioCard();
   else drawBioCard();
   paintSuggestionMarks();
@@ -1379,3 +1381,82 @@ document.addEventListener('dblclick', ev=>{
   ev.preventDefault(); ev.stopPropagation();
   openMediaViewer(m);
 }, true);
+/* ---------------------------------------------------------------------
+   The light under what stands on a line
+   ------------------------------------------------------------------ */
+/* A split's dot, a merge's bead and a note's plate stand on a connector,
+   and picked out each wore its glow as an entry does — drawn over
+   everything under it, the line included, so the line seemed lit for a
+   finger's width either side of the dot (the owner's list of 19.12). Their
+   light is a trace of them in underGlowLayer, under every connector, which
+   #sel-halo turns into the glow alone: the line runs over it unlit, and
+   the light shows round the dot where the line is not.
+   The trace follows its piece by watching the layers the pieces are in
+   (a class picked or let go, a carry's transform, a piece drawn again),
+   so no path that picks, carries or draws has to know it is there. */
+const UNDER_GLOW_PIECES = [
+  ['.node-split:is(.selected, .multi)', ':scope > circle:not(.split-hit):not(.node-hover-pad), :scope > path'],
+  ['.edge-note.edge-picked, body.multi-picked .edge-note.lit', ':scope > .edge-note-plate:not(.bare)'],
+  ['body.multi-picked .amalgam-bead.lit', null],
+];
+// How far the light reaches past the piece: the wide blur's three deviations.
+const UNDER_GLOW_ROOM = 12;
+// `var`: a rebuild at start-up asks for them before this line has run.
+var underGlowFrame = 0, underGlowSig = '', underGlowWatch = null;
+function seatUnderGlows(){
+  underGlowFrame = 0;
+  const found = [];
+  const layers = [nodeLayer, edgeLayer, arrowLayer];
+  UNDER_GLOW_PIECES.forEach(([who, parts])=>{
+    layers.forEach(layer=> layer.querySelectorAll(who).forEach(g=>{
+      (parts ? [...g.querySelectorAll(parts)] : [g]).forEach(p=>{
+        // A piece the chart does not show has no light either.
+        if(getComputedStyle(p).display !== 'none' && getComputedStyle(g).visibility !== 'hidden') found.push([p, layer]);
+      });
+    }));
+  });
+  /* The pieces with every turn and move between them and their layer:
+     the same for a carry's every frame is the same light, not drawn again. */
+  const traces = found.map(([p, layer])=>{
+    const chain = [];
+    for(let at = p; at && at !== layer; at = at.parentNode){
+      const t = at.getAttribute('transform');
+      if(t) chain.unshift(t);
+    }
+    return {p, t: chain.join(' ')};
+  });
+  const sig = traces.map(({p, t})=> t + '|' + p.outerHTML.replace(/\sclass="[^"]*"/g, '')).join('\n');
+  if(sig === underGlowSig) return;
+  underGlowSig = sig;
+  underGlowLayer.textContent = '';
+  traces.forEach(({p, t})=>{
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'under-glow');
+    if(t) g.setAttribute('transform', t);
+    const c = p.cloneNode(false);
+    // Its own transform is in the group's already.
+    ['id', 'class', 'style', 'filter', 'mask', 'clip-path', 'transform'].forEach(a=> c.removeAttribute(a));
+    g.appendChild(c);
+    /* Room for the light: a filter's region is a share of what it draws,
+       and a dot a few units across had its glow cut square. */
+    const b = p.getBBox(), m = UNDER_GLOW_ROOM;
+    el('rect', {class: 'under-glow-room', x: b.x - m, y: b.y - m, width: b.width + 2 * m, height: b.height + 2 * m}, g);
+    underGlowLayer.appendChild(g);
+  });
+}
+function underGlowsSoon(){
+  if(!underGlowFrame) underGlowFrame = requestAnimationFrame(seatUnderGlows);
+}
+/* Not while the chart is drawn whole: a rebuild of six hundred entries
+   is thousands of changes to note, and it ends by painting the selection
+   again, which is watched. */
+function underGlowsHold(){ if(underGlowWatch) underGlowWatch.disconnect(); }
+function underGlowsWatch(){
+  if(!underGlowWatch) return;
+  [nodeLayer, edgeLayer, arrowLayer].forEach(layer=> underGlowWatch.observe(layer,
+    {subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'transform']}));
+  underGlowsSoon();
+}
+underGlowWatch = new MutationObserver(underGlowsSoon);
+underGlowsWatch();
+new MutationObserver(underGlowsSoon).observe(document.body, {attributes: true, attributeFilter: ['class']});

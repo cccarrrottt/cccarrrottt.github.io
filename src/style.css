@@ -618,8 +618,8 @@
   .node-bio.selected > .bio-ring,
   .node-split.selected > circle:not(.split-hit):not(.node-hover-pad),
   .node.math-fellow > rect, .node.math-fellow > path{
-    filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95))
-           drop-shadow(0 0 7px rgba(194,59,34,0.5));
+    filter:drop-shadow(0 0 2.2px rgb(194 59 34 / min(0.95, calc(0.95 / pow(var(--gw, 1), 0.25)))))
+           drop-shadow(0 0 7px rgb(194 59 34 / min(1, calc(0.5 / sqrt(var(--gw, 1))))));
   }
   /* A hub's echo rings and a local multiverse's back sheets are scenery
      around the entry, not the entry itself: selecting one thickens the box
@@ -946,13 +946,13 @@
      owner's ask, 23.10): every one of them used to stay unlit, so the
      thing being worked on was the one thing on the chart that did not
      say so. */
-  .edge-note.edge-picked > .edge-note-plate:not(.bare), .edge-note.edge-picked > text:not(.edge-note-along-ring),
+  .edge-note.edge-picked > .edge-note-plate.bare ~ text:not(.edge-note-along-ring),
   .edge-note.edge-picked > .edge-note-along-frame,
   .callout-leader.focused .leader-line, .callout-leader.focused .leader-dot,
   .node.selected > image,
   .edge.edge-picked, .edge-arrow.edge-picked, .edge-arrow.bar-picked{
-    filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95))
-           drop-shadow(0 0 7px rgba(194,59,34,0.5));
+    filter:drop-shadow(0 0 2.2px rgb(194 59 34 / min(0.95, calc(0.95 / pow(var(--gw, 1), 0.25)))))
+           drop-shadow(0 0 7px rgb(194 59 34 / min(1, calc(0.5 / sqrt(var(--gw, 1))))));
   }
   .bend-mark{fill:var(--accent);stroke:var(--paper);stroke-width:1.2;pointer-events:none;}
   .bend-mark-new{fill:var(--paper);stroke:var(--accent);stroke-width:1.4;opacity:0.55;}
@@ -1151,8 +1151,8 @@
   .node.multi > path, .node-bio.multi > circle, .node-bio.multi > .bio-ring,
   .node.multi > image,
   .node-callout.lit > rect{
-    filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95))
-           drop-shadow(0 0 7px rgba(194,59,34,0.5));
+    filter:drop-shadow(0 0 2.2px rgb(194 59 34 / min(0.95, calc(0.95 / pow(var(--gw, 1), 0.25)))))
+           drop-shadow(0 0 7px rgb(194 59 34 / min(1, calc(0.5 / sqrt(var(--gw, 1))))));
   }
   .node.multi > rect.local-sheet, .node.multi > path.local-sheet,
   .node.multi > rect.hub-echo,
@@ -1164,11 +1164,19 @@
      open is. Lit alone was a heavier line in the connector's own colour,
      which beside a row of glowing entries read as no highlight at all. */
   body.multi-picked .edge.lit:not(.dbl-inner):not(.edge-hit),
-  body.multi-picked .edge-arrow.lit, body.multi-picked .amalgam-bead.lit,
-  body.multi-picked .callout-leader.lit, body.multi-picked .edge-note.lit{
-    filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95))
-           drop-shadow(0 0 7px rgba(194,59,34,0.5));
+  body.multi-picked .edge-arrow.lit,
+  body.multi-picked .callout-leader.lit,
+  body.multi-picked .edge-note.lit > .edge-note-plate.bare ~ text:not(.edge-note-along-ring), body.multi-picked .edge-note.lit > .edge-note-along-frame{
+    filter:drop-shadow(0 0 2.2px rgb(194 59 34 / min(0.95, calc(0.95 / pow(var(--gw, 1), 0.25)))))
+           drop-shadow(0 0 7px rgb(194 59 34 / min(1, calc(0.5 / sqrt(var(--gw, 1))))));
   }
+  /* What stands on a line glows from under it (seatUnderGlows): the
+     trace under the connectors is the light, and the piece itself none. */
+  .node-split:is(.selected, .multi) > *{filter:none !important;}
+  .under-glow{filter:url(#sel-halo);}
+  .under-glow > :not(.under-glow-room){fill:#000 !important;stroke:#000 !important;opacity:1 !important;}
+  .under-glow-room{fill:none;stroke:none;}
+  body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .under-glow{display:none !important;}
   /* See markViewMoving: no shadows while a finger moves the view, nor
      while one carries entries (markCarryMoving) or pulls the selection
      frame (markAreaMoving). */
@@ -1268,6 +1276,12 @@
      what the difference meant, because it did not mean anything. Full
      strength everywhere; the fade is what DIM is for. */
   .edge.struct{stroke-width:calc(1.6px * var(--ew, 1));opacity:1;}
+  /* A picked line's glow is as strong at any weight (the owner's list of
+     19.12): the glow is the line blurred, so a line three times as heavy
+     lit half as much again round it. Its light is thinned by its weight,
+     as an entry's is by its border's (--gw): the powers are the ones that
+     drew a line at ×3 with the stock one's light, measured. */
+  .edge{--gw:var(--ew, 1);}
   .edge.dim{opacity:0.05;}
   .edge.lit{opacity:1;stroke-width:calc(2.4px * var(--ew, 1));}
   .edge-hit{fill:none;stroke:transparent;stroke-width:14px;cursor:pointer;pointer-events:stroke;}
@@ -1317,7 +1331,7 @@
      on them give way to patches of their tags' colours. Not displayed is
      not laid out or painted, which is the point of it. */
   body.lod #fanLayer, body.lod #auraLayer, body.lod #backLayer, body.lod #arrayLayer, body.lod #edgeLayer,
-  body.lod #leaderHitLayer, body.lod #nodeLayer, body.lod #arrowLayer, body.lod #frontLayer,
+  body.lod #underGlowLayer, body.lod #leaderHitLayer, body.lod #nodeLayer, body.lod #arrowLayer, body.lod #frontLayer,
   body.lod #bioCardLayer, body.lod #bendLayer{display:none;}
   /* …but for what the selection frame holds (lodKept, 39-lod.js), and
      the picture of its glow laid before it while it is carried
@@ -4557,7 +4571,7 @@
        hidden the chart each time anything on it was picked — and the
        entry that was picked is the one thing the reader wants to keep
        seeing while its details are read. */
-    .detail{left:0;right:0;top:auto;bottom:0;width:auto;height:auto;max-height:52dvh;
+    .detail{left:0;right:0;top:auto;bottom:var(--sheet-lift, 0px);width:auto;height:auto;max-height:52dvh;
             border-radius:12px 12px 0 0;border-bottom:none;
             transform:translateY(calc(100% + 20px));}
     .detail.open{transform:none;}
@@ -4747,6 +4761,11 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .switch-knob{fill:var(--paper);stroke:var(--switch-ink, var(--ink));stroke-width:1.2;}
 .switch-words{font:500 10px 'IBM Plex Mono',monospace;fill:var(--ink);pointer-events:none;}
 .switch-pill:focus{outline:none;}
+/* The pill is the switch as much as its box is, and picked it glows with
+   it, alone or in a set (the owner's list of 19.12). */
+.node:is(.selected, .multi) > .switch-pill .switch-bg{
+  filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95)) drop-shadow(0 0 7px rgba(194,59,34,0.5));
+}
 .switch-pill:focus-visible .switch-bg{stroke-width:2.4;}
 .switch-menu .switch-words-field{width:120px;}
 .switch-menu .switch-off{margin-top:8px;}
@@ -4850,14 +4869,16 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-knob{fill:var(--lever-ink);stroke:none;}
 .lever-base{fill:var(--panel);stroke:var(--lever-ink);stroke-width:1.2;}
 .lever-num{fill:var(--lever-ink);text-anchor:middle;dominant-baseline:central;font-family:Arial, Helvetica, sans-serif;font-weight:500;pointer-events:none;}
-.node.node-lever > rect:not(.node-hover-pad){stroke:transparent !important;fill:transparent !important;filter:none !important;}
+/* Whatever its border's look: a wavy one is a path, and it drew the box
+   a lever has none of (the owner's list of 19.12). */
+.node.node-lever > :is(rect, path, polygon, ellipse):not(.node-hover-pad){stroke:transparent !important;fill:transparent !important;filter:none !important;}
 /* …and a lever that is picked says so as any entry does, by the glow,
    round what it draws, with no frame at all (the owner's list of 1.12,
    evening: the dashed frame of the morning's list is gone). */
 /* …on the lever as one drawing: laid on each of its parts, the glow of
    one ran over the next and the parts lit as separate things (the
    owner's list of 4.12). */
-.node.node-lever.selected .lever-face{
+.node.node-lever:is(.selected, .multi) .lever-face{
   filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95)) drop-shadow(0 0 7px rgba(194,59,34,0.5));
 }
 .lever-face:focus-visible .lever-knob{stroke:var(--accent);stroke-width:2;}
@@ -5057,3 +5078,4 @@ body.carry-trial-noglow #canvas, body.carry-trial-noglow #canvas *{filter:none !
 body.carry-trial-noglow .glow-pic{display:none !important;}
 body.carry-trial-nolines :is(#edgeLayer, #arrowLayer, #leaderHitLayer){display:none !important;}
 body.carry-trial-nodim #canvas .dim{opacity:1 !important;}
+body.carry-trial-noglow .under-glow{display:none !important;}
