@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.33.6 — "The glow that shows" (2026-12-19)
+
+- A carry's glow pictures show on a phone. Each was written out as a PNG of its own, which for a big group took longer than the carry lasted, and the glow was out the whole time. Now they are drawn together on one sheet, written as lossless WebP (twice as quick to write), and made again ahead of the carry whenever the view is zoomed.
+- The pictures of what is picked are made again after a zoom, while the page is idle: they are drawn at the scale they are seen, and made ahead at the old scale they were thrown away at the carry and made from scratch. A carry that begins while they are still being made waits for those rather than making them a second time.
+
 ## 0.33.5 — "The glow carried as a picture" (2026-12-18)
 
 - On a touch screen a carry no longer has the phone blur the glow round the picked entries again on every frame: measured with #fps&trial=noglow, a big group carried at 10 frames a second with its glow and 120 without. The glow of whatever the carry moves whole is drawn once, as a picture, and moves with its entry, looking as it did; it is drawn ahead while the entries stand picked, so it is there from the first step. What has no picture (words that glow, a piece drawn anew on every frame) is unlit until the finger lets go, as in a pan. A mouse keeps the glow as it was.
