@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.33.9 — "Every glow carried" (2026-12-19)
+
+- A line's note keeps its glow while a finger carries it. Its picture was refused because the note is words, so the meter counted 155 of 165; the picture now holds the words too, in the faces the page draws them in, and a note that runs along its line keeps the path it runs along.
+- Glowing pieces the chart keeps hidden until they are wanted are no longer counted among those whose glow must be kept, so the meter reads all of them when all of them are kept.
+
 ## 0.33.8 — "A sheet the phone can open" (2026-12-19)
 
 - The glow of a carry shows on a phone. A bead where lines merge keeps the pair of entries it joins in an attribute with a NUL between them; copied into the glow's picture, it made the whole sheet an SVG no browser opens, and the meter said "The source image cannot be decoded" with 0 of 165 pictures. The picture now copies nothing the page keeps for itself, and leaves out any character an SVG may not hold.
