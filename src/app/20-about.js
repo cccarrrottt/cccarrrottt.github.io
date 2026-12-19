@@ -11,9 +11,13 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.33.7';
+const APP_VERSION = '0.33.8';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.33.8', date:'2026-12-19', title:'A sheet the phone can open', notes:[
+'The glow of a carry shows on a phone. A bead where lines merge keeps the pair of entries it joins in an attribute with a NUL between them; copied into the glow\'s picture, it made the whole sheet an SVG no browser opens, and the meter said "The source image cannot be decoded" with 0 of 165 pictures. The picture now copies nothing the page keeps for itself, and leaves out any character an SVG may not hold.',
+'A sheet of pictures the browser still cannot open is made again as two halves, down to a single picture, so one piece that cannot show its glow costs only that one. Sheets are at most 2048 pixels square, and a piece bigger than that gets a sheet of its own instead of none.'
+]},
   {v:'0.33.7', date:'2026-12-19', title:'The far view carried whole', notes:[
 'In the far view, a carry of everything the selection frame holds kept none of its lines: drawn afresh on the first step, they lost the mark that keeps them shown round the frame and stayed hidden until the drop. Such a carry now moves the drawing whole, as it does nearer, and its lines and the pictures of their glow stay where they are.',
 'With #fps the meter also says what became of the glow on a touch screen: how many glowing pieces have their picture now and at most, how many were made ahead, how many were lost as their piece was drawn again, and why a sheet of pictures could not be made, if it could not. A line drawn again during a carry gets its picture back, as an entry already did.'

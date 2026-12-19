@@ -1052,7 +1052,7 @@ function glowMeterText(now){
   const g = glowTally;
   if(!g || !document.body.classList.contains('touch-input')) return '';
   return ` · glow ${now ? glowPics.length : g.most}/${g.pieces}, ahead ${g.ahead}` +
-    (g.lost ? `, lost ${g.lost}` : '') + (g.fail ? ` · ${g.fail}` : '');
+    (g.lost ? `, lost ${g.lost}` : '') + (g.bad ? `, unmade ${g.bad}` : '') + (g.fail ? ` · ${g.fail}` : '');
 }
 function carryMeterDrop(at){
   const m = carryMeterLast;
@@ -1132,7 +1132,7 @@ let glowTally = null;
 function carryGlowPictures(st){
   const run = ++glowPicRun;
   let pieces;
-  glowTally = {pieces: 0, ahead: 0, most: 0, lost: 0, fail: ''};
+  glowTally = {pieces: 0, ahead: 0, most: 0, lost: 0, bad: 0, fail: ''};
   try{ pieces = glowPieces(st); }catch(e){ glowTally.fail = 'scan: ' + e.message; return; }
   glowTally.pieces = pieces.length;
   const dpr = window.devicePixelRatio || 1;
@@ -1204,18 +1204,42 @@ function glowPicKept(job){
    all of it waiting on the browser to open each SVG; the drawing itself
    was a few milliseconds a picture. A sheet's file is let go when no
    kept picture is part of it (glowPicForget). */
-const GLOW_SHEET = 4096, GLOW_GAP = 2;
+/* A sheet is at most 2048 square: a phone's graphics hold a bitmap that
+   size whatever else they hold. A sheet the browser cannot open — the
+   owner's phone said so of a whole chart's (19.12), and a bench's browser
+   opened it — is made again as two, each half as many pictures, down to
+   one picture alone: what one piece cannot show costs only its own
+   light. */
+const GLOW_SHEET = 2048, GLOW_GAP = 2;
 /* Pictures being made, by what they show: a carry that starts while its
    pictures are still being made ahead waits for those rather than making
    them a second time beside them, which doubled the wait. */
 const glowPicMaking = new Map();
 function glowPicsMade(jobs){
-  const sheets = [], waits = [];
+  const waits = [], fresh = [];
+  jobs.forEach((j, i)=>{
+    if(glowPicMaking.has(j.key)) waits.push([i, glowPicMaking.get(j.key)]);
+    else fresh.push(i);
+  });
+  const out = jobs.map(()=> null);
+  const making = glowSheetsMade(jobs, fresh, out);
+  fresh.forEach(i=>{
+    const key = jobs[i].key;
+    const done = making.then(()=> out[i]);
+    glowPicMaking.set(key, done);
+    done.then(()=>{ if(glowPicMaking.get(key) === done) glowPicMaking.delete(key); });
+  });
+  return Promise.all([making, ...waits.map(([i, w])=> w.then(rec=>{ out[i] = rec; }))]).then(()=> out);
+}
+/* The pictures of jobs[i] for each i of `which`, packed on as few sheets
+   as hold them (tallest first, row by row), each written into out[i]. */
+function glowSheetsMade(jobs, which, out){
+  const sheets = [];
   let sheet = null, x = 0, y = 0, row = 0;
-  [...jobs.keys()].sort((a, b)=> jobs[b].H - jobs[a].H).forEach(i=>{
-    if(glowPicMaking.has(jobs[i].key)){ waits.push([i, glowPicMaking.get(jobs[i].key)]); return; }
+  [...which].sort((a, b)=> jobs[b].H - jobs[a].H).forEach(i=>{
     const j = jobs[i];
-    if(j.W > GLOW_SHEET || j.H > GLOW_SHEET) return;
+    // One taller or wider than a shared sheet has one of its own.
+    if(j.W > GLOW_SHEET || j.H > GLOW_SHEET){ sheets.push({places: [{i, ax: 0, ay: 0}], W: j.W, H: j.H}); return; }
     if(sheet && x + j.W > GLOW_SHEET){ x = 0; y += row + GLOW_GAP; row = 0; }
     if(!sheet || y + j.H > GLOW_SHEET){ sheet = {places: [], W: 0, H: 0}; sheets.push(sheet); x = 0; y = 0; row = 0; }
     sheet.places.push({i, ax: x, ay: y});
@@ -1224,14 +1248,13 @@ function glowPicsMade(jobs){
     x += j.W + GLOW_GAP;
     row = Math.max(row, j.H);
   });
-  const out = jobs.map(()=> null);
-  const making = sheets.map(sh=>{
+  return Promise.all(sheets.map(sh=>{
     // Each picture's names its own, so two pictures' filters do not meet.
     const body = sh.places.map(({i, ax, ay})=> jobs[i].svg.replace(/glow-pic-/g, `glow-pic-${i}-`)
       .replace(/^<svg /, `<svg x="${ax}" y="${ay}" `)).join('');
     const svg = `<svg xmlns="${NS}" xmlns:xlink="http://www.w3.org/1999/xlink" width="${sh.W}" height="${sh.H}">${body}</svg>`;
     return glowInlinePictures(svg).then(full=> glowSheetPaint(full, sh.W, sh.H)).then(made=>{
-      if(!made){ if(glowTally) glowTally.fail = 'no file'; return; }
+      if(!made) throw new Error('no file');
       const sheet = {url: made.url, img: made.img, W: sh.W, H: sh.H, kept: 0};
       sh.places.forEach(({i, ax, ay})=>{
         const rec = {sheet, ax, ay};
@@ -1241,15 +1264,16 @@ function glowPicsMade(jobs){
         sheet.kept++;
       });
       while(glowPicCache.size > GLOW_PIC_MAX) glowPicForget(glowPicCache.keys().next().value);
-    }, e=>{ if(glowTally) glowTally.fail = String(e && (e.message || e.name) || e).slice(0, 60); });
-  });
-  sheets.forEach((sh, n)=> sh.places.forEach(({i})=>{
-    const key = jobs[i].key;
-    const done = making[n].then(()=> out[i]);
-    glowPicMaking.set(key, done);
-    done.then(()=>{ if(glowPicMaking.get(key) === done) glowPicMaking.delete(key); });
+    }).catch(e=>{
+      if(glowTally){
+        glowTally.fail = String(e && (e.message || e.name) || e).slice(0, 60);
+        if(sh.places.length === 1) glowTally.bad++;
+      }
+      if(sh.places.length < 2) return;
+      const half = sh.places.length >> 1, ids = sh.places.map(p=> p.i);
+      return Promise.all([glowSheetsMade(jobs, ids.slice(0, half), out), glowSheetsMade(jobs, ids.slice(half), out)]);
+    });
   }));
-  return Promise.all([...making, ...waits.map(([i, w])=> w.then(rec=>{ out[i] = rec; }))]).then(()=> out);
 }
 /* Made ahead. A picture takes a moment to draw — on a phone, a group's
    took the best part of a second, and the glow was out for as long — so
@@ -1448,6 +1472,8 @@ function glowPicJob(e, f, dpr){
   [...new Set([...defs.matchAll(/\sid="([^"]+)"/g)].map(m=> m[1]))].filter(id=> id !== 'glow-pic-f').forEach((id, i)=>{
     svg = svg.split(`id="${id}"`).join(`id="glow-pic-${i}"`).split(`#${id}`).join(`#glow-pic-${i}`);
   });
+  // A character no XML may hold, wherever else it comes from, is let go (see glowCopy).
+  svg = svg.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   const opacity = parseFloat(cs.opacity);
   return {key: svg, svg, W, H, box, opacity: isFinite(opacity) ? opacity : 1};
 }
@@ -1461,6 +1487,11 @@ function glowCopy(e){
     c.removeAttribute('class');
     c.removeAttribute('id');
     c.removeAttribute('filter');
+    /* What the page keeps on a piece for itself draws nothing, and a
+       joint's pair is two ids joined by a NUL, which no XML may hold: one
+       such bead made the whole chart's sheet an SVG no browser opens, and
+       the owner's phone carried with no glow at all (19.12). */
+    [...c.attributes].forEach(a=>{ if(/^data-/.test(a.name)) c.removeAttribute(a.name); });
     // A paint by a pattern or a gradient is named and brought along (glowDefsOf).
     let s = 'filter:none;';
     GLOW_PIC_STYLE.forEach(p=>{
@@ -1540,17 +1571,31 @@ function glowSheetPaint(svg, W, H){
   const svgUrl = URL.createObjectURL(new Blob([svg], {type: 'image/svg+xml'}));
   const img = new Image();
   img.src = svgUrl;
-  return img.decode().then(()=>{
+  /* decode() may refuse an SVG that the same image, loaded, draws: so a
+     refusal waits for the load, and only a drawing that fails fails. */
+  const loaded = img.decode().catch(()=> img.complete ? null : new Promise((res, rej)=>{
+    img.onload = res; img.onerror = ()=> rej(new Error('svg: not loaded'));
+  }));
+  return loaded.then(()=>{
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
-    cv.getContext('2d').drawImage(img, 0, 0, W, H);
-    return new Promise(res=> cv.toBlob(res, 'image/webp', 1));
-  }).finally(()=> URL.revokeObjectURL(svgUrl)).then(blob=>{
-    if(!blob) return null;
+    try{ cv.getContext('2d').drawImage(img, 0, 0, W, H); }
+    catch(e){ throw new Error('svg: ' + (e.message || e.name)); }
+    return glowSheetFile(cv, 'image/webp').catch(()=> glowSheetFile(cv, 'image/png'));
+  }).finally(()=> URL.revokeObjectURL(svgUrl));
+}
+/* The canvas written as a file of that type, and opened again: a file
+   the browser cannot open is no picture. */
+function glowSheetFile(cv, type){
+  return new Promise(res=> cv.toBlob(res, type, 1)).then(blob=>{
+    if(!blob) throw new Error('file: none written');
     const url = URL.createObjectURL(blob);
     const shown = new Image();
     shown.src = url;
-    return shown.decode().then(()=> ({url, img: shown}), ()=>{ URL.revokeObjectURL(url); return null; });
+    return shown.decode().then(()=> ({url, img: shown}), e=>{
+      URL.revokeObjectURL(url);
+      throw new Error(`file (${blob.type}): ` + (e.message || e.name));
+    });
   });
 }
 /* A picture inside a picture is not fetched: an SVG drawn as an image
