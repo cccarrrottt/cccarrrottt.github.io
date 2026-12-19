@@ -11,9 +11,12 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.33.4';
+const APP_VERSION = '0.33.5';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.33.5', date:'2026-12-18', title:'The glow carried as a picture', notes:[
+'On a touch screen a carry no longer has the phone blur the glow round the picked entries again on every frame: measured with #fps&trial=noglow, a big group carried at 10 frames a second with its glow and 120 without. The glow of whatever the carry moves whole is drawn once, as a picture, and moves with its entry, looking as it did; it is drawn ahead while the entries stand picked, so it is there from the first step. What has no picture (words that glow, a piece drawn anew on every frame) is unlit until the finger lets go, as in a pan. A mouse keeps the glow as it was.'
+]},
   {v:'0.33.4', date:'2026-12-18', title:'Every carry metered', notes:[
 'The meter of a carry\'s frames (#fps) counts a carry of the whole chart too. That carry moves the drawing rather than drawing it, never came to where the meter started, and showed nothing.',
 'With #fps&trial=noglow (or nolines, nodim, several by commas) the meter runs a trial: the glow round picked entries, the lines or the fading is put out for the carry only, so a phone can say which of them its frames pay for. The chart is drawn whole again once the carry ends.'

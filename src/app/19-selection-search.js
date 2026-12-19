@@ -67,6 +67,8 @@ function mathConstructOf(id){
 function paintSelectionHighlight(id, opts){
   const n = nodes.get(id);
   if(!n) return;
+  // What is picked may be carried next: its glow's pictures made ahead.
+  glowPrepareSoon();
   const edgesOnly = !!(opts && opts.edgesOnly);
   if(!edgesOnly) markEntryOpen(id);
   /* A picture or a loose caption belongs to no lineage, so there is
@@ -284,6 +286,7 @@ function paintMultiSelection(){
     g.classList.toggle('multi', multiSelection.size > 1 && multiSelection.has(g.dataset.id));
   });
   positionSwapButton();
+  glowPrepareSoon();
 }
 function setSelection(ids, primary){
   multiSelection.clear();
