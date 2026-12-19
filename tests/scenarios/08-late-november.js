@@ -5485,6 +5485,8 @@
         const r = document.querySelector('#canvas .node[data-id="n4"]').getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
       const halo = () => page.evaluate(() => { const lit = [...document.querySelectorAll('#canvas .node[data-id="n4"] *')].filter(e => getComputedStyle(e).filter !== 'none');
         return {cls: document.body.classList.contains('carry-moving'), filter: lit.length ? getComputedStyle(lit[0]).filter : 'none', lit: lit.length}; });
+      // fitToView moves the view, and on a touch screen a moving view is unlit (markViewMoving) until it settles.
+      await page.waitForFunction(() => !document.body.classList.contains('view-moving'), null, {timeout: 3000}).catch(() => {});
       await page.waitForTimeout(150); const before = await halo();
       await page.mouse.move(p.x, p.y); await page.mouse.down();
       for(let i = 1; i <= 6; i++){ await page.mouse.move(p.x + i * 5, p.y + i * 3); await page.waitForTimeout(20); }
