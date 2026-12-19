@@ -5575,6 +5575,19 @@
     check('…and, made while the entries stood picked, are there as the next begins', first.carrying && first.pics >= during, JSON.stringify([first, during]));
   });
   await scenario("19.12: everything the selection frame keeps, carried in the far view, keeps its lines and their glow", async () => {
+    /* Every glowing piece of the whole chart picked has its picture made —
+       a joint's bead among them, whose pair of ids is joined by a NUL. */
+    const whole = await page.evaluate(async () => {
+      document.body.classList.add('touch-input');
+      setSelection([...nodes.keys()], [...nodes.keys()][0]);
+      const pieces = glowPieces({members: [...nodes.keys()].map(id => ({g: document.querySelector(`#canvas .node[data-id="${CSS.escape(id)}"]`)})).filter(m => m.g)});
+      const jobs = pieces.map(([e, f]) => glowPicJob(e, f, devicePixelRatio || 1)).filter(Boolean);
+      glowTally = {pieces: jobs.length, ahead: 0, most: 0, lost: 0, bad: 0, fail: ''};
+      const made = (await glowPicsMade(jobs)).filter(Boolean).length;
+      return {jobs: jobs.length, made, paired: pieces.filter(([e]) => e.dataset.pair).length, fail: glowTally.fail, bad: glowTally.bad};
+    });
+    check('every glowing piece of the whole chart picked has its picture, a joint\'s bead too', whole.jobs > 0 && whole.paired > 0 && whole.made === whole.jobs && !whole.fail, JSON.stringify(whole));
+    await page.evaluate(() => { deselect(); });
     const set = await page.evaluate(() => {
       document.body.classList.add('touch-input');
       window.dragIsFree = () => true;
