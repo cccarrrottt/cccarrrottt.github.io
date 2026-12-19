@@ -663,3 +663,12 @@ joint, which is what the benches carried, never met it. The copy now
 drops `data-*` and the job drops XML-forbidden characters; a sheet that
 still fails is made again in halves (`glowSheetsMade`), down to one
 picture. Sheets are 2048 square at most; a bigger piece has its own.
+
+19.12, night (0.33.9): the owner's meter then read "glow 155/165". The
+ten were five line notes, refused because a note is text (`glowPicJob`
+turned down any piece holding `<text>`), and five pieces hidden with
+`display: none`, which `glowPieces` counted though nothing shows them.
+A note's picture now carries its words — the copy keeps the font
+properties (`GLOW_PIC_STYLE`) and the id a `textPath` points at, renamed
+for the sheet — and hidden pieces are not counted. Lit against pictured,
+a note at ×3 on a Pixel 7: no pixel differs by more than 4 of 255.

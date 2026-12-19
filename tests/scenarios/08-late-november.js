@@ -5586,9 +5586,14 @@
       const jobs = pieces.map(([e, f]) => glowPicJob(e, f, devicePixelRatio || 1)).filter(Boolean);
       glowTally = {pieces: jobs.length, ahead: 0, most: 0, lost: 0, bad: 0, fail: ''};
       const made = (await glowPicsMade(jobs)).filter(Boolean).length;
-      return {jobs: jobs.length, made, paired: pieces.filter(([e]) => e.dataset.pair).length, fail: glowTally.fail, bad: glowTally.bad};
+      return {pieces: pieces.length, jobs: jobs.length, made, paired: pieces.filter(([e]) => e.dataset.pair).length,
+        notes: pieces.filter(([e]) => e.closest('.edge-note')).length, along: pieces.filter(([e]) => e.querySelector('textPath')).length,
+        unseen: pieces.filter(([e]) => getComputedStyle(e).display === 'none').length, fail: glowTally.fail, bad: glowTally.bad};
     });
     check('every glowing piece of the whole chart picked has its picture, a joint\'s bead too', whole.jobs > 0 && whole.paired > 0 && whole.made === whole.jobs && !whole.fail, JSON.stringify(whole));
+    /* 19.12, night: the owner's meter said 155 of 165 — five line notes,
+       refused for their words, and five pieces the chart does not show. */
+    check('…a line\'s note too, its words in the picture, and nothing the chart does not show is counted', whole.notes > 0 && whole.jobs === whole.pieces && whole.unseen === 0, JSON.stringify(whole));
     await page.evaluate(() => { deselect(); });
     const set = await page.evaluate(() => {
       document.body.classList.add('touch-input');
