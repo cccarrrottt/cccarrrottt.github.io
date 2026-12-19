@@ -5078,7 +5078,9 @@
       /* Picked, it glows and nothing steps back. */
       selectNode(dot); await wait(40);
       out.dimmed = document.querySelectorAll('#nodeLayer .node.dim, .edge.dim').length;
-      const face = document.querySelector(`.node[data-id="${dot}"] > circle:not(.split-hit):not(.node-hover-pad)`);
+      /* Its light is drawn under the lines since 19.12 (seatUnderGlows). */
+      seatUnderGlows();
+      const face = underGlowLayer.querySelector('.under-glow');
       out.glow = face ? getComputedStyle(face).filter : '';
       deselect(); await wait(30);
 
@@ -5108,7 +5110,7 @@
       return out;
     });
     check('a picked split steps nothing else back (15.12)', r.dimmed === 0, String(r.dimmed));
-    check('…and glows as a picked line does', /drop-shadow/.test(r.glow), r.glow);
+    check('…and glows as a picked line does', /drop-shadow|sel-halo/.test(r.glow), r.glow);
     check('a split\'s ports are drawn as an entry\'s own: 2.2 across, 1.1 of ink, no colour of their own',
           r.port[0] === 2.2 && r.port[1] === '1.1px' && !/stroke/.test(r.port[2]), JSON.stringify(r.port));
     check('a character\'s card and its line are as heavy as the portrait\'s rim, at any weight',
@@ -5586,7 +5588,7 @@
       const jobs = pieces.map(([e, f]) => glowPicJob(e, f, devicePixelRatio || 1)).filter(Boolean);
       glowTally = {pieces: jobs.length, ahead: 0, most: 0, lost: 0, bad: 0, fail: ''};
       const made = (await glowPicsMade(jobs)).filter(Boolean).length;
-      return {pieces: pieces.length, jobs: jobs.length, made, paired: pieces.filter(([e]) => e.dataset.pair).length,
+      return {pieces: pieces.length, jobs: jobs.length, made, paired: pieces.filter(([e]) => e.dataset.pair || e.querySelector('[data-pair]')).length,
         notes: pieces.filter(([e]) => e.closest('.edge-note')).length, along: pieces.filter(([e]) => e.querySelector('textPath')).length,
         unseen: pieces.filter(([e]) => getComputedStyle(e).display === 'none').length, fail: glowTally.fail, bad: glowTally.bad};
     });

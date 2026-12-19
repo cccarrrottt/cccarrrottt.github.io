@@ -1114,7 +1114,12 @@ function glowPieces(st){
   /* An array carried whole is moved, not drawn, while its members go
      (moveKeptArray), so its frame has a picture too; one drawn again
      loses it (glowPicsCheck). */
+  /* The light of what stands on a line is drawn under the lines
+     (seatUnderGlows), seated a frame after a pick; seated now, a carry
+     begun at once has it too. */
+  seatUnderGlows();
   const roots = st.plate ? [viewport] : [
+    ...underGlowLayer.querySelectorAll('.under-glow'),
     ...st.members.flatMap(m=> [m.g, m.aura, ...(m.fan || []),
       m.id && isArrayNode(nodes.get(m.id) || {}) ? arrayLayer.querySelector(`.node[data-id="${cssEscape(m.id)}"]`) : null]).filter(Boolean),
     ...qEdges('.lit')];
