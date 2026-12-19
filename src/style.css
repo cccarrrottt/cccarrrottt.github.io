@@ -1170,11 +1170,12 @@
            drop-shadow(0 0 7px rgba(194,59,34,0.5));
   }
   /* See markViewMoving: no shadows while a finger moves the view, nor
-     while one carries entries (markCarryMoving). */
-  body.touch-input:is(.view-moving, .carry-moving) #viewport *{filter:none !important;}
+     while one carries entries (markCarryMoving) or pulls the selection
+     frame (markAreaMoving). */
+  body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport *{filter:none !important;}
   /* A selection's halo is there only for its light: unlit, it is a black
      copy of the outline under the entry. */
-  body.touch-input:is(.view-moving, .carry-moving) #viewport .node-halo{display:none !important;}
+  body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .node-halo{display:none !important;}
   /* The light a carry keeps, drawn once (carryGlowPictures): a picture of
      the glow, which is no picture of the chart's, so the dark theme's
      turn of every picture leaves it alone. */
@@ -1185,19 +1186,19 @@
      the theme above). Taken off with the shadows, every picture on the
      chart came out as its negative for as long as the view moved (the
      owner's list of 24.10). */
-  :root[data-theme="dark"] body.touch-input:is(.view-moving, .carry-moving) #viewport image{filter:invert(1) hue-rotate(180deg) !important;}
+  :root[data-theme="dark"] body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport image{filter:invert(1) hue-rotate(180deg) !important;}
   /* The blurred band behind a card's picture is its blur, not a shadow,
      and keeps it through both of the above (see renderNodes). */
   svg#canvas .card-img-backdrop > image{filter:var(--card-blur);}
   :root[data-theme="dark"] svg#canvas .card-img-backdrop > image{filter:var(--card-blur) invert(1) hue-rotate(180deg);}
-  body.touch-input:is(.view-moving, .carry-moving) #viewport .card-img-backdrop > image{filter:var(--card-blur) !important;}
-  :root[data-theme="dark"] body.touch-input:is(.view-moving, .carry-moving) #viewport .card-img-backdrop > image{
+  body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .card-img-backdrop > image{filter:var(--card-blur) !important;}
+  :root[data-theme="dark"] body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .card-img-backdrop > image{
     filter:var(--card-blur) invert(1) hue-rotate(180deg) !important;}
   /* …and neither is the veil over an entry marked 18+: it is what keeps
      the entry from being read, and with the shadows it came off for as
      long as a finger moved the chart (the owner's list of 22.11, night). */
-  body.read-only.touch-input:is(.view-moving, .carry-moving) #viewport .node.nsfw:not(.nsfw-open) > :not(.nsfw-veil),
-  body.read-only.touch-input:is(.view-moving, .carry-moving) #viewport .nsfw-scenery:not(.nsfw-open){filter:url(#nsfw-blur) !important;}
+  body.read-only.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .node.nsfw:not(.nsfw-open) > :not(.nsfw-veil),
+  body.read-only.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .nsfw-scenery:not(.nsfw-open){filter:url(#nsfw-blur) !important;}
   .connector-rubber{
     fill:none;stroke:var(--accent);stroke-width:1.8;stroke-dasharray:5 4;
     pointer-events:none;

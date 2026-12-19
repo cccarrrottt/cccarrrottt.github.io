@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.33.10 — "The frame pulled lightly" (2026-12-19)
+
+- While a finger pulls the selection frame, the glow is out, as it is while one moves the view or carries entries, and it is back on what the frame picked once the hand lets go. The frame picks again as it goes, and a phone blurs the glow of everything lit afresh on every frame anything over it is drawn, which is where its frame rate went.
+- With #fps the meter also counts frames while the selection frame is pulled, and once it is let go gives their middle rate and the longest of them.
+
 ## 0.33.9 — "Every glow carried" (2026-12-19)
 
 - A line's note keeps its glow while a finger carries it. Its picture was refused because the note is words, so the meter counted 155 of 165; the picture now holds the words too, in the faces the page draws them in, and a note that runs along its line keeps the path it runs along.
