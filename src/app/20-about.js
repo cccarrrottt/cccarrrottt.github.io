@@ -11,9 +11,13 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.33.9';
+const APP_VERSION = '0.33.10';
 const APP_NAME = 'Rhizome Project';
 const VERSION_LOG = [
+  {v:'0.33.10', date:'2026-12-19', title:'The frame pulled lightly', notes:[
+'While a finger pulls the selection frame, the glow is out, as it is while one moves the view or carries entries, and it is back on what the frame picked once the hand lets go. The frame picks again as it goes, and a phone blurs the glow of everything lit afresh on every frame anything over it is drawn, which is where its frame rate went.',
+'With #fps the meter also counts frames while the selection frame is pulled, and once it is let go gives their middle rate and the longest of them.'
+]},
   {v:'0.33.9', date:'2026-12-19', title:'Every glow carried', notes:[
 'A line\'s note keeps its glow while a finger carries it. Its picture was refused because the note is words, so the meter counted 155 of 165; the picture now holds the words too, in the faces the page draws them in, and a note that runs along its line keeps the path it runs along.',
 'Glowing pieces the chart keeps hidden until they are wanted are no longer counted among those whose glow must be kept, so the meter reads all of them when all of them are kept.'

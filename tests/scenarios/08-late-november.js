@@ -5628,3 +5628,29 @@
     check('…and every line it keeps is still drawn while the hand is down, and after', during.lines > 0 && during.hidden === 0 && after === 0, JSON.stringify([during, after]));
     check('…with the pictures of their glow shown beside them', during.pics > 0 && during.picsHidden === 0, JSON.stringify(during));
   });
+
+  await scenario("19.12, night: a finger pulling the selection frame puts the glow out until it lets go", async () => {
+    const at = await page.evaluate(() => {
+      document.body.classList.add('touch-input');
+      location.hash = 'fps';
+      fitToView(20);
+      setAreaTool(true);
+      const r = document.getElementById('canvas').getBoundingClientRect(), f = svg.getBoundingClientRect();
+      // From a corner outside the drawing but on the chart, past the far corner.
+      const x = Math.max(f.left + 4, r.left - 10), y = Math.max(f.top + 4, r.top - 10);
+      return {x, y, w: r.right + 10 - x, h: r.bottom + 10 - y};
+    });
+    await page.mouse.move(at.x, at.y); await page.mouse.down();
+    for(let i = 1; i <= 8; i++){ await page.mouse.move(at.x + i * at.w / 8, at.y + i * at.h / 8); await page.waitForTimeout(30); }
+    const during = await page.evaluate(() => {
+      return {moving: document.body.classList.contains('area-moving'), picked: multiSelection.size,
+        glowing: [...document.querySelectorAll('#viewport *')].filter(e => /drop-shadow|sel-halo/.test(getComputedStyle(e).filter)).length, meter: (document.querySelector('.carry-meter') || {}).textContent || ''};
+    });
+    await page.mouse.up(); await page.waitForTimeout(200);
+    const after = await page.evaluate(() => ({moving: document.body.classList.contains('area-moving'), picked: multiSelection.size,
+      glowing: [...document.querySelectorAll('#viewport *')].filter(e => /drop-shadow|sel-halo/.test(getComputedStyle(e).filter)).length,
+      meter: (document.querySelector('.carry-meter') || {}).textContent || ''}));
+    await page.evaluate(() => { setAreaTool(false); deselect(); location.hash = ''; });
+    check('while the frame is pulled the glow of what it picks is out, and the meter counts its frames', during.moving && during.picked > 1 && during.glowing === 0 && /^frame: \d+ fps/.test(during.meter), JSON.stringify(during));
+    check('…and it is back once the hand lets go, on what the frame picked', !after.moving && after.picked === during.picked && after.glowing > 0 && /^frame: \d+ fps · longest frame/.test(after.meter), JSON.stringify(after));
+  });

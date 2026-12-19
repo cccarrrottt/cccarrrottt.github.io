@@ -174,7 +174,27 @@ function areaDown(ev){
     areaHand = {id: ev.pointerId, part: 'new', from: w};
   }
   try{ svg.setPointerCapture(ev.pointerId); }catch(e){}
+  markAreaMoving(areaHand);
   drawArea();
+}
+/* While a finger pulls the frame the glow is out, as it is while one moves
+   the view or carries entries (markViewMoving, markCarryMoving): the
+   selection changes under the frame as it goes, and a phone blurs every
+   lit piece's glow again on each frame anything over it is drawn — which
+   the bench's processor, with no such graphics, does not feel (19.12: the
+   page's own work for a frame pulled over the whole chart was 5 ms at a
+   third of the speed). The glow is back the frame after the hand lets go,
+   on what the frame picked. With #fps the meter counts its frames. */
+function markAreaMoving(h){
+  const b = document.body;
+  if(!h || !b.classList.contains('touch-input')) return;
+  b.classList.add('area-moving');
+  carryMeterStart(h, 'frame', ()=> areaHand === h);
+  const watch = ()=>{
+    if(areaHand === h){ requestAnimationFrame(watch); return; }
+    if(!areaHand) b.classList.remove('area-moving');
+  };
+  requestAnimationFrame(watch);
 }
 function areaMove(ev){
   const h = areaHand;
