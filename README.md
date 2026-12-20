@@ -1,13 +1,13 @@
 # Rizomatica API
 
-**Version 0.34.0** — see `CHANGELOG.md`, and the version history at the foot of
+**Version 0.34.1** — see `CHANGELOG.md`, and the version history at the foot of
 the chart's own About panel (both are generated from `VERSION_LOG` in
 `src/app/20-about.js`, which is the single source of truth).
 
 Rizomatica API is the platform: a program that draws, edits and publishes a
 chart. *Encyclopedia Rizomatica* is the chart it publishes here — a
 hand-drawn continuity map of the Transformers G1 "OG World", redrawn as an
-interactive chart at <https://cccarrrottt.github.io>. It began as a Claude
+interactive chart at <https://encyclopediarizomatica.github.io>. It began as a Claude
 artifact; as of 0.22.0 it is not published there any more, and the
 repository is the only place the chart lives.
 
@@ -155,8 +155,8 @@ run. Committing it would grow the history by a page per version and would
 never be the thing anyone reads. So: clone, then build.
 
 ```bash
-git clone https://github.com/cccarrrottt/cccarrrottt.github.io
-cd cccarrrottt.github.io
+git clone https://github.com/encyclopediarizomatica/encyclopediarizomatica.github.io
+cd encyclopediarizomatica.github.io
 npm ci               # eslint, ajv, esbuild and playwright, as the lockfile says
 python3 build.py     # writes dist/
 ```
@@ -179,7 +179,7 @@ it is published, `tools/prerender.js` draws the chart once into the page, so a
 reader sees it before the program has arrived — on a slow phone at about 0.6 s
 rather than 2.5 — and the program takes that drawing away as it draws its
 own; an export leaves it out. The site is
-<https://cccarrrottt.github.io>, which is what naming the repository after
+<https://encyclopediarizomatica.github.io>, which is what naming the repository after
 the account buys: a page served at the bare address rather than under a path.
 A copy published from a repository with any other name lives under one,
 `https://<login>.github.io/<repo>`, and works there the same: `site` in
