@@ -1,6 +1,6 @@
 /* What a rebuild costs, and how much of it is text measurement.
  *
- * Drives dist/nexus.html in a real browser, replaces the chart with a
+ * Drives dist/rizomatica.html in a real browser, replaces the chart with a
  * synthetic one of N entries, and times rebuildChart() with the calls to
  * measureTextBlock counted and timed separately — because the claim being
  * tested is that those calls are most of it.
@@ -20,7 +20,7 @@ const SIZES = [50, 200, 600];
 const REPEATS = 5;
 
 const srv = http.createServer((req, res) => {
-  const rel = decodeURIComponent(req.url).split('?')[0].replace(/^\/+/, '') || 'nexus.html';
+  const rel = decodeURIComponent(req.url).split('?')[0].replace(/^\/+/, '') || 'rizomatica.html';
   fs.readFile(path.join(ROOT, 'dist', rel), (e, b) => {
     if (e) { res.statusCode = 404; return res.end('no'); }
     res.setHeader('content-type', 'text/html; charset=utf-8');
@@ -40,7 +40,7 @@ const srv = http.createServer((req, res) => {
   // which is what a comparison needs.
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.route('https://fonts.gstatic.com/**', r => r.abort());
-  await page.goto(`http://127.0.0.1:${PORT}/nexus.html`, {waitUntil: 'load'});
+  await page.goto(`http://127.0.0.1:${PORT}/rizomatica.html`, {waitUntil: 'load'});
   await page.waitForFunction(() => typeof rebuildChart === 'function');
 
   const rows = await page.evaluate(({sizes, repeats}) => {

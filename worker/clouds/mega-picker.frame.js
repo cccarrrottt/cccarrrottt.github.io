@@ -11,8 +11,8 @@ function tell(msg){ if(window.parent !== window) window.parent.postMessage(msg, 
 let ticket = null;
 const ticketCame = new Promise(got => {
   window.addEventListener('message', ev => {
-    if(ev.origin !== conf.origin || ev.source !== window.parent || !ev.data || typeof ev.data.rhizomeMegaTicket !== 'string') return;
-    ticket = ev.data.rhizomeMegaTicket;
+    if(ev.origin !== conf.origin || ev.source !== window.parent || !ev.data || typeof ev.data.rizomaticaMegaTicket !== 'string') return;
+    ticket = ev.data.rizomaticaMegaTicket;
     got();
   });
 });
@@ -22,10 +22,10 @@ const ticketCame = new Promise(got => {
    every cell of the folder last shown is asked for at once (`askRest`). */
 let askRest = null;
 window.addEventListener('message', ev => {
-  if(ev.origin !== conf.origin || ev.source !== window.parent || !ev.data || ev.data.rhizomeMegaShown !== false) return;
+  if(ev.origin !== conf.origin || ev.source !== window.parent || !ev.data || ev.data.rizomaticaMegaShown !== false) return;
   if(askRest) askRest();
 });
-tell({rhizomeMegaReady: true});
+tell({rizomaticaMegaReady: true});
 const b64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 /* The calls megajs makes for the folders carry each file's attributes,
    its preview's handle among them, which megajs does not keep. */
@@ -152,7 +152,7 @@ async function megaStart(){
       await ensureTree();
       linkAll();
       return show(storage.root);
-    }catch(e){ storage = null; tell({rhizomeMegaLost: true}); }
+    }catch(e){ storage = null; tell({rizomaticaMegaLost: true}); }
   }
   signIn();
 }
@@ -190,7 +190,7 @@ function signIn(need2fa, why, was){
     const res = await fetch('seal', {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ticket, session: {key: s.key, sid: s.sid, name: s.name, user: s.user, email: storage.email || email}})});
     const got = res.ok ? await res.json().catch(() => null) : null;
-    if(got && got.grant) tell({rhizomeCloud: {cloud: 'mega', grant: got.grant}});
+    if(got && got.grant) tell({rizomaticaCloud: {cloud: 'mega', grant: got.grant}});
     show(storage.root);
   });
 }
@@ -214,7 +214,7 @@ function show(dir){
     const p = document.createElement('p'); p.textContent = 'No folders, pictures or clips here.'; grid.appendChild(p);
     /* What MEGA sent, for whoever opens the console to ask why a folder
        is empty; the owner sees only the line above. */
-    console.log('[rhizome] here: ' + (dir.children || []).length + ' item(s) of other kinds. ' + megaCensus());
+    console.log('[rizomatica] here: ' + (dir.children || []).length + ' item(s) of other kinds. ' + megaCensus());
   }
   kids.forEach(k => {
     const c = document.createElement('button');
@@ -265,7 +265,7 @@ function show(dir){
   askRest = () => cells.forEach((_, c) => { if(!asked.has(c)){ if(seen) seen.unobserve(c); ask(c); } });
   const link = app().querySelector('.link'), add = app().querySelector('.add');
   link.addEventListener('input', () => { add.disabled = !picked.size && !link.value.trim(); });
-  app().querySelector('.cancel').addEventListener('click', () => tell({rhizomePicked: {cloud: 'mega', files: [], closed: true}}));
+  app().querySelector('.cancel').addEventListener('click', () => tell({rizomaticaPicked: {cloud: 'mega', files: [], closed: true}}));
   add.addEventListener('click', async () => {
     add.disabled = true; add.textContent = 'Sharing…';
     const files = [];
@@ -274,7 +274,7 @@ function show(dir){
     }catch(e){ add.textContent = 'Add'; add.disabled = false; return; }
     if(link.value.trim()) files.push({link: link.value.trim(), name: ''});
     picked.clear();
-    tell({rhizomePicked: {cloud: 'mega', files}});
+    tell({rizomaticaPicked: {cloud: 'mega', files}});
   });
 }
 /* A file's preview: MEGA's own small picture where the file has one,
@@ -323,7 +323,7 @@ const thumbLane = lane(4), wholeLane = lane(3), bigLane = lane(1);
 const whyNot = new Map();
 function noPreview(k, why){
   whyNot.set(k.nodeId, why);
-  console.log('[rhizome] preview of ' + k.name + ': ' + why);
+  console.log('[rizomatica] preview of ' + k.name + ': ' + why);
   return null;
 }
 const previews = new Map();
@@ -360,7 +360,7 @@ async function previewOf(k, ring, still){
       }catch(e){
         const m = String(e && e.message || e);
         // MEGA's limit on what may be fetched is not lifted by asking again.
-        if(tries < 3 && !/limit/i.test(m)){ console.log('[rhizome] preview of ' + k.name + ': try ' + tries + ' failed: ' + m); return undefined; }
+        if(tries < 3 && !/limit/i.test(m)){ console.log('[rizomatica] preview of ' + k.name + ': try ' + tries + ' failed: ' + m); return undefined; }
         return noPreview(k, 'the file itself could not be read: ' + m);
       }
     }, still);
@@ -456,7 +456,7 @@ function ringIn(pic){
   };
 }
 async function thumbOf(k){
-  const say = why => { console.log('[rhizome] preview of ' + k.name + ': ' + why); return null; };
+  const say = why => { console.log('[rizomatica] preview of ' + k.name + ': ' + why); return null; };
   try{
     const m = /(?:^|\/)\d+:0\*([A-Za-z0-9_-]{11})/.exec(fa[k.nodeId] || '');
     if(!m) return say('MEGA keeps none (' + (fa[k.nodeId] || 'no attributes') + ')');

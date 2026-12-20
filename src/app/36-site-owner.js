@@ -32,12 +32,12 @@
    it costs nothing, for the reason above — the service still checks the
    session when the save arrives.
    ========================================================================= */
-const SITE_SESSION_KEY = 'rhizome.site.session';
+const SITE_SESSION_KEY = 'rizomatica.site.session';
 /* Who the service last said this session was, for opening with no
    connection to ask. Forgotten with the session. */
-const SITE_OWNER_KEY = 'rhizome.site.owner';
+const SITE_OWNER_KEY = 'rizomatica.site.owner';
 /* The key of the kept Save in the draft store (22-file-comments). */
-const SITE_OUTBOX_KEY = 'rhizome.site.outbox';
+const SITE_OUTBOX_KEY = 'rizomatica.site.outbox';
 const ownerBtn = document.getElementById('ownerBtn');
 /* The chart.json this page's next save replaces. It starts as the one the page
    was built from and moves with every save, so a second save before the
@@ -224,7 +224,7 @@ function siteNotice(msg){
 }
 
 /* The editing parts, on the site. They are a file of their own there
-   (LAZY_PARTS, build.py), named where the program ends by RHIZOME_EDITOR,
+   (LAZY_PARTS, build.py), named where the program ends by RIZOMATICA_EDITOR,
    and fetched here once, the first time the page is to become an editor;
    a reader's page never asks for them. Anywhere else they are already in
    the program, and there is nothing to wait for. Resolves to whether the
@@ -232,13 +232,13 @@ function siteNotice(msg){
    worker, the page stays a reader, which is all it can honestly be. */
 let editorPartsLoading = null;
 function loadEditorParts(){
-  const name = window.RHIZOME_EDITOR;
+  const name = window.RIZOMATICA_EDITOR;
   if(!name) return Promise.resolve(true);
   if(!editorPartsLoading){
     editorPartsLoading = new Promise(done=>{
       const s = document.createElement('script');
       s.src = name;
-      s.onload = ()=>{ window.RHIZOME_EDITOR = ''; done(true); };
+      s.onload = ()=>{ window.RIZOMATICA_EDITOR = ''; done(true); };
       s.onerror = ()=>{
         editorPartsLoading = null;
         s.remove();
@@ -331,7 +331,7 @@ async function workOffline(){
    the account is one; asked without `as`, it still refuses anyone else. */
 function siteSignIn(as){
   const base = SITE_API + '/login?origin=' + encodeURIComponent(location.origin) + (as === 'reader' ? '&as=reader' : '');
-  const w = window.open(base, 'rhizome-sign-in', 'width=520,height=720');
+  const w = window.open(base, 'rizomatica-sign-in', 'width=520,height=720');
   if(w) return;
   location.href = base + '&return=' + encodeURIComponent(location.origin + location.pathname);
 }
@@ -348,7 +348,7 @@ function siteSignOut(){
 
 window.addEventListener('message', ev=>{
   if(!ON_SITE || ev.origin !== siteApiOrigin()) return;
-  const token = ev.data && ev.data.rhizomeSession;
+  const token = ev.data && ev.data.rizomaticaSession;
   if(typeof token !== 'string' || !token) return;
   setSiteSession(token);
   checkSiteOwner().then(()=>{ if(suggestionsOpen()){ paintSuggestForm(); loadSuggestions(); } });
@@ -408,7 +408,7 @@ if(ownerBtn) ownerBtn.onclick = ()=>{ if(siteOwner || siteReader) siteSignOut();
    from the start, not an empty box waiting to be told what it is. */
 updateOwnerBtn();
 if(ON_SITE){
-  const m = /(?:^#|&)rhizome-session=([^&]+)/.exec(location.hash || '');
+  const m = /(?:^#|&)rizomatica-session=([^&]+)/.exec(location.hash || '');
   if(m){
     setSiteSession(decodeURIComponent(m[1]));
     try{ window.history.replaceState(null, '', location.pathname + location.search); }catch(e){}
@@ -443,11 +443,11 @@ if(ON_SITE){
     head.appendChild(el);
   };
   link('manifest', 'manifest.webmanifest');
-  // The tab's own icon, R·P, is in the head already (build.py, favicon_link).
+  // The tab's own icon, E·R, is in the head already (build.py, favicon_link).
   link('apple-touch-icon', 'apple-touch-icon.png');
   meta('theme-color', '#141c2b');
   meta('apple-mobile-web-app-capable', 'yes');
-  meta('apple-mobile-web-app-title', 'Rhizome');
+  meta('apple-mobile-web-app-title', 'Rizomatica');
   if(navigator.serviceWorker){
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   }

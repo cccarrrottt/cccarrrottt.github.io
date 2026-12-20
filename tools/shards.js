@@ -26,7 +26,7 @@ if (!Number.isInteger(N) || N < 1 || N > 16) {
   process.exit(2);
 }
 // Away from 8830, so a sharded run and a plain one can overlap.
-const BASE = Number(process.env.RHIZOME_TEST_PORT) || 8860;
+const BASE = Number(process.env.RIZOMATICA_TEST_PORT) || 8860;
 const SUITE = path.join(__dirname, '..', 'tests', 'regression.js');
 
 const runShard = (i) => new Promise((resolve) => {
@@ -34,7 +34,7 @@ const runShard = (i) => new Promise((resolve) => {
   if (MODE === 'src') args.push('src');
   args.push(`--shard=${i}/${N}`);
   const child = spawn(process.execPath, args, {
-    env: {...process.env, RHIZOME_TEST_PORT: String(BASE + i)}
+    env: {...process.env, RIZOMATICA_TEST_PORT: String(BASE + i)}
   });
   let out = '';
   child.stdout.on('data', d => { out += d; });

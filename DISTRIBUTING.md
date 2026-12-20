@@ -11,7 +11,7 @@ What you end up with is what the original has:
 | | |
 | --- | --- |
 | the site | `https://<you>.github.io`, or `https://<you>.github.io/<repo>`, published by GitHub Pages from your repository |
-| the write service | a Cloudflare Worker on your account, `https://rhizome-api.<your subdomain>.workers.dev` |
+| the write service | a Cloudflare Worker on your account, `https://rizomatica-api.<your subdomain>.workers.dev` |
 | who edits | the GitHub logins you list in `OWNERS` (and `EDITORS`) |
 | where the chart lives | wherever you choose at the first Save: `data/chart.json` in your repository, or any file in any repository your app may write to |
 | cloud drives | optional; your own Google and Yandex apps |
@@ -50,10 +50,10 @@ them, and "Sync fork" never meets a line of ours you changed:
 
 | | worked out as | or, if you set this repository **variable** |
 | --- | --- | --- |
-| the site | `https://<you>.github.io`, or `https://<you>.github.io/<repo>` | `RHIZOME_SITE` (a domain of your own) |
-| the service | `https://rhizome-api.<subdomain>.workers.dev` on your Cloudflare account (step 3); none without Cloudflare | `RHIZOME_API` |
-| who edits | you, the repository's owner | `RHIZOME_OWNERS`, and `RHIZOME_EDITORS` beside them |
-| the chart | `data/chart.json` in your repository, empty until the first Save | `RHIZOME_DATA`, which the page sets when you choose a place (see "Where the chart is kept") |
+| the site | `https://<you>.github.io`, or `https://<you>.github.io/<repo>` | `RIZOMATICA_SITE` (a domain of your own) |
+| the service | `https://rizomatica-api.<subdomain>.workers.dev` on your Cloudflare account (step 3); none without Cloudflare | `RIZOMATICA_API` |
+| who edits | you, the repository's owner | `RIZOMATICA_OWNERS`, and `RIZOMATICA_EDITORS` beside them |
+| the chart | `data/chart.json` in your repository, empty until the first Save | `RIZOMATICA_DATA`, which the page sets when you choose a place (see "Where the chart is kept") |
 
 Variables are under *Settings → Secrets and variables → Actions →
 Variables*. A fork does not copy them, so a fork of yours never inherits
@@ -78,7 +78,7 @@ card, and can be edited to draw yours).
 
 1. Make a free Cloudflare account and open *Workers & Pages* once. That
    gives the account its `*.workers.dev` subdomain; your service will be
-   `https://rhizome-api.<subdomain>.workers.dev`, which CI asks Cloudflare
+   `https://rizomatica-api.<subdomain>.workers.dev`, which CI asks Cloudflare
    for itself (step 2).
 2. Let CI deploy it: a Cloudflare API token made from the *Edit Cloudflare
    Workers* template, and your account id, as the repository's Actions
@@ -97,12 +97,12 @@ your site never touch anyone else's service.
 
 1. *GitHub → Settings → Developer settings → GitHub Apps → New*.
    - Homepage: your site.
-   - Callback URL: `https://rhizome-api.<subdomain>.workers.dev/callback`.
+   - Callback URL: `https://rizomatica-api.<subdomain>.workers.dev/callback`.
    - Keep *Expire user authorization tokens* on. Webhook off.
    - Repository permissions: **Contents**, **Issues**, **Variables** and
      **Actions**, each **Read and write**, nothing else. Contents and Issues
      are the chart and the suggestions; Variables is where the site keeps
-     where the chart is (`RHIZOME_DATA`), which the page sets when you
+     where the chart is (`RIZOMATICA_DATA`), which the page sets when you
      choose; Actions lets the service ask the site to publish again after
      a Save to another repository.
    - Installable only on your account.
@@ -117,10 +117,10 @@ your site never touch anyone else's service.
    choosing a place from the page is refused, with a word naming the
    permission.
 3. Give the service the app's client id and secret, in either place:
-   - in GitHub, as Actions **secrets** `RHIZOME_GITHUB_CLIENT_ID` and
-     `RHIZOME_GITHUB_CLIENT_SECRET` (GitHub refuses secret names that begin
+   - in GitHub, as Actions **secrets** `RIZOMATICA_GITHUB_CLIENT_ID` and
+     `RIZOMATICA_GITHUB_CLIENT_SECRET` (GitHub refuses secret names that begin
      `GITHUB_`, hence the prefix): CI hands them to the service on every
-     deploy. Every secret below can be kept this way, as `RHIZOME_` and its
+     deploy. Every secret below can be kept this way, as `RIZOMATICA_` and its
      name;
    - or in Cloudflare, *your Worker → Settings → Variables and Secrets*, as
      **Secrets** `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` (not plain
@@ -192,18 +192,18 @@ Google Drive and Yandex Disk in *My files* need apps of **your own**, on
 your service. Follow the README's "The owner's cloud drives" with your
 service's address in each redirect URI:
 
-- Google: `https://rhizome-api.<subdomain>.workers.dev/cloud/gdrive/back`;
+- Google: `https://rizomatica-api.<subdomain>.workers.dev/cloud/gdrive/back`;
   Secrets `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_API_KEY`;
   the scope `https://www.googleapis.com/auth/drive` on the consent screen,
   and the app *In production*, or the drive is connected again every week;
   or, for Google's Picker instead (the service then reaches only the files
   picked, but shows no preview of the others), `GOOGLE_PICKER_KEY`
-  restricted to `https://rhizome-api.<subdomain>.workers.dev/*`,
+  restricted to `https://rizomatica-api.<subdomain>.workers.dev/*`,
   `GOOGLE_APP_ID`, the project's number, and the repository
-  variable `RHIZOME_GOOGLE_WINDOW = picker`.
-- Yandex: `https://rhizome-api.<subdomain>.workers.dev/cloud/yadisk/back`;
+  variable `RIZOMATICA_GOOGLE_WINDOW = picker`.
+- Yandex: `https://rizomatica-api.<subdomain>.workers.dev/cloud/yadisk/back`;
   Secrets `YANDEX_CLIENT_ID`, `YANDEX_CLIENT_SECRET`.
-- Dropbox: `https://rhizome-api.<subdomain>.workers.dev/cloud/dropbox/back`;
+- Dropbox: `https://rizomatica-api.<subdomain>.workers.dev/cloud/dropbox/back`;
   an app with scoped access to the full Dropbox and the permissions
   `account_info.read`, `files.metadata.read`, `files.content.read` and
   `sharing.write`; Secrets `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`.
@@ -239,7 +239,7 @@ checks. To add the service later, follow steps 3–5.
 ## Where the chart is kept
 
 In your repository, as `data/chart.json` with its pictures in `data/media/`,
-unless the variable `RHIZOME_DATA` says otherwise (the page writes it when
+unless the variable `RIZOMATICA_DATA` says otherwise (the page writes it when
 you choose a place; you may also set it by hand):
 `<owner>/<repo>/<path>/chart.json@<branch>` — for instance
 `you/my-charts/chart.json@main`, a repository of its own holding only the
@@ -273,11 +273,11 @@ chart and everything it names or carries; rewrite it for your own chart.
 ## Checklist
 
 - [ ] fork (any name), Actions on, Pages from GitHub Actions
-- [ ] (only if they differ from what CI works out) variables `RHIZOME_SITE`, `RHIZOME_API`, `RHIZOME_OWNERS`, `RHIZOME_EDITORS`, `RHIZOME_DATA`
+- [ ] (only if they differ from what CI works out) variables `RIZOMATICA_SITE`, `RIZOMATICA_API`, `RIZOMATICA_OWNERS`, `RIZOMATICA_EDITORS`, `RIZOMATICA_DATA`
 - [ ] About contacts changed, `node tools/i18n.js` run
 - [ ] Actions secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
 - [ ] GitHub App with Contents, Issues, Variables and Actions (read and write), installed on your repository and wherever the chart is to be kept
-- [ ] the app's id and secret: Actions secrets `RHIZOME_GITHUB_CLIENT_ID`, `RHIZOME_GITHUB_CLIENT_SECRET`, or Worker Secrets without the prefix (and, with editors, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`)
+- [ ] the app's id and secret: Actions secrets `RIZOMATICA_GITHUB_CLIENT_ID`, `RIZOMATICA_GITHUB_CLIENT_SECRET`, or Worker Secrets without the prefix (and, with editors, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`)
 - [ ] pushed, signed in, a place chosen at the first Save, the chart named in About
 - [ ] your own `src/site/og-image.png`
 - [ ] (optional) drives' Secrets, analytics variable

@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 215588,
-  "page": 21225,
+  "reader": 215805,
+  "page": 21099,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -131,6 +131,13 @@
       "reader": 215588,
       "page": 21225,
       "why": "0.33.1 and 0.33.2, a phone's carry (16.12 and 17.12): a drop draws only the entries it moved, so every page keeps what an entry was drawn from (entryInputKey, drawOrKeep); a line's gradients are named by the line (edgeGradFor), and the pass over the lines asks a carry whether one may wait a frame (carryMayWait, in the editor's file)"
+    },
+    {
+      "date": "2026-12-17",
+      "version": "0.34.0",
+      "reader": 215805,
+      "page": 21099,
+      "why": "0.34.0, the rename to Rizomatica API: the wordmark written from the chart's name (wordmarkHtml), the once-only carry of every rhizome.* key in a browser to rizomatica.* (carryOverRhizome), and the longer names"
     }
   ]
 }

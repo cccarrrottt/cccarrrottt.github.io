@@ -29,9 +29,10 @@
    from these arrays a few hundred lines down and has to see the right
    contents the first time.
    ========================================================================= */
-const STORE_PREFIX = 'rhizome.chart:';
-/* The project was called Axiom Nexus before it was called Rhizome, and that
-   name is stamped on every key this program has ever written into a browser.
+const STORE_PREFIX = 'rizomatica.chart:';
+/* The project was called Axiom Nexus, then Rhizome, before Rizomatica, and
+   those names are stamped on every key this program has ever written into a
+   browser (the Rhizome ones are carried over by carryOverRhizome, below).
    The old prefix is kept, and read from, because renaming it without carrying
    the old values over would not lose a preference — it would lose THE CHART,
    for anybody whose only copy lives in a browser on their own machine or on
@@ -169,7 +170,7 @@ let siteSuggestions = null;
    Save. Outside the markers, it is not carried into an exported copy,
    where it would only ever be stale. */
 const DATA_SHA = (()=>{
-  const m = document.querySelector('meta[name="rhizome-data-sha"]');
+  const m = document.querySelector('meta[name="rizomatica-data-sha"]');
   const v = m && m.getAttribute('content');
   return v && /^[0-9a-f]{40}$/.test(v) ? v : null;
 })();
@@ -196,7 +197,7 @@ const STORAGE_OK = storageOk();
    A few hundred bytes of duplicated preference is the cheaper mistake.
 
    Returns the new key, so a key can be declared and migrated in one breath:
-       const SOME_KEY = carryOverKey('axiomNexus.thing', 'rhizome.thing');
+       const SOME_KEY = carryOverKey('axiomNexus.thing', 'rizomatica.thing');
    ------------------------------------------------------------------------- */
 function carryOverKey(oldKey, newKey){
   if(!STORAGE_OK || oldKey === newKey) return newKey;
@@ -208,6 +209,31 @@ function carryOverKey(oldKey, newKey){
   }catch(e){}
   return newKey;
 }
+
+/* Every key the program wrote as Rhizome (until 0.34.0) is copied to the
+   same key as Rizomatica, once, at boot — before any part reads one: the
+   chart kept in this browser, the view, the theme, the language, and on the
+   site the owner's session and the drafts' keys. Once, because the new page
+   removes some of them on purpose (signing out, going back to English,
+   starting over); copied on every boot, a removed one would come back from
+   its old name the next time the page opened. The old keys are left as
+   they are, for the reason carryOverKey gives. IndexedDB's databases kept
+   their names (rhizome.drafts and the previews'): the outbox in one may
+   hold a Save not yet sent, and nothing a reader sees is called by them. */
+const CARRIED_RHIZOME = 'rizomatica.carried';
+(function carryOverRhizome(){
+  if(!STORAGE_OK) return;
+  try{
+    if(localStorage.getItem(CARRIED_RHIZOME) !== null) return;
+    const old = [];
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      if(k && k.indexOf('rhizome.') === 0) old.push(k);
+    }
+    old.forEach(k=> carryOverKey(k, 'rizomatica.' + k.slice('rhizome.'.length)));
+    localStorage.setItem(CARRIED_RHIZOME, '1');
+  }catch(e){}
+})();
 
 /* The chart keys cannot be listed in advance: there is one per document that
    has ever been opened, and this copy of the file knows only its own. So the

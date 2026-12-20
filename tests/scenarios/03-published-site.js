@@ -84,7 +84,7 @@
     if(u.pathname === '/login'){
       // What the real service does at the end of a sign-in, minus GitHub.
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>opener.postMessage({rhizomeSession:'good-session'}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
+        `<script>opener.postMessage({rizomaticaSession:'good-session'}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
     }
     api.asked++;
     if(SESSIONS.indexOf(q.headers()['authorization']) < 0) return reply(401, {error: 'not signed in.'});
@@ -141,7 +141,7 @@
     if(location.origin !== origin) return;
     try{
       if(!sessionStorage.getItem('suite.seeded')){
-        localStorage.setItem('rhizome.chart:/', JSON.stringify({v:1, nodes:[['old','A READER’S OLD EDIT']]}));
+        localStorage.setItem('rizomatica.chart:/', JSON.stringify({v:1, nodes:[['old','A READER’S OLD EDIT']]}));
         sessionStorage.setItem('suite.seeded', '1');
       }
     }catch(e){}
@@ -203,15 +203,15 @@
   check('and may not write one back in', r.importRefused);
   check('a reader with no session never asks the write service anything', api.asked === 0, `${api.asked} requests`);
   const forged = await site.evaluate(async () => {
-    window.postMessage({rhizomeSession: 'good-session'}, '*');
+    window.postMessage({rizomaticaSession: 'good-session'}, '*');
     await new Promise(res => setTimeout(res, 400));
-    return {readOnly: readOnlyView, stored: localStorage.getItem('rhizome.site.session')};
+    return {readOnly: readOnlyView, stored: localStorage.getItem('rizomatica.site.session')};
   });
   check('a session offered by anyone but the write service is ignored',
         forged.readOnly && forged.stored === null, JSON.stringify(forged));
   /* The editing parts are a file of their own on the site (LAZY_PARTS,
      build.py), and a reader reading has no use for them. */
-  const readerStubs = await site.evaluate(() => ({named: !!window.RHIZOME_EDITOR,
+  const readerStubs = await site.evaluate(() => ({named: !!window.RIZOMATICA_EDITOR,
     stub: typeof openNodeEditor === 'function' && /^function openNodeEditor\(\)\s*\{\s*\}$/.test(String(openNodeEditor)),
     editorHere: typeof NODE_EDITOR_MINH !== 'undefined'}));
   check('a reader\'s page never asks for the editing parts, and runs without them',
@@ -236,7 +236,7 @@
     }
     return grabbed ? await grabbed.text() : null;
   });
-  const kept = path.join(os.tmpdir(), `rhizome-taken-copy-${process.pid}.html`);
+  const kept = path.join(os.tmpdir(), `rizomatica-taken-copy-${process.pid}.html`);
   let r2 = null;
   if(taken){
     fs.writeFileSync(kept, taken, 'utf8');
@@ -272,13 +272,13 @@
   const inn = await site.evaluate(() => ({
     readOnly: readOnlyView,
     button: document.getElementById('ownerBtn').getAttribute('aria-label'),
-    stored: localStorage.getItem('rhizome.site.session'),
+    stored: localStorage.getItem('rizomatica.site.session'),
     saveShown: getComputedStyle(document.getElementById('saveBtn')).display !== 'none'
   }));
   check('signing in in a popup makes the same tab an editor',
         !inn.readOnly && inn.saveShown && inn.stored === 'good-session', JSON.stringify(inn));
   check('and the button offers to sign out', inn.button === 'Sign out', inn.button);
-  const ownerParts = await site.evaluate(() => ({named: window.RHIZOME_EDITOR,
+  const ownerParts = await site.evaluate(() => ({named: window.RIZOMATICA_EDITOR,
     real: typeof NODE_EDITOR_MINH !== 'undefined' && !/^function openNodeEditor\(\)\s*\{\s*\}$/.test(String(openNodeEditor))}));
   check('the owner\'s page has fetched the editing parts, and edits with them',
         api.editorAsked >= 1 && ownerParts.real && !ownerParts.named, JSON.stringify({asked: api.editorAsked, ownerParts}));
@@ -393,12 +393,12 @@
   check('a copy made from it carries both inside it, where their tags stood',
         !copied.beside && copied.program && copied.style, JSON.stringify({beside: copied.beside, program: copied.program, style: copied.style}));
   check('and the editing parts each where it stood in the program, with no stand-in left for them',
-        !/\/\*! @(?:editor|lazy|part)|RHIZOME_EDITOR = "editor\./.test(copied.src) && /function openNodeEditor\([^)]/.test(copied.src)
+        !/\/\*! @(?:editor|lazy|part)|RIZOMATICA_EDITOR = "editor\./.test(copied.src) && /function openNodeEditor\([^)]/.test(copied.src)
         && copied.src.indexOf('function openNodeEditor(') > copied.src.indexOf('function inlineSiteFiles(')
         && copied.src.indexOf('function openNodeEditor(') < copied.src.indexOf('function checkSiteOwner('),
         JSON.stringify({marks: (copied.src.match(/\/\*! @(?:editor|lazy|part)/g) || []).length,
           at: ['function inlineSiteFiles(', 'function openNodeEditor(', 'function checkSiteOwner('].map(k=> copied.src.indexOf(k)),
-          named: /RHIZOME_EDITOR = "editor\./.test(copied.src)}));
+          named: /RIZOMATICA_EDITOR = "editor\./.test(copied.src)}));
   {
     const elsewhere = await browser.newContext({viewport: {width: 1200, height: 800}});
     await elsewhere.route('https://fonts.googleapis.com/**', quiet);
@@ -454,11 +454,11 @@
   /* ---- and when the session has run out ---- */
   api.sha = dataSha;
   const stale = await c.newPage();
-  await stale.addInitScript(() => { try{ localStorage.setItem('rhizome.site.session', 'expired-session'); }catch(e){} });
+  await stale.addInitScript(() => { try{ localStorage.setItem('rizomatica.site.session', 'expired-session'); }catch(e){} });
   await stale.goto(SITE_ORIGIN + '/', {waitUntil: 'load'});
   await stale.waitForFunction(() => typeof rebuildChart === 'function');
   await wait(600);
-  const rs = await stale.evaluate(() => ({readOnly: readOnlyView, stored: localStorage.getItem('rhizome.site.session')}));
+  const rs = await stale.evaluate(() => ({readOnly: readOnlyView, stored: localStorage.getItem('rizomatica.site.session')}));
   check('an expired session leaves a reader, and is forgotten', rs.readOnly && rs.stored === null, JSON.stringify(rs));
   await stale.close();
 
@@ -472,15 +472,15 @@
   phone.on('pageerror', e => errs.push(e.message));
   await phone.addInitScript(() => { try{
     if(!sessionStorage.getItem('suite.phone')){
-      localStorage.setItem('rhizome.site.session', 'good-session');
+      localStorage.setItem('rizomatica.site.session', 'good-session');
       sessionStorage.setItem('suite.phone', '1');
     }
   }catch(e){} });
   await phone.goto(SITE_ORIGIN + '/', {waitUntil: 'load'});
   await phone.waitForFunction(() => typeof rebuildChart === 'function');
   await phone.waitForFunction(() => !readOnlyView, null, {timeout: 5000}).catch(() => {});
-  const p0 = await phone.evaluate(() => ({readOnly: readOnlyView, stored: localStorage.getItem('rhizome.site.session'),
-                                          owner: localStorage.getItem('rhizome.site.owner')}));
+  const p0 = await phone.evaluate(() => ({readOnly: readOnlyView, stored: localStorage.getItem('rizomatica.site.session'),
+                                          owner: localStorage.getItem('rizomatica.site.owner')}));
   check('a session the service renewed replaces the one the page held',
         !p0.readOnly && p0.stored === 'renewed-session', JSON.stringify(p0));
   check('and the owner it confirmed is remembered for opening with no connection', p0.owner === 'the-owner', p0.owner);
@@ -640,7 +640,7 @@
   await site.evaluate(() => checkSiteOwner());
 
   await site.evaluate(() => document.getElementById('ownerBtn').click());
-  const out = await site.evaluate(() => ({readOnly: readOnlyView, stored: localStorage.getItem('rhizome.site.session')}));
+  const out = await site.evaluate(() => ({readOnly: readOnlyView, stored: localStorage.getItem('rizomatica.site.session')}));
   check('signing out makes the tab a reader again', out.readOnly && out.stored === null, JSON.stringify(out));
   check('and none of it raised an error', errs.length === 0, errs.join(' | '));
   await c.close();
@@ -702,7 +702,7 @@
          through the one Sign in a reader uses still gets the owner's. */
       const token = api.account === 'owner' ? 'good-session' : 'reader-session';
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>opener.postMessage({rhizomeSession:${JSON.stringify(token)}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
+        `<script>opener.postMessage({rizomaticaSession:${JSON.stringify(token)}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
     }
     api.asked++;
     const who = {'Bearer reader-session': 'reader', 'Bearer good-session': 'owner'}[q.headers()['authorization']];
@@ -848,7 +848,7 @@
     for(let i = 0; i < 40 && !marksAt(); i++) await new Promise(res => setTimeout(res, 50));
     const fromGitHub = await fetch('https://api.github.com/repos/' + SITE_REPO + '/issues?state=open')
       .then(r=> r.json()).then(list=> list.map(readSuggestionIssue).filter(Boolean)).catch(e=> 'failed: ' + e.message);
-    return {stored: localStorage.getItem('rhizome.site.session'), button: document.getElementById('ownerBtn').getAttribute('aria-label'),
+    return {stored: localStorage.getItem('rizomatica.site.session'), button: document.getElementById('ownerBtn').getAttribute('aria-label'),
             right, marks: marksAt(),
             ghTitles: Array.isArray(fromGitHub) ? fromGitHub.map(x=> x.title) : String(fromGitHub)};
   });
