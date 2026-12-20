@@ -44,7 +44,7 @@ export function cors(env, request){
 }
 /* A page that only ever runs our own script, and that no one can frame. */
 export function page(html, status, policy, referrer){
-  return new Response('<!doctype html><meta charset="utf-8"><title>Rhizome sign-in</title>' + html,
+  return new Response('<!doctype html><meta charset="utf-8"><title>Rizomatica API sign-in</title>' + html,
     {status: status || 200, headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
       'Content-Security-Policy': policy || "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'",
       'Referrer-Policy': referrer || 'no-referrer'}});

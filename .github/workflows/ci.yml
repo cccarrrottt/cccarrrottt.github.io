@@ -97,11 +97,11 @@ jobs:
       - id: where
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          RHIZOME_SITE: ${{ vars.RHIZOME_SITE }}
-          RHIZOME_API: ${{ vars.RHIZOME_API }}
-          RHIZOME_DATA: ${{ vars.RHIZOME_DATA }}
-          RHIZOME_OWNERS: ${{ vars.RHIZOME_OWNERS }}
-          RHIZOME_EDITORS: ${{ vars.RHIZOME_EDITORS }}
+          RIZOMATICA_SITE: ${{ vars.RIZOMATICA_SITE || vars.RHIZOME_SITE }}
+          RIZOMATICA_API: ${{ vars.RIZOMATICA_API || vars.RHIZOME_API }}
+          RIZOMATICA_DATA: ${{ vars.RIZOMATICA_DATA || vars.RHIZOME_DATA }}
+          RIZOMATICA_OWNERS: ${{ vars.RIZOMATICA_OWNERS || vars.RHIZOME_OWNERS }}
+          RIZOMATICA_EDITORS: ${{ vars.RIZOMATICA_EDITORS || vars.RHIZOME_EDITORS }}
           # Cloudflare is asked only for the service's address, which only a
           # publish needs; a pull request's run is handed no account token
           # (the fourth review, 14.12), and works out the rest without it.
@@ -203,7 +203,7 @@ jobs:
       # missing fails rather than quietly publishing the program unminified.
       - name: Build
         env:
-          RHIZOME_MINIFY: required
+          RIZOMATICA_MINIFY: required
         run: python3 build.py
 
       - name: Build guard
@@ -389,11 +389,11 @@ jobs:
     # write in place of 00-config.js's lines, and the chart it draws:
     # src/chart.json, or the file fetched below from another repository.
     env:
-      RHIZOME_SITE: ${{ needs.where.outputs.site }}
-      RHIZOME_API: ${{ needs.where.outputs.api }}
-      RHIZOME_REPO: ${{ needs.where.outputs.repo }}
-      RHIZOME_DATA: ${{ needs.where.outputs.data }}
-      RHIZOME_CHART: ${{ needs.where.outputs.data_here == 'true' && needs.where.outputs.data_path || format('_data/{0}', needs.where.outputs.data_path) }}
+      RIZOMATICA_SITE: ${{ needs.where.outputs.site }}
+      RIZOMATICA_API: ${{ needs.where.outputs.api }}
+      RIZOMATICA_REPO: ${{ needs.where.outputs.repo }}
+      RIZOMATICA_DATA: ${{ needs.where.outputs.data }}
+      RIZOMATICA_CHART: ${{ needs.where.outputs.data_here == 'true' && needs.where.outputs.data_path || format('_data/{0}', needs.where.outputs.data_path) }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy-again.outputs.page_url }}
@@ -446,7 +446,7 @@ jobs:
       # it is printed into every page anyway. Unset, the site has no counter.
       - name: Build
         env:
-          RHIZOME_MINIFY: required
+          RIZOMATICA_MINIFY: required
           ESBUILD: ${{ runner.temp }}/esb/node_modules/.bin/esbuild
           CF_WEB_ANALYTICS_TOKEN: ${{ vars.CF_WEB_ANALYTICS_TOKEN }}
         run: python3 build.py
@@ -512,8 +512,10 @@ jobs:
   # a failure (below).
   #
   # The service's own secrets may be kept in Cloudflare (the dashboard), as
-  # this repository's are, or here, as Actions secrets named RHIZOME_ and
-  # the service's name (GitHub refuses secret names that begin GITHUB_):
+  # this repository's are, or here, as Actions secrets named RIZOMATICA_ and
+  # the service's name (GitHub refuses secret names that begin GITHUB_; one
+  # named RHIZOME_, as they were before the rename of 0.34.0, is read when
+  # there is no RIZOMATICA_ one, and so is a variable):
   # those that are here are handed to the service on every deploy. A
   # SESSION_SECRET neither place has is made once, at random — never over
   # one the service already has, which would sign every owner out.
@@ -554,24 +556,24 @@ jobs:
           OWNERS: ${{ needs.where.outputs.owners }}
           EDITORS: ${{ needs.where.outputs.editors }}
           ORIGINS: ${{ needs.where.outputs.origins }}
-          S_GITHUB_CLIENT_ID: ${{ secrets.RHIZOME_GITHUB_CLIENT_ID }}
-          S_GITHUB_CLIENT_SECRET: ${{ secrets.RHIZOME_GITHUB_CLIENT_SECRET }}
-          S_SESSION_SECRET: ${{ secrets.RHIZOME_SESSION_SECRET }}
-          S_GITHUB_APP_ID: ${{ secrets.RHIZOME_GITHUB_APP_ID }}
-          S_GITHUB_APP_PRIVATE_KEY: ${{ secrets.RHIZOME_GITHUB_APP_PRIVATE_KEY }}
-          S_FILE_MARK_SECRET: ${{ secrets.RHIZOME_FILE_MARK_SECRET }}
-          S_GOOGLE_CLIENT_ID: ${{ secrets.RHIZOME_GOOGLE_CLIENT_ID }}
-          S_GOOGLE_CLIENT_SECRET: ${{ secrets.RHIZOME_GOOGLE_CLIENT_SECRET }}
-          S_GOOGLE_API_KEY: ${{ secrets.RHIZOME_GOOGLE_API_KEY }}
-          S_GOOGLE_PICKER_KEY: ${{ secrets.RHIZOME_GOOGLE_PICKER_KEY }}
-          S_GOOGLE_APP_ID: ${{ secrets.RHIZOME_GOOGLE_APP_ID }}
+          S_GITHUB_CLIENT_ID: ${{ secrets.RIZOMATICA_GITHUB_CLIENT_ID || secrets.RHIZOME_GITHUB_CLIENT_ID }}
+          S_GITHUB_CLIENT_SECRET: ${{ secrets.RIZOMATICA_GITHUB_CLIENT_SECRET || secrets.RHIZOME_GITHUB_CLIENT_SECRET }}
+          S_SESSION_SECRET: ${{ secrets.RIZOMATICA_SESSION_SECRET || secrets.RHIZOME_SESSION_SECRET }}
+          S_GITHUB_APP_ID: ${{ secrets.RIZOMATICA_GITHUB_APP_ID || secrets.RHIZOME_GITHUB_APP_ID }}
+          S_GITHUB_APP_PRIVATE_KEY: ${{ secrets.RIZOMATICA_GITHUB_APP_PRIVATE_KEY || secrets.RHIZOME_GITHUB_APP_PRIVATE_KEY }}
+          S_FILE_MARK_SECRET: ${{ secrets.RIZOMATICA_FILE_MARK_SECRET || secrets.RHIZOME_FILE_MARK_SECRET }}
+          S_GOOGLE_CLIENT_ID: ${{ secrets.RIZOMATICA_GOOGLE_CLIENT_ID || secrets.RHIZOME_GOOGLE_CLIENT_ID }}
+          S_GOOGLE_CLIENT_SECRET: ${{ secrets.RIZOMATICA_GOOGLE_CLIENT_SECRET || secrets.RHIZOME_GOOGLE_CLIENT_SECRET }}
+          S_GOOGLE_API_KEY: ${{ secrets.RIZOMATICA_GOOGLE_API_KEY || secrets.RHIZOME_GOOGLE_API_KEY }}
+          S_GOOGLE_PICKER_KEY: ${{ secrets.RIZOMATICA_GOOGLE_PICKER_KEY || secrets.RHIZOME_GOOGLE_PICKER_KEY }}
+          S_GOOGLE_APP_ID: ${{ secrets.RIZOMATICA_GOOGLE_APP_ID || secrets.RHIZOME_GOOGLE_APP_ID }}
           # Which window Google Drive is picked in: the service's own unless
           # this repository variable says "picker" (pickerReady).
-          S_GOOGLE_WINDOW: ${{ vars.RHIZOME_GOOGLE_WINDOW }}
-          S_YANDEX_CLIENT_ID: ${{ secrets.RHIZOME_YANDEX_CLIENT_ID }}
-          S_YANDEX_CLIENT_SECRET: ${{ secrets.RHIZOME_YANDEX_CLIENT_SECRET }}
-          S_DROPBOX_APP_KEY: ${{ secrets.RHIZOME_DROPBOX_APP_KEY }}
-          S_DROPBOX_APP_SECRET: ${{ secrets.RHIZOME_DROPBOX_APP_SECRET }}
+          S_GOOGLE_WINDOW: ${{ vars.RIZOMATICA_GOOGLE_WINDOW || vars.RHIZOME_GOOGLE_WINDOW }}
+          S_YANDEX_CLIENT_ID: ${{ secrets.RIZOMATICA_YANDEX_CLIENT_ID || secrets.RHIZOME_YANDEX_CLIENT_ID }}
+          S_YANDEX_CLIENT_SECRET: ${{ secrets.RIZOMATICA_YANDEX_CLIENT_SECRET || secrets.RHIZOME_YANDEX_CLIENT_SECRET }}
+          S_DROPBOX_APP_KEY: ${{ secrets.RIZOMATICA_DROPBOX_APP_KEY || secrets.RHIZOME_DROPBOX_APP_KEY }}
+          S_DROPBOX_APP_SECRET: ${{ secrets.RIZOMATICA_DROPBOX_APP_SECRET || secrets.RHIZOME_DROPBOX_APP_SECRET }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             # A fork with no Cloudflare of its own has no service, and its

@@ -3,7 +3,7 @@
  * The owner's videos of 14.12 showed both on a phone: an entry carried
  * across the chart stuttering, and the words typed into an entry arriving
  * late, now and then with the drawing blinking under them. This asks both
- * questions of the owner's own chart (dist/nexus.html, as built) opened as
+ * questions of the owner's own chart (dist/rizomatica.html, as built) opened as
  * a phone opens it — 412×915, touch, the processor slowed four times — and
  * drives it with the browser's own touch and text input, not with calls
  * into the page, so what is measured is what a finger and a keyboard get.
@@ -43,7 +43,7 @@ const WATCH = (process.env.BENCH_WATCH ? process.env.BENCH_WATCH.split(',') : []
 const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
               '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json'};
 const srv = http.createServer((req, res) => {
-  const rel = decodeURIComponent(req.url).split('?')[0].replace(/^\/+/, '') || 'nexus.html';
+  const rel = decodeURIComponent(req.url).split('?')[0].replace(/^\/+/, '') || 'rizomatica.html';
   fs.readFile(path.join(ROOT, 'dist', rel), (e, b) => {
     if (e) { res.statusCode = 404; return res.end('no'); }
     res.setHeader('content-type', MIME[path.extname(rel)] || 'application/octet-stream');
@@ -91,7 +91,7 @@ function printWatch(rows){
   await page.route('https://fonts.gstatic.com/**', r => r.abort());
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.goto(`http://127.0.0.1:${PORT}/nexus.html`, {waitUntil: 'load'});
+  await page.goto(`http://127.0.0.1:${PORT}/rizomatica.html`, {waitUntil: 'load'});
   await page.waitForFunction(() => typeof rebuildChart === 'function' && document.querySelector('.node'));
   await sleep(1500);
   const cdp = await ctx.newCDPSession(page);

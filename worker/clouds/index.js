@@ -299,7 +299,7 @@ export async function cloudBack(env, url, name){
   /* Sealed for the session it will join: only the page of the owner
      whose ticket this was can attach it. */
   const grant = await seal(env, 'cloud-grant', {cloud: name, login: t.login, g: cloudGrant(got, who ? {who} : null), exp: Date.now() + STATE_MINUTES * 60000});
-  const payload = JSON.stringify({rhizomeCloud: {cloud: name, grant}}).replace(/</g, '\\u003c');
+  const payload = JSON.stringify({rizomaticaCloud: {cloud: name, grant}}).replace(/</g, '\\u003c');
   const target = JSON.stringify(t.origin).replace(/</g, '\\u003c');
   return page(`<p>${esc(c.name)} is connected. You can close this window.</p><script>
     if(window.opener){ window.opener.postMessage(${payload}, ${target}); window.close(); }
@@ -463,7 +463,7 @@ export async function cloudPickerPage(env, url, name){
      window of its own (a page from before), its opener. */
   function tell(msg){
     const to = framed ? window.parent : window.opener;
-    if(to) to.postMessage({rhizomePicked: Object.assign({cloud: 'gdrive'}, msg)}, conf.origin);
+    if(to) to.postMessage({rizomaticaPicked: Object.assign({cloud: 'gdrive'}, msg)}, conf.origin);
     if(!framed) window.close();
   }
   function done(files){ tell({files}); }

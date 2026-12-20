@@ -34,8 +34,8 @@ const ROOT = path.join(__dirname, '..');
 (async () => {
   const w = (await import(path.join(ROOT, 'worker', 'node.mjs'))).default;
   /* src/chart.json, or the chart CI fetched from the repository the site's
-     `data` names, when that is another (RHIZOME_CHART, as build.py takes it). */
-  const file = process.env.RHIZOME_CHART ? path.resolve(process.env.RHIZOME_CHART) : path.join(ROOT, 'src', 'chart.json');
+     `data` names, when that is another (RIZOMATICA_CHART, as build.py takes it). */
+  const file = process.env.RIZOMATICA_CHART ? path.resolve(process.env.RIZOMATICA_CHART) : path.join(ROOT, 'src', 'chart.json');
   const name = path.relative(process.cwd(), file) || file;
   // No file yet is a fork's chart before its first Save: the page draws an
   // empty chart and the service makes the file then (NO_CHART).

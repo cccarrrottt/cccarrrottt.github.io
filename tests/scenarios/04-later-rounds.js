@@ -5548,7 +5548,7 @@
     out.lodOnFar = lodLevelNow();
     lodBtn.click();
     out.lodOffFar = lodLevelNow();
-    out.lodStored = localStorage.getItem('rhizome.lod');
+    out.lodStored = localStorage.getItem('rizomatica.lod');
     out.lodBtnOff = !lodBtn.classList.contains('active');
     lodBtn.click();
     out.lodBack = lodLevelNow() > 0 && lodBtn.classList.contains('active');
@@ -5575,7 +5575,7 @@
     }
     let saved = null; try{ saved = JSON.parse(localStorage.getItem(VIEW_KEY)); }catch(e){}
     out.saved = saved;
-    out.viewKeyIsTheChart = VIEW_KEY === 'rhizome.view:' + STORE_KEY.slice(STORE_PREFIX.length) && localStorage.getItem('rhizome.view') === null;
+    out.viewKeyIsTheChart = VIEW_KEY === 'rizomatica.view:' + STORE_KEY.slice(STORE_PREFIX.length) && localStorage.getItem('rizomatica.view') === null;
     vs = 0.3; vx = 0; vy = 0; applyTransform();
     await wait(50);
     localStorage.setItem(VIEW_KEY, JSON.stringify({x:1234, y:-567, s:1.25}));
@@ -5588,13 +5588,13 @@
     // Another chart's view is not this one's; the old shared key is read
     // only while this chart has none of its own.
     localStorage.removeItem(VIEW_KEY);
-    localStorage.setItem('rhizome.view:/another/chart.html', JSON.stringify({x:999, y:999, s:2}));
-    localStorage.setItem('rhizome.view', JSON.stringify({x:-50, y:60, s:0.5}));
+    localStorage.setItem('rizomatica.view:/another/chart.html', JSON.stringify({x:999, y:999, s:2}));
+    localStorage.setItem('rizomatica.view', JSON.stringify({x:-50, y:60, s:0.5}));
     openingView();
     const c4 = viewCentre();
     out.legacy = Math.abs(c4.x + 50) < 1 && Math.abs(c4.y - 60) < 1 && Math.abs(vs - 0.5) < 1e-6;
-    localStorage.removeItem('rhizome.view');
-    localStorage.removeItem('rhizome.view:/another/chart.html');
+    localStorage.removeItem('rizomatica.view');
+    localStorage.removeItem('rizomatica.view:/another/chart.html');
     openingView();
     const c3 = viewCentre();
     out.fresh = Math.abs(c3.x) < 1 && Math.abs(c3.y) < 1 && vs === 1;

@@ -319,7 +319,7 @@ saveBtn.onclick = ()=> saveNow();
    the original so it lands visibly beside what it was copied from rather
    than wherever the auto-layout would have put a new orphan.
    ------------------------------------------------------------------ */
-const CLIP_KEY = carryOverKey('axiomNexus.clipboard', 'rhizome.clipboard');
+const CLIP_KEY = carryOverKey('axiomNexus.clipboard', 'rizomatica.clipboard');
 function writeClipboard(payload){
   try{ localStorage.setItem(CLIP_KEY, JSON.stringify(payload)); }catch(e){}
 }

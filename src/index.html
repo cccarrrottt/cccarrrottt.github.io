@@ -3,7 +3,7 @@
 <head>
 <!-- @@HEAD:BEGIN@@ -->
 <meta charset="utf-8">
-<title>Rhizome Project</title>
+<title>Rizomatica API</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- The faces the interface is set in. Asked for as print-only and switched
@@ -30,7 +30,7 @@
   <a class="skip-link" id="skipToText" href="#textViewOverlay">Skip to the chart as text</a>
   <div class="topbar">
     <div class="brand">
-      <div class="mark">Rhizome<span>·</span>Project</div>
+      <div class="mark" id="wordmark">Rizomatica<span>·</span><wbr>API</div>
       <div class="sub" id="brandTagline" translate="no" hidden></div>
     </div>
     <!-- The bar as the owner sketched it on 22.11: the view and the
@@ -487,7 +487,7 @@
           <div class="about-chart" id="aboutChart" translate="no"></div>
           <details class="about-chart-edit" id="aboutChartEdit">
             <summary>The chart's name and description</summary>
-            <label>Name<input type="text" id="chartTitleField" maxlength="120" placeholder="Rhizome Project" autocomplete="off"></label>
+            <label>Name<input type="text" id="chartTitleField" maxlength="120" placeholder="Rizomatica API" autocomplete="off"></label>
             <label>One sentence, shown with a link to the chart<input type="text" id="chartDescField" maxlength="300" autocomplete="off"></label>
             <!-- The line under the wordmark (the owner's list of 14.12): the
                  chart's own words, written and dressed like an entry's. -->
@@ -1011,7 +1011,7 @@
       'This page could not load the program.' + NL + NL + e.message + NL + NL +
       'src/index.html has to be served over HTTP — opening it straight off disk ' +
       'blocks the fetches. For a file you can open by double-clicking, build and ' +
-      'use dist/nexus.html.</pre>';
+      'use dist/rizomatica.html.</pre>';
   });
 })();
 </script>

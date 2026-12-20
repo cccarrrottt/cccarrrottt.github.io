@@ -47,7 +47,7 @@
       out.ru = document.documentElement.lang === 'ru' && flagOf(btn) === 'ru' &&
                document.getElementById('saveBtn').textContent === 'Сохранить' &&
                document.querySelector('#touchTools [data-act="undo"]').getAttribute('title') === 'Отменить (Ctrl+Z)';
-      out.stored = localStorage.getItem('rhizome.lang') === 'ru';
+      out.stored = localStorage.getItem('rizomatica.lang') === 'ru';
       // What the program writes later is caught as it lands, its pieces in the translation's order.
       const said = document.createElement('div');
       said.textContent = 'Imported 3 entries. Press Save to keep it.';
@@ -61,7 +61,7 @@
       menu.querySelector('[data-lang="en"]').click(); await wait(50);
       out.back = document.documentElement.lang === 'en' && document.getElementById('saveBtn').textContent === 'Save' &&
                  document.querySelector('#touchTools [data-act="undo"]').getAttribute('title') === 'Undo (Ctrl+Z)' &&
-                 said.textContent === 'Imported 3 entries. Press Save to keep it.' && localStorage.getItem('rhizome.lang') === null;
+                 said.textContent === 'Imported 3 entries. Press Save to keep it.' && localStorage.getItem('rizomatica.lang') === null;
       said.remove(); LANG_TABLES.ru = kept; syncLangOffer();
       undoLastEdit(); await wait(100);
       return out;
@@ -389,7 +389,7 @@
     if(u.pathname === '/cloud/gdrive/connect'){
       api.asked.push('connect ' + u.searchParams.get('ticket'));
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>opener.postMessage({rhizomeCloud:{cloud:'gdrive', grant:'the-grant'}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
+        `<script>opener.postMessage({rizomaticaCloud:{cloud:'gdrive', grant:'the-grant'}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
     }
     /* The Picker is the service's page in a frame over the chart (4.12):
        it answers its parent. */
@@ -400,10 +400,10 @@
     if(u.pathname === '/cloud/mega/picker'){
       api.asked.push('mega picker ' + (u.searchParams.get('ticket') || 'for ' + u.searchParams.get('origin')));
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>addEventListener('message', ev => { if(ev.origin !== ${JSON.stringify(SITE_ORIGIN)} || !ev.data.rhizomeMegaTicket) return;
-           fetch('open', {method: 'POST', body: JSON.stringify({ticket: ev.data.rhizomeMegaTicket})}).catch(() => {}).then(() =>
-           setTimeout(() => parent.postMessage({rhizomePicked:{cloud:'mega', files:[{link:'https://mega.nz/file/AbCdEfGh#${'k'.repeat(43)}', name:'Megatron.jpg'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300)); });
-         parent.postMessage({rhizomeMegaReady: true}, ${JSON.stringify(SITE_ORIGIN)});</script>`});
+        `<script>addEventListener('message', ev => { if(ev.origin !== ${JSON.stringify(SITE_ORIGIN)} || !ev.data.rizomaticaMegaTicket) return;
+           fetch('open', {method: 'POST', body: JSON.stringify({ticket: ev.data.rizomaticaMegaTicket})}).catch(() => {}).then(() =>
+           setTimeout(() => parent.postMessage({rizomaticaPicked:{cloud:'mega', files:[{link:'https://mega.nz/file/AbCdEfGh#${'k'.repeat(43)}', name:'Megatron.jpg'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300)); });
+         parent.postMessage({rizomaticaMegaReady: true}, ${JSON.stringify(SITE_ORIGIN)});</script>`});
     }
     if(u.pathname === '/cloud/mega/open'){
       api.asked.push('mega open ' + JSON.parse(q.postData() || '{}').ticket);
@@ -412,7 +412,7 @@
     if(u.pathname === '/cloud/gdrive/picker'){
       api.asked.push('picker ' + u.searchParams.get('ticket'));
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>setTimeout(() => (parent !== window ? parent : opener).postMessage({rhizomePicked:{cloud:'gdrive', files:[{id:'pic2', name:'Bumblebee.png'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300);</script>`});
+        `<script>setTimeout(() => (parent !== window ? parent : opener).postMessage({rizomaticaPicked:{cloud:'gdrive', files:[{id:'pic2', name:'Bumblebee.png'}]}}, ${JSON.stringify(SITE_ORIGIN)}), 300);</script>`});
     }
     if(q.headers()['authorization'] !== 'Bearer good-session') return reply(401, {error: 'not signed in.'});
     api.asked.push(u.pathname + ' ' + (q.postData() || ''));
@@ -450,7 +450,7 @@
     return reply(404, {error: 'not found'});
   });
   await c.addInitScript(([origin]) => {
-    if(location.origin === origin) try{ localStorage.setItem('rhizome.site.session', 'good-session'); }catch(e){}
+    if(location.origin === origin) try{ localStorage.setItem('rizomatica.site.session', 'good-session'); }catch(e){}
   }, [SITE_ORIGIN]);
   const errs = [];
   const site = await c.newPage();
@@ -528,7 +528,7 @@
     await site.click('#filesToggle').catch(() => {});
     await wait(200);
     const after = await site.evaluate(() => ({kept: MEDIA.some(m => /\/cloud\/gdrive\/file\/pic1\?/.test(m.src)),
-                                               keep: localStorage.getItem('rhizome.site.clouds')}));
+                                               keep: localStorage.getItem('rizomatica.site.clouds')}));
     after.row = await rowOf();
     /* With Google's Picker set up (/me's `picker`), the connected drive's
        button opens Google's window over the chart, in a frame, and what
@@ -596,7 +596,7 @@
        the drives kept in this browser come back without a window, and
        one that will not wears the cross. */
     api.connected = [];
-    await site.evaluate(() => localStorage.setItem('rhizome.site.clouds', 'sealed-keep'));
+    await site.evaluate(() => localStorage.setItem('rizomatica.site.clouds', 'sealed-keep'));
     await site.reload({waitUntil: 'load'});
     await site.waitForFunction(() => typeof rebuildChart === 'function' && !readOnlyView, null, {timeout: 8000});
     await site.click('#filesToggle');
@@ -4301,7 +4301,7 @@
   const a = built.indexOf(open), b = built.indexOf('\n</script>', a + open.length);
   /* What build.py writes for a chart that is not there yet. */
   const html = (built.slice(0, a + open.length) + '{\n  "nodes": []\n}' + built.slice(b))
-    .replace(/(<meta name="rhizome-data-sha" content=")[0-9a-f]*(")/, `$1${NONE}$2`);
+    .replace(/(<meta name="rizomatica-data-sha" content=")[0-9a-f]*(")/, `$1${NONE}$2`);
   const siteFile = name => /^[\w.-]+$/.test(name) && fs.existsSync(path.join(SITE_BUILT, name)) ? fs.readFileSync(path.join(SITE_BUILT, name)) : null;
   // Written in the page's own form, as the service hands over the file it keeps.
   let kept = null;
@@ -4348,7 +4348,7 @@
     }
     return reply(404, {error: 'not found'});
   });
-  await c.addInitScript(() => { try{ localStorage.setItem('rhizome.site.session', 'good-session'); }catch(e){} });
+  await c.addInitScript(() => { try{ localStorage.setItem('rizomatica.site.session', 'good-session'); }catch(e){} });
   const site = await c.newPage();
   const errors = [];
   site.on('pageerror', e => errors.push(e.message));
@@ -4747,7 +4747,7 @@
         await wait(20); saveAsTemplate('r5T' + i); await wait(20);
       }
       nodeTemplates().forEach(t => keys.push('tpl:' + t.id));
-      localStorage.setItem('rhizome.addKinds', JSON.stringify(keys));
+      localStorage.setItem('rizomatica.addKinds', JSON.stringify(keys));
       openAddFab(); await wait(60);
       const col = document.getElementById('addFabStyles');
       const room = addFab.offsetParent.getBoundingClientRect().top;
@@ -4762,7 +4762,7 @@
       const pen = tile && tile.querySelector('.tpl-edit'), x = tile && tile.querySelector('.tpl-drop');
       out.corner = pen && x ? [pen.getBoundingClientRect().width, x.getBoundingClientRect().width, getComputedStyle(x).position] : null;
       document.getElementById('specialsOverlay').classList.remove('open');
-      localStorage.removeItem('rhizome.addKinds');
+      localStorage.removeItem('rizomatica.addKinds');
 
       /* 8/9: a box with more chips than room is widened to hold them, a
          turned one too; a portrait's card is as wide as its first tab and
@@ -5321,11 +5321,11 @@
 
   await scenario("16.12, night: a drop draws only the entries it moved, and the chart comes out as a whole pass draws it", async () => {
     /* Every scenario checks that an entry kept undrawn is the entry
-       drawing makes (RHIZOME_VERIFY_KEPT, drawOrKeep); this one turns
+       drawing makes (RIZOMATICA_VERIFY_KEPT, drawOrKeep); this one turns
        that off, so a drop really keeps what it did not move, and holds
        the picture against a whole pass. */
     await page.evaluate(() => {
-      window.RHIZOME_VERIFY_KEPT = false;
+      window.RIZOMATICA_VERIFY_KEPT = false;
       fitToView(20);
       const st = document.createElement('style');
       st.textContent = 'image{visibility:hidden!important} *{animation:none!important;transition:none!important} #styleBar{display:none!important}';
@@ -5653,4 +5653,42 @@
     await page.evaluate(() => { setAreaTool(false); deselect(); location.hash = ''; });
     check('while the frame is pulled the glow of what it picks is out, and the meter counts its frames', during.moving && during.picked > 1 && during.glowing === 0 && /^frame: \d+ fps/.test(during.meter), JSON.stringify(during));
     check('…and it is back once the hand lets go, on what the frame picked', !after.moving && after.picked === during.picked && after.glowing > 0 && /^frame: \d+ fps · longest frame/.test(after.meter), JSON.stringify(after));
+  });
+
+  await scenario("17.12: Rizomatica — the wordmark is the chart's name, and what a browser kept as Rhizome is carried over once", async () => {
+    // The chart's name is the wordmark; none is the platform's.
+    const named = await page.evaluate(() => {
+      const mark = () => document.getElementById('wordmark').textContent.replace(/\s/g, '');
+      const before = mark();
+      applyEdit(() => { SETTINGS.title = 'A Map of <Rivers>'; });
+      showChartWords();
+      const after = mark(), title = document.title, html = document.getElementById('wordmark').innerHTML;
+      applyEdit(() => { delete SETTINGS.title; });
+      showChartWords();
+      return {before, after, title, back: mark(), escaped: !/<Rivers>/.test(html) && /<wbr>/.test(html)};
+    });
+    check('a chart that names nothing is called by the platform\'s name on the top bar',
+          named.before === 'Rizomatica·API' && named.back === 'Rizomatica·API', JSON.stringify(named));
+    check('and one that names itself is called by its own, its words joined by the dot, as text',
+          named.after === 'A·Map·of·<Rivers>' && named.title === 'A Map of <Rivers>' && named.escaped, JSON.stringify(named));
+
+    // What a browser holds under the old name, before the page opens.
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('rhizome.lang', 'ru');
+      localStorage.setItem('rhizome.theme', 'dark');
+    });
+    await page.reload({waitUntil: 'load'});
+    await page.waitForFunction(() => typeof rebuildChart === 'function' && document.querySelector('#nodeLayer .node'));
+    const first = await page.evaluate(() => ({
+      theme: localStorage.getItem('rizomatica.theme'), lang: localStorage.getItem('rizomatica.lang'),
+      oldKept: localStorage.getItem('rhizome.theme') === 'dark', dark: document.body.classList.contains('dark') || document.documentElement.classList.contains('dark')}));
+    check('a key kept as rhizome.* is there as rizomatica.* when the page opens, and the old one is left',
+          first.theme === 'dark' && first.lang === 'ru' && first.oldKept, JSON.stringify(first));
+    // Removed on purpose by the new page, it stays removed.
+    await page.evaluate(() => localStorage.removeItem('rizomatica.lang'));
+    await page.reload({waitUntil: 'load'});
+    await page.waitForFunction(() => typeof rebuildChart === 'function' && document.querySelector('#nodeLayer .node'));
+    const second = await page.evaluate(() => localStorage.getItem('rizomatica.lang'));
+    check('and one the new page removed does not come back from its old name', second === null, second);
   });

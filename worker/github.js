@@ -9,7 +9,7 @@ export async function gh(token, path, init, refused){
     headers: Object.assign({
       'Accept': 'application/vnd.github+json',
       'Authorization': 'Bearer ' + token,
-      'User-Agent': 'rhizome-edit',
+      'User-Agent': 'rizomatica-edit',
       'X-GitHub-Api-Version': '2022-11-28'
     }, init && init.body ? {'Content-Type': 'application/json'} : {})
   }));
@@ -175,7 +175,7 @@ export async function commitData(env, token, now, text, login, media, was, title
   const res = await fetch(`https://api.github.com/repos/${d.repo}/git/refs/heads/${d.branch}`, {
     method: 'PATCH',
     headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token,
-              'User-Agent': 'rhizome-edit', 'Content-Type': 'application/json'},
+              'User-Agent': 'rizomatica-edit', 'Content-Type': 'application/json'},
     body: JSON.stringify({sha: commit.sha, force: false})
   });
   if(res.status === 422) throw httpError(409, 'the branch moved while this save was being made.');
