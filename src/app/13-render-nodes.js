@@ -661,7 +661,7 @@ function flipLever(id, to){
    wrote (`patch`). A link circle is always drawn: its arrow turns to
    face wherever its entry now stands.
 
-   The suite runs every scenario with `RHIZOME_VERIFY_KEPT` set, which
+   The suite runs every scenario with `RIZOMATICA_VERIFY_KEPT` set, which
    draws the entry anyway and records any whose drawing or sizes came out
    different from what was kept (`keptMisses`, nearlyTheSame); a scenario
    with one fails. */
@@ -704,7 +704,7 @@ function drawOrKeep(n, kept, draw, still){
   /* The old drawing is out of sight of anything that looks an entry up by
      its id while the new one is drawn — renamed, not unnamed, so the
      attribute keeps its place and the markup stays what it was. */
-  const verify = !!window.RHIZOME_VERIFY_KEPT;
+  const verify = !!window.RIZOMATICA_VERIFY_KEPT;
   const same = !!still && inKey !== null && intact && old.inKey === inKey && !!old.patch;
   if(same && !verify){
     Object.assign(n, old.patch);

@@ -11,10 +11,10 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.33.11';
-const APP_NAME = 'Rhizome Project';
+const APP_VERSION = '0.34.1';
+const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
-  {v:'0.33.11', date:'2026-12-19', title:'Light from under the line', notes:[
+  {v:'0.34.1', date:'2026-12-20', title:'Light from under the line', notes:[
 'A split\'s dot, a bead where lines merge and the plate of a note or a sum\'s sign, picked out, glow from under the connectors: their glow lay over the line they stand on, and the line looked lit for a finger\'s width either side of the dot.',
 'A lever keeps its glow when it is one of several picked, and a switch\'s pill glows with its box.',
 'A connector on a merge set to curve carries its callout and its notes along the curve, and its part of a lit merge is lit along the curve too, not along the corner it was drawn through. Onto the end of the bar it comes down under its port and turns once.',
@@ -24,6 +24,9 @@ const VERSION_LOG = [
 'On a phone, the entry\'s sheet stands on the keyboard while a field of it is written in, instead of behind it with a blank strip above.',
 'A card cut to its picture and turned on its side is met at its outline: its lines were met in the air beside the picture.'
 ]},
+  {v:'0.34.0', date:'2026-12-19', title:'Rizomatica', notes:[
+'The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart\'s name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.'
+  ]},
   {v:'0.33.10', date:'2026-12-19', title:'The frame pulled lightly', notes:[
 'While a finger pulls the selection frame, the glow is out, as it is while one moves the view or carries entries, and it is back on what the frame picked once the hand lets go. The frame picks again as it goes, and a phone blurs the glow of everything lit afresh on every frame anything over it is drawn, which is where its frame rate went.',
 'With #fps the meter also counts frames while the selection frame is pulled, and once it is let go gives their middle rate and the longest of them.'
@@ -1019,6 +1022,13 @@ aboutOverlay.addEventListener('click', e=>{ if(e.target===aboutOverlay) aboutOve
    the words they brought. Not before this part has run: the first rebuild
    is in part 02, before APP_NAME exists. */
 var chartWordsReady = false;
+/* The wordmark is the chart's name too (the owner's list of 17.12: the
+   platform is Rizomatica API, the chart Encyclopedia Rizomatica), its words
+   joined by the red dot, after which a phone may break the line. The build
+   writes the same (wordmark_html, build.py), so the first paint is right. */
+function wordmarkHtml(name){
+  return String(name).trim().split(/\s+/).map(w=> escapeHtml(w)).join('<span>·</span><wbr>');
+}
 function chartWord(key){
   const v = SETTINGS && typeof SETTINGS[key] === 'string' ? SETTINGS[key].trim() : '';
   return v;
@@ -1027,6 +1037,8 @@ function showChartWords(){
   if(!chartWordsReady) return;
   const title = chartWord('title');
   document.title = title || APP_NAME;
+  const mark = document.getElementById('wordmark');
+  if(mark){ const html = wordmarkHtml(title || APP_NAME); if(mark.innerHTML !== html) mark.innerHTML = html; }
   const box = document.getElementById('aboutChart');
   if(box){
     const about = chartWord('about');
@@ -1160,7 +1172,7 @@ async function readOwnSource(){
    stood, the region of stand-ins naming the editor's file, and the mark
    before each part in that file. Spelled with escapes, so that this part,
    written out in the program, holds none of them itself. */
-const EDITOR_REGION_RE = /\n?\/\*! @editor \*\/[\s\S]*?var RHIZOME_EDITOR = "(editor\.[0-9a-f]{16}\.js)";\n\/\*! @editor-end \*\/\n?/;
+const EDITOR_REGION_RE = /\n?\/\*! @editor \*\/[\s\S]*?var RIZOMATICA_EDITOR = "(editor\.[0-9a-f]{16}\.js)";\n\/\*! @editor-end \*\/\n?/;
 const EDITOR_MARK_RE = /\/\*! @lazy ([\w.-]+) \*\//g;
 const EDITOR_PART_RE = /\/\*! @part ([\w.-]+) \*\//;
 const SITE_FILE_RE = /<script src="([\w.-]+\.js)" data-inline><\/script>|<link rel="stylesheet" href="([\w.-]+\.css)" data-inline>/g;
@@ -1172,7 +1184,7 @@ const SITE_FILE_RE = /<script src="([\w.-]+\.js)" data-inline><\/script>|<link r
    changes how the parser reads the rest of it — and a sum of two strings
    is folded back into one by the minifier, so the bracket is a character
    code. */
-const PRERENDER_MARKS = ['!--rhizome:prerendered--', '!--/rhizome:prerendered--'].map(m=> String.fromCharCode(60) + m + '>');
+const PRERENDER_MARKS = ['!--rizomatica:prerendered--', '!--/rizomatica:prerendered--'].map(m=> String.fromCharCode(60) + m + '>');
 function withoutPrerendered(src){
   const [begin, end] = PRERENDER_MARKS;
   return src.split(begin).map((piece, i)=> i ? piece.slice(piece.indexOf(end) + end.length) : piece).join('');

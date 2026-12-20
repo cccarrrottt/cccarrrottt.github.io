@@ -7,7 +7,7 @@
 /* Which of the special kinds and templates stand in the column: picked in
    the "..." card, and kept in this browser, as how the menu is laid out
    is the one editing's and not the chart's. */
-const ADD_KINDS_KEY = 'rhizome.addKinds';
+const ADD_KINDS_KEY = 'rizomatica.addKinds';
 function addKindsShown(){
   try {
     const v = JSON.parse(localStorage.getItem(ADD_KINDS_KEY) || '[]');
