@@ -6,18 +6,13 @@ import {httpError, readJson} from './http.js';
 import {mergeCharts, mergeLeftLooseEnds, same} from './merge.js';
 import {askToPublish, dataOf, livePlace, sameRepo} from './place.js';
 
-/* What a save changed, as the first line of its commit. Every commit used
-   to say "Save the chart from the site", so About's history of edits was a
-   column of one line, and a commit could only be told from the next by
-   opening it. Counted from the two files as values, the way the merge
-   reads them; a file that will not read is simply not counted. */
+/* The commit's first line says what the save changed, counted by value; an
+   unreadable file is not counted. */
 export const SAVE_WORDS = {nodes: ['entry', 'entries'], splits: ['split', 'splits'], edgeStyles: ['connector', 'connectors'], stickers: ['sticker', 'stickers'],
                     media: ['picture', 'pictures'], comments: ['comment', 'comments'], tagCats: ['tag group', 'tag groups'],
                     refs: ['reference', 'references']};
-/* What a save did, named (the owner's list of 29.11, evening): «entry
-   "Optimus" added; entry "Megatron" moved; connector "Optimus → Megatron"
-   moved». A save of a few things says each of them by name and by what
-   happened to it; one of many counts them, as every save used to. */
+/* Up to SAVE_NAMED changes are named («entry "Optimus" added»); more are
+   counted. */
 export const SAVE_NAMED = 6;
 /* An entry's words without their markup, short enough for a title. */
 export function plainWords(s){
@@ -80,9 +75,7 @@ export function saveTitle(before, after, pictures){
 export async function save(env, request, ctx){
   const s = await session(env, request, ctx, 'editor');
   const body = await readJson(request, MAX_BODY, 'the save');
-  /* A page from before 0.23 sends the chart as data.js's regions. It is
-     behind the repository by definition — its data.js is not there any
-     more — and its owner sees it as soon as it is reloaded. */
+  /* A page from before 0.23 sends data.js regions; it is behind by definition. */
   if(body && body.parts && body.chart === undefined){
     throw httpError(400, 'this page is older than the chart\'s save service; reload it to save.');
   }
@@ -98,27 +91,17 @@ export async function save(env, request, ctx){
   const writer = s.editor && appReady(env) ? await appToken(env) : s.gh;
   const now = await currentData(env, writer);
   const file = await readBlob(env, writer, now.sha);
-  /* An editor's save takes the settings the repository has, whatever it
-     sent: they are the owner's. Taken from the repository's chart rather
-     than refused, so the rest of the edit is saved, and the answer carries
-     the chart as saved, so the editor's page shows the settings that
-     stand — with a word saying why (`settingsKept`). */
+  /* An editor's save takes the repository's settings (they are the owner's) and
+     says so (`settingsKept`). */
   const kept = s.editor ? keepSettings(mine, file) : false;
   const say = done => kept ? Object.assign(done, {settingsKept: true, merged: true, chart: done.chart || chartText(mine)}) : done;
   let next = chartText(mine);
   let media = await checkMedia(body.media, next, file, now.media);
-  // A save of exactly what is there changes nothing, whatever it was made
-  // on top of. That is not a courtesy: a save kept on a phone with a bad
-  // signal can be committed and its answer lost on the way back, and the
-  // phone sends it again on an older base. Calling that a conflict would
-  // tell the owner their work collides with itself.
+  // Resending exactly what is there succeeds on any base: a phone may resend a
+  // save whose answer it lost.
   if(next === file && !media.length) return say({sha: now.sha, unchanged: true});
-  /* A save made on an older chart — a second device, or a phone's kept
-     Save sent days later — is put together with what the repository got
-     in between, and refused only where the two changed the same thing.
-     Written as it was sent, it would put the older chart back over the
-     newer one. The answer carries the chart as merged, because the page
-     that sent it has not seen the other half. */
+  /* A save on an older base is merged with what came since and refused only
+     where both changed the same thing. The answer carries the merged chart. */
   let merged = null;
   if(now.sha !== body.base){
     const read = async sha => {
@@ -144,17 +127,14 @@ export async function save(env, request, ctx){
     if(next === file && !media.length) return say({sha: now.sha, unchanged: true, merged: true, chart: merged});
   }
   const done = await commitData(env, writer, now, next, s.login, media, file);
-  /* Kept in the site's own repository, the commit is a push there and
-     publishes itself. Kept anywhere else, nothing in the site's repository
-     moved, so the site is asked to publish again; `published` says
-     whether it agreed. */
+  /* Kept outside the site's repository, the site is asked to publish;
+     `published` says whether it agreed. */
   if(!sameRepo(dataOf(env).repo, site.REPO)) done.published = await askToPublish(site, s.gh);
   return say(merged ? Object.assign(done, {merged: true, chart: merged}) : done);
 }
 
-/* The repository's settings put into an editor's chart, in place of its
-   own. True when that changed anything. A repository chart that does not
-   read leaves the save as it was sent: the merge below refuses it anyway. */
+/* Puts the repository's settings into an editor's chart; true if that changed
+   anything. */
 export function keepSettings(mine, file){
   let theirs;
   try{ theirs = readChart(file); }catch(e){ return false; }
@@ -162,10 +142,8 @@ export function keepSettings(mine, file){
   // the same settings, and an editor is not told theirs were left out.
   const canon = v => Array.isArray(v) ? v.map(canon)
     : isRecord(v) ? Object.keys(v).sort().reduce((o, k)=> (o[k] = canon(v[k]), o), {}) : v;
-  /* Except the notes in the margin: they live in the settings, but they
-     are writing on the chart, not a choice about it, and an editor's
-     strokes are as much the chart as an editor's entries. They go on with
-     the save, and a merge below puts them together stroke by stroke. */
+  /* Except the ink: an editor's strokes are part of the chart, merged stroke by
+     stroke. */
   const ink = mine.settings && mine.settings.ink;
   const without = v => { const o = Object.assign({}, v || {}); delete o.ink; return o; };
   if(same(canon(without(mine.settings)), canon(without(theirs.settings)))) return false;

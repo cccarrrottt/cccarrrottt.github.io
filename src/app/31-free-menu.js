@@ -1,13 +1,5 @@
-/* ---------------------------------------------------------------------
-   The free-element menu.
-
-   A picture and a text block are not entries in the continuity — they have
-   no lineage, no ports and nothing to say in the entry panel — so clicking
-   one opens this small card beside it instead. A picture gets a file and a
-   URL; a text block gets its own face and size. What is about the thing on
-   the drawing — where it stands in the stack, which way round it is — is
-   set on the drawing, from the hover bar and the corner handle.
-   ------------------------------------------------------------------ */
+/* The free-element menu: a picture or text block has no lineage, so a small
+   card opens beside it instead of the entry panel. */
 const freeMenuImagePart = document.getElementById('freeMenuImagePart');
 const freeMenuTextPart = document.getElementById('freeMenuTextPart');
 const freeMenuImageUrl = document.getElementById('freeMenuImageUrl');
@@ -54,9 +46,8 @@ function openFreeMenu(id, evt){
   document.getElementById('freeMenuTitle').textContent = isImage ? 'Image' : 'Text';
   freeMenuImagePart.style.display = isImage ? '' : 'none';
   freeMenuTextPart.style.display  = isImage ? 'none' : '';
-  /* A picture is deleted as an entry is — selected, and the Delete key or
-     the chart's menu — and the owner found a Delete button in its menu one
-     too many, beside the one that takes off only its picture. */
+  /* A picture is deleted like an entry (Delete or the menu), not from this
+     card. */
   document.getElementById('freeMenuActions').hidden = isImage;
   if(isImage){
     freeMenuImageUrl.value = n.image || '';
@@ -108,20 +99,12 @@ function commitFreeMenu(){
     const opts = entryOpts(found.entry);
     if(isImage){
       if(url) opts.image = url; else delete opts.image;
-      /* Where it stands in the stack is not this form's to write any
-         more: it is set from the hover bar on the picture. A commit from
-         here that touched it would put back whatever the (now absent)
-         row last said — the same fault the angle had below. */
+      /* Its stacking is set from the hover bar, not here. */
     } else {
-      /* The WORDS are not this form's to write any more: they are typed on
-         the caption itself. What is set here is the caption's own face and
-         size, which belong to the whole of it. */
+      /* The words are typed on the caption; here only its face and size. */
       if(font) opts.font = font; else delete opts.font;
       if(fontSize && Number.isFinite(fontSize)) opts.fontSize = fontSize; else delete opts.fontSize;
-      /* The angle is not this form's to write. It is set on the caption
-         itself, by the curved arrow at its corner, and a commit from here
-         that touched it would put back whatever the (now absent) slider
-         last said. */
+      /* The angle is set by the caption's corner handle, not here. */
     }
     putEntry(found.index, found.entry, opts);
   });
@@ -146,23 +129,14 @@ document.getElementById('freeMenuDelete').onclick = (ev)=>{
 });
 document.getElementById('freeMenuFont').addEventListener('change', ()=> queueFreeMenuCommit(0));
 
-/* Eighths of a turn, when Shift is held on the rotate handle.
- *
- * The angles a caption actually wants are level, on its side, and the four
- * diagonals — the same set a callout's leader snaps to. Anything between
- * them is dialled in by eye with the key up. */
+/* Eighths of a turn with Shift on the rotate handle, as a callout's leader
+   snaps. */
 // ROT_SNAP (45°) is declared in 26-bio-crop.js: the gestures read it.
 
 let currentEdgeNaturalColor = '#20242b'; // this edge's color with no override — what "Default" resets to
 
-/* Connectors picked together, as entries are (the owner's list of 24.10):
-   Shift- or Ctrl-click a connector while another one's panel is open and
-   both are picked; Shift-click a picked one again and it is let go. The
-   panel stays the one it was, for the connector last clicked — and what
-   it, the bar over a picked line and Delete do, they do to every picked
-   connector at once, as one step of undo. Closing the panel lets them all
-   go; so does a plain click on another line. The set is edgeSelection,
-   declared in 26-bio-crop.js beside the other names a reader's page reads. */
+/* Connectors picked together like entries: Shift/Ctrl-click adds or removes;
+   the panel stays on the last clicked. */
 function edgeSelectionToggle(from, to){
   const t = currentEdgeStyleTarget;
   if(t && edgePopover.classList.contains('open') && !edgeSelection.size){
@@ -179,14 +153,9 @@ function edgeGroupFor(from, to){
   return [{from, to}];
 }
 function openEdgeStylePopover(from, to, evt){
-  /* A reader gets no settings for a line, as they get no style bar over
-     one: the panel is nothing but controls for changing it. The click
-     still did open it — the only control on the chart a reader could
-     reach that offered an edit. */
+  /* A reader gets no settings panel for a line. */
   if(readOnlyView) return;
-  // Moving to a different connector starts a fresh editing session, so the
-  // next change to it is its own step of undo rather than joining the
-  // previous connector's.
+  // Another connector starts a fresh undo session.
   if(currentEdgeStyleTarget && (currentEdgeStyleTarget.from!==from || currentEdgeStyleTarget.to!==to)){
     edgeEditUndoPushed = false;
   }
@@ -200,10 +169,8 @@ function openEdgeStylePopover(from, to, evt){
   edgeStyleLabelEl.textContent = (a ? stripMarkup(a.label) : from === '' ? 'Merge' : from) + ' → ' + (b ? stripMarkup(b.label) : to);
   edgeStyleLabelEl.title = edgeStyleLabelEl.textContent;
   styleRoutingSel.value = style.routing;
-  /* A lineage feeding a merge runs into the shared bar, and the bar
-     decides where it runs; everything else about it — its paint, a
-     gradient among them, its ends, its line — is its own, as on any
-     connector. */
+  /* A lineage into a merge: the bar decides its route; its paint and ends are
+     its own. */
   const mergedEdge = isMergePart(from, to);
   const mergedOut = isMergedArrow(from, to);
   const gradBtn = styleGradientBtn;
@@ -211,9 +178,7 @@ function openEdgeStylePopover(from, to, evt){
     gradBtn.disabled = false;
     gradBtn.title = 'Gradient along the connector';
   }
-  /* And it is not bent by hand either, so ⟳ beside the path is greyed —
-     the handles on the line are already gone (see drawBendHandles). Only
-     the button: the path beside it still applies. */
+  /* …nor bent by hand, so ⟳ is greyed. */
   {
     const clearBtn = document.getElementById('styleBendsClear');
     if(clearBtn){
@@ -224,9 +189,8 @@ function openEdgeStylePopover(from, to, evt){
         : 'Route it again — take every bend set by hand out';
     }
   }
-  /* The merged arrow is painted like any connector; left to the default
-     it carries every lineage's colour (see drawMergedArrow), which is what
-     the natural colour of the row stands for here. */
+  /* The merged arrow is painted like any connector; by default it carries every
+     lineage's colour. */
   if(mergedOut){
     const cs = amalgamInheritedColors(b);
     if(cs && cs.length) currentEdgeNaturalColor = cs[0];
@@ -238,13 +202,7 @@ function openEdgeStylePopover(from, to, evt){
   clearStyleStatus();
   edgePopover.classList.add('open');
   positionEdgePopover(evt);
-  /* The marks on the line belong to the panel, so they go up WITH it.
-   *
-   * They were drawn only at the end of redrawEdges, and opening a panel
-   * does not redraw anything — nothing about the chart has changed. So the
-   * marks appeared the first time something else happened to redraw the
-   * connectors, which is to say on the first edit, and were gone again the
-   * next time the panel was opened without one. */
+  /* The line's marks go up with the panel. */
   drawBendHandles();
 }
 // The paint the popover's controls currently describe: nothing (inherit),
@@ -258,24 +216,16 @@ function currentPaint(){
     const c2 = readHex(styleColor2Input);
     if(c2) return {gradient: [c1, c2]};
   }
-  /* `colorFixed` marks a colour somebody CHOSE, as opposed to one a
-     connector was born with. Connectors drawn out of a border used to
-     record the border's colour as though it had been chosen, which is why
-     recolouring an entry left its own connectors behind; now they record
-     the ring instead and read the colour from it every time. This flag is
-     what keeps a deliberate choice from being read the same way. */
+  /* `colorFixed` marks a colour someone chose, which beats the border the
+     connector was drawn from. */
   return {color: c1, colorFixed: true};
 }
 /* One undo step per popover session, same idea as the entry editor: a run
    of tweaks to one connector collapses into a single Ctrl+Z. */
 let edgeEditUndoPushed = false;
-/* The note this popover is currently describing: what has been typed, or,
-   for a note pinned to a point on the line, the placeholder that placing
-   the point put there. */
+/* The note the popover describes: typed, or a pinned note's placeholder. */
 function noteFromForm(){
-  /* Whatever the connector already says. The words are written on the
-     drawing now, so this panel neither offers them nor takes them away:
-     it carries them through untouched, exactly as it does the bends. */
+  /* The words are written on the drawing; this panel carries them through. */
   if(!currentEdgeStyleTarget) return undefined;
   const kept = edgeStyleFor(currentEdgeStyleTarget.from, currentEdgeStyleTarget.to);
   return (kept && kept.note) || undefined;
@@ -295,9 +245,8 @@ function applyLiveEdgeStyle(){
   const kept = edgeStyleFor(target.from, target.to);
   setEdgeStyleOverride(target.from, target.to, {
     routing: styleRoutingSel.value,
-    /* The line, its corners and its ends are set from the hover bar on the
-       connector itself (see the style bar), the note's side and backing
-       from the note's own bar — all carried through untouched here. */
+    /* Line, corners and ends come from the connector's hover bar; the note's
+       side and backing from its own bar — carried through here. */
     dash: kept.dash, sinusoid: kept.sinusoid || undefined,
     arrow: kept.arrow, arrowIn: kept.arrowIn || undefined,
     teeOut: kept.teeOut || undefined, teeIn: kept.teeIn || undefined,
@@ -306,11 +255,7 @@ function applyLiveEdgeStyle(){
     square: kept.square ? undefined : false,
     note: noteFromForm(),
     notePos: noteFromForm() ? (kept.notePos || 'above') : undefined,
-    /* Where along the line the note rides. Placed on the DRAWING by
-       dragging the plate, exactly as the bends are, so it is carried
-       through untouched here — rebuilding the style from the form used to
-       drop it, and a note somebody had slid to one end jumped back to the
-       middle the moment its connector's colour was changed. */
+    /* Where the note rides is set by dragging its plate; carried through. */
     noteAt: (typeof kept.noteAt === 'number' && kept.noteAt !== 0.5) ? kept.noteAt : undefined,
     noteSnap: kept.noteSnap || undefined,
     noteBg: kept.noteBg || undefined,
@@ -320,11 +265,7 @@ function applyLiveEdgeStyle(){
     noteAlong: kept.noteAlong || undefined,
     noteAlongFrame: kept.noteAlongFrame || undefined,
     color: paint.color,
-    /* And the fact that it was CHOSEN, which is what makes it win over the
-       colour of the border the connector was drawn from. It was computed
-       in currentPaint and then dropped on the floor here, so a colour set
-       by hand was overruled the moment the chart redrew: the popover
-       previewed the change and the line stayed the colour it was. */
+    /* …and that it was chosen. */
     colorFixed: paint.colorFixed || undefined,
     gradient: paint.gradient,
     fromSide: kept.fromSide || undefined,
@@ -338,13 +279,8 @@ function applyLiveEdgeStyle(){
   });
   if(connectorHasCallout(target.from, target.to)) anyCallout = true;
   });
-  /* A callout on this connector is drawn in the connector's ink, and a
-     callout is an ENTRY — it lives in the node layer, which redrawEdges
-     does not touch. So recolouring a connector repainted its line, its
-     arrowheads and its note plate at once and left the card hanging off it
-     in the old colour until something else happened to redraw the entries:
-     moving the leader's dot, which is the only reason it ever appeared to
-     work. The entries are redrawn too when there is a card that cares. */
+  /* A callout on this connector is an entry, so recolouring the connector
+     redraws its callouts too. */
   if(anyCallout){
     renderNodes();
     if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId);
@@ -354,15 +290,8 @@ function applyLiveEdgeStyle(){
   applyVisibility();
   refreshSaveUI();
 }
-/* A note is written by double-clicking the connector: the words of one it
-   already has, or a first one, put where the line was double-clicked.
- *
- * It used to take a button in the connector's panel, and the panel is not
- * where a line is looked at. The empty note is written straight into the
- * overrides rather than through setEdgeStyleOverride, which would see a
- * style with no words and nothing else and drop it as a default — taking
- * the place it was asked for with it. An empty note that is never written
- * is taken out again on commit, like any emptied note. */
+/* A note is written by double-clicking the connector, at the spot
+   double-clicked. */
 function startEdgeNote(from, to, ev){
   if(readOnlyView) return;
   const kept = edgeStyleFor(from, to);
@@ -384,9 +313,7 @@ function startEdgeNote(from, to, ev){
     const next = Object.assign({}, raw, {note: '', notePos: raw.notePos || 'above', noteAt: at});
     if(i >= 0) EDGE_STYLES[i] = next; else EDGE_STYLES.push(next);
   });
-  /* The plate has to be on the screen before the field can stand on it,
-     and an empty note draws no plate — so it is marked as being started,
-     redrawn, and only then written on. */
+  /* An empty note draws no plate, so it is marked as started and redrawn first. */
   noteStarting = {from, to};
   redrawEdges();
   openEdgeNoteEditor(from, to);
@@ -420,22 +347,10 @@ squareForHexInput(styleColor2Input, {title: 'where the gradient ends',
     applyEdit(()=>{ setBendList(from, to, []); });
   });
 }
-/* ---- picking where a leader note is pinned ---------------------------
- *
- * The fraction could have been a number field, and that would have been
- * both easier and worse: 0.62 means nothing when you are looking at an
- * elbowed line, and finding the right value would be guess-and-check.
- * Instead the connector itself is the control — move along it and a ghost
- * card follows, click to keep it.
- *
- * Holding Shift restricts the offer to a set of places (below). Those are
- * the places a leader note usually wants to be, and they are exactly the
- * places freehand pointing is worst at hitting: a value that is nearly 0.5
- * looks like a mistake, where 0.5 looks deliberate.
- */
-/* The beads, drawn into the picking layer. `current`, when given, is the
-   fraction the thing being placed is attached to right now; the bead it
-   sits on is ringed, so the reader can see which place it has taken. */
+/* ---- picking where a leader note is pinned
+   Beads along the connector, chosen by eye, rather than a fraction typed. */
+/* The beads in the picking layer; `current` rings the one the placed thing sits
+   on. */
 const SNAP_BEAD_R = {step: 2.2, leg: 3.2, mid: 4.2};
 function paintConnectorSnaps(pts, current){
   connectorSnaps(pts).forEach(sn=>{

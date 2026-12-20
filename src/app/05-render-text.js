@@ -12,36 +12,18 @@ function el(tag, attrs, parent){
   return e;
 }
 
-// Off-canvas <text> reused to get real, per-font/weight/style advance
-// widths for node label layout (so bold/italic runs and ruby annotations
-// line up on their actual rendered width, not a guessed character count).
-/* LINE_H is the distance from one baseline to the next. At 15 against
-   11.5pt type it was a third again as tall as the type, which is right for
-   a paragraph of prose and far too airy for a two-word label in a box —
-   the box was mostly the gap between its own lines. 12.8 is a little over
-   1.1, which is as close as lines of this size go before the descenders of
-   one row start meeting the ascenders of the next.
-   RUBY_EXTRA is what a line carrying a reading adds on top, and the
-   reading itself stands RUBY_PAD clear of the tallest letter of the word
-   it reads (rubyRise, measured): it stood at a fixed RUBY_GAP over the
-   baseline, which is under the top of a capital, and a reading over
-   "Optimus" sat on the O (the owner's list of 15.11). The line keeps room
-   for the worst case — an ascender, a reading with a descender — so a
-   line's height does not depend on which letters it holds: 0.75 of the
-   size for the tallest letter, 0.72 for a capital, 0.21 for a descender. */
+// Off-canvas <text> for real per-font advance widths, so styled runs and ruby
+// line up.
+/* Line spacing, a little over 1.1 of the type. A reading adds RUBY_EXTRA and
+   stands RUBY_PAD over its word's tallest letter (rubyRise). Lines reserve the
+   worst case, so height does not depend on the letters. */
 const NODE_FS = 11.5, RUBY_FS = 7.5, LINE_H = 12.8, RUBY_PAD = 1.5;
 const RUBY_EXTRA = Math.max(0, NODE_FS * 0.75 + RUBY_PAD + RUBY_FS * 0.21 + RUBY_FS * 0.72 - NODE_FS * 0.72);
-/* The annotation over a ruby unit is set against the size of the run the
-   unit sits in, not against the entry's own size — a phrase set bigger
-   takes its readings up with it. */
+/* A reading is sized against the run it sits in. */
 const RUBY_SCALE = RUBY_FS / NODE_FS;
-/* Every look a run can carry, written onto one tspan. Bold, italic, face
-   and colour are independent — a word can be all of them at once — and
-   face and colour have to share a single style attribute, because the
-   `.node text{}` rule sets a fill and a family of its own and a
-   presentation attribute loses to a stylesheet. Assigning them one at a
-   time through `.style` let the browser rewrite the colour into `rgb(…)`,
-   so the value that came back out was no longer the value that went in. */
+/* Every look a run carries, on one tspan. Face and colour share one style
+   attribute: the `.node text{}` rule beats presentation attributes, and setting
+   .style piecemeal rewrote colours to rgb(). */
 function applyRunStyle(t, w, skipSize){
   if(w.bold) t.setAttribute('font-weight','700');
   if(w.italic) t.setAttribute('font-style','italic');
@@ -50,25 +32,9 @@ function applyRunStyle(t, w, skipSize){
   if(w.font) bits.push('font-family:' + fontFamilyFor(w.font));
   if(w.color) bits.push('fill:' + w.color);
   if(w.caps) bits.push('font-variant:small-caps');
-  /* A rule under the words or through them. Both lines at once is a
-     legitimate thing to ask for, so they are written as one declaration —
-     `text-decoration-line` takes them together — and the style follows the
-     UNDERLINE when the two disagree, since a browser paints one style for
-     the whole element and the underline is the one being read along. */
-  /* The UNDERLINE is not one of them any more.
-   *
-   * Chrome breaks an underline around every descender — "skip ink", which
-   * is right for a paragraph of prose and wrong at this size, where the
-   * pieces left between two y's are a few pixels long and read as a full
-   * stop after each letter. On HTML that is one property away; on SVG text
-   * the property, its -webkit- spelling, the presentation attribute and
-   * text-underline-offset are all ignored, so the only way to draw a rule
-   * that actually runs under the words is to draw it. See paintUnderlines,
-   * which finds these runs once the text has been laid out.
-   *
-   * A line THROUGH the words stays a decoration: it crosses the letters at
-   * mid-height, where there is no ink to skip, and it is drawn correctly
-   * as it is. */
+  /* Lines through the words are a text decoration. */
+  /* Underlines are drawn, not decorated: Chrome's skip-ink cannot be turned off
+     on SVG text (see paintUnderlines). */
   if(w.strike){
     bits.push('text-decoration-line:line-through');
     bits.push('text-decoration-style:' + ((LINE_STYLES[w.strike] || LINE_STYLES.solid).css));
@@ -81,15 +47,9 @@ function applyRunStyle(t, w, skipSize){
   if(bits.length) t.setAttribute('style', bits.join(';') + ';');
 }
 
-// A small curated set of free Google Fonts a node's text can opt into
-// (loaded via the <link> tag in <head>). Key is what's stored in a node's
-// opts.font; value is the CSS font-family stack applied via inline style
-// (a plain font-family attribute loses to the .node text{} stylesheet
-// rule, so callers must set it as `style="font-family:...;"`, not as an
-// attribute).
-/* `web` is what the font host is asked for, the first time an entry is set
-   in that face (askForFace). They used to be fetched with the interface's
-   own, on every visit, for a chart that may use none of them. */
+// Google Fonts an entry may use. Key is opts.font; the stack must go in a
+// style, since an attribute loses to `.node text{}`.
+/* `web` is fetched the first time an entry uses that face (askForFace). */
 const FONT_OPTIONS = [
   { key:'arial',     label:'Arial (default)',         family:"Arial, Helvetica, sans-serif" },
   { key:'times',     label:'Times New Roman',          family:"'Times New Roman', Times, serif" },
@@ -103,17 +63,9 @@ const FONT_OPTIONS = [
   { key:'hand',      label:'Caveat (handwritten)',      family:"'Caveat', cursive",
     web:'Caveat:wght@500;600;700' },
 ];
-/* …and after them, the chart's own faces (the owner's word of 20.11):
- * fonts somebody brought in, kept in SETTINGS.fonts as {key, name, src}
- * and listed in My files under a heading of their own. Autobot Characters
- * was one of these, written into the stylesheet as a data: URI; it is the
- * owner's chart's first own face now, a file in media/ like a picture.
- *
- * The list above is the program's, the rest is the chart's, so the rest
- * is made again from SETTINGS whenever SETTINGS.fonts is another array
- * than the one it was made from — every edit, undo and import puts a new
- * one there — and every list of faces on the page asks fontOptions()
- * rather than reading the array. */
+/* …then the chart's own faces (SETTINGS.fonts, {key, name, src} in media/).
+   Rebuilt whenever SETTINGS.fonts is a new array, so every list of faces asks
+   fontOptions(). */
 const BUILT_IN_FONTS = FONT_OPTIONS.length;
 const BUILT_IN_FONT_KEYS = new Set(FONT_OPTIONS.map(f=> f.key));
 const FONT_EXT = {'font/ttf':'ttf', 'font/otf':'otf', 'font/woff':'woff', 'font/woff2':'woff2'};
@@ -147,9 +99,8 @@ function cleanFonts(v){
   });
   return out;
 }
-/* The family a face is given on the page: its name, with nothing in it a
-   stylesheet would read as anything but a name, and its key beside it
-   when two faces of the chart share a name. */
+/* A face's family on the page: its name made safe, plus its key when two share
+   a name. */
 function ownFontFamily(f, taken){
   let fam = f.name.replace(/['"\\;{}<>()]/g, '').trim() || ('Face ' + f.key);
   if(taken.has(fam.toLowerCase())) fam += ' ' + f.key;
@@ -177,10 +128,8 @@ function fontFamilyFor(key){
   if(opt && opt.own) giveOwnFace(opt);
   return opt ? opt.family : FONT_OPTIONS[0].family;
 }
-/* An own face is handed to the page the first time something is set in
-   it, as a web face is asked for (askForFace) — a chart may carry a face
-   no entry wears any more — and whatever was measured before its bytes
-   land is measured again when they do. Given again when its file is. */
+/* An own face is handed to the page the first time something uses it; what was
+   measured before it lands is measured again. */
 function giveOwnFace(opt){
   const had = userFaces.get(opt.face);
   if(had && had.src === opt.src) return;
@@ -209,42 +158,19 @@ function askForFace(opt){
 
 const measureEl = el('text',{x:-9999,y:-9999,visibility:'hidden',
   'font-family':"'IBM Plex Sans',sans-serif"}, svg);
-/* A whole BLOCK of text, laid out off-canvas exactly as it will be drawn,
-   so its real ink can be measured — every line, every run in its own face
-   and size, the annotations over its readings and the stickers among its
-   words included. A width taken glyph by glyph cannot answer how far the
-   tallest character reaches above the line or the lowest tail below it,
-   and those are exactly what the border has to clear. */
+/* A whole block laid out off-canvas as it will be drawn, so its real ink can be
+   measured. */
 const measureBlockG = el('g', {visibility:'hidden'}, svg);
-/* The measuring text draws its underlines, because they are ink.
- *
- * It used to leave them out: the block was measured with getBBox, which
- * answers with the whole height of the face whether or not a glyph reaches
- * it, and a rule tucked under the baseline was already inside that. Now
- * the border stands a pixel off what is actually drawn (see inkBoxOf), and
- * a rule under a word with no descenders is the lowest thing there is. */
+/* The measuring text draws its underlines too: they are ink (see inkBoxOf). */
 const measureBlockText = el('text', {x:0, y:0}, measureBlockG);
-/* Where a laid-out text's ink actually reaches.
- *
- * getBBox on a <text> answers with each run's whole em box — the face's
- * full ascent and descent, whatever the letters do — so "Plain" and
- * "Ягода" came back the same height, and a border set a pixel off that
- * box stood three or four pixels off the words. A canvas will say how far
- * the GLYPHS of a string reach either side of the point they are set
- * from, so each run is asked that, in its own computed face and size, at
- * the position the SVG layout put it; and the things drawn beside the
- * text (underlines, stickers) are taken by their own boxes, a rule with
- * its stroke. A reading is a run like any other, so it is counted where
- * it was drawn, over its word.
- *
- * Null when there is no layout to ask, so a caller can fall back to the
- * box it used before rather than to nothing. */
+/* Where a text's ink reaches: getBBox gives the em box, so each run's glyphs
+   are measured on a canvas at their laid-out position; underlines and stickers
+   by their own boxes. Null when there is no layout. */
 const inkCtx = (()=>{
   try{ return document.createElement('canvas').getContext('2d'); }
   catch(e){ return null; }
 })();
-/* How far a run's letters reach above and below the baseline, from the
-   face itself: a capital or an l reaches higher than an a, a y lower. The
+/* How far a run's letters reach above and below the baseline, per face;
    fallback is the face's usual proportions. */
 const inkReachCache = new Map();
 function inkReach(text, {bold, italic, fontSize, family, caps}={}){
@@ -264,47 +190,24 @@ function inkReach(text, {bold, italic, fontSize, family, caps}={}){
   inkReachCache.set(key, r);
   return r;
 }
-/* How high a reading's baseline stands over its word's: the word's
-   tallest letter, RUBY_PAD, and the reading's lowest, all at the size the
-   unit is set in. */
+/* A reading's baseline above its word: the word's tallest letter, RUBY_PAD, and
+   the reading's depth. */
 function rubyRise(baseRuns, annoRuns, own, family){
   const reach = (runs, scale, side)=> Math.max(0, ...(runs || []).filter(t=> t.type === 'plain' && t.text).map(t=>
     inkReach(t.text, {bold: !!t.bold, italic: !!t.italic, caps: !!t.caps, fontSize: (t.size || own) * scale,
                       family: t.font ? fontFamilyFor(t.font) : family})[side]));
-  /* The reading's own depth is its size's, not its letters': measured,
-     a reading with a "у" in it stood higher than one beside it without,
-     and two readings on one line stood at two heights. */
+  /* The reading's depth comes from its size, so readings on a line share a
+     height. */
   const anno = Math.max(own * RUBY_SCALE, ...(annoRuns || []).filter(t=> t.type === 'plain' && t.text)
     .map(t=> (t.size || own) * RUBY_SCALE));
   return reach(baseRuns, 1, 'up') + RUBY_PAD * own / NODE_FS + anno * 0.21;
 }
-/* How much larger than drawn a run is set to be measured.
- *
-   Chromium rounds a string's ink box out to whole pixels, and rounds it
-   at the screen's pixel density: the same "a" at 11.5px reached 7 by 6
-   on one screen and 7 by 8 on a sharper one, against a true 6.1 by 6.5.
-   A pixel of margin cannot be kept with a ruler marked in whole pixels,
-   and a box should not come out two pixels taller because the screen
-   it was opened on is sharper. Set sixty-four times larger, the rounding
-   is a sixty-fourth of a pixel once scaled back, and every density gives
-   the same answer. */
+/* Measured 64× larger: Chromium rounds ink boxes to whole device pixels, which
+   differs by screen density. */
 const INK_SCALE = 64;
-/* What a run of text is set in, asked once for each way it can be dressed.
- *
- * Every connector note asked the browser for its letters' computed face,
- * and where its first letter stands, as soon as it was drawn — in the
- * middle of a redraw that had just written dozens of other elements, so
- * each question made the browser style and lay out the whole page again
- * before it could answer. On a phone, carrying a group about, that was
- * four in ten of every redraw (the owner's report, 22.11).
- *
- * A computed style is a function of the element's own attributes and its
- * ancestors' — so those, less the ones that only place it, are the key,
- * and a face is asked of the browser the first time a run is dressed that
- * way and remembered after. `atAttrs` says whether the run's first letter
- * stands exactly where its x and y say, which is so for text set from its
- * start, left to right, on its own baseline; anything else is asked of
- * the layout as before. */
+/* A run's computed face, cached by the attributes that style it (not the ones
+   that place it): asking during a redraw forced full layouts. `atAttrs`: the
+   first letter stands where x/y say. */
 const FACE_PLACING = new Set(['x', 'y', 'dx', 'dy', 'transform', 'd', 'startOffset', 'href', 'id',
                               'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'points', 'textLength']);
 const faceCache = new Map();
@@ -333,19 +236,15 @@ function faceOf(e){
              (cs.dominantBaseline === 'auto' || cs.dominantBaseline === '') &&
              (cs.alignmentBaseline === 'auto' || cs.alignmentBaseline === 'baseline' || cs.alignmentBaseline === '')
   };
-  /* Small capitals are asked for as the canvas's own variant: asked in
-     small letters, a run in them closed its box on ink narrower or wider
-     than the one drawn, and on a face whose small capitals are wider the
-     words stood out past the border (the owner's list of 30.11, evening). */
+  /* Small capitals are measured as the canvas's small-caps variant. */
   face.caps = /small-caps/.test(cs.fontVariantCaps || cs.fontVariant || '');
   face.font = `${face.style} ${face.caps ? 'small-caps ' : ''}${face.weight} ${face.size * INK_SCALE}px ${face.family}`;
   if(faceCache.size >= MEASURE_CACHE_MAX) faceCache.clear();
   faceCache.set(key, face);
   return face;
 }
-/* Where a run's first letter stands, from its attributes when they say it
-   exactly — the layout keeps a length as a single-precision number, so it
-   is rounded as the layout rounds it — or else from the layout. */
+/* Where a run's first letter stands, from its attributes (rounded to single
+   precision as the layout does) or from the layout. */
 const RTL_LETTERS = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
 function runStart(ts, face, s){
   if(face.atAttrs && !RTL_LETTERS.test(s)){
@@ -393,31 +292,12 @@ function inkBoxOf(txtEl, beside){
   if(!(x1 >= x0) || !(y1 >= y0)) return null;
   return {x: x0, y: y0, width: x1 - x0, height: y1 - y0};
 }
-/* Measured text widths, remembered.
-
-   Every width on this chart comes from putting the string into a hidden
-   <text> and asking the browser how wide it came out. That is the only way
-   to get a true answer — it accounts for the actual font, its kerning and
-   whatever fallback face is really in use — but each call forces the
-   browser to lay the element out, and laying out synchronously in a loop
-   is the classic way to make a page crawl.
-
-   One render of a 120-entry chart asked 3,360 times and asked about only
-   124 DIFFERENT strings: the same labels, the same single space between
-   words, the same font at the same size, over and over, because the width
-   search steps a candidate box up in tens and re-measures every word at
-   every width. Remembering the answers turns almost all of that into a map
-   lookup.
-
-   The cache is dropped wholesale once it grows past a sane size rather
-   than evicted one entry at a time. Entries go stale in only one way — the
-   web fonts finishing loading, which changes every width at once — and
-   that is handled by clearing it when they land, below. */
+/* Measured string widths, cached: measuring forces layout and the same few
+   strings are asked thousands of times. Dropped wholesale past a size; cleared
+   when web fonts land. */
 const measureCache = new Map();
 const MEASURE_CACHE_MAX = 6000;
-/* `caps` measures a word in small capitals, which are wider than the
-   small letters they stand for: measured without, the words after them
-   were set over the gap before them (the owner's list of 30.11). */
+/* `caps` measures in small capitals, which are wider. */
 function measureText(text, {bold, italic, fontSize, family, caps}={}){
   const size = fontSize || NODE_FS;
   const face = family || "'IBM Plex Sans',sans-serif";
@@ -435,47 +315,26 @@ function measureText(text, {bold, italic, fontSize, family, caps}={}){
   measureCache.set(key, w);
   return w;
 }
-/* The width of the gap between two words.
- *
- * Not `measureText(' ')`: SVG collapses a text that is nothing but white
- * space to nothing, so a lone space measures 0 and fell through to the
- * 6.5-per-character guess above — double the real gap in an 11.5 Arial.
- * Every line on the chart was set with that, so its words stood apart
- * wider than the same words anywhere else, and the inline editor, which
- * lets the browser space them, looked as if it squeezed them. The gap is
- * what a space adds between two letters that are already measured. */
+/* The gap between words: a lone space measures 0 in SVG, so it is measured as
+   what it adds between two letters. */
 function measureSpace(opts){
   const w = measureText('a a', opts) - measureText('aa', opts);
   return w > 0 ? w : 3;
 }
-/* Widths measured before a web font arrives are the fallback face's, not
-   the real one's. When the fonts land every remembered width is wrong at
-   once, so the cache is emptied and the chart redrawn — otherwise entries
-   would keep their first-paint sizes for the rest of the session. */
+/* When fonts land, every cached width is wrong at once: empty the caches and
+   redraw. */
 function fontsLanded(){
   if(!widthsMoved()) return;
   measureCache.clear();
   inkReachCache.clear();
   noteAlongCache.clear();
-  /* And the block cache with it. It is declared further down — the two
-     are emptied for one reason and must be emptied together, so this
-     reaches forward rather than growing a second handler that could be
-     registered, or removed, independently of this one. */
+  /* The block cache too, cleared here together. */
   blockCache.clear();
   if(nodes && nodes.size) rebuildChart();
 }
-/* Whether any width remembered so far would now come out differently.
-
-   `ready` settles on every load, and `loadingdone` fires for faces the
-   chart never measures with (the interface's own) — and on a phone a
-   400-entry chart spent two of its five and a half seconds of start-up
-   drawing itself a second time for them, to the same widths
-   (tools/bench-boot.js). So each remembered width is asked again, and only
-   a difference empties the caches and redraws. Asking again is one small
-   layout per distinct string, a few hundred at most, against a rebuild
-   that lays out the whole drawing; the first difference ends the asking.
-   A face that changes how a string is inked changes its width too, so the
-   ink cache needs no probe of its own. */
+/* Whether a cached width would now differ: `ready` and `loadingdone` also fire
+   for faces the chart never uses, so each remembered width is re-asked and only
+   a difference triggers a redraw (tools/bench-boot.js). */
 function widthsMoved(){
   for(const [key, w] of measureCache){
     const b = key.lastIndexOf('\u0000'), a = key.lastIndexOf('\u0000', b - 1);
@@ -490,12 +349,8 @@ function widthsMoved(){
   }
   return false;
 }
-/* `ready` settles once, for the faces the first paint asked for. A face
-   can still arrive later — a family only one entry uses, or the Cyrillic
-   or Japanese part of a font, which is fetched the first time such a
-   letter is drawn — and every width measured while it was on its way is
-   the fallback's. `loadingdone` says so each time; a burst of them is one
-   redraw. */
+/* A face can arrive later (a subset fetched for new letters); each
+   `loadingdone` is checked, a burst as one redraw. */
 let fontsLandedFrame = 0;
 if(document.fonts && document.fonts.ready){
   document.fonts.ready.then(fontsLanded).catch(()=>{});
@@ -506,9 +361,8 @@ if(document.fonts && document.fonts.ready){
     });
   }
 }
-// Lays out one wrapped line's word-tokens into `textEl`, centered on
-// centerX, with each word placed at its real measured width so a ruby
-// annotation can be centered exactly over its base word.
+// Lays out one wrapped line, each word at its measured width so readings centre
+// over their base.
 function layoutLine(textEl, words, centerX, baselineY, fontOpts){
   const fontSize = (fontOpts && fontOpts.fontSize) || undefined;
   const family = (fontOpts && fontOpts.family) || undefined;
@@ -523,16 +377,11 @@ function layoutLine(textEl, words, centerX, baselineY, fontOpts){
     : measureText(w.text, {bold: !!w.bold, italic: !!w.italic, caps: !!w.caps,
                            fontSize: w.size || fontSize,
                            family: w.font ? fontFamilyFor(w.font) : family}));
-  // Glued word-fragments (the character-split CJK/long-run fallback in
-  // wrapLabel) sit flush against the previous fragment — no inter-word gap
-  // before them, unlike an ordinary word boundary.
+  // Glued fragments have no gap before them.
   const gaps = words.map((w,i)=> (i===0 || w.glue) ? 0 : SPACE_W);
   const lineWidth = widths.reduce((a,b)=>a+b,0) + gaps.reduce((a,b)=>a+b,0);
   let cursorX = centerX - lineWidth/2;
-  /* Set to one side, a line starts at the left of the room the words
-     have, or ends at its right; the room is the box's, less its inset,
-     so the words stand as far in from that side of the border as they
-     do from the top. */
+  /* Left or right alignment within the box's room, less its inset. */
   const align = fontOpts && fontOpts.align, room = fontOpts && fontOpts.alignW;
   if(align && room > 0) cursorX = align === 'left' ? centerX - room/2 : centerX + room/2 - lineWidth;
   words.forEach((w,i)=>{
@@ -546,10 +395,8 @@ function layoutLine(textEl, words, centerX, baselineY, fontOpts){
     cursorX += gaps[i];
     const width = widths[i];
     if(w.type==='sticker'){
-      /* An <image> can't live inside <text>, so it is drawn as a sibling
-         at the spot the text layout reserved for it — the wrap and width
-         maths above already treated it as a glyph, so it lands in the run
-         of words rather than on top of them. */
+      /* A sticker is an <image> beside the <text>, at the place the layout
+         reserved for it. */
       const src = stickerSrc(w.key);
       const box = width;         // measured at this run's own size above
       const holder = textEl.parentNode;
@@ -569,17 +416,8 @@ function layoutLine(textEl, words, centerX, baselineY, fontOpts){
                       rx:3, class:'sticker-missing'}, holder));
       }
     } else if(w.type==='ref'){
-      /* The mark, and ONLY the mark, is clickable.
-       *
-       * Text on this chart is inert by design — a label is dragged, not
-       * pressed — so pointer-events are off for the <text> as a whole and
-       * turned back on for this one tspan. That is what keeps "click the
-       * little number" from becoming "click anywhere in the sentence",
-       * which would collide with dragging the entry the text belongs to.
-       *
-       * It is set smaller and raised off the baseline, and given a low
-       * opacity in the stylesheet, so a sentence carrying four citations
-       * still reads as a sentence. */
+      /* Only the citation mark takes the pointer; the rest of the text stays
+         inert so it drags its entry. */
       // Sized and raised against the run it sits in, so a citation in a
       // phrase set larger grows with the phrase.
       const own = w.size || fontSize || NODE_FS;
@@ -600,14 +438,8 @@ function layoutLine(textEl, words, centerX, baselineY, fontOpts){
       t.textContent = refMarkText(w.key);
       if(refIndex(w.key) < 0) t.classList.add('ref-missing');
     } else if(w.type==='ruby'){
-      /* A reading is two rows of runs, not two strings.
-       *
-         The base sits on the line and the annotation is centred over it,
-         and each of them is laid out run by run — so an annotation can be
-         coloured, emboldened or set in another face without the word
-         underneath it changing, and the other way round. The word starts
-         from the look of the run the whole unit sits in; the reading from
-         its size alone (25.11). */
+      /* A reading is two rows of runs: the base on the line, the annotation
+         centred over it, each styled on its own. */
       const own = w.size || fontSize || NODE_FS;
       const drawRow = (runs, startX, y, scale, cls)=>{
         let cx2 = startX;
@@ -641,45 +473,24 @@ function layoutLine(textEl, words, centerX, baselineY, fontOpts){
 // background/edge/node layers (no per-continuity labels anymore — tags
 // are shown per-node in the legend/filter UI instead, see below)
 const bgLayer = el('g',{id:'bgLayer'}, viewport);
-// Free-standing images sent behind the arrows land here, between the grid
-// and the connectors.
-// The fan-fiction weave sits under everything, including the connectors.
+// Free pictures sent behind the arrows; the fan-fiction weave under everything.
 const fanLayer = el('g',{id:'fanLayer', style:'pointer-events:none;'}, bgLayer);
-/* Scenery that belongs to an entry but is not the entry: a multiversal
-   hub's echo rings, a local multiverse's stack of sheets behind its front
-   face. It lives BELOW the connectors, because a connector heading for the
-   front face has to cross it — drawn with the entry, the sheets tinted
-   every line that passed under them and the arrow looked as though it had
-   stopped at the back of the stack rather than reaching the front. */
+/* An entry's scenery (hub echo, stack sheets), under the connectors so lines
+   reach the front face. */
 const auraLayer = el('g',{id:'auraLayer', style:'pointer-events:none;'}, bgLayer);
 const backLayer = el('g',{id:'backLayer'}, viewport);
-/* Arrays — the frames drawn round several entries (see 40-arrays.js).
-   Over a backdrop picture, which is the back of everything, and under the
-   connectors, which run in and out of them to the entries they hold. */
+/* Arrays (40-arrays.js): over the backdrop, under the connectors. */
 const arrayLayer = el('g',{id:'arrayLayer'}, viewport);
-/* The light of what stands ON a connector — a split's dot, a merge's
-   bead, the plate of a note or a sum's sign — picked out (the owner's
-   list of 19.12): laid on the thing itself, its glow lay over the line it
-   stands on, and the line looked lit where it ran into the dot. Drawn
-   here, under every connector, the line runs over it (seatUnderGlows). */
+/* The light of what stands on a connector (split dot, merge bead, note plate),
+   under every line (seatUnderGlows). */
 const underGlowLayer = el('g',{id:'underGlowLayer', 'aria-hidden':'true', style:'pointer-events:none;'}, viewport);
 const edgeLayer = el('g',{id:'edgeLayer'}, viewport);
-/* The handles on the callout anchors, and nothing else.
- *
- * They were drawn with their own leaders, inside edgeLayer — where every
- * connector ALSO lays down a wide invisible path to be clickable by, and
- * the ones routed after the leader covered its dot completely: the handle
- * was there, the cursor changed nowhere, and the anchor could not be
- * picked up at all. A layer of its own, above every connector and below
- * every entry, is the only arrangement in which the order the edges
- * happen to be drawn in cannot decide whether a handle works. */
+/* Callout anchor handles, above every connector's hit path and below every
+   entry, so drawing order cannot hide them. */
 const leaderHitLayer = el('g',{id:'leaderHitLayer'}, viewport);
 const nodeLayer = el('g',{id:'nodeLayer'}, viewport);
-/* Arrowheads live ABOVE the entries, not with their own lines. A connector
-   stops at the outermost border of the entry it points into, so on an
-   entry with a second or third border ring the tip would otherwise be
-   buried under those rings and the arrow would look like it stopped short.
-   Drawn here, the head lands on top of the border it is pointing at. */
+/* Arrowheads above the entries, so a head lands on an outer border ring instead
+   of under it. */
 const arrowLayer = el('g',{id:'arrowLayer', style:'pointer-events:none;'}, viewport);
 // An image set "in front" goes above even the arrowheads — that is what
 // being in front means.
@@ -702,18 +513,9 @@ function qNode(sel){
          arrayLayer.querySelector(sel);
 }
 
-/* ---------------------------------------------------------------------
-   Multi-language text tabs. A node with opts.multiLang + opts.langTabs
-   keeps its usual main `label` as the default text, plus a small set of
-   alternate texts (e.g. per-language translations) the viewer can switch
-   between live, on-canvas, via tiny clickable "symbol" chips tucked into
-   the node's top-left corner (the same corner-badge treatment as the
-   n.link icon at top-right, just on the other side). Switching is purely
-   an in-browser UI toggle (activeLangTab below) — it never touches the
-   saved node data or triggers a relayout, so the node's box stays a fixed
-   size sized to fit the TALLEST of all its texts (see hasLangTabs in the
-   main node-render loop) no matter which text is currently showing.
-   ------------------------------------------------------------------ */
+/* Language tabs: alternate texts switched live by chips in the entry's top-left
+   corner. Switching never touches the data or the layout; the box fits the
+   tallest text. */
 const activeLangTab = new Map(); // node id -> 0-based index into n.langTabs, or null for the default/main label
 function wrapAndMeasure(text, maxChars, lineH, fontScale, fit){
   const lines = wrapLabel(text, maxChars, fit);
@@ -724,11 +526,8 @@ function wrapAndMeasure(text, maxChars, lineH, fontScale, fit){
   return { lines, slots, totalH };
 }
 
-/* The narrowest box that still holds this node's longest text in at most
-   NODE_MAX_LINES lines. Walks up in small steps and measures for real
-   rather than estimating from a character count, because a character
-   count is exactly what gets glyph widths wrong (see wrapLabel's `fit`).
-   Snapped to the grid so hand-placed and auto-sized nodes still line up. */
+/* The narrowest grid-snapped box that holds the longest text in NODE_MAX_LINES
+   lines, measured, not estimated. */
 function autoNodeWidth(texts, fontSize, family, maxLines, maxWidth){
   const lines = maxLines || NODE_MAX_LINES;
   const cap = maxWidth || NODE_MAXW;
@@ -742,39 +541,10 @@ function autoNodeWidth(texts, fontSize, family, maxLines, maxWidth){
   }
   return cap;
 }
-/* Measured BLOCKS, remembered.
- *
- * measureText above remembers the width of a STRING; this remembers the ink
- * box of a whole laid-out block, and it is the expensive one. Each call
- * builds the text off-canvas and asks getBBox for the result — a forced,
- * synchronous layout, taken while renderNodes is appending to the very same
- * SVG. Measured on a synthetic chain: it is 54–63% of everything a rebuild
- * costs, at exactly two calls per entry.
- *
- * Two calls per entry is not an estimate either. renderNodes measures every
- * text an entry can show in order to size the box, and then measures the
- * ACTIVE one again to centre it — with the same maxChars and the same fit,
- * both computed above and unchanged in between. So half of every render's
- * measurements were already answered during that same render, before any
- * question of remembering them across renders arises.
- *
- * WHAT THE ANSWER DEPENDS ON, which is what the key has to carry:
- *
- * The arguments, and one thing that is not among them. A citation draws as
- * the number the reference has IN REFS — refMarkText reads its position —
- * so reordering the list changes `[9]` to `[10]` and with it the width of
- * every text that cites it. That is the whole of the hidden state: a
- * sticker's box is stickerBox(fontSize), a function of the size alone, so
- * neither the picture nor the library it comes from can move anything.
- *
- * So a text carrying no citation is keyed by its arguments, and one that
- * does also carries the order of the reference keys. Nothing here is a
- * counter that a future write site can forget to bump; the key is derived
- * from the state it depends on, every time.
- *
- * Fonts are the other way answers go stale — every width changes at once
- * when a webfont lands — and that is handled where measureCache handles it,
- * by emptying both and redrawing. */
+/* Measured blocks, cached by their arguments: measuring is most of a rebuild,
+   and each entry was measured twice per render. A citation's width depends on
+   REFS order, so texts that cite carry the key order too. Cleared when fonts
+   land. */
 const blockCache = new Map();
 const BLOCK_CACHE_MAX = 4000;
 function refOrderKey(){
@@ -794,45 +564,24 @@ function blockCacheKey(text, maxChars, lineH, fontScale, fontOpts, fit){
     '\u0000' + (fit && fit.noWrap ? 1 : 0) +
     '\u0000' + (t.indexOf('{{r:') < 0 ? '' : refOrderKey());
 }
-/* How much room a block of text actually takes, measured rather than
-   estimated.
- *
- * The box used to be sized from a line count times a nominal line height
- * plus two round numbers — 16 across, 26 down — which meant the padding
- * was whatever those numbers happened to leave over. On ordinary text that
- * was a lot; on a line carrying a large glyph, an annotation over a
- * reading, or a letter with a descender it could be too little, and the
- * ink ran into the border. Neither is a padding anyone chose.
- *
- * So the text is laid out off-canvas first and its ink box asked for. What
- * comes back already accounts for the ascenders of the tallest run and the
- * tails of the lowest, and the border is then set a fixed small distance
- * outside it. Make a character bigger or give it a descender and the box
- * follows, because the thing being measured has changed. */
+/* A block's real ink box, measured off-canvas; the border is set a fixed
+   distance outside it. */
 function measureTextBlock(text, maxChars, lineH, fontScale, fontOpts, fit){
   const key = blockCacheKey(text, maxChars, lineH, fontScale, fontOpts, fit);
   const hit = blockCache.get(key);
-  // A fresh object every time. Nothing currently writes to what this hands
-  // back, and a shared one would make the first thing that did so rewrite
-  // the remembered answer for every entry that shares it.
+  // A fresh object, so no caller can rewrite the cached answer.
   if(hit) return {width: hit.width, height: hit.height, mid: hit.mid, midX: hit.midX};
   Array.from(measureBlockG.childNodes).forEach(c=>{
     if(c !== measureBlockText) measureBlockG.removeChild(c);
   });
-  /* Set in the same face and size the entry will be drawn in. Without
-     this the measuring element inherited the document's own 16px default,
-     and every box was sized for text a third larger than the text it was
-     going to hold. */
+  /* Measured in the face and size it will be drawn in. */
   const fs = (fontOpts && fontOpts.fontSize) || NODE_FS;
   const fam = (fontOpts && fontOpts.family) || "'IBM Plex Sans',sans-serif";
   measureBlockText.setAttribute('font-size', fs);
   measureBlockText.setAttribute('font-weight', '500');
   measureBlockText.style.fontFamily = fam;
   measureBlockText.style.textAnchor = 'start';
-  /* Measured centred whatever side it is set to: the ink this hands back
-     is how much room the words take, and where their middle is on the
-     centred lines — the box is sized from the one, and the side is
-     found from the room (layoutLine), not from where the ink was. */
+  /* Measured centred: the box comes from the size, the side from layoutLine. */
   const plainOpts = fontOpts && fontOpts.align ? {fontSize: fontOpts.fontSize, family: fontOpts.family} : fontOpts;
   renderNodeText(measureBlockText, text, 0, 0, maxChars, lineH, fontScale, plainOpts, fit);
   let bb = inkBoxOf(measureBlockText,
@@ -842,29 +591,16 @@ function measureTextBlock(text, maxChars, lineH, fontScale, fontOpts, fit){
     catch(e){ bb = null; }
   }
   if(!bb || !Number.isFinite(bb.width) || !Number.isFinite(bb.height)){
-    // No layout available (a detached document, a test harness): fall back
-    // to the arithmetic this replaced, so nothing collapses to nothing.
-    // Deliberately NOT remembered: this is what the page says when it
-    // cannot measure, not what the text measures, and caching it would
-    // keep answering with it after layout became available again.
+    // No layout available: the old arithmetic, not cached.
     const m = wrapAndMeasure(text, maxChars, lineH, fontScale, fit);
     return {width: 0, height: m.totalH, mid: 0, midX: 0};
   }
-  /* Where the middle of the ink ended up, measured from the point the
-     block was laid out on. It is not zero: a line of type has more above
-     its baseline than below, and a reading or a tall glyph pulls it
-     further off. Handing this back lets the drawing centre the INK on the
-     box rather than the line grid, which is what stops a word with a
-     descender sitting high in its border. */
-  /* …and the same across. The words are centred on their ADVANCES, and
-     a glyph's ink starts and stops a little inside or outside of those —
-     an italic leans out on the right, a "j" hooks back on the left. With
-     a pixel of room either side, that difference is the whole margin. */
+  /* Where the ink's middle is relative to the layout point, so the drawing
+     centres the ink, not the line grid. */
+  /* …and across: glyph ink differs from advances (italics, a j's hook). */
   const out = {width: bb.width, height: bb.height, mid: bb.y + bb.height/2,
                midX: bb.x + bb.width/2};
-  // Dropped wholesale past a sane size rather than evicted one at a time,
-  // for the reason measureCache is: the only way an entry here goes stale
-  // is the webfonts landing, which invalidates every one of them at once.
+  // Dropped wholesale past a size, as measureCache is.
   if(blockCache.size >= BLOCK_CACHE_MAX) blockCache.clear();
   blockCache.set(key, out);
   return {width: out.width, height: out.height, mid: out.mid, midX: out.midX};
@@ -874,18 +610,13 @@ function textForActive(n, activeIdx){
   const t = n.langTabs[activeIdx];
   return t ? t.text : n.label;
 }
-// (Re)lays out one node's <text> element for whichever text is currently
-// active, vertically centered on textAreaCenterY (the center of the
-// node's fixed text area, i.e. excluding any reserved symbol-chip strip).
-// Reused both for the initial render and for every live tab switch.
+// (Re)lays out a node's <text> for its active text, centred in its text area.
+// Used for renders and tab switches.
 function renderNodeText(txtEl, text, textAreaCenterY, centerX, maxChars, lineH, fontScale, fontOpts, fit){
   while(txtEl.firstChild) txtEl.removeChild(txtEl.firstChild);
   const { lines, slots, totalH } = wrapAndMeasure(text, maxChars, lineH, fontScale, fit);
   const centerOffset = (totalH - lineH)/2;
-  /* Half the cap height, so the block sits centred on the point it was
-     given. It used to be a flat +4, tuned for an entry's 11.5px text — on
-     the 8.5px text of a connector's note that pushed the line low in its
-     plate, which is what made a comment look badly aligned in its box. */
+  /* Half the cap height, so the block centres on its point at any size. */
   const capNudge = ((fontOpts && fontOpts.fontSize) || NODE_FS) * 0.35;
   let baselineY = textAreaCenterY - centerOffset + capNudge;
   lines.forEach((line,i)=>{
@@ -894,27 +625,13 @@ function renderNodeText(txtEl, text, textAreaCenterY, centerX, maxChars, lineH, 
   });
   paintUnderlines(txtEl);
 }
-/* Rules under the words, drawn rather than decorated.
- *
- * One line per underlined run, measured off the run itself once it has
- * been laid out — start and end of the glyphs, and the baseline they sit
- * on — so it is exactly as long as the words are and follows them through
- * wrapping, rotation and every font size. The five kinds of line the
- * markup offers are drawn here rather than named to the browser: solid and
- * double as strokes, dashed and dotted through a dash pattern, wavy as a
- * small sine along the run.
- *
- * The lines go in beside the text rather than inside it, because <text>
- * may hold only text — so they are appended to whatever the text itself
- * hangs in, immediately after it. */
+/* Underlines drawn as paths from each laid-out run (start, end, baseline), in
+   five kinds; appended beside the text, since <text> holds only text. */
 function paintUnderlines(txtEl){
   if(!txtEl) return;
   const host = txtEl.parentNode;
   if(!host) return;
-  /* Almost no text on a chart is underlined, and this runs for every piece
-     of text on every render — so the cheapest possible question is asked
-     first, and a text with no rules in it and none left over from a
-     previous pass costs one querySelector that stops at the first match. */
+  /* Cheapest check first: most texts have no rules. */
   const runs = [...txtEl.querySelectorAll('tspan[data-ul]')];
   if(!runs.length && !txtEl.dataset.ulKey) return;
   // Whatever an earlier pass over this same text element left behind.
@@ -922,18 +639,12 @@ function paintUnderlines(txtEl){
     if(e.dataset.forText === (txtEl.dataset.ulKey || '')) e.remove();
   });
   if(!runs.length) return;
-  /* Named by its place among the texts of what it hangs in, which is all
-     the name has to tell apart. It was a number counted up over the whole
-     page, so the same entry drawn twice came out with a different name
-     each time, and an entry with a rule in its words never matched the
-     drawing it already had and was drawn afresh on every edit anywhere
-     on the chart (drawOrKeep; code 1, 2.11). */
+  /* Named by place among its host's texts, so a redraw matches the kept drawing
+     (drawOrKeep). */
   const key = txtEl.dataset.ulKey ||
     (txtEl.dataset.ulKey = 'ul' + Array.prototype.filter.call(host.children, c=> c.tagName === 'text').indexOf(txtEl));
-  /* Measured first and drawn after, so runs that meet are drawn as ONE
-     line: a rule along "Beast Wars:" is three runs now that the space
-     between the words carries it (see layoutLine), and three dashed or
-     wavy lines end to end each start their pattern afresh at the joins. */
+  /* Measured first, then adjoining runs are drawn as one line so patterns run
+     on. */
   const segs = [];
   runs.forEach(run=>{
     const n = (run.textContent || '').length;
@@ -958,10 +669,7 @@ function paintUnderlines(txtEl){
     segs.push(seg);
   });
   segs.forEach(({a: ax, b: bx, y, w, size, ink, kind})=>{
-    /* The width goes in an inline STYLE, not an attribute: the rule that
-       gives every shape inside an entry its border weight — and the
-       thicker one a selected entry gets — would otherwise win over it,
-       and a wavy underline would come out as thick as a border. */
+    /* Width in an inline style, or the entry's border-weight rule wins. */
     const put = (attrs)=>{
       const e = el(kind === 'wavy' ? 'path' : 'line',
         Object.assign({class:'text-underline', stroke:ink,
@@ -993,14 +701,7 @@ function paintUnderlines(txtEl){
     });
   });
 }
-/* What is drawn BESIDE a text is cut where the text is cut.
- *
- * A label too long for its box is clipped at the border (see clipText in
- * renderNodes) — but the clip is on the <text>, and an underline or an
- * inline sticker cannot live inside a <text>, so they are its siblings and
- * the clip never reached them. The words stopped at the border and their
- * underline ran on across the chart. Whatever window the text is seen
- * through, the things drawn alongside it are seen through the same one. */
+/* Siblings drawn beside a text (underlines, stickers) share its clip. */
 function shareTextClip(txtEl, elm){
   if(!txtEl || !elm) return;
   const clip = txtEl.getAttribute('clip-path');
@@ -1008,19 +709,8 @@ function shareTextClip(txtEl, elm){
 }
 
 
-/* An id for something in <defs>, made from an entry's id.
- *
- * It used to be `prefix + id.replace(/[^a-zA-Z0-9_-]/g,'_')`, which is not a
- * function that can be inverted and not one that is injective either: two
- * entries whose ids differ only in the characters being replaced — "Ark 2"
- * and "Ark.2", or the same name written in two scripts — came out as the
- * same string, so the second one's clip path overwrote the first's and one
- * entry was clipped by the other's mask. Nothing warned, because an id
- * collision inside <defs> is legal SVG: the last one simply wins.
- *
- * The readable part is kept, because a definition you cannot recognise in
- * the inspector is a definition you cannot debug, and a short hash of the
- * ORIGINAL id is appended, which is what makes it injective in practice. */
+/* An id in <defs> from an entry id: the readable part plus a short hash of the
+   original, so ids that differ only in replaced characters never collide. */
 function defId(prefix, raw){
   const s = String(raw);
   let h = 0;

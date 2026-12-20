@@ -1,15 +1,7 @@
 /* =========================================================================
    A SWITCH, SET UP
-   -------------------------------------------------------------------------
-   An entry that is 0 or 1 (the owner's list of 25.11): its pill is drawn
-   and pressed in 13-render-nodes.js (drawSwitchPill, flipSwitch), which a
-   reader needs; what is here is the owner's. Switch in the menu a right
-   click or a held finger opens on one entry makes it a switch, and on a
-   switch opens this: the words each state shows on the pill, the colour
-   the entry wears at 1, and what it starts at. It is opts.switch,
-   {on?, offLabel?, onLabel?, onColor?}, and every change is an edit.
-   On the site it is part of the editor's file (LAZY_PARTS).
-   ========================================================================= */
+   An entry that is 0 or 1; drawing and pressing it are in 13-render-nodes.js
+   (drawSwitchPill, flipSwitch), which a reader needs. Setting it up is here. */
 // `var`: the style bar fills its own copy of these settings (buildSwitchMenu
 // with a host), which start-up can reach before this line has run.
 var switchMenu = document.createElement('div');
@@ -32,9 +24,8 @@ function setSwitch(id, change){
     putEntry(w.index, w.entry, opts);
   });
 }
-/* A lever's (the owner's list of 29.11, evening): its look, how many
-   positions it has, the one the chart starts at, and a colour for each
-   position, which its border wears while it stands there. */
+/* A lever's look, positions, starting position, and a border colour per
+   position. */
 function setLever(id, change){
   applyEdit(()=>{
     const w = workingEntry(id);
@@ -62,12 +53,9 @@ function leverNumber(t){
   const v = parseFloat(String(t == null ? '' : t).trim().replace(',', '.').replace(/−/g, '-'));
   return Number.isFinite(v) ? v : NaN;
 }
-/* The range and step laid out as positions (the owner's list of 8.12):
-   the step is never nought and never one that runs past the range's end,
-   so it divides the range into two to LEVER_MAX positions exactly; a
-   step that does not is put to the nearest one that does. A range
-   written from the larger number runs down, and its step is negative
-   (14.12); an empty one is opened by the step. */
+/* Range and step laid out as positions (leverLaid): the step is never zero nor
+   past the range's end, giving 2 to LEVER_MAX positions; one that does not fit
+   is put to the nearest that does. */
 function leverLaid(from, to, step){
   let size = Math.abs(step);
   if(!(size > 0)) size = 1;
@@ -104,10 +92,8 @@ function buildLeverMenu(id, host){
     host.appendChild(head);
   }
 
-  /* As the owner drew it (the owner's list of 8.12): the range in one
-     field, the step beside it, then a square for every position with
-     its value written on it, and one way back for all the colours — no
-     words before any of them; each says what it is when pointed at. */
+  /* The range, the step beside it, a square per position with its value, and
+     one reset for all colours. */
   const last = leverValue(L, L.count - 1);
   const put = (from, to, step)=>{
     const lv = leverLaid(from, to, step);
@@ -115,10 +101,8 @@ function buildLeverMenu(id, host){
                   at: Math.min(L.start, lv.count - 1), inks: inks.slice(0, lv.count)});
     buildLeverMenu(id, host);
   };
-  /* The range is two fields, the first position's value and the last's,
-     with the dash between them standing outside both, and "; " before
-     the step (the owner's list of 14.12). The first may be the larger:
-     the positions then run down, and the step is negative (leverLaid). */
+  /* The range is two fields with the dash outside both, then "; " and the step.
+     If the first is larger, positions run down. */
   const numField = (cls, value, title, onChange)=>{
     const f = document.createElement('input');
     f.type = 'text'; f.className = 'lever-num-field ' + cls;
@@ -143,9 +127,8 @@ function buildLeverMenu(id, host){
   host.appendChild(numField('lever-to', last, 'The value of the last position',
     v=> Number.isFinite(v) ? put(L.from, v, L.step) : again()));
   host.appendChild(sep(';'));
-  /* The step: never nought, never one that runs past the range's end;
-     such a step is put to the nearest one that fits (leverLaid), with
-     the sign the range runs in. */
+  /* The step: never zero, never past the range's end (leverLaid), with the
+     range's sign. */
   host.appendChild(numField('lever-step', L.step, 'How far apart the positions\' values are',
     v=> put(L.from, last, Number.isFinite(v) ? v : L.step)));
   /* A position with no colour of its own wears the entry's: the one it

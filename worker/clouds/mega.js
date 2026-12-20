@@ -6,37 +6,17 @@ import {MAX_SMALL_BODY, STATE_MINUTES, dec, list} from '../config.js';
 import {httpError, page, readJson} from '../http.js';
 import {fileMark, fileMarkOk, seal, unb64url, unseal} from '../seal.js';
 
-/* ---- MEGA, by a file's public link (the owner's list of 4.12) ----------
- *
- * MEGA has no way to let an app into an account the way Google's and
- * Yandex's sign-in do: an app signs in with the password itself and
- * holds the account's keys, which this service will not be handed. What
- * MEGA does have is a file's public link — the file's id and, after the
- * #, the key it is encrypted with — and that is enough to show it: the
- * service asks MEGA for the file, decrypts it (AES-128-CTR with the key
- * from the link) and answers with the picture or the clip, as it answers
- * for the other drives. The owner pastes the link (POST /cloud/mega/link,
- * which says what the file is); the address carries the link's id and
- * key, which a public link gives to whoever has it anyway, with the
- * service's mark over both.
- *
- * A clip is answered in parts, as the other drives answer (Range): it
- * used to be sent whole, on the belief that MEGA's cipher runs from the
- * start of the file — but CTR is a counter, and the block at any offset
- * is decrypted with the counter for that block. Sent whole, Safari would
- * not play a clip at all (it asks for bytes=0-1 first and wants a 206),
- * no browser could seek one, and a 60 MB file was held twice in the
- * service's 128 MB, as it came and as it was decrypted. Now MEGA is asked
- * for the part alone, from the block it starts in, and it is decrypted
- * as it streams through (megaDecryptStream). */
+/* ---- MEGA, by a file's public link
+   MEGA has no OAuth, but a public link carries the file's id and key, which is
+   enough: the service fetches the file and decrypts it (AES-128-CTR). The owner
+   pastes the link (POST /cloud/mega/link); the address carries id and key under
+   the service's mark. CTR decrypts from any block, so a Range is fetched and
+   decrypted as it streams (megaDecryptStream): Safari needs a 206, and seeking
+   works. */
 export const MEGA_API = 'https://g.api.mega.co.nz/cs';
 export const MEGA_MAX = 60 * 1024 * 1024;
-/* Decrypting is work the service's CPU does, and a free Workers plan
-   gives a request 10 ms of it (a paid one 30 s): AES-CTR runs at a
-   gigabyte or two a second, so 60 MB in one answer was 30–60 ms, and
-   the request was ended part-way. A clip is answered at most MEGA_PART
-   at a time, about a millisecond of work, and a player asks on for the
-   rest; a picture is sent whole up to MEGA_WHOLE (8.12). */
+/* A free Worker gets 10 ms of CPU per request, so a clip is answered at most
+   MEGA_PART at a time and a picture whole only up to MEGA_WHOLE. */
 export const MEGA_PART = 2 * 1024 * 1024;
 export const MEGA_WHOLE = 4 * 1024 * 1024;
 export const MEGA_TYPES = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif',
@@ -55,10 +35,8 @@ export function megaKeys(key){
   ctr.set(k.subarray(16, 24));
   return {aes, ctr};
 }
-/* AES-CBC with no padding, which is how MEGA writes a file's name and
-   WebCrypto does not read: a last block is added that decrypts to a
-   whole block of padding, made by encrypting it chained on the real last
-   block. */
+/* AES-CBC without padding, as MEGA writes names: WebCrypto needs padding, so a
+   block that decrypts to padding is appended. */
 export async function megaUnpaddedCbc(aes, data){
   if(!data.length || data.length % 16) return null;
   const iv = new Uint8Array(16);
@@ -101,9 +79,8 @@ export async function megaLink(env, request, ctx){
   const type = megaTypeOf(name);
   if(!type) throw httpError(400, 'only a picture or a clip can be put on the chart.');
   if(Number(f.s) > MEGA_MAX) throw httpError(400, 'that file is larger than the service passes on from MEGA.');
-  /* A picture past MEGA_WHOLE is not refused any more: the owner's page
-     fetches it in parts and keeps a lighter copy of it (9.12), and asks
-     for the original in parts too. `size` says how many it will need. */
+  /* A picture past MEGA_WHOLE is fetched in parts by the owner's page; `size`
+     says how many. */
   const ref = p.id + '!' + p.key;
   const self = new URL(request.url).origin;
   return {src: `${self}/cloud/mega/file?id=${p.id}&key=${p.key}&mark=${await fileMark(env, 'mega', ref)}`,
@@ -127,10 +104,8 @@ export async function megaFile(env, request, url){
   }
   const head = Object.assign({}, open, {'Content-Type': type, 'Accept-Ranges': 'bytes'});
   if(size === 0) return new Response('', {status: 200, headers: Object.assign(head, {'Content-Length': '0'})});
-  /* What one request may decrypt. A part asked for is cut to
-     it, which HTTP allows and every player asks on from; a whole file
-     past it, which only a picture is asked for, is refused rather than
-     left to be cut off half-sent when the CPU runs out (MEGA_PART). */
+  /* A part is cut to MEGA_PART; a whole file past MEGA_WHOLE is refused rather
+     than cut off mid-send. */
   if(!part && size > MEGA_WHOLE) return no;
   const from = part ? part.from : 0, to = part ? Math.min(part.to, part.from + MEGA_PART - 1) : size - 1;
   const block = from - from % 16;
@@ -143,9 +118,8 @@ export async function megaFile(env, request, url){
   return new Response(res.body.pipeThrough(megaDecryptStream(keys, block, from - block, to - from + 1)),
                       {status: part ? 206 : 200, headers: head});
 }
-/* The one range a Range header asks for, within a file of `size` bytes:
-   null for the whole file (no header, or one this does not read, which
-   HTTP lets a server answer whole), false when it lies past the end. */
+/* The single range a Range header asks for: null for the whole file, false past
+   the end. */
 export function byteRange(header, size){
   const m = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim());
   if(!m || (m[1] === '' && m[2] === '')) return null;
@@ -155,11 +129,8 @@ export function byteRange(header, size){
   if(!(from <= to) || from >= size) return false;
   return {from, to};
 }
-/* AES-CTR over a stream that starts at byte `at` of the file (a block's
-   start): each piece is decrypted with the counter for the block it
-   starts in, whole blocks at a time, what is left over carried to the
-   next piece; `skip` bytes are dropped from the front and no more than
-   `want` are let through. */
+/* AES-CTR over a stream starting at byte `at` (a block start), carrying
+   leftovers between pieces; drops `skip` bytes, passes at most `want`. */
 export function megaDecryptStream(keys, at, skip, want){
   let carry = new Uint8Array(0), pos = at, k = null;
   const counterAt = p => {
@@ -190,32 +161,19 @@ export function megaDecryptStream(keys, at, skip, want){
   });
 }
 
-/* ---- MEGA's own folders, in a picker of this service's (5.12) --------
- * The owner asked for MEGA to be picked from as the other drives are,
- * with the account kept. MEGA has no OAuth, but its own client library
- * (megajs) signs in in the browser with the address and the password,
- * and the keys are worked out there: the password never leaves the
- * browser it is typed in, and what MEGA keeps is a session id and the
- * account's master key. So the picker is a page of this service, framed
- * over the chart as Google's is (its own policy: megajs from jsdelivr,
- * pinned by its hash, and nothing else may run), and:
- *
- *   POST /cloud/mega/picker-ticket  (owner) the frame's ticket, carrying
- *                                   the MEGA session the owner has, if any
- *   GET  /cloud/mega/picker?origin  the frame: sign-in, folders, previews;
- *                                   it asks its parent for the ticket
- *   POST /cloud/mega/open           from the frame, on its ticket: the
- *                                   session it carries, to open the drive
- *   POST /cloud/mega/seal           from the frame, on its ticket: the new
- *                                   session sealed as a grant for the page
- *   POST /cloud/mega/attach         (owner) as for the other drives
- *   POST /cloud/mega/forget         (owner) and MEGA's session ended
- *
- * The session is kept as the other drives' grants are, inside the owner's
- * sealed session and in the sealed `keep` (cloudKeep), so it comes back
- * with GitHub. The site's page only ever holds it sealed. A file picked is
- * given a public link in the frame (megajs's link()), and goes through
- * /cloud/mega/link as a pasted link does. */
+/* ---- MEGA's own folders, in a picker of this service's
+   megajs signs in inside a frame of this service (its own CSP: megajs pinned by
+   hash), so the password never leaves the browser; MEGA's session (sid and
+   master key) is kept like a drive's grant, sealed in the session and in `keep`
+   (cloudKeep).
+   POST /cloud/mega/picker-ticket (owner) the frame's ticket
+   GET /cloud/mega/picker?origin the frame; asks its parent for the ticket
+   POST /cloud/mega/open from the frame: the session, to open the drive
+   POST /cloud/mega/seal from the frame: the new session, sealed
+   POST /cloud/mega/attach (owner) as for the other drives
+   POST /cloud/mega/forget (owner) and the session ended at MEGA
+   A picked file gets a public link in the frame and goes through
+   /cloud/mega/link. */
 export const MEGAJS = 'https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js';
 export const MEGAJS_SRI = 'sha384-llDu8qfyuqbEdb9RM8PJjPuwpreOeGxBt4X8PlVVI+9lAUXJiMdH7mhTQUHWqU4v';
 /* What of a megajs session is kept: never the password, which megajs
@@ -248,10 +206,8 @@ export async function megaPickerTicket(env, request, ctx){
   return {ticket: await seal(env, 'cloud-picker', {cloud: 'mega', login: s.login, origin, mg: g && g.mg || null,
                                                    exp: Date.now() + STATE_MINUTES * 60000})};
 }
-/* The frame's own requests (open, seal) come from the frame, on this
-   service's origin; nothing else has the ticket, which never travels in
-   an address (8.12): the site's page hands it to the frame by
-   postMessage once the frame says it is ready. */
+/* Open and seal come only from the frame's own origin, with the ticket it got
+   by postMessage; the ticket is never in an address. */
 export function fromOwnFrame(request){
   if(request.headers.get('Origin') !== new URL(request.url).origin) throw httpError(403, 'only MEGA\'s own window may ask that.');
 }
@@ -279,10 +235,8 @@ export async function megaForget(mg){
       {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify([{a: 'sml'}])});
   }catch(e){}
 }
-/* The frame itself. Its address carries only the site it is framed by,
-   which grants nothing: the owner's MEGA session used to be written into
-   this page, and the ticket that carries it into its address, where it
-   lay in the service's logs and the browser's history for ten minutes. */
+/* The frame. Its address names only the framing site; the session comes by
+   postMessage, not in the URL, logs or history. */
 export async function megaPickerPage(env, url){
   const origin = url.searchParams.get('origin') || '';
   if(list(env.ALLOWED_ORIGINS).indexOf(origin) < 0 || !/^https?:\/\/[^\s;'"]+$/.test(origin))

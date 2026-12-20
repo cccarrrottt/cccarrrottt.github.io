@@ -1,20 +1,13 @@
-/* ---------------------------------------------------------------------
-   The style bar's own workings: which rows it shows for what is picked,
-   where it stands, and what its controls do. Taken out of 37-style-bar.js
-   (0.27.2), which keeps closing it and the picture player a reader uses;
-   on the site this is in the editor's file (LAZY_PARTS).
-   ------------------------------------------------------------------ */
-/* Whether a thing on the chart has lines of words to set to a side: every
-   box that holds words — an entry, a card, a caption, a callout, a
-   figure. Not a portrait, a link, a split or an array, which show none,
-   nor a picture. */
+/* The style bar's workings: which rows show, where it stands, what its controls
+   do. Editor only, lazy on the site. */
+/* Whether a thing has lines of words to align: entries, cards, captions,
+   callouts, figures. */
 function textAlignable(n){
   if(!n || isArrayNode(n)) return false;
   return !['ellipse', 'link', 'split', 'image'].includes(n.shape || '');
 }
-/* A callout's leader is part of the callout: the bar on its line is the
-   same bar as on its card, with the card's looks and the line's together
-   (the owner's ask, 22.10). It is only placed over the line instead. */
+/* A callout's leader bar is the callout's bar with the line's looks, placed
+   over the line. */
 function styleBarNode(){
   const t = styleBarTarget;
   return t && (t.kind === 'node' || t.kind === 'leader') ? nodes.get(t.id) : null;
@@ -36,15 +29,12 @@ function openStyleBar(target){
   const held = styleBarTarget;
   if(held && styleBarHeld() && [target.kind, target.id, target.from, target.to].join('\u0001') !==
      [held.kind, held.id, held.from, held.to].join('\u0001')) return;
-  /* On a line the bar stays where it first came up while the pointer runs
-     along the same line: following it would move the buttons out from
-     under the hand that is going for them. */
+  /* On a line the bar stays put while the pointer runs along the same line. */
   const t = styleBarTarget;
   if((target.kind === 'edge' || target.kind === 'note') && t && t.kind === target.kind &&
      t.from === target.from && t.to === target.to && !styleBar.hidden) return;
-  /* A line's bar is placed where the pointer met the line — kept as a
-     point on the chart, so it can follow the line when what it joins is
-     carried (see followStyleBar). */
+  /* A line's bar is placed where the pointer met it, kept as a chart point so
+     it follows (followStyleBar). */
   if((target.kind === 'edge' || target.kind === 'note') && typeof target.x === 'number')
     target.at = clientToWorld(target.x, target.y);
   styleBarTarget = target;
@@ -70,9 +60,7 @@ function syncStyleBarRows(){
   const style = t && (t.kind === 'note' || t.kind === 'edge') ? edgeStyleFor(t.from, t.to) : null;
   const callout = n && isCalloutNode(n) && n.leader ? n : null;
   if(!t || (t.kind === 'node' && !styleBarWants(n)) ||
-     /* A connector with both its entries — or a merge's own arrow, whose
-        source is the merge and is written as none (see isMergedArrow): it
-        used to be the one line on the chart the bar never came up on. */
+     /* A connector with both entries, or a merge's arrow (isMergedArrow). */
      ((t.kind === 'note' || t.kind === 'edge') &&
       !((nodes.has(t.from) || (t.from === '' && isMergeNode(nodes.get(t.to)))) && nodes.has(t.to))) ||
      (t.kind === 'note' && !style.note) ||
@@ -95,13 +83,8 @@ function syncStyleBarRows(){
     if(document.activeElement !== markIn) markIn.value = n.linkMark || '';
   }
   const light = (row, value, off)=>{
-    /* A greyed button still shows whether it is pressed. Greying says
-       the choice does nothing just now — the wave is drawn through the
-       elbows, the frame is off — and the choice itself is still written
-       down and comes back with whatever greyed it: rounded elbows stay
-       rounded under a wave, and are rounded again when the wave is taken
-       off. Unlit while greyed, the bar claimed the opposite of what the
-       entry would do the moment the button came back. */
+    /* A greyed button still shows whether it is pressed: the choice is kept for
+       when it applies again. */
     row.querySelectorAll('button[data-value]').forEach(b=>{
       b.disabled = !!(off && off(b.dataset.value));
       b.classList.toggle('on', b.dataset.value === value);
@@ -114,9 +97,7 @@ function syncStyleBarRows(){
   /* …and a link is a circle with an arrow through it, which a quarter
      turn only points somewhere it does not go (the owner's list of 11.11). */
   rows.turn.hidden = !n || styleBarFree(n) || isArr || isLinkNode(n);
-  /* Furniture's bar is the stack and nothing else. A caption and a
-     picture have no border of their own to outline, no corners, and
-     nothing a connector could meet. */
+  /* Furniture's bar is the stack button only. */
   rows.stack.hidden = !styleBarFree(n);
   rows.lever.hidden = !(t.kind === 'node' && n && (n.lever || n.switch));
   if(!rows.lever.hidden && typeof buildSwitchMenu === 'function'){
@@ -168,11 +149,8 @@ function syncStyleBarRows(){
     light(rows.corners, style.square ? '' : 'round',
           ()=> style.sinusoid || style.routing === 'curve' || style.routing === 'straight');
     rows.corners.querySelector('button').title = 'Rounded elbows — press again for square ones';
-    /* A lineage feeding a merge ends at the shared bar, not at the entry,
-       so its end is the head it wears THERE — `barEnd`, kept apart from
-       `arrow` because `arrow` is on unless said otherwise and every merge
-       saved before had it. Its start, and both ends of the merged arrow,
-       are ends like any connector's. */
+    /* A lineage into a merge ends at the bar, so its end there is `barEnd`,
+       apart from `arrow`. */
     const member = isAmalgamMember(t.from, t.to);
     const endOut = member ? (style.barEnd || 'none')
                  : style.arrow !== false ? (style.teeOut ? 'tout' : style.openOut ? 'oout' : 'out') : 'none';
@@ -201,15 +179,10 @@ function syncStyleBarRows(){
     /* A callout on a shelf has no card: its words and its line are all
        there is, and the line's look is chosen on the line. */
     if(isCalloutNode(n) && n.leader && n.leader.shelf) rows.border.hidden = rows.corners.hidden = true;
-    /* A link is drawn as its own arrow-ended plate and its corners do not
-       follow the button: it was a button that did nothing (the owner's
-       list of 1.12, evening). */
+    /* A link's corners do not follow the button, so it is hidden. */
     if(isLink) rows.corners.hidden = true;
-    /* The ripple is drawn only where WAVY_BORDER_SHAPES does not refuse it
-       — a portrait ripples by a way of its own (isWavyPortrait) — and a
-       rippled box keeps its rounded corners whatever is chosen, so the
-       buttons are greyed where they would change nothing, rather than left
-       to look as if they had been ignored. */
+    /* Ripple only where WAVY_BORDER_SHAPES allows (a portrait ripples its own
+       way); a rippled box keeps rounded corners, so the corner buttons grey. */
     light(rows.border, borderStyleOf(n), (v)=> v === 'wavy' && !portrait && WAVY_BORDER_SHAPES.includes(shape));
     /* A double border's rails and a ripple's band have weights of their
        own, so the weight is greyed under them, and kept for when they go. */
@@ -282,10 +255,8 @@ function positionStyleBar(){
       if(r.height) top = Math.min(top, r.top - host.top);
     });
     bottom = sr.top - host.top + (n.y + n.h + out) * vs + vy;
-    /* Furniture's own handle stands off that same top-left corner, and
-       the bar went up over it: the curved arrow was there, under a button
-       that put the picture behind the chart. The furniture bar starts
-       just inside the corner instead, so the two never share a place. */
+    /* The furniture bar starts just inside the corner, clear of the turn
+       handle. */
     if(styleBarFree(n)) left += (out + 3) * vs;
   } else if(t.kind === 'edge'){
     const sr = svg.getBoundingClientRect();
@@ -305,20 +276,14 @@ function positionStyleBar(){
     const g = document.querySelector(`.edge-note[data-from="${CSS.escape(t.from)}"]` +
                                      `[data-to="${CSS.escape(t.to)}"]`);
     if(!g){ closeStyleBar(); return; }
-    /* Over the WORDS. A note written along its line holds, beside them, an
-       unseen copy of the whole line for them to run on, and the group's
-       box is that line's: the bar stood off at its far corner, nowhere
-       near the note (the owner's report, 23.10). */
+    /* Over the words, not the group's box, which for a note along its line is
+       the whole line. */
     const along = g.querySelector('text.edge-note-along');
     const r = (along || g).getBoundingClientRect();
     left = r.left - host.left;
     top = r.top - host.top;
     bottom = r.bottom - host.top;
-    /* Words run round a bend stand over a box as tall or as wide as the
-       bend, and a bar over that box was most of it away from the words the
-       hand was on: it went before the hand got there (the owner's list of
-       29.10). Such a note has its bar where the pointer met it, as a line
-       has. */
+    /* A note run round a bend has its bar where the pointer met it. */
     if(along && t.at){
       const sr = svg.getBoundingClientRect();
       const cx = sr.left + t.at.x * vs + vx, cy = sr.top + t.at.y * vs + vy;
@@ -329,20 +294,13 @@ function positionStyleBar(){
   }
   const h = styleBar.offsetHeight || 30;
   const above = top - h - 6;
-  /* Kept inside the right edge as well as the left: on a phone the bar is
-     most of the screen wide, and an entry near the right edge would have
-     pushed half its buttons out of reach. */
+  /* Kept inside the right edge as well. */
   const room = host.width - styleBar.offsetWidth - 4;
   styleBar.style.left = Math.max(4, Math.min(left, room)) + 'px';
   styleBar.style.top = (above >= 4 ? above : bottom + 6) + 'px';
   styleBar.classList.toggle('bar-under', !(above >= 4));
   keepClearOfEntryPanel(styleBar);
-  /* The unseen strip that carries the hand across the gap stood over an
-     entry's corner grips: the bar starts at the entry's left edge, the
-     strip ran eight pixels past it, and the top-left grip, half of it
-     outside the box, was the strip's wherever the hand came from (the
-     owner's list of 4.12). Over an entry the strip runs between its
-     corners and stops a grip's reach short of each. */
+  /* The strip carrying the hand across the gap stays clear of the corner grips. */
   let bl = '', br = '';
   if(t.kind === 'node' || t.kind === 'decor'){
     const n = nodes.get(t.id);
@@ -378,10 +336,7 @@ function applyStyleBar(group, value){
     return;
   }
   if(t.kind === 'node' && group === 'stack'){
-    /* A toggle, and the two states it has are both written down: the
-       entry layer, which is what a picture is born into, draws over the
-       chart exactly as "in front" does, so there is nothing for the
-       absence of the field to mean. */
+    /* A toggle with both states written down. */
     applyEdit(()=>{
       const found = workingEntry(t.id);
       if(!found) return;
@@ -396,9 +351,7 @@ function applyStyleBar(group, value){
   if(t.kind === 'node' && group === 'turn'){
     const n = nodes.get(t.id);
     if(!n) return;
-    /* The bar stays exactly where it is. Put back over the turned box it
-       would jump to a new place after every press, and the button would
-       no longer be under the hand that wants to press it again. */
+    /* The bar stays exactly where it is after a turn. */
     const left = styleBar.style.left, top = styleBar.style.top;
     turnEntryTo(t.id, quarterTurnOf(n) + 90);
     syncStyleBar();
@@ -437,9 +390,8 @@ function applyStyleBar(group, value){
       putEntry(found.index, found.entry, opts);
     });
   } else if(t.kind === 'edge'){
-    /* On every connector picked with this one (see edgeSelection), each
-       keeping the rest of its own look. A toggle goes the way it goes on
-       the one the bar is over, so a mixed set ends up all one way. */
+    /* On every connector picked with this one; a toggle goes the way it goes on
+       this one. */
     const here = edgeStyleFor(t.from, t.to);
     applyEdit(()=> edgeGroupFor(t.from, t.to).forEach(({from, to})=>{
       const kept = edgeStyleFor(from, to);
@@ -471,9 +423,8 @@ function applyStyleBar(group, value){
       if(group === 'noteSide'){
         o.notePos = value;
       } else if(group === 'frame'){
-        /* A toggle: framed is the absence of the flag, along the line or
-           level — one flag for both (the owner's list of 3.11). The older
-           along-the-line flag goes as soon as the button is used. */
+        /* A toggle: framed is the absence of the flag. The older along-the-line
+           flag is dropped on use. */
         const was = noteFramed(o);
         delete o.noteAlongFrame;
         if(was) o.noteFrame = false; else delete o.noteFrame;
@@ -488,11 +439,8 @@ function applyStyleBar(group, value){
   syncStyleBar();
 }
 
-/* One of the bar's menus, dropped on its own from something that is not
-   the bar: a sum's operator, the maker's border (the owner's comments on
-   the 1.12 previews: a list there looks as the bar's border list does).
-   It is the bar's own list, in a bar of its own laid over the page, and
-   it goes with a pick, Escape, or a press anywhere else. */
+/* One of the bar's menus dropped from elsewhere: a sum's operator, the maker's
+   border. */
 let barDrop = null;
 function closeBarDrop(){
   if(!barDrop) return;
@@ -538,13 +486,8 @@ function openBarDrop(anchor, list, cur, pick){
   document.addEventListener('keydown', barDropKey, true);
   return bar;
 }
-/* A menu that floats over the chart stands clear of the entry's own
-   panel (the owner's list of 3.11): on a phone the panel is a sheet from
-   the bottom, with its handle, and a bar or a menu placed under an entry
-   low on the screen came down over it — the sheet could not be taken
-   hold of, nor its fields reached. Moved up off a sheet, or left off a
-   drawer at the side, by as much as it overlaps; positions are in the
-   same frame before and after, so a difference is all it needs. */
+/* A floating menu stays clear of the entry's panel (on a phone, the bottom
+   sheet). */
 function keepClearOfEntryPanel(elm){
   const d = document.getElementById('detail');
   if(!elm || !d || !d.classList.contains('open') || elm.hidden) return;
@@ -554,9 +497,7 @@ function keepClearOfEntryPanel(elm){
   if(sheet) elm.style.top = Math.max(4, (parseFloat(elm.style.top) || 0) - (r.bottom - p.top + 6)) + 'px';
   else elm.style.left = Math.max(4, (parseFloat(elm.style.left) || 0) - (r.right - p.left + 6)) + 'px';
 }
-/* The moving picture's player, opened only on an editor's page
-   (pictureWantsPlayer asks readOnlyView); moved from 37-style-bar.js in
-   the fourth review, 14.12. */
+/* The picture player, opened only on an editor's page (pictureWantsPlayer). */
 function openPicturePlayer(id){
   clearTimeout(picturePlayerTimer);
   if(writingElsewhere(id)) return;

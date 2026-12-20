@@ -1,19 +1,14 @@
 /* ---------------------------------------------------------------------
    About modal
    ------------------------------------------------------------------ */
-/* ---------------------------------------------------------------------
-   Which version of the project this page is.
-
-   Kept here, in one place, and shown in the About panel — the page is
-   handed around as a file and published as a page, so a reader looking at
-   a copy has no other way of telling which one they have. The log below
-   is written newest first and is the only record: everything before 0.9.0
-   was built without version numbers, so the history starts here rather
-   than pretending to earlier releases it cannot name.
-   ------------------------------------------------------------------ */
-const APP_VERSION = '0.34.1';
+/* This page's version, shown in About; the log below, newest first, is the only
+   record and also generates CHANGELOG.md. */
+const APP_VERSION = '0.34.2';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.34.2', date:'2026-12-20', title:'Said in fewer words', notes:[
+'The comments in the code, the README and the notes on how the code is worked on are cut down to what each thing is for: a line or three, without the history of how it came to be, which the changelog and the repository keep.'
+]},
   {v:'0.34.1', date:'2026-12-20', title:'Light from under the line', notes:[
 'A split\'s dot, a bead where lines merge and the plate of a note or a sum\'s sign, picked out, glow from under the connectors: their glow lay over the line they stand on, and the line looked lit for a finger\'s width either side of the dot.',
 'A lever keeps its glow when it is one of several picked, and a switch\'s pill glows with its box.',
@@ -887,13 +882,9 @@ const VERSION_LOG = [
     'A tighter wave on the wavy connector style, with shorter quiet stretches at its corners.'
   ]}
 ];
-/* On the published site the log is not in the program. It is most of a
-   tenth of it, and the part almost nobody opens About for, so build_site
-   (build.py) lifts it into a file beside the program and leaves its name
-   here, and the history is fetched the first time it is unfolded. Every
-   other copy — the single page, an export — carries it as written; an
-   export from the site has it put back (inlineSiteFiles), as JSON, which
-   is an expression as good as the literal. */
+/* On the site the log is a file beside the program (build_site, build.py),
+   fetched the first time the history is unfolded; every other copy carries it
+   inline. */
 const VERSION_LOG_FILE_RE = /"(versions\.[0-9a-f]{16}\.js)"/;
 let versionLogLoaded = Array.isArray(VERSION_LOG) ? VERSION_LOG : null;
 async function versionLogText(name){
@@ -939,10 +930,8 @@ function renderVersionInfo(){
     list.dataset.asked = '1';
     list.innerHTML = '<p class="version-foot">Loading…</p>';
     try{
-      /* The file is the log as JSON (js_literal_json, build.py), read as
-         data. It used to be the literal as the source writes it, run with
-         Function() — which the site's policy on scripts now forbids,
-         so that a script nobody wrote cannot be run either. */
+      /* The file is JSON (js_literal_json, build.py), parsed as data: the
+         site's policy forbids Function(). */
       versionLogLoaded = JSON.parse(await versionLogText(VERSION_LOG));
       list.innerHTML = versionEntriesHtml(versionLogLoaded);
     } catch(e){
@@ -951,20 +940,7 @@ function renderVersionInfo(){
     }
   });
 }
-/* ---------------------------------------------------------------------
-   A comment, read at full size.
-
-   The drawer is a column three hundred pixels wide. That is right for a
-   caption and wrong for what a comment has become: a page of prose with
-   figures standing in it, which in a column that narrow is a ribbon of
-   two-word lines with the pictures shrunk to postage stamps. The reader
-   opens it in the same card About uses — the widest thing this page has —
-   and reads it there.
-
-   Deliberately read-only. Writing happens in the drawer, where the toolbar
-   is; this is the other half of the pair, and giving it an editor too
-   would be two editors on one field with no way to tell which one holds
-   the version that will be saved. */
+/* A comment read at full size, outside the narrow drawer. */
 const noteOverlay = document.getElementById('noteOverlay');
 function openNoteOverlay(id){
   const n = nodes.get(id);
@@ -1003,29 +979,11 @@ document.getElementById('aboutToggle').onclick = ()=>{
 document.getElementById('aboutClose').onclick = ()=> aboutOverlay.classList.remove('open');
 aboutOverlay.addEventListener('click', e=>{ if(e.target===aboutOverlay) aboutOverlay.classList.remove('open'); });
 
-/* ---------------------------------------------------------------------
-   What the chart is called, and what it is about.
-
-   These used to be the platform's: the name in <title> and in the link
-   preview, the sentence a pasted link shows, and the paragraph at the top
-   of this card that says the chart is a map of Transformers continuity —
-   in src/index.html and build.py, files every copy of the platform carries.
-   A copy with a chart of its own said it was a map of Transformers
-   continuity until somebody found the three places and rewrote them. They
-   are the chart's now (settings.title, settings.description,
-   settings.about), saved and imported with it; build.py writes the first
-   two into the site's preview, and this puts the name on the tab and the
-   rest at the top of About. A chart that names nothing is called by the
-   platform's name and has no paragraph.
-
-   Asked after every rebuild, so an undo, an import or a merged save shows
-   the words they brought. Not before this part has run: the first rebuild
-   is in part 02, before APP_NAME exists. */
+/* What the chart is called and what it is about: the chart's settings, not the
+   platform's. build.py writes them into <title> and the link preview. */
 var chartWordsReady = false;
-/* The wordmark is the chart's name too (the owner's list of 17.12: the
-   platform is Rizomatica API, the chart Encyclopedia Rizomatica), its words
-   joined by the red dot, after which a phone may break the line. The build
-   writes the same (wordmark_html, build.py), so the first paint is right. */
+/* The wordmark is the chart's name, its words joined by the red dot, where a
+   phone may break the line. The build writes the same (wordmark_html). */
 function wordmarkHtml(name){
   return String(name).trim().split(/\s+/).map(w=> escapeHtml(w)).join('<span>·</span><wbr>');
 }
@@ -1053,9 +1011,8 @@ function showChartWords(){
     if(f && document.activeElement !== f) f.value = SETTINGS && typeof SETTINGS[key] === 'string' ? SETTINGS[key] : '';
   });
 }
-/* Taken when the field is left, as one edit: a keystroke each would be an
-   undo step each, and a rebuild each. An empty field is the absence of the
-   setting, so the platform's name comes back rather than an empty title. */
+/* Taken when the field is left, as one edit. Empty means the setting is absent,
+   so the platform's name returns. */
 [['chartTitleField', 'title'], ['chartDescField', 'description'], ['chartAboutField', 'about']].forEach(([id, key])=>{
   const f = document.getElementById(id);
   if(!f) return;
@@ -1067,15 +1024,8 @@ function showChartWords(){
     showChartWords();
   });
 });
-/* The line under the wordmark (the owner's list of 14.12): the chart's
-   own words, settings.tagline, in the markup an entry's words are written
-   in — bold, italic, a colour, a face — and set in About, where it is
-   written with the same toolbar an entry's words are. It shows on a phone
-   too, under the wordmark, small. A chart that says nothing has no line:
-   the page's own line, "A cartography of crossed realities", was this
-   chart's words standing in the platform, and a fork with an empty chart
-   showed them under its own name (the fourth review, 14.12). They are
-   the owner's chart's settings.tagline now, like its title. */
+/* The line under the wordmark: settings.tagline, in an entry's markup, written
+   in About with the same toolbar. */
 function showTagline(){
   const sub = document.getElementById('brandTagline');
   const own = SETTINGS && typeof SETTINGS.tagline === 'string' ? SETTINGS.tagline : '';
@@ -1105,28 +1055,11 @@ function takeTagline(){
 chartWordsReady = true;
 showChartWords();
 
-/* This document's own bytes, which Export writes the chart into.
-
-   Fetched when that works, and the snapshot taken at load when there is
-   nothing to fetch from, which is the case for a page opened straight off
-   a disk. */
-/* The page's own content, and nothing else.
- *
- * build.py brackets everything this page is made of between PAGE_BEGIN and
- * PAGE_END. Cutting between them matters most on the fallback path: when a
- * host refuses the fetch, the only other source is the live DOM, and that
- * contains whatever the HOST also put in the document. Saving that embedded
- * the host's own runtime into the chart — so the next load ran it twice —
- * and a downloaded copy carried references to things that were not there,
- * which is how a save could leave a page that rendered half a chart and
- * responded to nothing.
- *
- * What comes out is a FRAGMENT by construction, which is exactly what the
- * artifact host expects to be handed back. */
-/* Assembled from pieces on purpose. Written whole, these literals would
-   appear in this file — which is inside the very <script> being searched —
-   and indexOf would find the constant declaration instead of the real
-   marker further up the document. */
+/* This document's own bytes, which Export writes the chart into: fetched when
+   possible, else the snapshot taken at load. */
+/* Only the page's own content, between PAGE_BEGIN and PAGE_END, so nothing a
+   host added is saved. */
+/* Assembled from pieces so this file does not contain the markers itself. */
 const PAGE_BEGIN_MARK = '<!-- @@PAGE' + ':BEGIN@@ -->';
 const PAGE_END_MARK = '<!-- @@PAGE' + ':END@@ -->';
 function ownContent(src){
@@ -1135,11 +1068,8 @@ function ownContent(src){
   if(a < 0) return null;
   const b = src.lastIndexOf(PAGE_END_MARK);
   if(b >= a) return src.slice(a, b + PAGE_END_MARK.length);
-  /* No closing marker. That is the normal state of PRISTINE_HTML: it is
-     serialised from inside the page's own <script>, and the parser has not
-     reached the marker after that script yet. Everything from the opening
-     marker to the end of the document IS this page's content — all that
-     needs removing is the wrapper the serialiser closes it with. */
+  /* No closing marker is normal for PRISTINE_HTML, serialised before the parser
+     reached it: everything after the opening marker is the page. */
   return src.slice(a).replace(/(?:\s*<\/(?:body|html)>)+\s*$/i, '') + '\n' + PAGE_END_MARK;
 }
 async function readOwnSource(){
@@ -1152,38 +1082,22 @@ async function readOwnSource(){
   if(mine) return inlineSiteFiles(mine);
   mine = ownContent(PRISTINE_HTML);
   if(mine) return inlineSiteFiles(mine);
-  /* Neither source carried the markers. Rather than hand back something
-     that might be the host's document, say so — a refused save the user
-     can see beats a save that quietly breaks the page. */
+  /* Neither source carried the markers: refuse rather than save the host's
+     document. */
   if(raw && chartSpanIn(raw)) return raw;
   throw new Error('Could not read this page\u2019s own source.');
 }
-/* On the site the program and the stylesheet are files beside the page,
-   named by their hash (build_site in build.py), so that a Save — which
-   changes only the chart — does not make every reader download them again.
-   Whatever is made from this page's source is one file, as it always was:
-   an exported copy is opened where those files are not. So they are put
-   back inside it here, in the place their tags held, and a page that has
-   no such tags — every copy but the site's — comes back as it went in.
-
-   Only tags marked data-inline, and only names with no path in them: the
-   build writes exactly that, and nothing else in a page is fetched here. */
-/* The marks build_site writes in the site's program where an editing part
-   stood, the region of stand-ins naming the editor's file, and the mark
-   before each part in that file. Spelled with escapes, so that this part,
-   written out in the program, holds none of them itself. */
+/* On the site the program and stylesheet are files named by hash (build_site),
+   so a Save does not make readers download them again. A copy made from this
+   page is one file: they are put back inside. */
+/* The marks build_site writes for editing parts, the stand-ins region and each
+   part's mark. Spelled with escapes so this part holds none itself. */
 const EDITOR_REGION_RE = /\n?\/\*! @editor \*\/[\s\S]*?var RIZOMATICA_EDITOR = "(editor\.[0-9a-f]{16}\.js)";\n\/\*! @editor-end \*\/\n?/;
 const EDITOR_MARK_RE = /\/\*! @lazy ([\w.-]+) \*\//g;
 const EDITOR_PART_RE = /\/\*! @part ([\w.-]+) \*\//;
 const SITE_FILE_RE = /<script src="([\w.-]+\.js)" data-inline><\/script>|<link rel="stylesheet" href="([\w.-]+\.css)" data-inline>/g;
-/* The site's page also carries a drawing of the chart for the moment
-   before the program arrives (tools/prerender.js). A copy is a program
-   with its chart, and draws it itself, so the drawing does not go with it.
-   The markers are put together at run time rather than written out: this
-   line sits in a script in every other build, where an opening comment
-   changes how the parser reads the rest of it — and a sum of two strings
-   is folded back into one by the minifier, so the bracket is a character
-   code. */
+/* The site's page also carries a prerendered drawing (tools/prerender.js); a
+   copy draws itself, so it is removed. Markers are put together at run time. */
 const PRERENDER_MARKS = ['!--rizomatica:prerendered--', '!--/rizomatica:prerendered--'].map(m=> String.fromCharCode(60) + m + '>');
 function withoutPrerendered(src){
   const [begin, end] = PRERENDER_MARKS;
@@ -1208,9 +1122,8 @@ async function inlineSiteFiles(src){
     const log = await versionLogText(named[1]);
     texts[i] = texts[i].slice(0, named.index) + '(' + log + ')' + texts[i].slice(named.index + named[0].length);
   }
-  /* …and its editing parts, which on the site are a file of their own
-     (LAZY_PARTS, build.py): each goes back where its mark stands, and the
-     empty stand-ins the site declared for them go. */
+  /* …and its editing parts, a file of their own on the site (LAZY_PARTS): each
+     goes back where its mark stands, and the stand-ins go. */
   for(let i = 0; i < found.length; i++){
     const region = found[i][1] && texts[i].match(EDITOR_REGION_RE);
     if(!region) continue;
@@ -1224,50 +1137,31 @@ async function inlineSiteFiles(src){
   }
   let out = '', at = 0;
   found.forEach((m, i)=>{
-    /* A replacement string would read `$&` and `$1` inside the program as
-       patterns, so the pieces are joined by hand. The script's closing tag is
-       written with an escaped slash because this line is itself inside a
-       script in every other build, and the parser ends one at the first
-       closing tag it meets, in a string or a comment or not. */
+    /* Joined by hand, since a replacement string reads `$&`. The closing tag is
+       escaped because this line is inside a script in other builds. */
     out += src.slice(at, m.index) + (m[1] ? '<script>\n' + texts[i] + '<\/script>' : '<style>' + texts[i] + '</style>');
     at = m.index + m[0].length;
   });
   return out + src.slice(at);
 }
-/* The artifact host wraps our markup in its own <!doctype>/<html>/<head>/<body>
-   skeleton at publish time, so the source we read back is a *fragment*. A
-   browser will happily rescue a fragment in quirks mode, but a file the user
-   downloads and keeps should be a real document: standards mode, a declared
-   charset, a lang attribute, and a <title> the OS can show. Wrapping is done
-   only on the export path — what we hand back to cap.publish() must stay a
-   fragment, or the host would end up nesting one document inside another. */
+/* A file the user keeps should be a real document: standards mode, a charset, a
+   lang. */
 function isFullDocument(src){
-  /* Look only at the opening bytes. Scanning the whole file for a document
-     tag cannot work here: this file CONTAINS the code that writes those
-     tags, so a naive search finds its own source and concludes, wrongly,
-     that the fragment is already a document. A real document declares
-     itself in its first line; anything further down is program text. */
+  /* Only the opening bytes: this file contains the code that writes those tags. */
   const head = src.slice(0, 1024);
   return /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype\s+html/i.test(head)
       || /<html[\s>]/i.test(head);
 }
 function ensureFullDocument(src){
   if(isFullDocument(src)){
-    /* A document that opens with <html> and no <!doctype> is a QUIRKS-mode
-       document, and quirks mode is not a cosmetic difference here: it
-       changes what contenteditable produces. Chromium's execCommand emits
-       <span style="font-weight:700"> instead of <b> in quirks mode, table
-       and box metrics shift, and the page the reader downloaded behaves
-       subtly unlike the one they exported it from. PRISTINE_HTML is
-       serialised from the DOM, which never carries the doctype, so this is
-       exactly the shape that reaches here on the fallback path. */
+    /* <html> without <!doctype> is quirks mode, which changes what
+       contenteditable produces and the page's metrics. */
     return /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype/i.test(src.slice(0, 1024))
       ? src : '<!doctype html>\n' + src;
   }
   let head = src, body = '';
-  /* Everything up to the first element that renders belongs in <head>; the
-     rest is body. Splitting on the first <div>/<svg>/<main> is crude but the
-     document we generate is our own, so its shape is known. */
+  /* Up to the first rendering element is <head>; the rest is body. Crude, but
+     the document's shape is our own. */
   const m = src.match(/<(div|svg|main|header|section|nav|button)[\s>]/i);
   if(m){ head = src.slice(0, m.index); body = src.slice(m.index); }
   return '<!doctype html>\n<html lang="en">\n<head>\n'
@@ -1275,37 +1169,27 @@ function ensureFullDocument(src){
        + '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
        + head.trim() + '\n</head>\n<body>\n' + body.trim() + '\n</body>\n</html>\n';
 }
-/* The regions an older page or an older "Export the contents" wrote: the
-   chart as eight `const` statements between @@EDIT markers. Nothing writes
-   them any more; Import still reads them (chartOfText), so every file made
-   before the chart was JSON opens as it did. */
+/* The @@EDIT regions older pages wrote. Nothing writes them now; Import still
+   reads them (chartOfText). */
 function extractRegion(src, name){
   const start = `/* @@EDIT:${name}:START@@ */`, end = `/* @@EDIT:${name}:END@@ */`;
   const i = src.indexOf(start), j = src.indexOf(end);
   if(i===-1 || j===-1 || j<i) return null;
   return src.slice(i+start.length, j).trim();
 }
-/* The chart as data, and as a document.
-
-   `chartData` is the chart as the page holds it, which is what this
-   browser's storage keeps. `chartFileText` is the chart as a file: the
-   JSON of src/chart.json, which Save sends, Export as JSON hands over, and
-   chart.schema.json describes. `writeChart` puts that file into a copy of
-   this page, where the build put src/chart.json. */
-/* The chart as values, for a draft, the outbox or localStorage to keep:
-   its entries as the file's records, since an Entry kept by the browser's
-   own copying (IndexedDB) would come back a plain object with its options
-   one level down. */
+/* `chartData` is the chart as this browser keeps it; `chartFileText` is the
+   file (src/chart.json) Save sends and Export writes; `writeChart` puts it into
+   a copy of the page. */
+/* The chart as values for a draft, the outbox or localStorage: entries as
+   records, since IndexedDB would flatten an Entry. */
 function chartData(){
   return {v:1, nodes: workingNodes.map(recordOfEntry), edgeStyles: EDGE_STYLES,
           stickers: STICKERS, media: MEDIA, comments: COMMENTS,
           tagCats: TAG_CATS, refs: REFS, settings: SETTINGS};
 }
-/* The regions and what each one is written as. One list, so a region
-   cannot be written and forgotten by the reader — the same reasoning as
-   SAVED_REGIONS, which must stay in step with it. The serializers are what
-   decide what a chart says (defaults written out, colours that are not
-   colours left out); chartJsonOf turns what they write into the file. */
+/* The regions and what each is written as, one list kept in step with
+   SAVED_REGIONS. The serializers decide what a chart says; chartJsonOf turns it
+   into the file. */
 const REGION_NAMES = ['NODES','EDGESTYLES','STICKERS','MEDIA','COMMENTS','TAGCATS','REFS','SETTINGS'];
 function writeChartParts(){
   return {
@@ -1320,10 +1204,8 @@ function writeChartParts(){
   };
 }
 function chartFileText(){ return chartText(chartJsonOf(chartDataOnly())); }
-/* Where the chart stands in a page: the content of its one JSON script
-   element. Written in pieces for the reason PAGE_BEGIN_MARK is — whole, the
-   tag would stand in this program too, and on the site's page the program
-   comes first. */
+/* Where the chart stands in a page: its one JSON script element. Written in
+   pieces, like PAGE_BEGIN_MARK. */
 const CHART_OPEN_TAG = '<script type="application/json" id="' + CHART_ELEMENT_ID + '">';
 const CHART_CLOSE_TAG = '</' + 'script>';
 function chartSpanIn(src){
@@ -1333,11 +1215,8 @@ function chartSpanIn(src){
   const to = src.indexOf(CHART_CLOSE_TAG, from);
   return to < 0 ? null : {from, to};
 }
-/* JSON in an HTML script element. The parser ends the element at the first
-   closing script tag it meets, wherever it stands, and "<!--" bends how the
-   rest is read — so every "<" is written as <, which JSON reads back as
-   the same character. Outside a string a JSON text has no "<" to change.
-   build.py does the same to src/chart.json. */
+/* Every "<" in the JSON is written \u003c, so the script element cannot be
+   ended early. build.py does the same (chart_script). */
 function chartForScript(text){
   return String(text).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 }
@@ -1347,19 +1226,8 @@ function writeChart(src){
   return src.slice(0, at.from) + '\n' + chartForScript(chartFileText()).replace(/\n$/, '') + '\n' + src.slice(at.to);
 }
 
-/* ---------------------------------------------------------------------
-   Save / reload indicator.
-
-   Saving here means publishing a new version of this very page, after
-   which the artifact host reloads the view. From the outside those two
-   steps are indistinguishable from the page simply flickering, so this
-   pill in the top bar narrates them: it goes busy the moment a publish
-   starts and stays busy — deliberately never resetting to "saved and
-   done" — because the publish is followed by a reload that replaces this
-   document entirely. If the reload somehow doesn't come, the message
-   changes to say the change is saved and a refresh is safe, rather than
-   leaving a spinner up forever. Failures stop and say so.
-   ------------------------------------------------------------------ */
+/* Save indicator: the pill goes busy as a publish starts and stays until the
+   page has reloaded. */
 const saveStateEl = document.getElementById('saveState');
 const saveStateTextEl = document.getElementById('saveStateText');
 let saveStateTimer = null;

@@ -1,27 +1,10 @@
-/* ---------------------------------------------------------------------
-   Placing and sizing a figure.
-
-   A figure in a comment is a piece of the document, and a piece of a
-   document is something you arrange. Both gestures are the ones this chart
-   already uses everywhere else: pick the thing up and put it down, or pull
-   its corner.
-
-   Neither goes through the browser's own drag-and-drop. HTML5 dragging
-   inside a contenteditable is a negotiation with the editor over what a
-   drop means — it will happily leave the figure behind, duplicate it, or
-   drop the alt text as a word — and none of that is visible until it has
-   happened. Moving the element by hand is both predictable and short: a
-   figure stands on its own line, so where it can go is a position between
-   the lines, and that position is drawn as a rule while it is being
-   carried rather than guessed at from a caret nobody can see.
-   ------------------------------------------------------------------ */
+/* Placing and sizing a figure in a comment: carry it, or pull its corner, as
+   elsewhere on the chart. */
 const FIGURE_DRAG_SLOP = 4;      // px before a press becomes a carry
 let figureDrag = null;
 let figureSize = null;
 
-/* The width of the column a figure stands in, in pixels: the surface's
-   content box, since a percentage is measured against that and not against
-   the border box the element reports. */
+/* The width of the figure's column: the surface's content box. */
 function surfaceColumnWidth(surface){
   const cs = getComputedStyle(surface);
   const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
@@ -103,9 +86,7 @@ window.addEventListener('mouseup', ()=>{
     if(st.mark && st.mark.parentNode) st.mark.remove();
     return;
   }
-  /* The figure moves as its own line. It was inserted as one and it is put
-     down as one, so carrying a picture out of the middle of a paragraph
-     cannot leave half a sentence wrapped around where it used to be. */
+  /* The figure moves as its own line. */
   const line = document.createElement('div');
   const oldLine = st.fig.parentNode;
   line.appendChild(st.fig);
@@ -121,11 +102,7 @@ window.addEventListener('mouseup', ()=>{
 }, true);
 
 
-/* There used to be a toolbar here that addressed a LIST rather than one
-   field — the language rows — and worked on whichever row had last been
-   touched. It is gone with the rows' toolbar itself: every toolbar on the
-   page now names the one surface it acts on, which is the only arrangement
-   in which a reader can tell what a button is about to change. */
+/* Every toolbar names the one surface it acts on. */
 // The A button takes its colour from the hex box beside it in the same
 // toolbar, so each toolbar carries its own current colour.
 function toolbarHex(btn){
@@ -137,9 +114,7 @@ document.querySelectorAll('.mini-toolbar button').forEach(btn=>{
   btn.addEventListener('mousedown', ev=> ev.preventDefault());  // keep the selection alive
   btn.addEventListener('click', (ev)=>{
     ev.stopPropagation();
-    /* Named, always. The fallback was the drawer's Label box — the only
-       other field an entry's words could be typed into — and with that box
-       gone a toolbar button with no target is a bug, not a default. */
+    /* Named, always: a button with no target is a bug. */
     const targetId = btn.dataset.wrapTarget;
     if(!targetId) return;
     const kind = btn.dataset.wrap;
@@ -153,32 +128,10 @@ document.querySelectorAll('.mini-toolbar button').forEach(btn=>{
     if(targetId === 'nodeEditorText') queueLabelPreview();
   });
 });
-/* ---- a colour is a square --------------------------------------------
- *
- * Every colour on the page is shown the way a tag's is: a square of the
- * colour, and pressing it turns the square into the box its code is typed
- * in, right where the square was. Enter or leaving keeps what was typed,
- * Escape puts back what was there, and an emptied box takes the colour
- * off where off is a colour (the paper, the program's own). It used to be
- * a square AND a box side by side, everywhere, and every one of them a
- * slightly different pair — the square on the left inside the box, or
- * beside it, or under it in a row of its own. A code is something typed
- * now and then; the colour is what is read all the time.
- *
- * Two shapes of the same thing. openHexBox is the box that stands in for
- * an element for as long as it is open and gives it back; squareForHexInput
- * is a square in front of a field that stays in the page, because the
- * field is what the rest of the program reads and writes — and keeps
- * doing so, untouched, with the square only deciding when it is seen. */
-/* The # of a colour code stays put (the owner's ask, 22.10).
- *
-   A code pasted over a selection that took the # with it — or typed after
-   a Backspace one too many — was "c23b22", which is not a colour, and the
-   change was quietly not taken. So every colour field keeps its # at the
-   front: it cannot be deleted, a pasted code with or without one comes
-   out with exactly one, and a field holding nothing but the # means what
-   an empty one always meant. Done on the way in, before the field's own
-   listeners read the value, for every field the page has or will have. */
+/* ---- a colour is a square
+   Every colour is a square; pressed, it becomes the box its code is typed in.
+   Enter or leaving keeps, Escape restores, empty removes. */
+/* Every colour field keeps its # at the front. */
 const HEX_FIELD = '.hex-box, .tb-hex';
 function hexFieldValue(v){ return v.trim() === '#' ? '' : v.trim(); }
 // What each field held when it was entered: one left as empty as it came
@@ -212,10 +165,7 @@ document.addEventListener('keydown', ev=>{
   if(a !== b) return;
   if((ev.key === 'Backspace' && a <= 1) || (ev.key === 'Delete' && a === 0)) ev.preventDefault();
 }, true);
-/* A paste goes in without its # and its spaces. The fields stop at nine
-   characters, and the browser cuts a paste down to the room that is left
-   BEFORE anything above sees it: "#c23b22ff" pasted after the kept # was
-   one character too long and lost its last digit. */
+/* A paste goes in without # and spaces, before the field's length cuts it. */
 document.addEventListener('paste', ev=>{
   const f = ev.target;
   if(!f || !f.matches || !f.matches(HEX_FIELD) || !ev.clipboardData) return;
@@ -231,13 +181,9 @@ document.addEventListener('focusout', ev=>{
     if(!hexFieldEnteredEmpty.has(f)) f.dispatchEvent(new Event('input', {bubbles: true}));
   }
 }, true);
-/* The square in front of a field that stays. `fallback` is what the square
-   shows while the field is empty — a colour that is inherited, say; with
-   none it is the dashed square of "no colour". `onEnter` is for a field
-   whose Enter also DOES something with the colour, and `onClick` for a
-   square whose press does: there a click spends the colour, as the swatch
-   on a word processor's toolbar does, and the code is opened by a double
-   click, or by holding the square on a phone. */
+/* The square in front of a field. `fallback` is shown while empty (an inherited
+   colour, or dashed "none"); `onEnter` for a field whose Enter acts; `onClick`
+   for a square whose click acts. */
 function squareForHexInput(input, o){
   if(!input) return null;
   o = o || {};
@@ -269,10 +215,7 @@ function squareForHexInput(input, o){
     if(cur && cur.box !== input) cur.close(true);
     openHexBox.current = {box: input, close: keep=> close(keep)};
     was = input.value;
-    /* An empty field opened as "#" — the square went blank under the
-       hand where it had shown the colour in use (the owner's list of
-       30.10). It opens on that colour instead, to be typed over; left as
-       it was, it is still the colour handed down, not one chosen. */
+    /* An empty field opens on the colour in use, to be typed over. */
     prefilled = null;
     if(!HEX_RE.test(hexFieldValue(input.value)) && o.fallback){
       const fb = o.fallback();
@@ -332,18 +275,8 @@ function squareForHexInput(input, o){
   paint();
   return rec;
 }
-/* One code open at a time. Pressing another square while a code is being
- * typed keeps that code — when it is a colour — and opens the square that
- * was pressed.
- *
- * Left to the browser, the press took focus from the open box, the box
- * committed on its blur, and the commit redrew the list the pressed square
- * stood in — so by the time the click came the square it was meant for was
- * gone, and the press only closed the box. Here the press is taken before
- * it can move focus: the open code is kept, the square is found again in
- * whatever was drawn in its place (by its path from the nearest element
- * with an id, which a redraw keeps), and opened. The click that follows is
- * swallowed — it has already been answered. */
+/* One code open at a time: pressing another square keeps the open code and
+   opens the new one. */
 function pathToSquare(el){
   const steps = [];
   let at = el;
@@ -373,9 +306,7 @@ document.addEventListener('pointerdown', ev=>{
     if(field && field._hexSquare) field._hexSquare.open();
     else again.click();
   }
-  /* Only after the square was opened, or this would swallow that click;
-     and only the click of THIS press — a press that ended somewhere else
-     brings no click, and the next press's click is its own. */
+  /* Only after the square opened, and only this press's click. */
   const swallow = e=>{ e.stopPropagation(); e.preventDefault(); drop(); };
   const drop = ()=>{
     document.removeEventListener('click', swallow, {capture: true});
@@ -395,24 +326,15 @@ function showHexSquare(input, on){
   if(!on) input._hexSquare.close(true);
   input._hexSquare.square.style.display = on ? '' : 'none';
 }
-/* Seen but not yet in use — the second colour of a gradient that is off:
-   it stands where it will be, greyed, so turning the gradient on does not
-   move anything. */
+/* Seen but not in use (a gradient's second colour while off): greyed in place. */
 function enableHexSquare(input, on){
   if(!input || !input._hexSquare) return;
   if(!on) input._hexSquare.close(true);
   input._hexSquare.square.disabled = !on;
 }
-/* A list of colours — rings round a border, a gradient across a ground —
-   is a row of squares, one per colour, and a dashed one after them that
-   adds another. Pressing a square opens its code; emptied, the colour
-   leaves the list. The comma-separated field is still the value the form
-   reads and writes, so it stays, hidden, and every change goes through it
-   exactly as typing in it did. */
-/* `inherited` says whether what the list shows is a colour handed down
-   rather than one chosen here: the border field shows the colour an entry
-   is drawn in even when that comes from its tags, and those squares wear
-   the dashed edge every inherited square does (.inherited). */
+/* A list of colours is a row of squares and a dashed one to add. Emptied, a
+   colour leaves the list; the comma-separated field remains the value. */
+/* `inherited`: the squares show a colour handed down (.inherited, dashed). */
 /* `fallback` is the colour an empty list stands for, which its one
    square then shows, dashed, rather than a blank to press. */
 function wireSwatchStrip(inputId, stripId, inherited, fallback){
@@ -450,10 +372,7 @@ function wireSwatchStrip(inputId, stripId, inherited, fallback){
       });
       strip.appendChild(chip);
     });
-    /* An empty list draws an empty square rather than the word "default":
-       a word in a row of colour squares reads as a different kind of
-       thing. It is the same dashed square that adds a colour to a list
-       that has some, so there is always one place to press. */
+    /* An empty list draws the dashed add square, not the word "default". */
     const add = document.createElement('span');
     const fb = !parts.length && fallback ? fallback() : null;
     add.className = 'swatch-chip swatch-pick ' + (fb ? 'inherited' : 'swatch-blank');
@@ -480,10 +399,8 @@ const paintEditSwatches = wireSwatchStrip('editColorsInput', 'editColorsSwatches
 });
 const paintEditBgSwatches = wireSwatchStrip('editBgInput', 'editBgSwatches', null,
   ()=> selectedId ? entryGroundShown(selectedId) : null);
-/* The background field, which behaves the OTHER way round from the border
-   one: an entry with no background is a perfectly ordinary entry — it is
-   drawn on the paper — so an empty box means exactly that and stays empty.
-   The reset button empties it. */
+/* The background field: empty means on the paper, and stays empty. Reset
+   empties it. */
 {
   const field = document.getElementById('editBgInput');
   const reset = document.getElementById('editBgReset');
@@ -506,18 +423,7 @@ const paintEditBgSwatches = wireSwatchStrip('editBgInput', 'editBgSwatches', nul
     window.syncBgResetState = sync;
   }
 }
-/* Emptying the field puts the default straight back.
- *
- * Now that the box always shows a real colour, an empty box is not a
- * state the entry can be in — there is no such thing as an entry with no
- * border colour. Clearing it therefore means "give me the default back",
- * and the quickest way to say that is to show it immediately rather than
- * leave an empty box that silently resolves to something on commit.
- *
- * It waits for the field to lose focus or for a moment's pause, so that
- * selecting-all and typing a replacement is not fought halfway through:
- * the box is briefly empty during that gesture, and refilling it on the
- * keystroke would eat what the user was typing. */
+/* Emptying the border field restores the default. */
 {
   const field = document.getElementById('editColorsInput');
   let restoreTimer = null;
@@ -549,11 +455,8 @@ document.querySelectorAll('.tb-hex[data-hex-for]').forEach(box=>{
     // rather than a stale colour that no longer describes the field.
     box.style.setProperty('--swatch', ok ? v : 'transparent');
   };
-  /* Same rules as the border-colour field: the box always shows a real
-     colour, and emptying it means "give me the default back" rather than
-     leaving a blank that silently resolves to something on use. The pause
-     is so that select-all-then-retype is not fought halfway through — the
-     box is briefly empty during that gesture. */
+  /* As the border field: emptying restores the default, after a pause so
+     select-all-and-retype is not fought. */
   let restoreTimer = null;
   const restoreIfEmpty = ()=>{
     if(hexFieldValue(box.value) !== '') return;
@@ -566,21 +469,17 @@ document.querySelectorAll('.tb-hex[data-hex-for]').forEach(box=>{
     if(hexFieldValue(box.value) === '') restoreTimer = setTimeout(restoreIfEmpty, 700);
   });
   box.addEventListener('blur', ()=>{ clearTimeout(restoreTimer); restoreIfEmpty();
-    /* The wash goes with the trip. Leaving it painted after the caret has
-       gone somewhere else entirely would be a highlight over words nothing
-       is about to happen to. */
+    /* The held highlight goes when the caret moves elsewhere. */
     paintHeldSelection(null); });
   box.addEventListener('click', ev=> ev.stopPropagation());
 
-  /* Focusing the hex box must not throw away the selection either: a value
-     is often typed AFTER choosing the words it is for. The surface's own
-     selection is remembered on the way in and restored on the way out. */
+  /* Focusing the hex box keeps the text selection: remembered on the way in,
+     restored on the way out. */
   box.addEventListener('focus', ()=> rememberSurfaceSelection(box));
   if(!hexFieldValue(box.value)) box.value = DEFAULT_TEXT_COLOR;
   paint();
-  /* Shut behind its square like every colour on the page. A click puts
-     the square's colour on the chosen words; a double click opens its code
-     with those words held, and Enter puts the new colour on them. */
+  /* Behind its square: a click puts its colour on the chosen words; a double
+     click opens the code with them held. */
   squareForHexInput(box, {
     keepSelection: true,
     title: 'the colour of the chosen words',
@@ -600,16 +499,7 @@ function surfaceForHexBox(box){
   const bar = box.closest('.mini-toolbar');
   return bar ? surfaceForToolbar(bar) : null;
 }
-/* The remembered words go on LOOKING chosen.
- *
- * A document has one selection, so moving the caret into the hex box takes
- * it away from the text being coloured: the range was remembered and put
- * back on use, and it worked — but the highlight vanished the instant the
- * box was clicked, so the reader was typing a colour with no sign of what
- * it was for, and the natural response was to go back and select the words
- * again, which is the round trip the memory exists to avoid. A custom
- * highlight paints the same range in the same wash without owning the
- * selection, so the words stay visibly chosen while the value is typed. */
+/* The remembered words stay visibly chosen while the hex box has focus. */
 const heldHighlight = (()=>{
   try{
     if(typeof Highlight !== 'function' || !window.CSS || !CSS.highlights) return null;
@@ -625,13 +515,8 @@ function paintHeldSelection(range){
     if(range) heldHighlight.add(range);
   }catch(e){}
 }
-/* The last run of words picked out in ANY editing surface.
- *
- * Reading the live selection when the hex box takes focus is not reliable:
- * a real click leaves it in place long enough to be read, and moving focus
- * by script clears it first — so the same gesture worked or did not
- * depending on how focus arrived. The selection is watched instead and the
- * last non-empty one kept, which is true whichever way the caret leaves. */
+/* The last run picked in any editing surface, since a scripted focus change
+   clears the live selection. */
 let lastSurfaceRange = null;   // {surface, range}
 document.addEventListener('selectionchange', ()=>{
   const sel = window.getSelection && window.getSelection();
@@ -643,29 +528,13 @@ document.addEventListener('selectionchange', ()=>{
   const surface = host && host.closest ? host.closest('.rich-surface') : null;
   if(surface) lastSurfaceRange = {surface, range: r.cloneRange()};
 });
-/* The reset control, which clears the WHOLE text rather than a selection.
- *
- * An entry paints its label in its own border colour, and a run given a
- * colour of its own overrides that. Getting back is the point of this
- * button — and getting back part-way is not a state anyone asked for: if
- * you want the entry's colour again you want it everywhere, and hunting
- * down three separately coloured runs to select each of them in turn was
- * the only way to do it. It selects everything itself and strips the lot,
- * so one press returns the text to inheriting the border. */
+/* Reset clears the whole text's formatting, so its own colour returns. */
 document.querySelectorAll('[data-hex-reset]').forEach(btn=>{
   btn.addEventListener('mousedown', ev=> ev.preventDefault());
   btn.addEventListener('click', ev=>{
     ev.stopPropagation();
-    /* Two kinds of toolbar carry this button now.
-     *
-     * On a field that offers a colour it sits beside the hex box and
-     * strips the colour along with everything else. On a connector's note
-     * and on a callout there IS no colour control — those are written in
-     * the connector's own ink, decided by the line and not by the reader —
-     * and the button was taken away with the box it stood next to, which
-     * removed the only way to undo a face, a size or a bold as well. It
-     * stands on its own there and clears everything the reader CAN set,
-     * leaving the inherited colour exactly where it is. */
+    /* On a field with colour it sits by the hex box; on a connector's note and
+       a callout, written in the line's ink, it is alone. */
     const box = btn.parentNode.querySelector('.tb-hex');
     const surface = box ? surfaceForHexBox(box)
                         : surfaceForToolbar(btn.closest('.mini-toolbar'));
@@ -678,10 +547,7 @@ document.querySelectorAll('[data-hex-reset]').forEach(btn=>{
     const sel = window.getSelection();
     sel.removeAllRanges();
     sel.addRange(all);
-    /* Everything, not only the colour. The button reads as "put this text
-       back the way it was", and leaving a face, a size, a bold and a
-       reading behind while removing the colour is not that — it is one
-       quarter of it, and the reader is left hunting the other three. */
+    /* Everything, not only the colour. */
     if(box) applyRichCommand(surface, 'uncolor');
     applyRichCommand(surface, 'unfont');
     applyRichCommand(surface, 'unsize');
@@ -718,10 +584,8 @@ document.querySelectorAll('[data-hex-reset]').forEach(btn=>{
 /* The note is a document (the owner's list of 19.11): Enter starts the
    next line, as in any editor, and the note is settled as it is written. */
 makeRichDocument(document.getElementById('detailNoteInput'));
-/* Typing in either of these redraws the element itself, on the next frame
-   so a fast typist doesn't trigger a re-layout per keystroke. A caption, a
-   callout and a connector's note all used to have a field of their own in
-   a panel; all three are written on the drawing now, by the one field. */
+/* Typing redraws the element on the next frame. Captions, callouts and
+   connector notes are written on the drawing by one field. */
 ['nodeEditorText'].forEach(id=>{
   const rec = richFields.get(id);
   if(!rec) return;
@@ -729,16 +593,7 @@ makeRichDocument(document.getElementById('detailNoteInput'));
 });
 
 
-/* ---------------------------------------------------------------------
-   The note editor in the detail drawer.
-
-   It sits in the drawer rather than inside the entry form because a note
-   is the thing you read when you click a node, and wanting to fix a word
-   in it shouldn't mean opening a separate editing mode for the whole
-   entry. The pencil opens it where it stands, looking just as it did, with
-   the formatting buttons under "Note" (the owner's list of 19.11); the
-   words settle as they are written, and the pencil again closes it.
-   ------------------------------------------------------------------ */
+/* The note editor in the detail drawer, opened where it stands. */
 const detailNoteInput = document.getElementById('detailNoteInput');
 const detailNoteEditBtn = document.getElementById('detailNoteEdit');
 const detailNoteToolbar = document.getElementById('detailNoteToolbar');
@@ -750,9 +605,8 @@ function setDetailNoteEditing(on){
   setEditable(detailNoteSurface, on ? 'true' : 'false');
   detailNoteSurface.classList.toggle('locked', !on);
   detailNoteSurface.classList.toggle('doc-open', on);
-  // makeRichField sets a min-height inline to match the textarea it stood
-  // in for; inline styles outrank the .locked rule, so it has to be
-  // cleared by hand or a one-line note would still reserve three rows.
+  // The inline min-height from makeRichField outranks .locked, so it is cleared
+  // by hand.
   detailNoteSurface.style.minHeight = '';
   detailNoteToolbar.style.display = on ? '' : 'none';
   detailNoteEditBtn.classList.toggle('active', on);
@@ -771,29 +625,14 @@ function showDetailNote(markup){
   setDetailNoteEditing(false);
   syncNoteExpandBtn();
 }
-/* Nothing to open at full size when there is nothing written.
- *
- * The button is the drawer's answer to a note too long for a column three
- * hundred pixels wide; on an entry with no note it offered to show an
- * empty card, which is a control that cannot do anything. */
+/* No full-size button for an empty note. */
 function syncNoteExpandBtn(){
   const btn = document.getElementById('detailNoteExpand');
   if(!btn) return;
   const text = (detailNoteInput && detailNoteInput.value || '').trim();
   btn.style.display = text ? '' : 'none';
 }
-/* The note settles as it is written, like every other field.
- *
- * It was the one place in the entry editor that waited for a button.
- * Everything else — the label, the colours, the archetype — takes effect
- * as you make the change, so nobody expected this one to be different:
- * type a note, click the next entry, and the words were gone. Nothing was
- * stored, the Save button still said "Saved", and there was nothing to
- * undo, because as far as the chart was concerned nothing had happened.
- *
- * So it commits on a pause, exactly as the label does, and the whole time
- * the field is open is one step of undo. There is no Apply and no Cancel
- * any more (19.11): what was written is kept, and Ctrl+Z is the way back. */
+/* The note settles as it is written, like every other field. */
 let detailNoteUndoPushed = false;
 let detailNoteTimer = 0;
 let detailNoteOwner = null;      // the entry the open editor belongs to

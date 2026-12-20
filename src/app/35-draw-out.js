@@ -1,10 +1,5 @@
-/* ---------------------------------------------------------------------
-   Connectors are drawn by dragging out of an entry's border, which is
-   both more direct and the only way to choose WHICH border ring the arrow
-   belongs to. The old click-one-node-then-the-other mode did the same job
-   worse and has been removed; connectNodes below is still what actually
-   records a connection, called now from the drag.
-   ------------------------------------------------------------------ */
+/* Connectors are drawn by dragging out of an entry's border, which also chooses
+   the ring; connectNodes records the result. */
 // Resolves an item's parent list to a plain array, regardless of whether
 // it was stored as a single string, an array, or omitted/null (root).
 function resolveExplicitParents(it){
@@ -14,20 +9,8 @@ function resolveExplicitParents(it){
   return [p];
 }
 
-/* Put a merged entry where its bar can reach it: centred on the middle of
- * the bar, and a short way off it.
- *
-   This used to happen only when the entry first BECAME a merge, and it
-   centred on the average of the lineages rather than the middle of the
-   ground they cover — so a third lineage drawn in left the entry where it
-   was, off to one side of a bar that had just grown, and a merge made
-   from lineages spread unevenly sat off-centre from the start. It also
-   stood the entry a fixed 220 off the lineages' MIDDLE whenever it moved
-   it at all, which for a tall column of parents is a long way below the
-   last of them. Now every lineage drawn in centres the entry on the bar
-   again, and the distance off is measured from the lineages' near edge:
-   left as it is when the entry already stands clear of them, and
-   otherwise just far enough for the bar and the merged arrow to read. */
+/* Put a merged entry where its bar can reach it: centred on the bar's middle, a
+   short way off. */
 function bringAmalgamToItsLineages(found, parentIds){
   const kids = parentIds.map(id=> nodes.get(id)).filter(Boolean);
   if(kids.length < 2) return;
@@ -39,9 +22,7 @@ function bringAmalgamToItsLineages(found, parentIds){
                             cHi: Math.max(...kids.map(p=> p[k] + p[len]/2)),
                             mean: kids.reduce((t, p)=> t + p[k] + p[len]/2, 0) / kids.length});
   const sx = span('x', 'w'), sy = span('y', 'h');
-  /* The same reading of the layout amalgamGeometry makes: the bar runs
-     across the axis the entry stands clear of its lineages on, or, where
-     it is clear on both or on neither, across the way they are spread. */
+  /* The same reading of the layout as amalgamGeometry. */
   const gapX = Math.max(n.x - sx.hi, sx.lo - (n.x + n.w));
   const gapY = Math.max(n.y - sy.hi, sy.lo - (n.y + n.h));
   const across = (sx.cHi - sx.cLo) >= (sy.cHi - sy.cLo) ? 'y' : 'x';
@@ -64,45 +45,30 @@ function bringAmalgamToItsLineages(found, parentIds){
   opts.pos = [+(pos.x + (n.growShiftX || 0)).toFixed(2), +(pos.y + (n.growShift || 0)).toFixed(2)];
   putEntry(found.index, found.entry, opts);
 }
-/* How far a merged entry is stood off its lineages' near edge when it has
-   to be moved off them: the bar's own LEAD, and room after it for the
-   merged arrow to read as an arrow. */
+/* How far a merged entry stands off its lineages: the bar's LEAD and room for
+   the merged arrow. */
 const AMALGAM_HOME_GAP = AMALGAM_LEAD + 4 * GRID;
-// `geom` is optional; when a connector is drawn between two border bands
-// it carries which side and which ring each end used, plus the colour of
-// the ring it was pulled from — all recorded with the connection so it
-// keeps the exact geometry and colour it was drawn with.
+// `geom` (optional): which side and ring each end used and the ring's colour,
+// recorded with the connection.
 function connectNodes(sourceId, targetId, geom){
   const found = workingEntry(targetId);
   if(!found){ flashStatus('That entry could not be found.'); return; }
   const parents = resolveExplicitParents(found.entry);
   const refused = connectRefusal(sourceId, targetId);
   if(refused){ flashStatus(refused === 'itself' ? 'An entry is not connected to itself.' : refused); return; }
-  /* Joined already, and of a kind that may be joined again: the new
-     connector is the source named again, and is a connector of its own —
-     its own look, its own route (nextJoinName). */
+  /* Joined already and allowed again: the new connector gets its own name
+     (nextJoinName), look and route. */
   if(parents.some(p=> baseIdOf(p) === sourceId)){
     if(!joinsAgain(sourceId, targetId)){ flashStatus('Those entries are already connected.'); return; }
     sourceId = nextJoinName(sourceId, parents);
   } else if(mathJoin(sourceId, targetId)) return;
-  /* An amalgam is brought to its lineages every time one is drawn in.
-   *
-   * The bar spans the ground the lineages cover and the merged arrow
-   * leaves from a point on it, so an entry sitting a thousand pixels away
-   * when its second lineage arrives has nothing sensible to draw: the
-   * landings all clamp to one end and the arrow strikes off across the
-   * chart. And each lineage after that moves the middle of the bar, which
-   * is where the entry is meant to stand — see bringAmalgamToItsLineages. */
+  /* An amalgam is brought to its lineages whenever one is drawn in. */
   /* A merge of all its lineages takes a new one in as it arrives, as an
      amalgam always did; a merge that names its lineages does not. */
-  /* …but only a merge that stands. One left `true` on an entry with fewer
-     than two lineages is what deleting them used to leave behind (see
-     recentreAfterLoss), and it merged the next connectors drawn in at
-     once; it is forgotten here instead, so a chart saved like that comes
-     right too. */
-  /* Where every other line meets the two entries' own ports now, for
-     those that were only dealt theirs: said in so many words, so the
-     new line takes its port without the rest closing up round it. */
+  /* …only a merge that stands; `true` on an entry with fewer than two lineages
+     is forgotten here. */
+  /* Every other line's port on the two entries, said explicitly, so the new
+     line takes its port without the rest closing up. */
   const portOk = (id, side, i)=>{ const m = nodes.get(id); return Number.isInteger(i) && !!(m && m.ports && m.ports[side] > i); };
   const keepSeats = geom && (portOk(baseIdOf(sourceId), geom.fromSide, geom.fromPort) || portOk(targetId, geom.toSide, geom.toPort))
     ? portsAsSeated([baseIdOf(sourceId), targetId]) : [];
@@ -132,16 +98,8 @@ function connectNodes(sourceId, targetId, geom){
         toRing: geom.toRing || undefined,
         fromPort: portOk(baseIdOf(sourceId), geom.fromSide, geom.fromPort) ? geom.fromPort : undefined,
         toPort: portOk(targetId, geom.toSide, geom.toPort) ? geom.toPort : undefined,
-        /* The RING, not the colour of the ring.
-         *
-         * A connector drawn out of a border used to record the colour that
-         * border happened to be at the time, which froze it: recolour the
-         * entry and its own connectors stayed the old colour, and an
-         * amalgam — which wears the colours of the lineages feeding it —
-         * went on wearing colours nothing on the chart had any more. The
-         * ring is already recorded; the colour is read from it at draw
-         * time, so it follows. A colour chosen by hand in the connector's
-         * own settings is a different thing and still wins. */
+        /* The ring, not its colour, so recolouring the entry recolours its
+           connectors. */
         color: (existing && existing.color) || undefined
       });
       if(existing) EDGE_STYLES[EDGE_STYLES.indexOf(existing)] = entry;
@@ -162,12 +120,8 @@ function connectNodes(sourceId, targetId, geom){
     }
   });
 }
-/* Two numbers joined (the owner's list of 29.11, evening) make a sum: not
-   a connector from one into the other, but a result of its own that both
-   are drawn into, as two lineages are merged into an amalgam, with an out
-   arrow to it, and a + on each of their connectors until another operator
-   is written there. A number drawn into a result is one more term of it.
-   Answers whether it was a sum's to make. */
+/* Two numbers joined make a sum: a result both are drawn into, like a merge,
+   with an operator on each connector. */
 function mathJoin(sourceId, targetId){
   const a = nodes.get(sourceId), b = nodes.get(targetId);
   if(!a || !b || !a.math || !b.math) return false;
@@ -202,17 +156,8 @@ function mathJoin(sourceId, targetId){
   selectNode(id);
   return true;
 }
-/* Where a sum's result is put (the owner's sketch of 30.11): over the
-   middle of its two numbers, the bar between them and it, or below the
-   bar in the gap between the two, or the same turned the other way —
-   under them, or above the bar laid under them. Two numbers one above
-   the other are the same turned a quarter: to the right, between them
-   on the right, to the left, between them on the left. The first of
-   these where the result, the bar and the arrow to it touch nothing else
-   on the chart is taken, and the first of all where nothing is free.
-   `bar` is the bar put where that answer needs it, for the two answers
-   between the numbers, where the bar is not where a merge puts its own;
-   the others leave it to the merge. */
+/* Where a sum's result goes: over the middle of its numbers with the bar
+   between, or below the bar between them, or either turned the other way. */
 const MATH_RESULT_GAP = 40, MATH_BETWEEN_DROP = 16, MATH_CLEAR = 12;
 function mathResultSpot(a, b, words){
   const w = Math.max(9, measureText(words, {fontSize: NODE_FS}) + 2), h = NODE_FIT_MINH / 2;
@@ -261,17 +206,7 @@ function mathResultSpot(a, b, words){
      growShiftX in renderNodes), so that is the box its place is said of. */
   return {x: round2(at.x + (w - GRID) / 2), y: round2(at.y), bar: pick.bar || null};
 }
-/* A new line out of a split looks like the line the split was set on (the
- * owner's list of 24.10, evening).
- *
-   It came out in the default look whatever the line was — a dashed curve
-   split in two went on as a dashed curve to where it always went, and as a
-   plain orthogonal line to the new entry, which read as a different line
-   altogether rather than a branch of this one. The look is the stretch
-   into the dot's: how it is routed, dashed, waved, cornered and coloured.
-   Its END is the continuation's, the stretch out that the line always
-   ended in, since the stretch in has none. Sides, rings, bends and notes
-   belong to where a stretch runs and what it says, so none is copied. */
+/* A new line out of a split looks like the line the split was set on. */
 const SPLIT_LOOK_KEYS = ['routing', 'dash', 'sinusoid', 'square', 'color', 'colorFixed', 'gradient'];
 const SPLIT_END_KEYS = ['arrow', 'teeOut', 'openOut'];
 function splitBranchLook(dot, to){
@@ -285,21 +220,8 @@ function splitBranchLook(dot, to){
   return Object.keys(look).length ? look : null;
 }
 
-/* ---------------------------------------------------------------------
-   Splitting a connector.
-
-   A coloured dot is set on a connector, and the line goes on out of it as
-   connectors of their own: the one it always went to, and as many more as
-   are drawn out of the dot after it (the owner's list of 24.10, evening).
-   The dot is an entry — a split, see isSplitNode — so the stretch into it
-   and every stretch out of it is a connector like any other, styled,
-   bent, ended and split again on its own.
-
-   Where on the line: where it was pointed at, or the place the program
-   offers when the pointer was near one — the same places Shift offers a
-   remark on a connector (connectorSnaps): the middle, the middle of each
-   leg and the twentieths.
-   ------------------------------------------------------------------ */
+/* Splitting a connector: a coloured dot on it, the line going on out of it as
+   connectors of their own, and more drawn out of it after. The dot is an entry. */
 // Screen pixels within which the pointer takes the place on offer.
 const SPLIT_SNAP_PX = 12;
 function splitOffered(from, to){
@@ -312,9 +234,8 @@ function splitOffered(from, to){
   if(a.math || b.math) return false;
   return !!drawnLineOf(from, to);
 }
-/* The fraction along the drawn line a split at this point of the screen
-   stands at: the offered place when the pointer is near one, else the
-   point of the line nearest the pointer. */
+/* The fraction along the drawn line for a split here: an offered place if near,
+   else the nearest point. */
 function splitFractionAt(from, to, clientX, clientY){
   const pts = drawnLineOf(from, to);
   if(!pts) return null;
@@ -334,9 +255,7 @@ function splitEdgeAt(from, to, f){
   const found = workingEntry(to);
   if(!found || !at) return null;
   const id = newEntryId(new Set(workingNodes.map(e=> idOf(e))));
-  /* The dot wears the line's colour, as drawn: a split is a point OF that
-     line. A gradient or a colour the line only inherits is read off the
-     drawing as the plain colour nearest it, its first. */
+  /* The dot wears the line's colour as drawn; a gradient's first. */
   const line = edgeLayer.querySelector(`path.edge.struct[data-from="${CSS.escape(from)}"][data-to="${CSS.escape(to)}"]`);
   const stroke = line && line.getAttribute('stroke');
   const style = edgeStyleFor(from, to);
@@ -344,9 +263,8 @@ function splitEdgeAt(from, to, f){
                : (style.gradient && style.gradient[0]) || null;
   const own = EDGE_STYLES.find(s=> s.from === from && s.to === to) || null;
   const noteAt = own && typeof own.noteAt === 'number' ? own.noteAt : 0.5;
-  /* Each half keeps the look the whole had, and the ends it has: the
-     stretch in keeps the start, the stretch out keeps the end. A note,
-     and the remarks hung on the line, go with the half they stood on. */
+  /* Each half keeps the whole's look; the stretch in keeps the start, the
+     stretch out the end. Notes and remarks go with their half. */
   const bent = own ? splitBends(own, pts, f) : null;
   const halves = own ? (()=>{
     const drop = (o, keys)=>{ keys.forEach(k=> delete o[k]); return o; };
@@ -388,19 +306,7 @@ function splitEdgeAt(from, to, f){
   });
   return id;
 }
-/* The corners a line was bent through by hand, shared between its halves
- * (the owner's list of 24.10, evening).
- *
-   A split used to drop them all: corners are stored where they stand on
-   the chart, not along the line, and which half each belonged to went
-   unasked — so both halves came out routed afresh, and a line laid round
-   something by hand was straightened through it by being cut. Each corner
-   goes to the half it stands on, read off the line as drawn. One within a
-   few units of the dot goes to neither: the dot is the turn there now.
-   A half that keeps corners keeps the sides it was pinned by, and meets
-   the dot along the leg the dot was set on, so the line runs through the
-   dot the way it ran through that place. Nothing comes back for a line
-   with no corners, which goes on being routed as before. */
+/* Hand-set corners are shared between the halves. */
 const SPLIT_BEND_CLEAR = SPLIT_SIZE * 2;
 function splitBends(own, pts, f){
   const list = handBends(own);
@@ -452,20 +358,8 @@ document.addEventListener('click', ev=>{
 }, true);
 document.addEventListener('keydown', ev=>{ if(splitAiming && ev.key === 'Escape') endSplitBranch(); }, true);
 
-// Removes one connection (an existing arrow) - the inverse of connectNodes.
-// Drops sourceId from the target's parent list, and also drops any
-// per-edge style override that was set on that connection, since it no
-// longer applies to anything once the connection is gone.
-/* Taking a border away takes its connectors with it.
- *
- * A connector remembers which border ring it was pulled from, and that is
- * the whole point of a multi-bordered entry: pull from the black ring and
- * the connector is black, from the grey one and it is grey. Remove that
- * ring and the connector is remembering a border that no longer exists —
- * it fell back to the outermost one and silently became a lineage of a
- * different colour, joining a line it was never drawn from. So it goes
- * with the border it belonged to, the way an entry's connectors go when
- * the entry does. Must run inside an edit that is already open. */
+// Removes one connection, the inverse of connectNodes, with its style override.
+/* Removing a border removes its connectors. */
 function dropEdgesOnMissingRings(nodeId, rings){
   const doomed = EDGE_STYLES.filter(e=>
     (baseIdOf(e.from) === nodeId && (e.fromRing || 0) >= rings) ||
@@ -485,40 +379,25 @@ function dropEdgesOnMissingRings(nodeId, rings){
   });
   return doomed.length;
 }
-/* …and every time one is taken away. A lineage leaving shortens the bar
-   from one end, so its middle moves, and the entry left standing over the
-   old middle has its merged arrow leaving from a point that is no longer
-   the middle of anything. The same placement as a lineage arriving; with
-   one lineage left there is no bar, and nothing to centre on. */
+/* …and every time a lineage is taken away, the merged entry is placed again. */
 function recentreAfterLoss(found, remaining){
   const opts = entryOpts(found.entry);
-  /* A lineage that leaves is no longer one of the merge's: a merge naming
-     its lineages forgets it, and one left naming fewer than two is not a
-     merge any more. */
+  /* A departing lineage leaves a merge's list; one left with fewer than two is
+     not a merge. */
   if(Array.isArray(opts.merge)){
     const kept = opts.merge.filter(id=> remaining.includes(id));
     if(kept.length >= 2) opts.merge = kept; else { delete opts.merge; delete opts.bar; }
     putEntry(found.index, found.entry, opts);
   } else if(opts.merge === true && remaining.length < 2){
-    /* …and so is a merge of every lineage left with fewer than two. It
-       used to stay `true` on an entry with one parent or none, drawing
-       nothing — until connectors were drawn into it again, when they
-       merged at once, as if the merge deleted along with its lines had
-       been waiting for them (the owner's list of 24.10, evening). */
+    /* …and so is a merge of every lineage left with fewer than two. */
     delete opts.merge; delete opts.bar;
     putEntry(found.index, found.entry, opts);
   }
   const members = opts.merge === true ? remaining : (opts.merge || []);
   if(opts.merge && mergeShapeOk(shapeOf(found.entry)) && members.length >= 2) bringAmalgamToItsLineages(found, members);
 }
-/* Merging, from a connector's menu (the owner's rework, 23.10).
- *
- * Two lineages running into the same entry can be made one: they come down
- * onto one bar, and one arrow leaves it for the entry, which wears their
- * colours. Merge on a lineage that is not in a merge yet merges every
- * lineage of the entry, as an amalgam did; on one left out of a merge that
- * stands, it joins that merge. Unmerge takes one lineage out, and on the
- * merged arrow ends the merge altogether. Each is one step of undo. */
+/* Merging from a connector's menu: lineages into the same entry come down onto
+   one bar, with one arrow to the entry wearing their colours. */
 function mergeOffersFor(from, to){
   const found = workingEntry(to);
   const n = nodes.get(to);
@@ -541,11 +420,7 @@ function edgeEntrySide(from, to){
              left: Math.abs(q.x - n.x), right: Math.abs(q.x - (n.x + n.w))};
   return Object.keys(d).reduce((a, b)=> d[b] < d[a] ? b : a);
 }
-/* The lineages a connector would merge with: only those coming into the
-   same port of the entry (the owner's list of 29.10). Two lines meeting
-   an entry on different sides have no bar to share, and a merge made of
-   them pulled one of them round the box to reach it. Into an entry that
-   is already a merge, the port is the one its arrow comes into. */
+/* Only lineages into the same port merge. */
 function mergeFellowsOf(from, to, parents){
   const n = nodes.get(to);
   const side = edgeEntrySide(from, to);
@@ -564,9 +439,8 @@ function mergeEdge(from, to){
     const opts = entryOpts(found.entry);
     const parents = resolveExplicitParents(found.entry);
     const named = Array.isArray(opts.merge) ? opts.merge.filter(id=> parents.includes(id)) : [];
-    /* A merge that names its lineages takes this one in; with nothing
-       standing, every lineage on this one's port merges — and, when that
-       is all of them, every one drawn in later. */
+    /* A merge naming its lineages takes this one in; otherwise every lineage on
+       this port merges, and when that is all, later ones too. */
     const fellows = mergeFellowsOf(from, to, parents);
     opts.merge = named.length >= 2 ? named.concat([from])
                : fellows.length === parents.length ? true : fellows;
@@ -588,14 +462,11 @@ function unmergeEdge(from, to){
   });
   return true;
 }
-/* Several at once, as one step of undo — the connectors picked together
-   (see edgeSelection). Each is looked up as it goes, since taking one
-   parent off an entry rewrites that entry for the next. */
+/* Several at once as one undo step; each looked up as it goes. */
 function deleteEdges(list){
   if(!list.every(t=> workingEntry(t.to))){ setStyleStatus('err', 'That node could not be found.'); return false; }
-  /* The line into a split is what the split divides (the owner's list of
-     14.12): with it gone the dot divides nothing, so it goes, and every
-     line out of it with it — and of a split further along, the same. */
+  /* The line into a split is what it divides: gone, the split and every line
+     out of it go, and further splits likewise. */
   list = list.slice();
   for(let k = 0; k < list.length; k++){
     const e = workingEntry(list[k].to);
@@ -618,16 +489,12 @@ function deleteEdges(list){
       if(idx>=0) EDGE_STYLES.splice(idx,1);
     });
   });
-  /* A sum's result goes with its connector (the owner's list of 30.11):
-     one left with fewer than two numbers to count is not a sum, and goes
-     with whatever still ran into it — in the same step of undo. */
+  /* A sum's result goes with its connector when fewer than two numbers remain. */
   const spent = [...new Set(list.map(t=> t.to))].filter(id=>{
     const e = workingEntry(id);
     return e && mathKindOf(entryOpts(e.entry), shapeOf(e.entry)) === 'result' && resolveExplicitParents(e.entry).length < 2;
   });
-  /* …and so does a split left with nothing going on out of it (the
-     owner's list of 13.12): a dot that continues no line is a dot on
-     nothing, and the stretch into it a line to nowhere. */
+  /* …and a split with no line left going out. */
   const bare = [...new Set(list.map(t=> baseIdOf(t.from)))].filter(id=>{
     const e = workingEntry(id);
     return e && shapeOf(e.entry) === 'split' && !splitChildrenOf(id).length;
@@ -662,15 +529,9 @@ function portsAsSeated(ids){
   });
   return out;
 }
-// Removes a node entirely. Any other item that listed it as a parent loses
-// that connection, and any per-edge style that touched it goes too.
-// Deleting several at once, as one undo step: every parent link into any
-// of them goes, and so does every per-edge style that touched one.
-/* A connector's settings popover belongs to a connector. When either end
-   of it goes, so does the popover — otherwise it stayed open, still
-   titled with the entry that had just been deleted, and pressing anything
-   in it wrote a fresh style row for a pair of ids where one no longer
-   exists. That row is then saved into the chart and kept for good. */
+// Removes entries, as one undo step: every parent link into them and every
+// style touching them go too.
+/* A connector's popover closes when either end goes. */
 function closePopoverIfTouching(ids){
   if(!currentEdgeStyleTarget) return;
   const set = ids instanceof Set ? ids : new Set(ids);
@@ -690,9 +551,8 @@ function deleteNodes(ids){
       const parents = resolveExplicitParents(it);
       if(parents.some(p=> doomed.has(baseIdOf(p))) && parents.filter(p=> !doomed.has(baseIdOf(p))).length < 2){ doomed.add(idOf(it)); grew = true; }
     });
-    /* A split whose every line out goes goes with them (13.12): see
-       deleteEdges. Only one that had a line among them — a chart's other
-       dots are not this deletion's business. */
+    /* A split whose every outgoing line goes goes too (deleteEdges); only one
+       that had a line among them. */
     workingNodes.forEach(it=>{
       const id = idOf(it);
       if(doomed.has(id) || shapeOf(it) !== 'split') return;
@@ -706,9 +566,8 @@ function deleteNodes(ids){
     });
   }
   closePopoverIfTouching(doomed);
-  /* A split taken away gives its lines back to the line it stood on: what
-     came out of it comes from what went into it, as it always did in the
-     lineage (lineageParentsOf). */
+  /* A removed split gives its lines back to the line it stood on
+     (lineageParentsOf). */
   const handedOn = (id, seen)=>{
     const e = workingNodes[workingIndex(baseIdOf(id))];
     if(!e || (shapeOf(e) || '') !== 'split' || seen.has(id)) return [id];

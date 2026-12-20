@@ -1,6 +1,5 @@
-/* Writing the legend, its tags and categories: what only the owner or an
-   editor does, moved from 16-tags.js so a reader's program does not carry
-   it (the third review, 8.12: the reader's ceiling). Lazy on the site. */
+/* Writing the legend, tags and categories: owner and editors only, so lazy on
+   the site. */
 function openKeyIconMenu(btn, key){
   closeKeyIconMenu();
   const menu = document.createElement('div');
@@ -63,9 +62,7 @@ function buildNewTagRow(){
     if(ev.key === 'Enter'){ ev.preventDefault(); finish(true); }
     else if(ev.key === 'Escape'){ ev.preventDefault(); finish(false); }
   });
-  /* A click anywhere else keeps what was typed, as Enter does: the name is
-     written, and reaching for something else is how a reader says they
-     are done with it. Only Escape is "never mind". */
+  /* A click elsewhere keeps what was typed, like Enter; only Escape cancels. */
   box.addEventListener('blur', ()=> finish(true));
   box.addEventListener('click', ev=> ev.stopPropagation());
   box.addEventListener('mousedown', ev=> ev.stopPropagation());
@@ -135,13 +132,9 @@ function buildKeyAddMenu(){
   });
   return menu;
 }
-/* A name typed over where it stands — a tag's, a kind of medium's, one
-   of its fields' — as a category's heading already was (see
-   startCategoryRename): the text itself takes the caret, the whole of it
-   selected, with no field drawn round it until then. Enter or leaving
-   keeps what was typed, Escape what was there. `onDone` is handed the
-   new name, or null when nothing changed, and draws the panel again
-   either way. */
+/* A name typed where it stands (a tag's, a medium's, a field's), as a category
+   heading is (startCategoryRename): Enter or leaving keeps it, Escape restores.
+   `onDone` is handed the result. */
 function renameInPlace(el, value, onDone, max){
   if(!el || el.isContentEditable) return;
   el.contentEditable = 'plaintext-only';
@@ -203,9 +196,7 @@ function setKeyMeaning(key, text){
   const mark = KEY_MARKS.find(m=> m.key === key);
   const t = String(text || '').replace(/\s+/g, ' ').trim();
   const now = SETTINGS.legend && typeof SETTINGS.legend[key] === 'string' ? SETTINGS.legend[key] : null;
-  /* Saying what the program already says is not a setting; it is stored
-     only where it differs, so the chart's settings carry what its author
-     actually wrote and nothing else. */
+  /* Stored only where it differs from what the program says. */
   const want = (mark && t === (mark.meaning || '')) ? null : t;
   if(want === now) return;
   applyEdit(()=>{
@@ -295,9 +286,8 @@ function assignTagCategory(tag, catName){
   if(cat) cat.tags.push(tag);
   else looseBin(true).tags.push(tag);
 }
-/* A tag's colour, typed where its square was (see openHexBox). Enter or
-   leaving keeps it, Escape keeps what was there, and an emptied box takes
-   the colour off. */
+/* A tag's colour, typed where its square was (openHexBox). Enter or leaving
+   keeps it, Escape restores, empty removes it. */
 function openTagColorBox(row, tag){
   const sw = row.querySelector('.swatch');
   if(!sw || row.querySelector('.hex-box')) return;

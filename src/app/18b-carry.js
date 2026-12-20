@@ -1,19 +1,7 @@
-/* ---------------------------------------------------------------------
-   Carrying an entry by hand — the bends that ride with it, the redraw
-   each frame asks for, the positions kept at the end — and its grips for
-   size, turn and a new connector. Taken out of 18-canvas-gestures.js
-   (0.27.2) because a reader runs none of it: every way in is a carry
-   beginNodeDrag refuses to readOnlyView, or a grip only the editor builds.
-   What the carry's own listeners ask an answer of stays in part 18, where
-   tools/lazy.js wants it. On the site
-   it is part of the editor's file (LAZY_PARTS), so readers do not
-   download it; everywhere else it is a part like any other.
-   ------------------------------------------------------------------ */
-/* An entry carried up to another used to PUSH it out of the way once the
-   gap between two joined entries fell below the router's own threshold
-   (0.9.x to 0.10.x). The owner found it more in the way than helpful: the
-   reader moves what they take hold of, and nothing else moves. A
-   connector squeezed too short is the router's to draw as best it can. */
+/* Carrying an entry by hand — bends riding with it, per-frame redraw, positions
+   kept at the end — and its grips for size, turn and new connector. A reader
+   runs none of it: lazy on the site. */
+/* A carried entry never pushes another: the reader moves only what they hold. */
 function carryBends(st, offX, offY){
   if(!st.bendCarry || !st.bendCarry.length) return;
   st.bendCarry.forEach(c=>{
@@ -22,25 +10,9 @@ function carryBends(st, offX, offY){
     c.style.bends = moved.map(b=> [+b[0].toFixed(2), +b[1].toFixed(2)]);
   });
 }
-/* A connector with ONE end carried keeps its bends — but not all of them
-   where they were (the owner's lists of 25.11, 26.11 and 28.11). Pinned
-   to the paper, the corners made the stretch out of the carried entry step
-   sideways as soon as the entry left its line. The stretch that grows or
-   shrinks is the LONGEST one running the way the entry is going, and every
-   corner between the carried entry and it goes along. The short stub out
-   of either entry is never it unless nothing else runs that way: the
-   owner's rule is that a stub grows only when the stretch across it is
-   the one taken hold of. It was the FIRST such stretch in 0.28.0 — the
-   stub at the carried entry — and the LAST in 0.28.1 — the stub at the
-   other entry whenever the line drops, turns and drops into the entry
-   being carried (the owner's screenshot of 28.11). Longest is what both
-   lists meant: carried down, an entry whose line drops a little, turns and
-   drops a long way keeps the little drop, at whichever end it is. A tie
-   goes to the one nearer the other end. Each axis on its own, so a carry
-   on the slant does both. A stretch at a slant, which the router turns,
-   ends the search: it takes up what is left. Worked out from the bends as
-   the carry found them, every frame, so carrying back puts every corner
-   back. */
+/* A connector with one end carried keeps its bends, but the longest stretch
+   along the carry grows or shrinks, so the stretch out of the entry never steps
+   sideways. */
 function slideBends(c, offX, offY){
   const list = c.bends.map(b=> [b[0], b[1]]);
   const chain = c.reversed ? list.slice().reverse() : list;
@@ -50,9 +22,8 @@ function slideBends(c, offX, offY){
   const slide = (axis, off)=>{
     if(!off) return;
     const other = 1 - axis;
-    /* Which stretch grows: the longest along the carry, up to the first at
-       a slant. With none, nothing is said about this axis and the corners
-       stay; with the far end unknown, they all go, as they used to. */
+    /* Which stretch grows: the longest along the carry, up to the first slant.
+       With none, the corners stay; with the far end unknown, they all go. */
     let grows = -1, longest = -1;
     for(let i = 0; i + 1 < pts.length; i++){
       const run = Math.abs(pts[i + 1][axis] - pts[i][axis]);
@@ -94,20 +65,14 @@ function queueDragRedraw(st){
     try{ redrawEdges(); }
     finally{ dragRouteHold = null; }
     applyVisibility({edgesOnly: true});
-    /* Every connector has just been rebuilt from nothing, so none of them
-       remembers being faded — and the highlight is what says which of them
-       belong to the entry being looked at. Without putting it back, picking
-       an entry up lit the whole chart for as long as the mouse was down and
-       let it settle again the moment it was released. */
+    /* Connectors are rebuilt each frame, so the highlight saying which belong
+       to the picked entry is put back. */
     if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId, {edgesOnly: true});
-    /* …nor which of them the far view keeps drawn round the selection
-       frame (markLodKept): drawn afresh, every line of it was hidden for
-       as long as the hand was down. */
+    /* …and which the far view keeps drawn round the selection frame
+       (markLodKept). */
     if(document.body.classList.contains('lod-keeping')) markLodKept(lodKept());
-    // A portrait's card is anchored beside its circle, so it has to travel
-    // with it. Without this it sat where the circle used to be until the
-    // mouse came up, and then jumped. Any card at all, since a portrait
-    // asked to keep one open has it whether or not it is the one hovered.
+    // A portrait's card travels with its circle; any card shown, not only the
+    // hovered one.
     if(st.members.some(m=>{
          const n = m.node;
          return n && ((m.id === bioCardNodeId) || ((n.shape || '') === 'ellipse' && n.bioCard));
@@ -119,23 +84,8 @@ function queueDragRedraw(st){
     if(budget && budget.waited && nodeDragState === st) queueDragRedraw(st);
   });
 }
-/* A frame of a carry draws only as many lines as a frame can afford
- * (the owner's choice of 17.12): the entries follow the hand every frame,
- * and a line that has to be drawn again may wait a frame or two, standing
- * as it was last drawn, while the others are drawn.
- *
- * A carry of part of the chart draws again every line with one end in
- * the hand, and every merge one of its lineages comes from, every frame:
- * at a phone's pace twenty entries' worth was 45 ms a frame, spread over
- * route, heads, notes, callouts and bars, none of it to be left out
- * (docs/performance.md, "What a frame of a carry may leave for the next").
- * So each line remembers what it cost and when it was last drawn, and a
- * frame draws those that have waited longest, as many as
- * CARRY_LINE_BUDGET ms of them, and any that has waited CARRY_MAX_WAIT
- * frames whatever it costs. What waits is kept as keepCarriedDrawing keeps
- * a drawing: its route laid down again for those after it, its hop handed
- * on, its gradients put back (carryMayWait). The drop draws everything, so where a line
- * ends up is never the frame's. */
+/* A frame of a carry draws only as many lines as it can afford: entries follow
+   every frame, a line to redraw may wait a frame or two as last drawn. */
 let CARRY_LINE_BUDGET = 4, CARRY_MAX_WAIT = 3;
 function carryBudget(st){
   st.passNo = (st.passNo || 0) + 1;
@@ -196,33 +146,8 @@ function carryDrew(key, ms){
   b.st.needs.set(key, ms);
   b.st.drewAt.set(key, b.st.passNo);
 }
-/* A carry of everything there is moves the drawing, not the lines in it.
- *
- * Picked up whole — every entry in the hand, and every array round them —
- * the chart's drawing after a step is the drawing before it, moved by the
- * step: nothing stays behind for a line to run to, or to route round, or
- * to hop over. So such a carry draws nothing at all. Each layer the
- * entries and their connectors are drawn in is moved by one transform,
- * once a frame, and the page puts the picture it has already painted
- * somewhere else, which on a phone is the difference between a carry
- * that redraws a hundred and fifty lines every frame and one that redraws
- * none (docs/performance.md, 15.12: thirty-six frames a second at a
- * fourth of a phone's speed, against sixty). The entries' places are
- * still written every step, so everything that asks where they are —
- * the field, the style bar, the drop — is told the truth; and the drop
- * takes the layers back and draws the chart where it now stands, as it
- * always did.
- *
- * What is not moved: the field and its grid (they are the paper, and
- * syncField keeps them), the notes in the margin (they are written on
- * the paper), and whatever is drawn for the gesture itself. An array's
- * hatching is ruled on the paper too, so its pattern is moved back by
- * the same step and stays where an ordinary carry leaves it. A carry that
- * leaves anything behind, or carries by a bar or a track, or finds a
- * corner's grips standing, is an ordinary one (carryPlate answers null).
- * So is one in the far view, where the patches would stay behind — but
- * for one whose every entry the selection frame keeps drawn, which has
- * no patch to leave (lodKept). */
+/* A carry of everything moves the drawing, not the lines in it (carryPlate):
+   one transform a frame, nothing drawn until the drop. */
 function carryPlate(st){
   if(!st || st.members.length < 2 || st.alongBar || st.splitLine || bendLayer.firstChild) return null;
   if(lodLevel && lodKept().size < nodes.size) return null;
@@ -262,12 +187,9 @@ function setOrDrop(node, name, value){
   if(value === null || value === '') node.removeAttribute(name);
   else if(node.getAttribute(name) !== value) node.setAttribute(name, value);
 }
-/* The carry's drawing put back where an ordinary carry would have it:
-   the layers where they were, each entry moved by its own transform. At
-   the drop, and before anything draws while the hand is still down — a
-   drawing made then is made where the entries now stand, and a layer
-   still moved would move it twice. The rest of such a carry is an
-   ordinary one. */
+/* The plate taken back to an ordinary carry's drawing — layers in place,
+   entries by their own transforms — at the drop and before any drawing while
+   the hand is down. */
 function dropCarryPlate(){
   const p = carryPlateNow;
   if(!p) return;
@@ -284,28 +206,14 @@ function dropCarryPlate(){
       `translate(${x},${y}) ${f.dataset.rotTransform || ''}`.trim()));
   });
 }
-/* A line between two entries carried together keeps the shape it was
-   carried in when the hand lets go (the owner's choice of 16.12). Routed
-   again at the drop, it went round the entries that had stayed behind
-   and came out another shape — a little, or a lot — every time the group
-   was moved. So the route as carried is written down as its corners,
-   which a line given corners passes through as they are (pathFromPorts):
-   the connector becomes one laid by hand, as a line whose corners have
-   been dragged is, and no longer finds its own way. Only where the line
-   was carried whole, is routed rather than straight, has no corners yet
-   and is no part of a merge; and only the corners that give back the
-   very line (routeWithBends), or none at all. Asked before the drop's
-   drawing, so the drawing is the line kept. */
+/* A line between two entries carried together keeps the shape it was carried in
+   at the drop, rather than being routed again. */
 function pinCarriedShapes(st){
   const ids = new Set(st.members.map(m=> m.id));
   const memo = st.routeMemo || seedCarryRoutes();
-  /* A carry of everything moved the drawing and drew nothing
-     (carryPlate), so what the router steers clear of, the other lines as
-     last drawn, still stands where the carry began. Each trial below is
-     routed among them as they will be drawn, moved by the plate's step:
-     among them as they were, it came out another shape than the drop
-     then drew, and a carry of everything was pinned to corners where an
-     ordinary carry was not — when no frame had happened to draw. */
+  /* After a carry of everything, the lines it steers clear of still stand where
+     the carry began, so each trial is routed among them moved by the plate's
+     step. */
   const plate = carryPlateNow;
   // …and the entries too: the boxes it keeps out of are kept between passes (obstacleAll).
   invalidateObstacles();
@@ -335,23 +243,10 @@ function pinCarriedShapesAmong(st, ids, memo){
     }
   });
 }
-/* The arrays again, from where their members are now — for a drag, which
-   moves entries without drawing the chart again. Returns the arrays that
-   moved, so their connectors are routed afresh with the rest.
- *
- * An entry carried over an array it is not in moves no frame, but it
- * moves a hole in the hatching: drawn only from where the chart stood,
- * the lines ran over the carried entry's border, and stayed where it had
- * been (the owner's list of 28.11). So the hatched arrays are drawn again
- * while anything carried is over one, and once more as it leaves. */
-/* A frame a carry does not change is not drawn again (the owner's list
- * of 16.12, the next steps of a phone's carry): every frame of a carry
- * that reached one array drew all of them, which was a fifth of the
- * frame. An array with nothing carried in it or over it is kept as it
- * stands; one whose every member is carried, with nothing that stays
- * behind standing on it, is moved with them as a carried entry is —
- * its hatching moved back, since that is ruled on the paper. Anything
- * else is drawn again. */
+/* Arrays refitted to where their members are now, during a drag. Returns those
+   that moved; an entry carried over an array moves a hole in its hatching. */
+/* An array a carry does not change is kept as it stands; one whose every member
+   is carried is moved, not drawn. */
 function boxesMeet(m, a){
   return m.x < a.x + a.w + 4 && m.x + m.w > a.x - 4 && m.y - 20 < a.y + a.h + 4 && m.y + m.h > a.y - 4;
 }
@@ -405,10 +300,8 @@ function orderArrays(ids){
   if(want.length === now.length && want.every((g, i)=> g === now[i])) return;
   want.forEach(g=> arrayLayer.appendChild(g));
 }
-// Writes the dropped position into the node's saved entry. Deliberately
-// quiet on success — the page reloads itself after a publish, and a node
-// snapping into place is its own confirmation; only failures speak up.
-// One undo step for the whole move, however many nodes it covered.
+// Writes dropped positions into the entries, quietly on success; one undo step
+// for the whole move.
 function saveNodePositions(list, before){
   const dropAt = performance.now();
   applyEdit(()=>{
@@ -416,14 +309,11 @@ function saveNodePositions(list, before){
       const found = workingEntry(id);
       if(!found) return;
       const opts = entryOpts(found.entry);
-      // Back into the co-ordinate opts.pos is written in: the top of a
-      // default-height box, not the top of this one. Without this the
-      // entry climbed by half its extra height on every single drop.
+      // Back into opts.pos's co-ordinates: the top of a default-height box, so
+      // the entry does not climb on each drop.
       const n = nodes.get(id);
-      /* Two decimals. Every ordinary drag hands whole numbers in and gets
-         them back unchanged; a callout swung about its anchor does not,
-         and rounding its corner here would put back exactly the half-pixel
-         tilt the drag was careful not to introduce. */
+      /* Two decimals, so a callout swung about its anchor keeps its exact
+         position. */
       opts.pos = [+(+x + ((n && n.growShiftX) || 0)).toFixed(2), +(y + ((n && n.growShift) || 0)).toFixed(2)];
       putEntry(found.index, found.entry, opts);
     });
@@ -436,14 +326,12 @@ function beginNodeResize(ev, n, g, corner){
   ev.preventDefault();
   nodeResizeState = {
     node: n, g,
-    // Which corner is being pulled, as a pair of signs: which way this
-    // corner has to move for the box to get bigger. The corner diagonally
-    // opposite is the one that stays where it is.
+    // The corner pulled, as signs: which way it moves for the box to grow. The
+    // opposite corner stays.
     corner: corner || {key:'se', sx:1, sy:1},
     startClientX: ev.clientX, startClientY: ev.clientY,
-    // The shift the entry is currently drawn with. Giving it a fixed size
-    // takes that shift away, so the stored position has to lose it too or
-    // the box drops by exactly that much the moment you resize it.
+    // The shift the entry is drawn with; a fixed size removes it, so the stored
+    // position loses it too.
     growShift: n.growShift || 0,
     growShiftX: n.growShiftX || 0,
     originX: n.x, originY: n.y,
@@ -453,17 +341,8 @@ function beginNodeResize(ev, n, g, corner){
     picture: cardPictureAsDrawn(n)
   };
 }
-/* The size a card's picture is seen at, when nothing has set it: the
- * part of its band the picture covers, kept entire.
- *
-   Resizing a card is resizing the CARD (the owner's list of 1.11). A
-   picture with no size of its own is drawn as large as its band allows,
-   and the band takes whatever the words leave — so a corner pulled out
-   made the picture bigger and the card around it barely changed, and a
-   corner pulled in shrank the picture. Its size is written down where
-   the resize starts, as it is seen, and from then on the card grows and
-   shrinks round it; the band it no longer covers is the blurred picture.
-   There is no other way to size it (the owner's list of 15.11). */
+/* A card's picture with no size of its own is drawn as large as its band
+   allows; resizing a card resizes the card. */
 function cardPictureAsDrawn(n){
   if(!n || !n.card || !n.image || (n.cardImgW != null && n.cardImgH != null)) return null;
   const band = n.cardImgBand;
@@ -490,14 +369,8 @@ function beginNodeRotate(ev, n, g){
   nodeRotateState.grab = Math.atan2(p.y - nodeRotateState.cy, p.x - nodeRotateState.cx) * 180/Math.PI;
   document.body.classList.add('rotating');
 }
-/* Standing an entry on another side, about its own middle.
- *
- * The position an entry keeps is the top-left of its box, and turning a
- * box that is not square moves its top-left — so a turn that only wrote
- * the angle down would swing the entry off to one side every time, and
- * four quarter turns would walk it across the chart. The turn is made,
- * the new box measured, and the position moved by however far the middle
- * went, so the entry turns where it stands. One undo step for both. */
+/* Standing an entry on another side, about its own middle: the kept position is
+   the top-left, so it is moved to keep the middle still. */
 function turnEntryTo(id, deg){
   if(readOnlyView) return;
   const n = nodes.get(id);
@@ -518,9 +391,7 @@ function turnEntryTo(id, deg){
   });
   const m = nodes.get(id);
   if(!pinned || !m) return;
-  /* Not rounded to the grid: rounding moved the middle by up to half a
-     step, so a box turned in place visibly hopped, and four turns did not
-     bring it back to where it started. */
+  /* Not rounded to the grid, so four turns bring it back where it started. */
   const dx = round2(cx - (m.x + m.w/2)), dy = round2(cy - (m.y + m.h/2));
   if(!dx && !dy) return;
   const found = workingEntry(id);
@@ -536,10 +407,8 @@ function beginConnectorDrag(ev, n, side, ring, ringColor, port){
   if(ev.button !== 0 || readOnlyView) return;
   ev.stopPropagation();
   ev.preventDefault();
-  /* From an entry whose ports are fixed, the line leaves from the port
-     it was drawn from — the one pressed, or the nearest on that side —
-     and is kept there (13.12): it used to be dealt a port in turn with
-     the rest, and the ones already there moved to make room. */
+  /* From an entry with fixed ports, the line leaves from the port it was drawn
+     from and stays there. */
   const own = Number.isInteger(port) ? port : ownPortOnSide(n, side, clientToWorld(ev.clientX, ev.clientY));
   connectorDragState = {
     from: n, fromSide: side, fromRing: ring || 0, color: ringColor || null, fromPort: own,
@@ -551,14 +420,11 @@ function beginConnectorDrag(ev, n, side, ring, ringColor, port){
   rubberBand.style.display = '';
 }
 
-/* ---- from part 16: a tag renamed, and a row of a side list carried ----
- * Moved here, out of the reader's program, with the owner's list of 1.12
- * (evening); the state they share with part 16 (listDrag,
- * listDragEndedAt, LIST_DRAG_THRESHOLD) is still declared there. */
-/* A tag renamed: on every entry that carries it, in its category, with its
-   colour. Refused, with the reason in the status, when the new name is
-   taken, reserved, or the name of a tag that acts — renaming into one
-   would make every entry carrying it start doing something. */
+/* ---- from part 16: a tag renamed, and a row of a side list carried
+   Out of the reader's program; the state shared with part 16 (listDrag,
+   listDragEndedAt, LIST_DRAG_THRESHOLD) is declared there. */
+/* A tag renamed on every entry, in its category, with its colour. Refused when
+   the name is taken, reserved, or that of a tag that acts. */
 function renameTag(oldTag, raw){
   const tag = (raw || '').trim();
   if(!tag || tag === oldTag || readOnlyView){ buildSideTabs(); return; }
@@ -608,15 +474,9 @@ function listDropUnder(x, y){
   const under = document.elementFromPoint(x, y);
   if(!under || !under.closest) return null;
   if(listDrag.kind === 'tag'){
-    /* Over the chart, with entries picked, the tag goes onto every one of
-       them (the owner's list of 22.11, evening): pick an area, then carry
-       the tag out of the drawer onto it. Anywhere on the chart counts —
-       the picking already said where. */
-    /* …onto the ENTRY under the pointer (the owner's list of 1.12,
-       evening): it was the chart as a whole, which took the tag for
-       whatever was picked, so with nothing picked a tag dropped on an
-       entry did nothing, and with an entry open the whole chart lit up.
-       Dropped on one of the picked entries, it goes onto all of them. */
+    /* Over the chart with entries picked, the tag goes onto all of them. */
+    /* …dropped on one of the picked entries, onto all of them; on any other
+       entry, onto that one. */
     const g = listDrag.key !== UNTAGGED && under.closest('#canvas') && under.closest('.node');
     if(g && g.dataset.id && workingEntry(g.dataset.id) && !isArrayNode(nodes.get(g.dataset.id))){
       listDrag.onto = g.dataset.id;
@@ -625,10 +485,7 @@ function listDropUnder(x, y){
     listDrag.onto = null;
     const grp = under.closest('.legend-group');
     if(!grp) return null;
-    /* The uncategorised block IS a place to drop: dropping there is how a
-       tag comes back OUT of a category, which nothing offered before. The
-       Special group is not — what is in it is there because of what it is,
-       not because anybody filed it. */
+    /* The uncategorised block takes drops, to unfile a tag; Special does not. */
     if(grp.dataset.cat === UNGROUPED && !grp.classList.contains('legend-loose')) return null;
     return {el: grp, where: 'into'};
   }
@@ -726,10 +583,8 @@ function endListDrag(){
 window.addEventListener('pointerup', endListDrag);
 window.addEventListener('pointercancel', endListDrag);
 
-/* Whether a connector or a merge can stand as it was drawn last frame,
-   and what its drawing did to the pass done for it — the half of a
-   carry's keeping (redrawEdges, 14-edges-draw.js) only a carry asks, so
-   it is the editor's. A reader's page answers undefined: draw it. */
+/* Whether a connector or merge can stand as drawn last frame — the carry's half
+   of keeping (redrawEdges). A reader's page answers undefined: draw it. */
 /* A callout standing still on a line that is drawn as it was would be
    placed and inked as it was; one being carried or aimed is not. */
 function calloutsStill(from, to){
@@ -785,9 +640,8 @@ function keepCarriedAmalgam(pass, key, list, ports, prevDefs){
   const old = !pass.seen.get(key) && pass.kept.get(key);
   const c = old && old.carry;
   if(!hold || !c || !c.group) return false;
-  /* Carried whole — every entry its drawing reaches carried — it is moved
-     by the step its entry has gone since it was drawn; carried in part,
-     it is drawn. */
+  /* Carried whole, it is moved by its entry's step since it was drawn; carried
+     in part, it is drawn. */
   let T = null;
   if(list.some(e=> hold.moving.has(e.from) || hold.moving.has(e.to))){
     const b = nodes.get(list[0].to);
@@ -821,39 +675,30 @@ function keepCarriedAmalgam(pass, key, list, ports, prevDefs){
   return true;
 }
 
-/* What a drawing is kept by, written down as it is drawn: its ports,
-   what it added to
-   edgeDefs, its line as it was before any hop was cut into it. Only a
-   page that can carry writes it down; a reader's answers undefined, and
-   nothing is kept. */
+/* What a drawing is kept by: its ports, what it added to edgeDefs, its line
+   before hops. A reader's page keeps nothing. */
 function carriedPortSig(rec, T){
   if(!rec) return 'null';
   const back = p=> p && T ? Object.assign({}, p, {x: p.x - T.x, y: p.y - T.y}) : p;
   const r = T ? Object.assign({}, rec, {p1: back(rec.p1), p2: back(rec.p2)}) : rec;
   return JSON.stringify(r, (k, v)=> typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 }
-/* What a connector looks like, but for the bends a group carries with it,
-   which move with the route. A wave is never moved: its ripple is laid out
-   from its ends, and its hops from its own points. */
+/* A connector's look, less the bends a group carries along. A wave is never
+   moved. */
 function carriedLook(style){ return JSON.stringify(Object.assign({}, style, {bends: undefined})); }
-/* How far a connector with both ends carried has gone since it was drawn:
-   its route then and now are one route moved (carriedRoute), and the step
-   between the two is the step the drawing takes. */
+/* How far a connector with both ends carried has gone since drawn
+   (carriedRoute). */
 function carriedShift(c, held){
   const now = held && held.shift, then = c.result && (c.result.shift || {x: 0, y: 0, base: c.result});
   if(!now || !then || c.look === null || now.base !== then.base) return null;
   return {x: now.x - then.x, y: now.y - then.y};
 }
-/* …and the drawing taking it: every piece moved by the same step, its
-   gradients and clips with it since they are drawn in its own space, and
-   what the pass keeps of where the line is — its route, its note's place,
-   its points for the hops — moved by the same step. */
+/* …and the drawing moved by that step, gradients and clips with it, and what
+   the pass keeps of the line moved too. */
 function moveDrawing(old, c, T){
-  /* By the style's translate, not the transform attribute: a bead swelling
-     in the hand is scaled by the stylesheet's transform, which would put
-     the attribute out of play; translate is laid on top of both. The
-     drawing's style as drawn is what it is put back to when a pick or a
-     fade lets go of it (keepEdgeDrawings), so that is where it is said. */
+  /* By the style's translate, not the transform attribute, which a swelling
+     bead's scale overrides. The drawn style is what a pick or fade restores
+     (keepEdgeDrawings). */
   if(!c.st) c.st = old.attrs.map(a=> a[1]);
   const by = T.x || T.y ? `translate:${+T.x.toFixed(3)}px ${+T.y.toFixed(3)}px;` : '';
   old.pieces.forEach((p, i)=>{
@@ -903,9 +748,8 @@ function stashDrawnGroup(stash, wrote, list){
   stash.anchor = b ? {x: b.x, y: b.y} : null;
   return stashWrote(stash, wrote, list.flatMap(e=> [e.from, e.to]));
 }
-/* What a drawing wrote down for the rest of the chart — its lines'
-   routes, a merge's bar, its notes and callouts' places — and every entry
-   those reach: a drawing carried whole is moved with all of it. */
+/* What a drawing wrote for the rest of the chart (routes, a bar, note places)
+   and the entries those reach; carried whole, all of it moves. */
 function stashWrote(stash, wrote, ends){
   stash.wrote = wrote;
   const reach = new Set(ends);
@@ -924,10 +768,7 @@ function moveWrote(c, T){
     else map.set(k, movedRecord(map, v, T));
   });
 }
-/* A callout on a line carried whole is carried with it, by the hand,
-   or the line cannot be moved as it was drawn: the card would stay. A
-   carried card is not placed again from its anchor (calloutBeingMoved),
-   so its leader is the one drawn, moved. */
+/* A callout on a line carried whole is carried with it (calloutBeingMoved). */
 function calloutsCarried(from, to){
   const list = calloutsByEdge.get(calloutEdgeKey(from, to));
   return !list || list.every(n=> dragRouteHold.moving.has(n.id));
@@ -971,13 +812,9 @@ function stashDrawn(stash, ignored, line, style, hopLines){
   const h = hopLines[hopLines.length - 1];
   stash.hop = h && h.el === line ? h : null;
 }
-/* What the next carry starts from: a whole pass's route, held as
-   heldRoute holds one, so the first frame of a carry keeps every drawing
-   it can rather than routing the whole chart again (seedCarryRoutes).
-   And the same route as carriedRoute holds one, for a connector both of
-   whose ends the carry picks up: it is moved from the first frame, as it
-   stood, where it was routed again there among entries that had stayed
-   behind, and came out another shape (the owner's note of 16.12). */
+/* Seeds for the next carry (seedCarryRoutes): a whole pass's routes as
+   heldRoute holds them, and as carriedRoute holds them for connectors with both
+   ends carried. */
 function notePassRoute(e, portRec, style, routed, registered){
   const key = edgePairKey(e.from, e.to);
   passRoutes.set(key, {sig: heldRouteSig(portRec, style), result: routed, pts: routed.pts, registered});
@@ -988,14 +825,8 @@ function notePassRoute(e, portRec, style, routed, registered){
     result: routed, pts: routed.pts.map(q=> ({x: q.x, y: q.y})), registered});
 }
 
-/* A meter of a carry's frames, for a phone, where there is no profiler
- * to hand (the owner's choice of 17.12: the bench's slowed processor
- * cannot say what the owner's own phone does). Opened with #fps at the
- * end of the address; it says, while an entry is carried, how many
- * frames a second the page has drawn over the last second, and once it
- * is let go the whole carry's middle frame rate, its longest frame and
- * how long the drop held the page until the next frame. It only counts
- * frames; nothing of the carry waits on it. */
+/* A meter of a carry's frames for a phone: open with #fps; it shows frames a
+   second while an entry is carried. */
 let carryMeterBox = null, carryMeterLast = null;
 function carryMeterOn(){ return /(?:^#|&)fps(?=&|$)/.test(location.hash || ''); }
 function carryMeterShow(text){
@@ -1012,11 +843,8 @@ function carryMeterShow(text){
 function carryMeterBegin(st){
   if(st && !st.meter) st.meter = carryMeterStart(st);
 }
-/* …and, with #fps&trial=noglow (or nolines, nodim, several by commas),
-   a trial: one thing the browser paints is put out for the carry only,
-   so the phone itself says what its frames cost, which a bench without
-   the phone's graphics cannot. The chart is not changed; it is drawn
-   whole again once the carry ends. */
+/* …and #fps&trial=noglow (or nolines, nodim, comma-separated) switches one
+   painted thing off for the carry, so the phone says what its frames cost. */
 const CARRY_TRIALS = ['noglow', 'nolines', 'nodim'];
 function carryTrials(){
   const m = /(?:^#|&)trial=([a-z,]+)(?=&|$)/.exec(location.hash || '');
@@ -1067,32 +895,8 @@ function carryMeterDrop(at){
     if(m.summary) carryMeterShow(m.summary + ` · drop ${m.drop} ms`);
   });
 }
-/* The glow of a carry, as pictures.
- *
-   A finger's carry puts the glow out (markCarryMoving), because a
-   phone blurs every glow again on every frame anything under it moves:
-   10 frames a second with it on the owner's phone, 120 without. So the
-   glow of whatever the carry moves whole — the entries in the hand, the
-   lit lines between them, and in a carry of everything, all of it — is
-   drawn once, as it is drawn on the chart, into a bitmap laid where it
-   shone, and the bitmap moves with its owner as the owner does. A glow is
-   the same light over and over; only the blur is dear, and a bitmap does
-   not blur again.
-
-   Each glowing piece is copied, with every style that shapes its light
-   written on it, into an SVG of its own with its own filter: #sel-halo as
-   it is (its light is all it draws), a row of drop-shadows as the shadows
-   alone, the piece itself being still on the chart, drawn over them as
-   its shadows were drawn under it. The browser draws that SVG into a
-   canvas at the screen's own scale — many pieces to a sheet, one canvas
-   (glowPicsMade) — and each piece's part of it is copied into a canvas
-   of its own, laid under the piece (glowPicLay).
-   A picture in the piece goes in as data (glowInlinePictures). A piece
-   the copy cannot carry faithfully — words, whose fonts a picture cannot
-   load, anything clipped or masked by the stylesheet — has no picture and stays unlit until the drop, as it did
-   before. A piece that is drawn anew while the hand is down loses its
-   picture with its old drawing (glowPicsCheck). Pictures are kept by
-   what they show (glowPicCache), so a group carried again is lit at once. */
+/* A carry's glow as pictures: a finger's carry turns the live glow off
+   (markCarryMoving) and lays pictures of it under whatever moves whole. */
 const GLOW_PIC_STYLE = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width',
   'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
   'opacity', 'display', 'visibility', 'vector-effect', 'paint-order', 'transform', 'transform-origin',
@@ -1101,22 +905,18 @@ const GLOW_PIC_STYLE = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-o
   'font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'letter-spacing', 'word-spacing',
   'text-anchor', 'dominant-baseline', 'alignment-baseline', 'baseline-shift', 'white-space'];
 const GLOW_PIC_MAX = 400;
-/* How long a drop-shadow's blur is for each deviation of the blur that
-   draws it. The stylesheet's own words would make it two; measured
-   against Chromium's drawing of the chart's glow it is one (a picture
-   made with two was visibly the narrower), at every zoom. */
+/* Blur length per deviation of a drop-shadow: measured against Chromium, it is
+   one. */
 let GLOW_BLUR_PER_SD = 1;
 const glowPicCache = new Map();
 let glowPics = [], glowPicRun = 0;
 /* What carries a picture: the pieces of the moving drawing whose filter
    is a glow, read before the carry puts the glow out. */
 function glowPieces(st){
-  /* An array carried whole is moved, not drawn, while its members go
-     (moveKeptArray), so its frame has a picture too; one drawn again
-     loses it (glowPicsCheck). */
-  /* The light of what stands on a line is drawn under the lines
-     (seatUnderGlows), seated a frame after a pick; seated now, a carry
-     begun at once has it too. */
+  /* An array carried whole is moved, not drawn, so its frame has a picture too;
+     one drawn again loses it (glowPicsCheck). */
+  /* The light of what stands on a line is under the lines (seatUnderGlows);
+     seated now so a carry begun at once has it. */
   seatUnderGlows();
   const roots = st.plate ? [viewport] : [
     ...underGlowLayer.querySelectorAll('.under-glow'),
@@ -1136,11 +936,8 @@ function glowPieces(st){
   // A piece inside another lit one is in its picture already.
   return out.filter(([e])=> !out.some(([o])=> o !== e && o.contains(e)));
 }
-/* What became of a carry's glow, for the meter (#fps): how many pieces
-   glow, how many were made ahead, how many are laid now and at most,
-   how many were taken up as their piece was drawn again, and the last
-   reason a sheet could not be made. A bench has no phone's browser, so
-   the phone says itself why its glow is out. */
+/* What became of a carry's glow, for the #fps meter: pieces, made ahead, laid,
+   taken up, and the last reason a sheet failed. */
 let glowTally = null;
 function carryGlowPictures(st){
   const run = ++glowPicRun;
@@ -1169,12 +966,9 @@ function carryGlowPictures(st){
   // What was not made ahead is made now, all of it in one picture.
   if(cold.length) glowPicsMade(cold.map(c=> c[0])).then(recs=> recs.forEach((r, i)=> cold[i][1](r)), ()=>{});
 }
-/* A picture laid under its piece: the part of a sheet of pictures
-   (glowPicsMade) that is this piece's light, where the light shone — an
-   SVG viewport onto the sheet's image, which shows only its own part.
-   It is an image rather than a canvas in a foreignObject: one of those
-   in the drawing moved the lines beside it by a pixel while it stood
-   there, and a canvas drawn by the graphics processor showed nothing. */
+/* A picture under its piece: an SVG viewport onto its part of a sheet
+   (glowPicsMade). An image, not a canvas in a foreignObject, which shifted
+   nearby lines. */
 function glowPicLay(e, f, job, rec, where){
   const pic = document.createElementNS(NS, 'svg');
   pic.setAttribute('class', 'glow-pic');
@@ -1211,22 +1005,13 @@ function glowPicKept(job){
   glowPicCache.set(job.key, rec);
   return rec;
 }
-/* Pictures made, as few sheets as hold them: each sheet is one SVG drawn
-   once into one file, and every picture is its part of it. Drawn one to
-   a picture, a group's took two seconds on a slowed processor, almost
-   all of it waiting on the browser to open each SVG; the drawing itself
-   was a few milliseconds a picture. A sheet's file is let go when no
-   kept picture is part of it (glowPicForget). */
-/* A sheet is at most 2048 square: a phone's graphics hold a bitmap that
-   size whatever else they hold. A sheet the browser cannot open — the
-   owner's phone said so of a whole chart's (19.12), and a bench's browser
-   opened it — is made again as two, each half as many pictures, down to
-   one picture alone: what one piece cannot show costs only its own
-   light. */
+/* Pictures made on as few sheets as hold them: one SVG drawn once per sheet,
+   since opening each SVG was the cost. */
+/* A sheet is at most 2048 square. A sheet the browser cannot open is made again
+   as two halves, down to single pictures. */
 const GLOW_SHEET = 2048, GLOW_GAP = 2;
-/* Pictures being made, by what they show: a carry that starts while its
-   pictures are still being made ahead waits for those rather than making
-   them a second time beside them, which doubled the wait. */
+/* Pictures being made, by what they show, so a carry waits for them rather than
+   making them twice. */
 const glowPicMaking = new Map();
 function glowPicsMade(jobs){
   const waits = [], fresh = [];
@@ -1288,13 +1073,8 @@ function glowSheetsMade(jobs, which, out){
     });
   }));
 }
-/* Made ahead. A picture takes a moment to draw — on a phone, a group's
-   took the best part of a second, and the glow was out for as long — so
-   whatever is picked on a touch screen has its pictures drawn while the
-   page is idle, and a carry that starts on them lays them at once. What
-   was made is kept on the piece with what it was made from, its own
-   attributes, its filter and the scale; a piece drawn again since, or
-   the view zoomed, makes it again at the carry. */
+/* Made ahead: on a touch screen, what is picked has its pictures drawn while
+   idle, so a carry lays them at once. */
 let glowPrepTimer = 0, glowPrepRun = 0;
 function glowPrepareSoon(){
   if(!document.body.classList.contains('touch-input') || readOnlyView) return;
@@ -1302,9 +1082,8 @@ function glowPrepareSoon(){
   const run = ++glowPrepRun;
   glowPrepTimer = setTimeout(()=> glowIdle(()=> glowPrepare(run)), 120);
 }
-/* The pictures are drawn at the scale the view shows them, so a zoom
-   (a pinch, the wheel, a link) makes them again for what is picked; a
-   pan, which changes no scale, asks nothing. */
+/* Pictures are drawn at the view's scale, so a zoom remakes them; a pan does
+   not. */
 let glowPrepScale = 0;
 function glowViewScaled(){
   if(vs === glowPrepScale) return;
@@ -1354,9 +1133,8 @@ function glowPrepared(e, f, dpr){
   const p = e.__glowPrep;
   return p && glowPicCache.get(p.job.key) === p.pic && p.mark === glowPrepMark(e, f, dpr) ? p : null;
 }
-/* What a piece's drawing is, so a piece drawn again shows: its own
-   attributes, but for the class and the style, which a carry changes
-   without changing its shape. */
+/* A piece's signature, so a redrawn piece is noticed: its attributes but class
+   and style. */
 function glowSig(e){
   let s = '';
   for(const a of e.attributes) if(a.name !== 'class' && a.name !== 'style') s += a.name + '=' + a.value + ';';
@@ -1373,12 +1151,8 @@ function glowPicsCheck(){
   });
   lost.forEach(glowRelay);
 }
-/* An entry or a line drawn again as it was — an array's frame, or every
-   line of a far view, redrawn when the carry begins — is another element
-   with the same light: its piece is found where the old one stood in it
-   and given a picture of its own,
-   a few times a carry (GLOW_RELAYS): one drawn anew on every frame stays unlit, since drawing on
-   every frame is what the pictures are there to spare. */
+/* An entry or line drawn again as it was is a new element with the same light:
+   its piece is found and given a picture, a few times a carry (GLOW_RELAYS). */
 function glowWhere(e){
   const g = e.closest('.node[data-id]');
   const line = !g && e.closest('[data-from][data-to]');
@@ -1387,18 +1161,14 @@ function glowWhere(e){
   const path = [];
   for(let at = e; at !== top; at = at.parentNode) path.unshift(glowKin(at.parentNode).indexOf(at));
   if(g) return {id: g.dataset.id, layer: g.parentNode, path, tag: e.tagName};
-  /* A line is found again by its two ends, among the pieces of its
-     layer drawn for the same two: a far view's carry draws every line
-     afresh on its first frame. */
+  /* A line is found again by its two ends in its layer. */
   const cls = glowClassOf(line);
   const sel = `:scope > ${line.tagName}[data-from="${cssEscape(line.dataset.from)}"][data-to="${cssEscape(line.dataset.to)}"]`;
   const nth = [...line.parentNode.querySelectorAll(sel)].filter(c=> glowClassOf(c) === cls).indexOf(line);
   return {line: sel, cls, nth, layer: line.parentNode, path, tag: e.tagName};
 }
 function glowKin(parent){ return [...parent.children].filter(c=> !c.classList.contains('glow-pic')); }
-/* What a piece is drawn as, without what a pick, a fade or the far view
-   lays on it and takes off again: a line drawn afresh is lit a moment
-   after it is drawn. */
+/* A piece as drawn, without what picks, fades and the far view add and remove. */
 const GLOW_PASSING = new Set(['glow-pictured', 'lit', 'lod-keep', 'dim', 'picked', 'no-fade', 'selected', 'active']);
 function glowClassOf(e){ return [...e.classList].filter(c=> !GLOW_PASSING.has(c)).join(' '); }
 const GLOW_RELAYS = 3;
@@ -1441,17 +1211,13 @@ function dropGlowPictures(){
 function glowPicJob(e, f, dpr){
   const parent = e.parentNode;
   if(!parent || !parent.getScreenCTM || !e.getScreenCTM) return null;
-  /* Words are drawn in the picture as in the chart, but in the faces
-     the phone has: an SVG drawn as an image loads none from the page, so
-     a face the page fetched is stood in for by the next it names, which
-     a blur all but hides. Nothing of another document, and no use of
-     something outside the piece, can be drawn there. */
+  /* Words in a picture use the faces the phone has: an SVG image loads nothing
+     from the page. Nothing outside the piece can be drawn there. */
   if(e.closest('foreignObject') || e.querySelector('foreignObject, use')) return null;
   if(/^(text|foreignObject|use)$/i.test(e.tagName)) return null;
   const cs = getComputedStyle(e);
-  /* A mask or a clip the piece names itself goes with it into the
-     picture, and is applied there after the light as it is here; one a
-     stylesheet gives it would not. */
+  /* A mask or clip the piece names itself goes into the picture; a stylesheet's
+     would not. */
   const own = (k, v)=> !v || v === 'none' || (e.getAttribute(k) && v.includes('#' + e.getAttribute(k).replace(/^url\(["']?#|["']?\)$/g, '')));
   if(cs.display === 'none' || !own('clip-path', cs.clipPath) || !own('mask', cs.mask)) return null;
   const P = parent.getScreenCTM(), E = e.getScreenCTM();
@@ -1480,9 +1246,8 @@ function glowPicJob(e, f, dpr){
   copy.style.filter = 'url(#glow-pic-f)';
   const defs = glowDefsOf(copy, filter.def);
   const box = {x: +bx.toFixed(3), y: +by.toFixed(3), width: +bw.toFixed(3), height: +bh.toFixed(3)};
-  /* Drawn from the corner of its own box, and with the names of what it
-     brings along numbered afresh: the same light somewhere else, or drawn
-     again under new names, is the same picture. */
+  /* Drawn from its own box's corner, with names renumbered, so the same light
+     anywhere is the same picture. */
   let svg = `<svg xmlns="${NS}" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" ` +
     `viewBox="0 0 ${box.width} ${box.height}" preserveAspectRatio="none"><defs>${defs}</defs>` +
     `<g transform="translate(${-box.x},${-box.y}) matrix(${[M.a, M.b, M.c, M.d, M.e, M.f].map(v=> +v.toFixed(6)).join(' ')})">` +
@@ -1500,9 +1265,7 @@ function glowPicJob(e, f, dpr){
 function glowCopy(e){
   const copy = e.cloneNode(true);
   const from = [e, ...e.querySelectorAll('*')], to = [copy, ...copy.querySelectorAll('*')];
-  /* What the piece names within itself — a note's words laid along a
-     path of its own — keeps a name, a new one, which the picture's are
-     numbered with (glowPicsMade); every other name goes. */
+  /* Names the piece uses within itself keep a new name; every other name goes. */
   const hrefOf = c=> c.getAttribute('href') || c.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
   const inner = new Map();
   to.forEach(c=>{
@@ -1523,10 +1286,8 @@ function glowCopy(e){
     if(inner.has(c.getAttribute('id'))) c.setAttribute('id', inner.get(c.getAttribute('id')));
     else c.removeAttribute('id');
     c.removeAttribute('filter');
-    /* What the page keeps on a piece for itself draws nothing, and a
-       joint's pair is two ids joined by a NUL, which no XML may hold: one
-       such bead made the whole chart's sheet an SVG no browser opens, and
-       the owner's phone carried with no glow at all (19.12). */
+    /* The page's data- attributes are dropped: a joint's pair holds a NUL,
+       which no XML may hold. */
     [...c.attributes].forEach(a=>{ if(/^data-/.test(a.name)) c.removeAttribute(a.name); });
     // A paint by a pattern or a gradient is named and brought along (glowDefsOf).
     let s = 'filter:none;';
@@ -1540,10 +1301,9 @@ function glowCopy(e){
   });
   return copy;
 }
-/* The filter of a picture, from the piece's own: #sel-halo copied as it
-   is, or a row of drop-shadows as the shadows alone — each one cast by
-   what the ones before it have made, as the stylesheet casts them, then
-   laid together with the last one lowest. */
+/* The picture's filter from the piece's: #sel-halo as is, or a row of
+   drop-shadows as the shadows alone, each cast by the ones before, the last
+   lowest. */
 function glowFilterOf(f){
   const url = /^url\(["']?#([^"')]+)["']?\)$/.exec(f.trim());
   if(url){
@@ -1597,12 +1357,8 @@ function glowDefsOf(copy, filterDef){
   }
   return defs;
 }
-/* A sheet's SVG drawn into a canvas, pixel for pixel, and written out as
-   a file an image can name — decoded before it is handed on, so the
-   first frame it is laid in shows it. WebP without loss: as a PNG, a
-   whole chart's sheet took a second and a half to write on a slowed
-   processor, and the glow was out for as long; as WebP, a few tenths. A
-   browser that writes no WebP gives a PNG. */
+/* A sheet's SVG drawn into a canvas and written as lossless WebP (PNG was far
+   slower), decoded before it is handed on. */
 function glowSheetPaint(svg, W, H){
   const svgUrl = URL.createObjectURL(new Blob([svg], {type: 'image/svg+xml'}));
   const img = new Image();
@@ -1634,10 +1390,9 @@ function glowSheetFile(cv, type){
     });
   });
 }
-/* A picture inside a picture is not fetched: an SVG drawn as an image
-   loads nothing from outside itself. So a picture's own glow carries its
-   file inside, as data, read once a file (glowDataOf). One that cannot
-   be read — from another site that does not allow it — makes no glow. */
+/* An SVG image loads nothing from outside, so a picture's own glow carries its
+   file inside as data (glowDataOf). One from a site that forbids it makes no
+   glow. */
 const glowDataOf = new Map();
 function glowInlinePictures(svg){
   const hrefs = [...new Set([...svg.matchAll(/<image\b[^>]*?\s(?:[a-z0-9]+:)?href="([^"]+)"/g)].map(m=> m[1]))]

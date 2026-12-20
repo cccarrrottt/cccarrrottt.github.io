@@ -2,14 +2,10 @@ import {CLOUDS, PASSED_ON, kindOfMime} from './index.js';
 import {megaTypeOf} from './mega.js';
 import {httpError} from '../http.js';
 import {fileMarkOk} from '../seal.js';
-/* ---- DROPBOX (the owner's list of 5.12) ---------------------------------
- *
- * Dropbox's API is RPC: every call a POST with a JSON body, and an error
- * of the call itself a 409 with what went wrong in the body — which is
- * how "this file already has a link" is said, and so is read here rather
- * than by cloudApi. A picked file is shared by a link anyone can open,
- * and readers are answered from that link with no account: the link
- * with `raw=1` is the file itself. */
+/* ---- DROPBOX
+   Dropbox's API is RPC: POST with JSON; a call's own error is a 409 with the
+   reason in the body (which is how "already has a link" is said). A picked file
+   gets a public link, and readers get the file from it with `raw=1`. */
 export const DROPBOX_LINK = /^https:\/\/www\.dropbox\.com\/(?:scl\/fi|s)\/[A-Za-z0-9_-]+\/[^?#\s]{1,300}(?:\?[A-Za-z0-9_=&.-]{0,300})?$/;
 export async function dropboxApi(path, token, body, soft){
   const init = {method: 'POST', headers: {'Authorization': 'Bearer ' + token}};

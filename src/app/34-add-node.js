@@ -1,33 +1,17 @@
-/* ---------------------------------------------------------------------
-   Making an entry — the round + in the corner of the chart.
- *
- * It used to be a form: a toolbar button opened a popover with a label,
- * a style, a background, a border, corners, a portrait, tags and border
- * colours, and an Add at the bottom. Every one of those is set on the
- * entry itself once it exists, on the style bar and in its settings, so
- * the form asked for each thing twice and the chart waited behind it.
- *
- * Now pointing at the + stands the styles up above it, and picking one
- * puts that entry on the chart at once, on the clear ground nearest the
- * middle of the view, selected, and — if it holds words — with the caret
- * already in it. On a touch screen, where nothing is pointed at, a tap
- * on the + does what pointing would.
-   ------------------------------------------------------------------ */
+/* Making an entry: the round + in the chart's corner puts one down; everything
+   else is set on the entry afterwards. */
 const NODE_STYLE_PICKS = [
   {value:'rect',    label:'Default',       hint:'An ordinary entry: a box with its name in it.'},
   {value:'ellipse', label:'Character',     hint:'A portrait circle, with its words on a card beside it.'},
   {value:'textbox', label:'Text',          hint:'A loose line of text on the chart — no connections.'},
   {value:'image',   label:'Image',         hint:'A picture placed on the chart — no connections.'},
-  /* The special kinds stand in the card the "..." at the foot of the
-     column opens, and only those picked there stand in the column too
-     (the owner's list of 29.11, evening). */
+  /* Special kinds stand in the "..." card; those picked there also stand in the
+     column. */
   {value:'link',    label:'Link',          special:true, hint:'A small circle that goes to another entry on a double press — to join two entries far apart.'},
   {value:'switch',  label:'Switch',        special:true, hint:'A lever with no words: a press moves it on to its next position, for a reader too, and can set scenarios off.'},
   {value:'math',    label:'Math',          special:true, hint:'A number. Two numbers joined make a sum, worked out in an entry of its own.'}
-  /* Array stood here too, greyed until two entries were picked. It is not
-     a new entry but a frame round picked ones, so it lives where the
-     picked ones are acted on: the menu a right click or a long press opens
-     over them, beside Cut and Copy, and Ctrl+G (the owner's ask, 22.10). */
+  /* Array is not here: it is a frame round picked entries, in the
+     right-click/long-press menu beside Cut and Copy, and Ctrl+G. */
 ];
 function nodeStyleIcon(kind){
   const SVG = 'http://www.w3.org/2000/svg';
@@ -93,9 +77,8 @@ NODE_STYLE_PICKS.forEach(p=>{
   b.appendChild(cap);
   b.addEventListener('click', ev=>{
     ev.stopPropagation();
-    /* With a mouse, what is picked is carried to where it goes and put
-       down by a press there (the owner's list of 24.11); a finger, which
-       has nothing hovering to carry it, still puts it in the middle. */
+    /* With a mouse, the new entry is carried and put down by a press; a finger
+       puts it in the middle. */
     if(ev.pointerType === 'mouse'){ beginPlacing(p.value, at=> addEntryOfStyle(p.value, at)); return; }
     closeAddFab();
     addEntryOfStyle(p.value);
@@ -112,19 +95,11 @@ function closeAddFab(){
   addFabBtn.setAttribute('aria-expanded', 'false');
   return was;
 }
-/* Pointing opens it and leaving the button AND the styles above it shuts
-   it, so the pointer can travel up from one to the other. Asked of the
-   POINTER, not of the page's finger mode: a tap also sends the mouse
-   events a mouse would, entering included, and read as a mouse that
-   opened the menu just before the tap's own click shut it again. A tap
-   toggles; a click with a mouse only ever opens, the pointing having
-   already done so. */
+/* Hover opens it; leaving the button and the styles shuts it. Asked of the
+   pointer type, since a tap sends mouse events too. */
 let addFabTouched = false;
-/* Pressed with a mouse, the button pins the menu open (the owner's list of
-   24.11): the button and its plus stay lit and the menu stays up when the
-   pointer leaves, until the button is pressed again. A card opened from
-   the menu — more shapes, or a kind's gear — holds it up the same way
-   while it is open, since it was asked for by a press too. */
+/* Pressed with a mouse, the button pins the menu open until pressed again; a
+   card opened from it holds it open too. */
 function addFabHeld(){
   return ['pinned', 'figures', 'presets', 'specials'].some(c=> addFab.classList.contains(c));
 }
@@ -146,29 +121,17 @@ document.addEventListener('mousedown', ev=>{
   if(!addFab.contains(ev.target) && !addFab.classList.contains('pinned')) closeAddFab();
 });
 
-/* A new entry's id (the owner's word of 29.11, evening): n and the next
-   number no entry has, whatever its words are, since what it is called
-   changes and what points at it must not. */
+/* A new entry's id: n and the next free number, independent of its words. */
 function newEntryId(existingIds){
   let top = 0;
   existingIds.forEach(id=>{ const m = /^n([1-9][0-9]*)$/.exec(String(id)); if(m) top = Math.max(top, +m[1]); });
   return 'n' + (top + 1);
 }
 
-// ---- copy / cut / paste ------------------------------------------------
-// Snapshots the selected node's own content and styling — everything except
-// its identity and its connections — into the cross-reload clipboard.
-// Everything worth carrying about one entry, without its position.
-/* Everything the entry HAS — its stored options, read from the chart's own
- * record, not from the drawn entry.
- *
-   It used to be a list of fields picked off the drawn entry, and a list is
-   what goes stale: a background, a border style, a portrait's card, a
-   card's middle line, a callout's shelf and its snap were none of them on
-   it, so a copy came back plainer than what was copied. And the drawn
-   entry carries colours it only wears — its tags' — which the list copied
-   as colours of its own, so the copy stopped following its tags. The
-   record says exactly what was chosen, and only that. */
+// ---- copy / cut / paste
+// Snapshots the selection's content and look, without identity or connections,
+// into the cross-reload clipboard.
+/* Everything the entry has: its stored options from the chart's record. */
 function clipOfNode(n){
   const found = workingEntry(n.id);
   let opts = {};
@@ -188,20 +151,9 @@ function clipOfNode(n){
     x: n.x, y: n.y
   };
 }
-/* Copy takes the WHOLE selection.
- *
- * It used to take the primary entry and nothing else, so lassoing a dozen
- * entries and pressing copy quietly copied one of them — the gesture said
- * "these" and the clipboard heard "that one". A group is stored as a list
- * plus the connections BETWEEN its members, so what comes back is the
- * arrangement, not a heap of unrelated boxes. */
-/* A copied entry is also a link to it, handed to the system clipboard
-   (the owner's list of 9.11): pasted into an entry's link field or a link
-   node's, it is where the copy came from, which is what anybody pasting a
-   copied entry into a field that wants an address means. Pasted onto the
-   chart it is still the entry — that goes through the chart's own
-   clipboard. Not for a cut, whose entry is gone until it is pasted, nor
-   for a group, which has no one address. */
+/* Copy takes the whole selection: a list plus the connectors among its members. */
+/* A copied entry is also its link, on the system clipboard, for pasting into a
+   link field. */
 function copySelectedNode(forCut){
   /* An array is copied with what it holds; without them it would come
      back as a frame round nothing. */
@@ -228,9 +180,8 @@ function copySelectedNode(forCut){
   }
   return true;
 }
-/* …and where the system clipboard refused it (an insecure origin, an old
-   browser) and holds nothing, a paste into one of those fields still
-   brings the link the chart's clipboard kept. */
+/* …and where the system clipboard refused it, a paste into those fields still
+   brings the kept link. */
 document.addEventListener('paste', ev=>{
   const f = ev.target;
   if(!f || !f.matches || !f.matches('#editLinkInput, .link-goes-input')) return;
@@ -244,43 +195,17 @@ document.addEventListener('paste', ev=>{
 }, true);
 
 
-/* Where the mouse is over the chart, while it is: a paste goes there
-   rather than to the middle of the screen (the owner's list of 24.11).
-   A finger leaves no such place, and a pointer gone off the chart is not
-   one. */
+/* Where the mouse is over the chart: a paste goes there. A finger leaves no
+   such place. */
 var chartPointer = null;
 svg.addEventListener('pointermove', ev=>{ chartPointer = ev.pointerType === 'mouse' ? {x: ev.clientX, y: ev.clientY} : null; });
 svg.addEventListener('pointerleave', ()=>{ chartPointer = null; });
 
 
-/* ---------------------------------------------------------------------
-   Flowchart figures (the owner's list of 3.11).
-
-   Beside Default in the + menu stands a button that opens the figures a
-   flowchart is drawn with — a decision's diamond, a terminator's pill,
-   data's parallelogram and the rest — and the chart's own templates, read
-   from an SVG file. A figure is a LOOK of an ordinary entry, the way a
-   border style is: the entry keeps everything an entry has, its words,
-   its connectors, its tags, and is drawn as that outline instead of a box.
-
-   One description per figure serves everything that asks: the outline the
-   drawing strokes (figureLayout), how big the box must be for the words
-   to stand inside the outline (figureFit), and where the outline stands
-   for a connector's port (figureProfile, through borderProfileOf). The
-   words close on their ink as an entry's do; the figure is what is round
-   that, so a diamond is twice its words each way, which is what makes a
-   rectangle of words fit inside one.
-
-   A template is kept as the outline's points, scaled into a hundred-unit
-   square — numbers and nothing else, so nothing a file brought in can run
-   when the page draws it. The chart keeps the ones it was given in
-   SETTINGS.figures, so the menu offers them again; an entry that wears one
-   carries its own copy, so taking a template out of the menu, or copying
-   the entry into another chart, leaves the entry looking as it did.
-   ------------------------------------------------------------------ */
-/* No Process among them (the owner's list of 2.11): a process is a
-   rectangle, and Default already is one. An entry drawn as one before
-   keeps it — see isBuiltinFigure. */
+/* Flowchart figures beside Default in the + menu, and the chart's own
+   templates. */
+/* No Process: Default already is a rectangle. Older entries keep it
+   (isBuiltinFigure). */
 function figurePicks(){
   return [
     {value:'decision',    label:'Decision'},
@@ -302,10 +227,8 @@ function figurePicks(){
   ];
 }
 function isBuiltinFigure(v){ return typeof v === 'string' && (v === 'process' || figurePicks().some(p=> p.value === v)); }
-/* A template's outline as the file stores it: one or more closed runs of
-   points, "M x y L x y … Z", every number between 0 and 100. The first run
-   is the outline; any after it are lines drawn inside (a subroutine's
-   bars, a cylinder's lip). Anything else is not a template. */
+/* A template's outline: closed runs "M x y L x y … Z" in 0–100. The first run
+   is the outline, the rest inner lines. */
 function parseFigurePath(d){
   if(typeof d !== 'string' || d.length > 20000) return null;
   const runs = [];
@@ -322,11 +245,7 @@ function parseFigurePath(d){
   if(!runs.length || runs[0].length < 3) return null;
   return runs.filter(r=> r.length >= 2);
 }
-/* A template's proportion, width over height, as the drawing it was read
-   from had it. The outline is kept in a hundred-unit SQUARE, so without
-   it a tall bottle drawn into a wide entry came out a squashed one (the
-   owner's list of 2.11). Templates brought in before it was kept have
-   none, and are drawn as they always were. */
+/* A template's width/height proportion, since the outline is kept in a square. */
 function figureAspectOf(v){
   const a = +v;
   return Number.isFinite(a) && a >= 0.05 && a <= 20 ? Math.round(a * 1000) / 1000 : 0;
@@ -345,11 +264,8 @@ function figureOf(v, shape){
 function nodeFigure(n){
   if(!n || !n.figure) return null;
   if(mergePainted(n)) return null;
-  /* A card keeps its figure (the owner's list of 7.11: a figure put on
-     card layout came out a rectangle). Its bands are laid out in the box
-     the figure holds words in, and the outline goes round them — see
-     renderNodes. Not on a card turned a quarter: its bands would turn
-     with it, and a figure's room for words is not the same box turned. */
+  /* A card keeps its figure: bands laid out in the box the figure holds words
+     in. Not on a card turned a quarter. */
   if(n.card){ const t = quarterTurnOf(n); if(t === 90 || t === 270) return null; }
   return n.figure;
 }
@@ -368,10 +284,8 @@ function curvedEndInset(rx, H, ih){
   const t = Math.min(1, ih / H);
   return rx * (1 - Math.sqrt(Math.max(0, 1 - t * t)));
 }
-/* How deep the words of a figure with curved ends are, against its height:
-   the curve needs room above and below the words to come round. A
-   function, not a constant: the first drawing asks it before this part
-   has run. */
+/* Depth of a curved-end figure's words against its height. A function: the
+   first drawing asks before this part runs. */
 function figureCurveH(){ return 1.3; }
 /* The outline, any lines inside it, and where the words are centred, for a
    figure W by H standing at the origin. */
@@ -470,13 +384,8 @@ function figureLayout(fig, W, H){
       if(fig && fig.runs){
         const sc = (r)=> r.map(p=> P(p.x * W, p.y * H));
         outline = sc(fig.runs[0]);
-        /* A drawing brought in as a template is rarely one outline and a
-           few lines inside it: a face, a pair of glasses and a name are
-           each a closed shape of their own. Only the largest was the
-           entry's — filled, taken hold of, lit when picked — and the rest
-           were strokes the pointer went through (the owner's list of
-           4.12). A run that comes back to where it began is a part of
-           the shape like the outline; one that does not is a line. */
+        /* A template with several closed shapes: all are filled and picked as
+           the entry, not only the largest. */
         fig.runs.slice(1).forEach(r=>{
           const a = r[0], b = r[r.length - 1];
           (r.length >= 3 && Math.hypot(a.x - b.x, a.y - b.y) <= 3 ? parts : marks).push(sc(r));
@@ -488,11 +397,8 @@ function figureLayout(fig, W, H){
 }
 /* The box a figure needs round words whose ink, with the entry's inset
    round it, is iw by ih. */
-/* The inverse: the words' box a figure W by H holds, for a size set by
-   hand on the outline. figureFit has no closed inverse for every figure
-   (a pill's ends depend on its height, a template on its proportion), so
-   it is found by asking figureFit and scaling each side by how far off
-   it came; every fit grows with both sides, so a few rounds settle it. */
+/* The inverse of figureFit, for a hand-set size: found by asking figureFit and
+   scaling. */
 function figureInnerOf(fig, W, H){
   let iw = Math.max(1, W), ih = Math.max(1, H);
   for(let k = 0; k < 24; k++){
@@ -548,31 +454,14 @@ function figureFit(fig, iw, ih){
     }
   }
 }
-/* A figure's outline as it is DRAWN, which is more than its points.
- *
- * The outline used to be stroked as the bare polygon, and every ring and
- * both lines of a double border were the same polygon drawn into a
- * smaller or larger box — so on anything but a rectangle the two lines of
- * a double border ran together on the slanted sides and apart on the
- * level ones, and a figure ignored the entry's rounded corners and its
- * wavy border altogether (the owner's list of 2.11). Here the points are
- * moved IN by `off` along each side's own normal (out where it is
- * negative), which keeps every line of the border the same distance from
- * the next all the way round; then the corners are rounded, or the sides
- * rippled as a box's are.
- *
- * A corner is any point where the outline turns by more than cornerTurn();
- * the points along a figure's curves turn by less, and are not corners. */
+/* A figure's outline as drawn: each ring and double line is the outline offset
+   along its normals, not a scaled polygon. */
 function figureOutlineD(fig, x, y, W, H, o){
   o = o || {};
   let pts = cleanRun(figureLayout(fig, W, H).outline.map(p=> ({x: x + p.x, y: y + p.y})));
   if(pts.length < 3) return figurePolyD(pts, 0, 0, true);
-  /* A rippled figure is rippled OUTSIDE its outline, as a rippled box is
-     (POCKET_LIFT): the line is lifted by the ripple's depth and waves
-     back down to the outline, never inside it. Waved about the outline
-     itself, every trough cut into the words and into the shape — a
-     diamond or a pill came out a blob nobody could name (the owner's
-     list of 2.11). */
+  /* A rippled figure ripples outside its outline (POCKET_LIFT), never into the
+     words. */
   const off = (o.off || 0) - (o.wavy ? figureRipple().amp : 0);
   if(off) pts = offsetRun(pts, off);
   if(o.wavy){
@@ -616,10 +505,7 @@ function offsetRun(pts, d){
     let mx = a.x + b.x, my = a.y + b.y;
     const ml = Math.hypot(mx, my);
     const cos = ml < 1e-6 ? 0 : (mx * a.x + my * a.y) / ml;
-    /* A point where the outline nearly doubles back — the cusp of a
-       drum's cut-in side — has no meeting point worth the name: the
-       mitre would run off as a spike. It is bevelled instead, one point
-       off each side. */
+    /* A near cusp is bevelled rather than mitred into a spike. */
     if(cos < 0.15){
       out.push({x: p.x + a.x * d, y: p.y + a.y * d}, {x: p.x + b.x * d, y: p.y + b.y * d});
       return;
@@ -632,9 +518,8 @@ function offsetRun(pts, d){
 /* Inside a function: a card cut to its picture is drawn at start-up,
    before this part has run. */
 function cornerTurn(){ return 20 * Math.PI / 180; }
-/* How far a corner turns, and the length cut off each side to round it
-   with radius r: the arc meets the sides r·tan(turn/2) back from the
-   corner, and never past the middle of either side. */
+/* How far a corner turns and what each side gives up to round it:
+   r·tan(turn/2), never past a side's middle. */
 function runCorners(pts, r){
   const n = pts.length;
   return pts.map((p, i)=>{
@@ -643,16 +528,7 @@ function runCorners(pts, r){
     const lu = Math.hypot(ux, uy) || 1, lv = Math.hypot(vx, vy) || 1;
     const turn = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (lu * lv))));
     if(!(turn > cornerTurn()) || !(r > 0)) return {p, turn, cut: 0};
-    /* An arc of radius r is all but invisible at a blunt corner — the
-       top of a wide diamond turns by a fifth of a right angle, and r·tan
-       of half that is under a pixel (the owner's list of 2.11). So a
-       corner is cut far enough that its curve stands as far off the
-       corner as a box's rounded corner does: a cut of r/√2 ÷ sin(turn/2),
-       exactly r at a right angle and longer the blunter the corner — but
-       not past 1.6r, or a wide diamond turned into a lens. A sharp corner
-       is cut as an arc of r would be, up to 2r, past which its point was
-       rounded off altogether. A third of a side at most, so two corners
-       never meet in the middle of one. */
+    /* A blunt corner is cut so its curve stands visibly off the corner. */
     const half = Math.min(turn, 2.8) / 2;
     const cut = Math.min(Math.max(r * Math.tan(half), Math.min(r * Math.SQRT1_2 / Math.sin(half), r * 1.6)), r * 2, lu / 3, lv / 3);
     return {p, turn, cut,
@@ -672,18 +548,9 @@ function roundedRunD(pts, r){
   }
   return d + ' Z';
 }
-/* The outline rippled as a box's border is: each run between two corners
-   carries an even number of half-waves fitted to its length and eases to
-   nothing over the last of them, so a corner is a clean turn and two runs
-   never have to agree on a phase; a figure with no corner at all (a
-   circle) is one closed run, waved all the way round. The corners are
-   rounded first, at the radius a rippled box's are. Too small an outline
-   to carry three waves is left plain. */
-/* A figure's ripple is finer than a box's: a box is four long sides,
-   and a box's ripple on a figure a line of words tall — a diamond's
-   slopes, a pill's ends — swallowed the shape it was drawn round. Half
-   as deep and a little shorter, the outline still reads through it. In a
-   function, for the same reason as cornerTurn. */
+/* Rippled like a box's border: each run between corners carries an even number
+   of half-waves easing out at the corners. */
+/* A figure's ripple is finer than a box's. */
 function figureRipple(){ return {amp: 1, len: 7}; }
 function waveRun(pts){
   const {amp: AMP, len: LEN} = figureRipple();
@@ -696,9 +563,7 @@ function waveRun(pts){
   const closedLoop = !corners.some(i=> C[i].turn > cornerTurn());
   const n = pts.length;
   const out = [];
-  /* A run from corner i to corner j: from the end of i's rounding to the
-     start of j's, through every point between, with each sample pushed
-     out along its side's normal. */
+  /* A run from corner i to j, sampled and pushed out along each side's normal. */
   const waveAlong = (seq, closed)=>{
     const segs = [];
     for(let k = 0; k + 1 < seq.length; k++){
@@ -747,10 +612,8 @@ function waveRun(pts){
 function figurePolyD(pts, x, y, close){
   return pts.map((p, i)=> (i ? 'L' : 'M') + (x + p.x).toFixed(2) + ',' + (y + p.y).toFixed(2)).join(' ') + (close ? ' Z' : '');
 }
-/* Where the outline stands for a port on `side` at (px, py): how far OUT
-   of the box, negative for inside — the question borderProfileOf answers
-   for every border. A line across the box at that point meets the outline;
-   the meeting furthest towards the side is the one a connector reaches. */
+/* Where the outline stands for a port on `side` at (px, py), out of the box or
+   in (as borderProfileOf answers). */
 function figureProfile(fig, box){
   const L = figureLayout(fig, box.w, box.h);
   const pts = L.outline.map(p=> ({x: box.x + p.x, y: box.y + p.y}));
@@ -788,13 +651,9 @@ function cleanFigureTemplates(v){
             return out;
           });
 }
-/* An SVG file read as a template: the shapes in it, walked with their
-   transforms, sampled into points and scaled into the hundred-unit square.
-   The file is never put into the page as it is. Its shapes are rebuilt
-   from their geometry alone — path data, points, sizes and transforms,
-   no scripts, handlers, links or styles — inside a hidden drawing that is
-   only measured, and then thrown away. Each closed run becomes one run of
-   points; the largest is the outline. */
+/* An SVG file read as a template: shapes walked with their transforms, sampled
+   into points in the hundred-unit square. The file itself never enters the
+   page. */
 const FIGURE_SVG_TAGS = ['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'line'];
 const FIGURE_SVG_ATTRS = ['d', 'points', 'x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'rx', 'ry',
                           'x1', 'y1', 'x2', 'y2', 'transform'];
@@ -838,9 +697,7 @@ figureFileInput.addEventListener('change', ()=>{
   more.title = 'More shapes — the flowchart figures, and templates of your own';
   more.setAttribute('aria-haspopup', 'menu');
   more.setAttribute('aria-expanded', 'false');
-  /* A triangle, as a category of tags folds and unfolds (the owner's list
-     of 22.11): what it opens is more of what Default puts down. The gear
-     it was is now the preset's, on every kind that has one. */
+  /* A triangle that folds and unfolds, opening more of what Default puts down. */
   more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5h11L12 16z" fill="currentColor"/></svg>';
   more.addEventListener('click', ev=>{ ev.stopPropagation(); openPresetMenu(null); openSpecialsMenu(false); openFigureMenu(); });
   row.appendChild(more);
@@ -890,12 +747,8 @@ function gearPathD(cx, cy, r1, r0, teeth){
   }
   return 'M' + pts.join(' L') + ' Z';
 }
-/* An outline moved inward crosses itself wherever the figure is thinner
-   than the move — a drum's horns, where its cut-in side meets the top —
-   and the line drawn there ran back out across the outer one, so a double
-   border's two lines crossed at the tips (the owner's list of 2.11: "just
-   two borders"). Each loop such a crossing makes is cut off at the
-   crossing, the smaller side going, until the run crosses itself nowhere. */
+/* An outline moved inward crosses itself where the figure is thin; the loops
+   are cut out. */
 function untangleRun(pts){
   const cross = (p, q, r, s)=>{
     const dx1 = q.x - p.x, dy1 = q.y - p.y, dx2 = s.x - r.x, dy2 = s.y - r.y;

@@ -2,21 +2,11 @@ import {enc} from './config.js';
 
 /* ---- the file -------------------------------------------------------- */
 
-/* src/chart.json: the chart as JSON, the file the page writes with the
-   core's chartText. A save sends that text whole; it is read here with JSON.parse,
-   checked to be a chart, and written back by chartText, so what is
-   committed is always one item to a line whatever the page sent.
+/* src/chart.json: read with JSON.parse, checked to be a chart, and rewritten
+   with the core's chartText, so a commit is always one item to a line. */
 
-   Until 0.23 the chart was src/data.js, eight `const` statements that the
-   page RAN, and a save sent the text of each — so this service carried a
-   parser of its own to make sure nothing in a save could do
-   anything when it ran but exist. JSON is data by construction, and the
-   page reads it with JSON.parse from an element a browser does not run;
-   there is nothing left here to be sure of but the shape. */
-
-/* What a chart is as a file — its parts in their order, the file's text,
-   an entry as a record — is the chart's core, shared with the
-   page (src/core/chart.js). What is the service's alone is below. */
+/* The file's shape is the core's (src/core/chart.js); what is the service's
+   alone is below. */
 import {CHART_KEYS} from '../src/core/chart.js';
 export {CHART_KEYS, chartText, baseIdOf} from '../src/core/chart.js';
 
@@ -40,10 +30,7 @@ export function itemName(part, item){
 export const isRecord = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /* The chart in a text, or an Error saying what it is not. Only the shape is
-   asked: a record, with only the parts above, each list a list of records,
-   the settings a record and the form a whole number. What may stand inside
-   a record is the schema's to say (src/site/chart.schema.json, which CI
-   holds the repository's chart to); nothing in one can do anything here. */
+   checked here; the schema (src/site/chart.schema.json) governs the records. */
 export function readChart(text){
   if(typeof text !== 'string') throw new Error('it is not text');
   let c;

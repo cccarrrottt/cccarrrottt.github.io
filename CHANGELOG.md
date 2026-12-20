@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.34.2 — "Said in fewer words" (2026-12-20)
+
+- The comments in the code, the README and the notes on how the code is worked on are cut down to what each thing is for: a line or three, without the history of how it came to be, which the changelog and the repository keep.
+
 ## 0.34.1 — "Light from under the line" (2026-12-20)
 
 - A split's dot, a bead where lines merge and the plate of a note or a sum's sign, picked out, glow from under the connectors: their glow lay over the line they stand on, and the line looked lit for a finger's width either side of the dot.

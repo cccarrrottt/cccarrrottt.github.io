@@ -1,29 +1,13 @@
-/* ---- Notes in the margin: a pencil and an eraser (the owner's list of 20.11)
- *
- * Drawn by hand over everything on the field, as one would pencil a note
- * in the margin of a printed chart. A stroke is the chart's, kept in
- * SETTINGS.ink and saved with it, and every reader sees it; only the
- * author holds the pencil.
- *
- * A stroke is {pts:[x0,y0,x1,y1,…], w}: world points, so it zooms and pans
- * with the chart it is written on, and its width in world units. The
- * points are those the hand passed through, thinned to a pixel and a half
- * apart on screen and rounded to a tenth, and drawn as a smooth line
- * through their midpoints.
- *
- * While a tool is in the hand nothing on the chart answers the pointer:
- * the pencil writes over an entry rather than picking it up. The eraser
- * takes whole strokes — whatever it passes over goes — and either tool is
- * put down with its button again or with Escape. A stroke made or a run
- * of the eraser is one edit, undone as one. */
+/* ---- Notes in the margin: a pencil and an eraser
+   Drawn by hand over the field. A stroke is the chart's, kept in SETTINGS.ink
+   and saved with it; while a tool is held, the chart takes no other gesture. */
 const INK_WIDTH = 2;
 const INK_ERASE_PX = 9;           // how near, on screen, the eraser takes a stroke
 var inkLayer = null;
 var inkTool = null;               // 'pen' | 'eraser' | null
 var inkHand = null;               // the stroke or the erasing under way
-/* The colour the pencil writes in, once the eyedropper has given it one
-   (the owner's list of 1.12, evening); null is the page's ink. Kept with
-   the stroke as `c`, so a note keeps its colour. */
+/* The pencil's colour from the eyedropper; null is the page's ink. Kept with
+   each stroke as `c`. */
 var inkColour = null;
 
 function cleanInk(v){
@@ -81,11 +65,8 @@ function inkErase(hand, w){
   hand.list = hand.list.filter(s=> inkDistance(s, w.x, w.y) > reach + (s.w || INK_WIDTH) / 2);
   if(hand.list.length !== before){ hand.changed = true; drawInk(hand.list); }
 }
-/* Fingers on the glass while a tool is held. A second one means the
-   hand wants to move the map, not to write (the owner's list of 22.11,
-   evening): the stroke under way is let go of as if it had never been
-   started, and nothing is written until every finger has left. The
-   pinch itself is 38-touch.js's, which sees both fingers first. */
+/* A second finger while a tool is held means moving the map: the stroke under
+   way is dropped and nothing is written until every finger lifts. */
 var inkFingers = new Set(), inkPinched = false;
 function inkAbandon(){
   const hand = inkHand;
