@@ -530,8 +530,8 @@ document.addEventListener('touchstart', ev=>{
 }, {passive: false, capture: true});
 
 function touchMoved(ev){
-  if(ev.rhizomeSeen) return;
-  ev.rhizomeSeen = true;
+  if(ev.rizomaticaSeen) return;
+  ev.rizomaticaSeen = true;
   const st = touchGesture;
   if(!st) return;
   if(st.pinch){ ev.preventDefault(); pinchMove(st, ev.touches); return; }
@@ -559,8 +559,8 @@ function touchMoved(ev){
 }
 
 function touchFinish(ev, cancelled){
-  if(ev.rhizomeSeen) return;
-  ev.rhizomeSeen = true;
+  if(ev.rizomaticaSeen) return;
+  ev.rizomaticaSeen = true;
   const st = touchGesture;
   if(!st) return;
   if(st.pinch){

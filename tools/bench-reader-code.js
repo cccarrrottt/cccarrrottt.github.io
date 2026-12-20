@@ -67,7 +67,7 @@ function partText(n){
 }
 
 (async () => {
-  const html = fs.readFileSync(path.join(ROOT, 'dist', 'nexus.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'dist', 'rizomatica.html'), 'utf8');
   const program = PARTS.map(partText).join('');
   const browser = await chromium.launch();
   const ctx = await browser.newContext({viewport: {width: 1500, height: 950}, serviceWorkers: 'block'});

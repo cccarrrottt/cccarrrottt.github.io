@@ -21,7 +21,7 @@
  * the screen shows them, so a key is found by what is on screen, and a
  * text the program builds from pieces — "Imported {0} {1}." — is matched
  * with the pieces in their places, which the translation may reorder. */
-const LANG_KEY = 'rhizome.lang';
+const LANG_KEY = 'rizomatica.lang';
 const LANG_NAMES = {en: 'English', ru: 'Русский'};
 const LANG_TABLES = (()=>{
   try{

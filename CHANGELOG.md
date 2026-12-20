@@ -1,12 +1,12 @@
 # Changelog
 
-All notable changes to the Rhizome Project. The same list is shown in the
+All notable changes to Rizomatica API (formerly the Rhizome Project), the platform that draws Encyclopedia Rizomatica. The same list is shown in the
 chart's own About panel; both are generated from `VERSION_LOG` in
 `src/app.js`, so this file and the page can never disagree.
 
 Releases before 0.9.0 were not numbered.
 
-## 0.33.11 — "Light from under the line" (2026-12-19)
+## 0.34.1 — "Light from under the line" (2026-12-20)
 
 - A split's dot, a bead where lines merge and the plate of a note or a sum's sign, picked out, glow from under the connectors: their glow lay over the line they stand on, and the line looked lit for a finger's width either side of the dot.
 - A lever keeps its glow when it is one of several picked, and a switch's pill glows with its box.
@@ -16,6 +16,10 @@ Releases before 0.9.0 were not numbered.
 - A split's dot is its lines' colour through and through; its rim was the entry's own ink, a black ring round a red middle on red lines.
 - On a phone, the entry's sheet stands on the keyboard while a field of it is written in, instead of behind it with a blank strip above.
 - A card cut to its picture and turned on its side is met at its outline: its lines were met in the air beside the picture.
+
+## 0.34.0 — "Rizomatica" (2026-12-19)
+
+- The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart's name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.
 
 ## 0.33.10 — "The frame pulled lightly" (2026-12-19)
 

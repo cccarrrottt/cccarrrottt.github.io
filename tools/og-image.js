@@ -52,7 +52,7 @@ function card(){
   <g fill="none" stroke="${ACCENT}" stroke-width="7">${lines}</g>
   <g fill="${PAPER}">${boxes}</g>
 </svg>
-<div class="words"><div class="mark">Rhizome<span>·</span><br>Project</div>
+<div class="words"><div class="mark">Encyclopedia<span>·</span><br>Rizomatica</div>
 <div class="sub">A cartography<br>of crossed realities</div></div>
 </body></html>`;
 }

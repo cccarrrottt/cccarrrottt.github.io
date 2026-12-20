@@ -39,7 +39,7 @@ var CLOUD_TICK_SVG = '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidde
 var CLOUD_CROSS_SVG = '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 /* The sealed list of the drives last connected, kept in this browser
    for the next sign-in (see restoreClouds). */
-var CLOUD_KEEP_KEY = 'rhizome.site.clouds';
+var CLOUD_KEEP_KEY = 'rizomatica.site.clouds';
 const CLOUD_FOLDER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
 const CLOUD_CLIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>';
 const CLOUD_PICTURE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 17l4.5-5 3.5 3.5 2-2 3 3.5z" fill="currentColor"/><circle cx="15.5" cy="9.5" r="1.6" fill="currentColor"/></svg>';
@@ -182,7 +182,7 @@ function restoreClouds(){
    Google and Yandex both refuse to ask for an account inside another
    page's frame, so this one window stays. */
 function connectCloud(name){
-  const w = window.open('', 'rhizome-cloud', 'width=520,height=720');
+  const w = window.open('', 'rizomatica-cloud', 'width=520,height=720');
   setStickerStatus('', `Connecting ${CLOUD_NAMES[name]}…`);
   const fail = (why)=>{
     siteClouds.failed[name] = why;
@@ -205,7 +205,7 @@ function connectCloud(name){
 }
 window.addEventListener('message', ev=>{
   if(!ON_SITE || ev.origin !== siteApiOrigin()) return;
-  const got = ev.data && ev.data.rhizomeCloud;
+  const got = ev.data && ev.data.rizomaticaCloud;
   if(!got || !CLOUD_NAMES[got.cloud] || typeof got.grant !== 'string') return;
   cloudPost(`/cloud/${got.cloud}/attach`, {grant: got.grant}).then(({res, body})=>{
     if(!res.ok || !body){
@@ -288,7 +288,7 @@ function closeCloudModal(){
   [...cloudModalCard.children].forEach(el=>{ if(el !== keep) el.remove(); });
   if(keep && !keep.hidden){
     keep.hidden = true;
-    try{ megaKept.frame.contentWindow.postMessage({rhizomeMegaShown: false}, siteApiOrigin()); }catch(e){}
+    try{ megaKept.frame.contentWindow.postMessage({rizomaticaMegaShown: false}, siteApiOrigin()); }catch(e){}
   }
 }
 /* The head: the drive, the account, and what can be done with it. */
@@ -408,8 +408,8 @@ function openCloudPicker(name){
       megaKept = {body, frame, since: Date.now()};
       const hand = ev=>{
         if(!frame.isConnected){ window.removeEventListener('message', hand); return; }
-        if(ev.source !== frame.contentWindow || ev.origin !== siteApiOrigin() || !ev.data || !ev.data.rhizomeMegaReady) return;
-        frame.contentWindow.postMessage({rhizomeMegaTicket: got.ticket}, siteApiOrigin());
+        if(ev.source !== frame.contentWindow || ev.origin !== siteApiOrigin() || !ev.data || !ev.data.rizomaticaMegaReady) return;
+        frame.contentWindow.postMessage({rizomaticaMegaTicket: got.ticket}, siteApiOrigin());
       };
       window.addEventListener('message', hand);
     } else frame.src = SITE_API + `/cloud/${name}/picker?ticket=` + encodeURIComponent(got.ticket);
@@ -424,14 +424,14 @@ window.addEventListener('message', async ev=>{
   if(!ON_SITE || ev.origin !== siteApiOrigin()) return;
   /* MEGA's session was ended elsewhere: the picker asks for the password
      again, and the row says so meanwhile. */
-  if(ev.data && ev.data.rhizomeMegaLost){
+  if(ev.data && ev.data.rizomaticaMegaLost){
     siteClouds.connected = siteClouds.connected.filter(k=> k !== 'mega');
     siteClouds.failed.mega = 'MEGA ended the session';
     renderCloudRow();
     if(cloudModalFor === 'mega'){ const h = cloudModalCard.querySelector('.cloud-modal-head'); if(h) h.replaceWith(cloudModalHead('mega')); }
     return;
   }
-  const got = ev.data && ev.data.rhizomePicked;
+  const got = ev.data && ev.data.rizomaticaPicked;
   if(!got || !cloudHasPicker(got.cloud) || !Array.isArray(got.files) || readOnlyView) return;
   closeCloudModal();
   if(got.closed) return;

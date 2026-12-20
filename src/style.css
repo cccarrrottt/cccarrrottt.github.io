@@ -4506,7 +4506,10 @@
        it is placed in the bar. */
     .topbar.folding > .toolrow{position:absolute;grid-column:auto;left:0;right:0;bottom:0;width:auto;margin:0;z-index:1;}
     .brand{grid-row:1;grid-column:1 / span 4;margin-right:2px;min-width:0;}
-    .brand .mark{font-size:19px;}
+    /* Two words that are one line on a desk are two here, broken after
+       the dot (the <wbr> in src/index.html): on one line the name ran
+       under the search at 19px, and fitting it would take 12. */
+    .brand .mark{font-size:18px;line-height:0.95;white-space:normal;}
     /* Under the wordmark, small, on up to two lines of the brand's width. */
     .brand .sub{font-size:7.5px;letter-spacing:0.6px;line-height:1.15;margin-top:1px;max-width:none;
       white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
