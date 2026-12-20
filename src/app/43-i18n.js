@@ -1,26 +1,7 @@
-/* ---- The page in another language (the owner's list of 19.11) --------
- *
- * The page speaks English, and src/i18n/<lang>.json holds every text it
- * says, each with a translation written by hand (tools/i18n.js gathers
- * them; the build carries the ones written into the page, in the
- * #i18n-data element, beside the chart). Choosing a language puts a text's
- * translation in place of the English wherever that text turns up — in
- * the page's own words and titles, placeholders and labels, and in every
- * menu, message and tooltip the program writes later, which the observer
- * below catches as it lands. A text with no translation yet stays in
- * English, so a half-translated page is a page half in each, never a page
- * with holes.
- *
- * What a person wrote is never translated: the chart's own words (every
- * text drawn on it, only its tooltips are the page's), what is typed into
- * a field, and anything inside an element marked translate="no". In
- * English nothing here runs at all, so the page as it always was costs
- * nothing more.
- *
- * The program is not touched to translate it. The keys are its texts as
- * the screen shows them, so a key is found by what is on screen, and a
- * text the program builds from pieces — "Imported {0} {1}." — is matched
- * with the pieces in their places, which the translation may reorder. */
+/* ---- The page in another language
+   src/i18n/<lang>.json holds every text the page says with a hand-written
+   translation (tools/i18n.js gathers them); the page swaps them in by a
+   MutationObserver. */
 const LANG_KEY = 'rizomatica.lang';
 const LANG_NAMES = {en: 'English', ru: 'Русский'};
 const LANG_TABLES = (()=>{
@@ -30,12 +11,7 @@ const LANG_TABLES = (()=>{
     return t && typeof t === 'object' ? t : {};
   }catch(err){ return {}; }
 })();
-/* A language is offered once most of the page can speak it. The menu
-   offered Russian from the day the texts were gathered, with not one of
-   them translated: choosing it changed nothing, a button that does not
-   work. A half-translated page is still allowed, as the note above says —
-   only not one that is nearly all English. The build counts every text
-   (`total`) beside the ones written. */
+/* A language is offered once most of the page is translated. */
 const LANG_READY = 0.8;
 function langReady(lang){
   if(lang === 'en') return true;
@@ -59,10 +35,8 @@ function i18nLoad(lang){
     const v = strings[k];
     if(typeof v !== 'string' || !v) return;
     if(!/\{\d+\}/.test(k)){ i18nExact.set(k, v); return; }
-    /* A text with pieces in it: the English around the pieces must be
-       there as it is, and each piece is whatever stands in its place. The
-       longest fixed run is asked for first, which rules most texts out
-       before a pattern is tried. */
+    /* A text with pieces: the English around them must match, each piece is
+       anything; the longest fixed run is tried first. */
     const order = [];
     const re = new RegExp('^' + k.split(/(\{\d+\})/).map(p=>{
       const m = p.match(/^\{(\d+)\}$/);
@@ -201,16 +175,12 @@ function setPageLang(lang){
   syncLangButton();
 }
 
-/* The button on the top bar: the language the page speaks, and a menu of
-   the others, each named in its own language — which is why the menu is
-   never translated. */
+/* The top-bar language button and a menu of others, each named in its own
+   language (never translated). */
 const langToggle = document.getElementById('langToggle');
 const langMenu = document.getElementById('langMenu');
-/* Each language by its flag, the same emoji the language tabs of an entry
-   wear (flagForCode), drawn by the same Noto face on every machine, so
-   Windows shows flags too (the owner's list of 22.11, evening: the flags
-   drawn here by hand looked like nothing else on the page). English is
-   the American flag (the owner's list of 21.11). */
+/* Each language by its flag emoji (flagForCode), in the Noto face so Windows
+   shows flags too. */
 const LANG_FLAG_CODES = {en: 'US', ru: 'RU'};
 function wearFlag(holder, lang){
   const f = holder && holder.querySelector('.lang-flag');

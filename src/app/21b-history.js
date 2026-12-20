@@ -1,14 +1,7 @@
-/* Undo, redo and keeping an edited chart in the browser: an editor's
-   alone, moved from 21-edit-model.js so a reader's program does not
-   carry them (8.12). */
-/* Saving off the site: the chart goes into this browser's storage
-   for this document. No reload, because nothing about the page changed —
-   only what it will find next time it opens.
-
-   Browser storage is a convenience, not an archive: it belongs to one
-   browser on one machine and a cleared cache takes it with it. Export is
-   the real save, and the failure message says so rather than pretending
-   the work is safe. */
+/* Undo, redo and keeping an edited chart in the browser: editor only, lazy on
+   the site. */
+/* Saving off the site: the chart goes into this browser's storage, with no
+   reload. A convenience, not an archive. */
 function saveToBrowser(){
   if(!STORAGE_OK) throw new Error('this browser will not let the page store anything. Use Export to keep your work.');
   try{
@@ -43,12 +36,8 @@ function redoLastEdit(){
   repaintOpenPanels();
   refreshSaveUI();
 }
-/* What is making this chart big, in one sentence.
- *
- * Almost always the answer is one embedded picture or clip: everything
- * else on this chart is text, and text does not reach a megabyte. Naming
- * the heaviest thing turns "too large" from a dead end into an
- * instruction. */
+/* What makes this chart big, in one sentence: usually one embedded picture or
+   clip. */
 function heaviestPartOfChart(){
   const items = [];
   (typeof MEDIA !== 'undefined' ? MEDIA : []).forEach(m=>{

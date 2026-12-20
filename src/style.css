@@ -1,33 +1,18 @@
-  /* Emoji come from Noto Color Emoji, everywhere.
-     Windows ships no glyphs at all for flag emoji — the regional-indicator
-     pairs fall back to two boxed letters or to nothing — and its emoji
-     coverage differs from every other platform besides. Naming the font
-     last in every stack means the text faces still win for text, and any
-     emoji in that text is drawn by Noto on every machine. */
+  /* Emoji come from Noto Color Emoji, last in every stack: Windows has no
+     flag glyphs, and coverage differs everywhere else. */
   :root{
     --emoji: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
   }
 
-  /* Forced-white palette for now — dark mode is parked, not deleted.
-     Both the media-query and [data-theme="dark"] blocks below simply
-     mirror the light tokens, so the canvas stays white regardless of
-     the viewer's OS theme. Restore the old dark values here to bring
-     dark mode back later. */
+  /* Forced-white palette: dark mode is parked, not deleted. The dark blocks
+     below mirror the light tokens; restore their values to bring it back. */
   :root{
-    /* Every heading and label that is not the logo: the buttons' own face,
-       bold. The tall condensed display face these used to be set in stood
-       apart from everything around it — the one voice on the page nothing
-       else spoke in — so it is kept for the name of the chart and nowhere
-       else. */
+    /* Headings and labels in the buttons' face, bold; the display face is
+       kept for the chart's name alone. */
     --head-font:'IBM Plex Mono',monospace,'Noto Color Emoji';
-    /* The text cursor, drawn by the page: a black beam with a white edge.
-       The system's I-beam is an INVERTING cursor — it takes the opposite of
-       what is under it — and Chromium on Windows, scaling it for a display
-       or a pointer size other than the plain one, loses the inversion and
-       draws it white. White on a white chart is no cursor at all, and it
-       came and went with every field and every double-click into a box. A
-       drawn cursor is the same on every machine; `text` is what a browser
-       that will not take it falls back to. */
+    /* A drawn text cursor: Chromium on Windows loses the system I-beam's
+       inversion when scaling and draws it white on the white chart. `text` is
+       the fallback. */
     --ibeam:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='22'%3E%3Cpath d='M4.5 2.5h2.5M9 2.5h2.5M8 3.5v15M4.5 19.5h2.5M9 19.5h2.5' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' fill='none'/%3E%3Cpath d='M5 2.5h2c.6 0 1 .4 1 1M11 2.5H9c-.6 0-1 .4-1 1M8 3.5v15M5 19.5h2c.6 0 1-.4 1-1M11 19.5H9c-.6 0-1-.4-1-1' stroke='%23000' stroke-width='1.2' fill='none'/%3E%3C/svg%3E") 8 11, text;
     --paper:#ffffff;
     --panel:#ffffff;
@@ -58,13 +43,9 @@
       --canvas-tint: rgba(20,28,43,0.035);
     }
   }
-  /* Dark, when the reader asks for it — the moon button in the top bar.
-     The panels take these tokens directly. The CANVAS does not: the chart
-     is drawn in hundreds of colours chosen against white paper, and many
-     of them are written onto the drawing itself rather than read from a
-     token, so recolouring it token by token would leave black lines on a
-     black page. It is drawn exactly as on paper and then turned over as a
-     whole — see svg#canvas below. */
+  /* Dark theme. Panels take these tokens; the canvas does not, since many
+     chart colours are written onto the drawing. It is drawn as on paper and
+     inverted whole (svg#canvas below). */
   :root[data-theme="dark"]{
     --paper:#141920;
     --panel:#1a2029;
@@ -80,13 +61,9 @@
     --canvas-tint: rgba(255,255,255,0.04);
     color-scheme: dark;
   }
-  /* The drawing, turned over. Inversion makes light dark and dark light;
-     the half-turn of hue that follows puts every colour back on its own
-     hue, so a red lineage is still red and a gold weave still gold. Inside
-     it the paper tokens are the light ones again, since they are about to
-     be inverted — and the paper is a shade off white, so what it turns
-     into is a soft dark rather than pure black. Pictures are turned over a
-     second time, which puts them back as they were. */
+  /* The drawing inverted, then hue-rotated half a turn so each colour keeps
+     its hue. Paper tokens are the light ones here (they are about to be
+     inverted); pictures are inverted twice, back to themselves. */
   :root[data-theme="dark"] svg#canvas{
     --paper:#e7eaef;
     /* A little darker than the paper here, so that turned over an entry is
@@ -116,11 +93,8 @@
     overflow:hidden;
     height:100vh;
     width:100vw;
-    /* An arrow over words that are only read. Left to `auto`, every line
-       of text on the page — the panels, the toolbar, the drawer — put up
-       the system's text beam, which is the cursor that comes out white on
-       Windows (see --ibeam); and a beam over words that cannot be typed
-       into offers something that is not there. */
+    /* An arrow over read-only words: `auto` shows the text beam (white on
+       Windows, see --ibeam) where nothing can be typed. */
     cursor:default;
   }
   .app{position:relative;height:100vh;width:100vw;display:flex;flex-direction:column;}
@@ -210,11 +184,8 @@
     text-align:right;
   }
 
-  /* Every edit on this page saves by publishing a new version and then
-     reloading, which without a signal just looks like the page blinking.
-     This pill is the one place that always says which of the two is
-     happening. It holds no space when idle so the bar is unchanged at
-     rest. */
+  /* Says whether an edit is publishing or reloading; takes no space when
+     idle. */
   .save-state{
     margin-left:auto;
     display:none;align-items:center;gap:7px;
@@ -323,34 +294,21 @@
   /* ---------- Character-bio circle + its card ---------- */
   /* Direct children only: a bio group also contains the side handles and
      language chips, which have fills of their own. */
-  /* The portrait's own rings, by name. "The first circle is filled, the
-     rest are not" was true only while the border was the first circle in
-     the group — the pad that catches the pointer is a circle too, and it
-     is added first, so it took the fill and the border was left hollow.
-     A hollow border is nothing to click on: an empty portrait could not be
-     picked up except by its rim. */
+  /* The portrait's rings by name: the hover pad is also a circle and came
+     first, so "first circle filled" left the border hollow and unclickable. */
   .node-bio > .bio-ring{stroke-width:2;fill:var(--panel);}
   .node-bio > .bio-ring ~ .bio-ring{fill:none;}
-  /* The same specificity trap the hover pad fell into: `.node > path` and
-     `.node-bio > circle` both set a panel fill and both beat a bare class,
-     so the placeholder figure — which is meant to be a hairline drawing of
-     a head and shoulders — was being filled solid. Named at matching
-     specificity, it is an outline again. */
+  /* Matching the specificity of `.node > path` / `.node-bio > circle`, so the
+     placeholder figure stays a hairline outline. */
   .node > path.bio-placeholder,
   .node > circle.bio-placeholder,
   .node-bio > circle.bio-placeholder,
   .bio-placeholder{fill:none;stroke:var(--line);stroke-width:1.6;}
 
-  /* The text card that opens beside a bio circle is drawn in SVG by
-     renderNodeText, exactly as a default box is — same width, same border,
-     same wrapping and font — so it IS a node visually, not an imitation of
-     one. Only the editor that opens on top of it is HTML. */
-  /* An underline runs THROUGH the descenders.
-   *
-   * Left to itself the browser breaks it around every y, у, р, ф and g —
-   * "skip ink", which is right for a paragraph of prose and wrong here:
-   * at this size the pieces left between two descenders are a few pixels
-   * long and read as full stops after each letter. */
+  /* A portrait's text card is drawn in SVG by renderNodeText like a default
+     box; only the editor over it is HTML. */
+  /* No skip-ink: at this size the pieces between descenders read as full
+     stops. */
   .node text, .rich-surface, .note-overlay-body, .edge-note,
   .bio-card-g text, .tag-shape{
     -webkit-text-decoration-skip-ink:none;
@@ -430,10 +388,9 @@
     .owner-face > .owner-btn svg{width:12px;height:12px;}
     .owner-face > .owner-btn.as-face{width:40px;height:40px;border-radius:9px;}
     .owner-face > .owner-btn.as-face svg{width:20px;height:20px;}
-    /* A message in the pill stands at the end of the tool row, out of
-       the first row's way: in it, a long one pushed Save and the account
-       onto a line of their own and the whole chart down by a row while it
-       was shown. Cut short if it must be; the whole of it is its title. */
+    /* A message in the pill stays at the end of the tool row so a long one
+       does not push Save to a new line; cut short, its full text is the
+       title. */
     .topbar{position:relative;}
     .save-state{position:absolute;right:18px;bottom:5px;max-width:55%;padding:2px 10px;overflow:hidden;}
     .save-state .save-text{overflow:hidden;text-overflow:ellipsis;min-width:0;}
@@ -478,53 +435,25 @@
   .tool-btn.pipette-reset[hidden]{display:none;}
 
   /* ---------- Main area ---------- */
-  /* The drawing is a drawing, not a page of prose.
-   *
-     Dragging across it, double-clicking an entry, or simply panning was
-     starting the browser's own text selection: entry labels lit up in
-     selection blue, and a double-click on empty ground selected whatever
-     word happened to be nearest. None of it does anything — there is no
-     copyable text on the canvas, the chart's own copy works on the
-     SELECTED ENTRY — so the browser's selection is pure noise here. Turned
-     off for the canvas alone; every panel, form and text field on the page
-     keeps it, and the fields inside the canvas ask for it back below. */
-  /* `clip`, not `hidden`.
-   *
-   * `hidden` still makes a scroll container: nothing can be scrolled by
-   * hand, but the browser may scroll it itself — and it does, whenever
-   * focus moves to something it thinks is out of view. The settings drawer
-   * slides in from off-screen right, so focusing a field in it the instant
-   * it opens had the browser scroll the whole canvas 326 pixels sideways
-   * to "reveal" a panel that was on its way in anyway, and slide it back
-   * as the panel arrived. From the outside: the drawing lurching whenever
-   * a portrait's card opened its settings. `clip` clips without ever
-   * becoming scrollable. */
+  /* No browser text selection on the canvas: nothing there is copyable text
+     (the chart copies the selected entry). Panels and fields keep it; fields
+     in the canvas ask for it back below. */
+  /* `clip`, not `hidden`: a hidden overflow is still a scroll container the
+     browser scrolls on focus, which lurched the canvas sideways when the
+     settings drawer opened. */
   .main{position:relative;flex:1 1 auto;overflow:clip;}
-  /* Its size is the window's less the top bar, never its contents'. Said
-   * so (size containment), a change of text in the top bar — the counts
-   * an edit rewrites, the Save button's word — no longer has the browser
-   * ask whether the chart's box moved, which it answered by laying out
-   * every word on the chart again: a third of an edit on a 600-entry
-   * chart. Only size: layout containment would make this the box that
-   * fixed menus are placed in. */
+  /* Size containment: text changes in the top bar no longer make the browser
+     re-lay out the chart (a third of an edit at 600 entries). Not layout
+     containment, which would make this the fixed menus' containing block. */
   .app > .main{contain:size;}
-  /* The DRAWING is a drawing, not a page of prose: a double-click on an
-     entry or on empty ground should not select anything, because there is
-     nothing on the canvas to copy — the chart's own copy works on the
-     selected entry. Scoped to the canvas itself rather than to `.main`,
-     which also holds every panel and overlay on the page; those are prose
-     and stay selectable. */
+  /* No selection on the canvas itself (not `.main`, whose panels are prose). */
   /* Every place words are typed takes the page's own text cursor — see
      --ibeam. */
   input:not([type]), input[type="text"], input[type="search"], input[type="url"],
   input[type="number"], input[type="email"], input[type="password"], textarea,
   [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]{cursor:var(--ibeam);}
   svg#canvas{user-select:none;-webkit-user-select:none;}
-  /* Plain paper. There used to be a faint ruling painted here as
-     decoration, but it was fixed to the SCREEN rather than to the chart, so
-     it slid under the drawing as you panned and lined nothing up with
-     anything. The grid button draws a real one, in the chart's own
-     coordinates; with it off the page is simply blank. */
+  /* Plain paper: the grid button draws a real grid in chart coordinates. */
   /* Round the field, the desk it lies on: a shade off the paper, so the
      field's edge reads without a line having to say it (see syncField). */
   svg#canvas{--desk:#eef1f5;}
@@ -539,11 +468,8 @@
   }
   svg#canvas.grabbing{cursor:grabbing;}
 
-  /* A rule under an entry's words is not part of the entry's OUTLINE.
-     It is a line and a path inside the same group, so without naming it
-     here it took the border's weight, the panel fill and — on a selected
-     entry — the selection's glow, and a wavy underline came out as a
-     thick filled blob. */
+  /* An underline is not part of the entry's outline: named so it does not
+     take the border's weight, fill or glow. */
   .node > line.text-underline,
   .node > path.text-underline,
   .node.selected > line.text-underline,
@@ -559,10 +485,7 @@
     font-weight:500;
     pointer-events:none;
   }
-  /* A reading is text, not a footnote: it is written in the same ink as
-     the word it stands over, and takes that word's colour when the word
-     has one. It used to be set in the faint grey the counts and captions
-     use, which made a reading on a plain label look switched off. */
+  /* A reading is set in the word's own ink and colour, not the caption grey. */
   /* A reading is set in the SAME face as the word it stands over. It used
      to be switched to the mono face, which made it read as a machine
      annotation stuck onto the text rather than as part of it — and meant
@@ -572,19 +495,9 @@
   }
   .node{cursor:pointer;}
   .node.dim{opacity:0.14;}
-  /* No transition on the scenery's opacity.
-   *
-   * The decorations are torn down and rebuilt on every redraw — and typing
-   * in any entry's settings redraws the chart on every keystroke. The
-   * rebuilt element is given its .dim class in the same turn it is
-   * created, but the renderer measures text while it works, and a
-   * measurement flushes style: the browser resolves the new element at
-   * full strength first and then sees .dim arrive, which is a real change
-   * and starts a real 120ms fade. From the outside, every decoration on
-   * the chart flashing to full brightness and sinking back on every
-   * keystroke somewhere else. An entry's own box has never faded either —
-   * .dim sets the group's opacity, which nothing transitions — so the
-   * scenery now behaves exactly as the thing it is scenery for. */
+  /* No transition on scenery opacity: decorations are rebuilt on every redraw
+     and a style flush in between would fade them in from full on every
+     keystroke. */
   .node-aura.dim{opacity:0.14;}
   /* The band a reader points at to reach the scenery: as wide as the
      scenery, hollow in the middle, and invisible. The layer takes no
@@ -598,21 +511,9 @@
     filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95))
            drop-shadow(0 0 7px rgba(194,59,34,0.5));
   }
-  /* Picked out, an entry KEEPS ITS BORDER.
-   *
-     The selection used to redraw the outline at three pixels instead of
-     the entry's own weight, and that is a change to the drawing rather
-     than a mark on it: a dashed border's dashes thicken and shorten, a
-     double border's two rails close up, a ripple's wave flattens, and the
-     whole box grows by most of a pixel on every side. On a portrait it was
-     worst — the picture is clipped to just inside the rim, so the
-     photograph visibly moved — and the fix that was made for the portrait
-     is right for every archetype. The glow says "this one", a little
-     stronger to make up for the weight it is no longer allowed to add.
-     The shadow traces the border itself, whatever shape it is: one wide
-     shadow smooths a ripple away into the halo of a shape the entry is
-     not, so a tight one follows the outline exactly and a wider one
-     behind it gives the selection its presence. */
+  /* A selected entry keeps its border's weight (a heavier stroke reshapes
+     dashes, double rails, ripples and shifts portraits). The selection is a
+     glow: a tight shadow tracing the outline and a wider one behind it. */
   .node.selected > rect, .node.selected > polygon, .node.selected > ellipse,
   .node-bio.selected > circle, .node.selected > path,
   .node-bio.selected > .bio-ring,
@@ -684,14 +585,8 @@
      is no use for a mark whose whole job is to say "this entry is not
      canon" across a crowded chart. */
   .fanfic-line{stroke:var(--fanfic-base, #e8b21f);stroke-width:4;fill:none;}
-  /* Visible enough, at rest, to be read as gold from across the chart.
-     At 0.12 the lattice was a suggestion that only became a colour when
-     the light crossed it — and the light only crosses it under the
-     pointer, so at every other moment the mark did not say what it was.
-     At 0.26 it said it only to a reader already looking for it, and 0.7
-     was an overcorrection — the ground competed with the entry standing on
-     it. Short of opaque either way: an entry has to stay the thing you
-     read first. */
+  /* Strong enough to read as gold at rest, weak enough that the entry is
+     still read first. */
   .fanfic-weave{opacity:0.36;}
   /* Stepped back with its entry — the same fraction of its own strength
      that .dim takes off a box, since the ground is only ever as loud as
@@ -700,17 +595,12 @@
   /* The same lattice as it looks where the light falls on it. */
   .fanfic-line-lit{stroke:var(--fanfic-glow, #ffcf3d);stroke-width:4.6;}
 
-  /* ---- the unreleased ground ---------------------------------------
-     A comb of straight verticals rather than a weave, and a cold metallic
-     grey rather than gold: nothing was made here by anybody, which is the
-     whole of what the tag says. Same patch, same fade, same performance as
-     the weave, so an entry carrying both tags stands on one piece of
-     ground with two rulings on it. */
-  /* A close grid wants a thinner line than a comb of bars did, or the mesh
-     fills in and the ground becomes a solid wash. Darker than it was, so
-     the light crossing it has something to brighten — at #7d8794 and a
-     third of the opacity, the sweep was happening to a ruling nobody could
-     see it happen to. */
+  /* ---- the unreleased ground --------------------------------------
+     A comb of verticals in cold grey: nothing was made here. Same patch, fade
+     and cost as the weave, so an entry with both tags stands on one ground
+     with two rulings. */
+  /* A thin line so the grid does not fill in, and dark enough for the passing
+     light to show on it. */
   /* The weave's own weight, at the weave's own strength: two rulings of
      the same size drawn with the same pen, differing only in how they are
      laid and in what colour. */
@@ -731,58 +621,27 @@
   :root[data-theme="dark"] .fanfic-line-lit{stroke:var(--fanfic-glow, #8a5a00);}
 
   /* ---- what a special tag does, performed ---------------------------
-     Still at rest, and moving only while the entry is under the pointer
-     or open in the panel — see syncTagLiveliness. Each animation is the
-     thing the tag MEANS rather than an effect chosen to be noticed: an
-     echo goes out, a light crosses the weave, a stack of worlds streams
-     away and dissolves. */
+     Still at rest; animated only while the entry is hovered or open
+     (syncTagLiveliness). Each animation is what the tag means: an echo, light
+     across the weave, a stack streaming away. */
 
   /* A hub's echo, going out. Each ring is drawn at its own distance and
      then carried outward from there, so what leaves the entry is a
      procession rather than one ring pulsing; the stagger comes from the
      rings' own order in the group. */
-  /* Out to the ring's OWN place, and no further.
-   *
-     Carried past it, the echo grew the entry: rings swept out beyond the
-     outermost one, so an entry that was a fixed size at rest reached
-     halfway across its neighbours the moment the pointer touched it, and
-     the chart moved under the reader's hand. Each ring now starts folded
-     back near the box and opens to exactly where it is drawn, so the whole
-     performance happens inside the space the decoration already occupies. */
-  /* EVERY echo is the same echo.
-   *
-   * Each ring used to expand from a little under its own size to its own
-   * size, and the three rings are drawn at three distances — so what left
-   * the entry was a small wave, then a middling one, then a large one, over
-   * and over. That is a decoration growing, not a signal going out: an echo
-   * is one thing repeated, and the size of the wave says nothing about how
-   * long ago it left.
-   *
-   * So each ring now covers the SAME ground — from just outside the entry's
-   * own border to where the outermost ring is drawn — which takes a
-   * different scale factor per ring, and a different one per axis, since a
-   * ring is a rectangle and the two sides are not in the same proportion to
-   * their margins. The four numbers are written on each ring by the
-   * renderer, which is the only place that knows the geometry.
-   *
-   * The weight and the strength come from the keyframes rather than from
-   * the ring, for the same reason: at rest the rings are a graded stack and
-   * should stay one, but three waves of three different weights are three
-   * different waves. */
-  /* …on the local multiverse's rhythm: the next wave sets off when the one
-     before it is half-way out. The three rings leave a third of a turn
-     apart, so each one's journey takes two thirds of the turn and it
-     rests, unseen, for the last third — two waves in flight at every
-     moment, the younger always half the distance of the older. */
-  /* …and it passes through the picture at rest (the owner's list of
-     1.11). Four rings go out from the border to a step past the last ring
-     at rest, at one speed, a quarter of a turn apart; at each step out a
-     ring has the strength and weight the ring at rest there has, so every
-     quarter turn the three that show are the still picture, and the
-     fourth is unseen at the border. The weights are divided by each
-     ring's own scale there (--echo-w0…4), since scaling a ring scales its
-     stroke. The stream starts on one of those quarters, so it sets off
-     from the picture rather than jumping to another. */
+  /* Each ring opens out to its own place and no further, so the performance
+     stays inside the decoration's space and the chart does not grow under the
+     hand. */
+  /* Every echo covers the same ground, from just outside the border to the
+     outermost ring, so each ring has its own scale per axis (written by the
+     renderer, which knows the geometry). Weight and strength come from the
+     keyframes so the waves are alike. */
+  /* The next wave leaves when the previous is half-way out: rings a third of
+     a turn apart, each travelling two thirds and resting a third. */
+  /* Four rings from the border to a step past the last, a quarter turn apart,
+     each with the strength and weight of the ring at rest where it is; so
+     every quarter turn the three visible match the still picture. Weights are
+     divided by each ring's scale (--echo-w0…4). */
   @keyframes hub-echo-out{
     0%   { transform:scale(var(--echo-sx0, 0.55), var(--echo-sy0, 0.55));
            opacity:0;    stroke-width:var(--echo-w0, 1.82); }
@@ -804,46 +663,19 @@
   .node-aura .scenery-moving{display:none;}
   .node-aura.tag-lively .scenery-moving{display:inline;}
 
-  /* A local multiverse's stack, streaming away. Each sheet comes out from
-     behind the entry, travels up and to the right — the direction the
-     stack is already leaning — and dissolves a little way off, so the
-     supply looks endless without any of them ever reaching the edge of
-     the chart. */
+  /* A local multiverse's stack: sheets leave from behind the entry up and to
+     the right and dissolve before the chart's edge. */
   /* Out from behind the entry to the sheet's own place, and no further —
      the same bound as the echo, for the same reason. */
-  /* Out from BEHIND the entry, and no sooner.
-   *
-     Each sheet is drawn up and to the right of the box, so the offset that
-     puts one exactly behind it is the negative of its own — and the sheets
-     stand at different distances, so one number could not do for both: at
-     minus eleven the near sheet started behind the entry and the far one
-     started eleven pixels DOWN AND LEFT of it, out in the open on the
-     wrong side, which is what read as a sheet appearing in front. Each
-     sheet is now given its own start, in the units its own offset is
-     measured in, so both leave from under the box whatever the step is. */
-  /* Every sheet covers the same ground in the same time, so they arrive
-     evenly. Each starts behind the entry — its own distance back — and
-     travels out to where the OUTERMOST one stands, which is the limit the
-     decoration already occupies. Travelling only to its own place gave the
-     far sheet twice the speed of the near one, and the procession came out
-     as two sheets and then a wait. */
-  /* The next sheet is there before the last one has gone.
-   *
-   * Two sheets are in flight at a time, half a turn apart, so there was
-   * never a moment with nothing on screen — but a sheet took nearly a
-   * quarter of its journey to fade UP, and by then the one in front was
-   * three quarters of the way out and nearly gone. What the eye saw was one
-   * sheet at a time, handing over in a gap. A stack of worlds streaming away
-   * has to look like a supply, so a new sheet is at full strength a moment
-   * after it leaves, and holds most of it until it is well out — the overlap
-   * is the whole point of drawing more than one. */
-  /* …and, as the echo does, it passes through the picture at rest (the
-     owner's list of 1.11): three sheets, a third of a turn apart, each
-     from behind the entry's outline out to a step past the far sheet at
-     rest, at the still sheets' strength and weight as it passes their
-     places. --sheet-off is how far out from the outline a sheet is drawn,
-     so the move is measured from there. Linear: the same speed all the
-     way is what keeps the gaps between them even. */
+  /* Each sheet starts exactly behind the entry, the negative of its own
+     offset, so none appears in front. */
+  /* Every sheet travels to the outermost one's place, so all move at one
+     speed and arrive evenly. */
+  /* A new sheet is at full strength soon after it leaves and holds it well
+     out, so two always overlap and the stack reads as a supply. */
+  /* Three sheets a third of a turn apart, from behind the outline to a step
+     past the far sheet, matching the still sheets as they pass. --sheet-off
+     is the sheet's distance from the outline. Linear keeps the gaps even. */
   @keyframes local-sheet-away{
     0%      { transform:translate(calc(var(--sheet-off, 5px) * -1), var(--sheet-off, 5px));
               opacity:0;    stroke-width:1.82; }
@@ -859,46 +691,29 @@
     animation-delay:calc(var(--sheet-phase, 0) * -1.8s);
   }
 
-  /* The light crossing a fan-fiction entry's weave. The band is a mask,
-     not a wash of colour: what brightens is the lattice itself, and only
-     where the light is. Two mask layers intersected — the same round fade
-     the weave already wears, and the moving band — so the glint cannot
-     show past the edge of the patch. */
+  /* The light across a fan-fiction weave is a mask, so only the lattice
+     brightens; intersected with the weave's round fade so it stays inside the
+     patch. */
   .fanfic-glint, .unreleased-glint{
     opacity:0;
     -webkit-mask-image:radial-gradient(closest-side, #000 62%, transparent 100%),
                        linear-gradient(105deg, transparent 38%, #000 50%, transparent 62%);
     mask-image:radial-gradient(closest-side, #000 62%, transparent 100%),
                linear-gradient(105deg, transparent 38%, #000 50%, transparent 62%);
-    /* The band's width and its travel are the same number. At 260% the
-       band was two thirds of the patch wide and had to be flung far off
-       either side to get out of the way, so most of the cycle showed
-       nothing at all; at 180% the band is a third of the patch and its
-       whole travel fits between the two edges. */
+    /* The band's width and travel are one number (180%), so the whole travel
+       fits between the edges. */
     -webkit-mask-size:100% 100%, 180% 180%;
     mask-size:100% 100%, 180% 180%;
     -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
     -webkit-mask-composite:source-in;
     mask-composite:intersect;
   }
-  /* Left to right — which, for a mask LARGER than the box it is laid on,
-     means counting DOWN. A percentage position aligns the same fraction of
-     the image with the same fraction of the box, so with the image two and
-     a half times the width, raising the percentage slides the image left
-     and the bright band with it. The band travelled right to left, and the
-     numbers said the opposite. */
-  /* Left to right — which, for a mask LARGER than the box it is laid on,
-     means counting DOWN. A percentage position aligns the same fraction of
-     the image with the same fraction of the box, so with the image wider
-     than the box, 100% puts the band off to the LEFT and 0% off to the
-     right. Written the obvious way round it swept right to left. */
-  /* One cycle has to END where the next one BEGINS, or the loop is a jump.
-     Sweeping from one visible edge to the other, the band was on the patch
-     at both ends of the cycle and vanished from the right to reappear at
-     the left every 2.9 seconds. So the travel now starts and finishes with
-     the band clear of the patch altogether, and the glint is faded out at
-     both ends besides: whatever the exact geometry, the frame the loop
-     restarts on is a frame with nothing drawn on it. */
+  /* For a mask larger than its box, a higher percentage moves the image left;
+     so left to right counts down. */
+  /* For a mask wider than its box, 100% puts the band off left and 0% off
+     right; so left to right counts down. */
+  /* The loop starts and ends with the band off the patch and faded out, so
+     the restart is invisible. */
   /* How strong the light gets is the ground's to say, and the page's:
      --glint-peak is set per ground below, and again for the dark page. */
   @keyframes fanfic-sweep{
@@ -934,18 +749,12 @@
   /* The alignment grid. Fine lines faint, every fifth one stronger, both
      re-weighted per zoom in syncAlignGrid so they stay hairlines. */
   /* ---- bending a connector by hand ---------------------------------
-     A filled mark on each bend the connector has, a hollow one in the
-     middle of every straight run waiting to become one. Both are only
-     drawn while that connector's panel is open, so a chart at rest is
-     unchanged. */
+     Filled marks on bends, hollow ones mid-run; drawn only while that
+     connector's panel is open. */
   .bend-hit{fill:transparent;stroke:none;cursor:grab;}
   body.bending .bend-hit{cursor:grabbing;}
-  /* A connector whose panel is open, lit like a selected entry — and its
-     note with it, and in the same way a callout's leader, a picture and a
-     portrait's card when what they belong to is the one picked (the
-     owner's ask, 23.10): every one of them used to stay unlit, so the
-     thing being worked on was the one thing on the chart that did not
-     say so. */
+  /* A connector with its panel open is lit like a selected entry, and its
+     note, callout leaders, pictures and portrait cards with it. */
   .edge-note.edge-picked:not(:has(> .edge-note-plate:not(.bare))) > text:not(.edge-note-along-ring),
   .edge-note.edge-picked > .edge-note-along-frame,
   .callout-leader.focused .leader-line, .callout-leader.focused .leader-dot,
@@ -988,12 +797,8 @@
 
   .align-line{stroke:var(--grid);fill:none;opacity:0.75;}
   .align-line-major{stroke:var(--ink-faint);opacity:0.45;}
-  /* Not on a picked entry. This rule comes later than the selection's
-     glow and weighs the same, so pointing at the open entry swapped its
-     glow for a faint brightening — and a finger is always pointing at
-     what it last tapped, so on a phone the entry just opened showed no
-     selection at all, and lit up only when a press elsewhere (a pan of
-     the map) moved the finger's hover off it. */
+  /* Not on a picked entry: this later rule would swap its glow for a hover
+     wash, and on a phone the tapped entry stays hovered. */
   .node.hover:not(.selected):not(.multi):not(.lit) > rect,
   .node.hover:not(.selected):not(.multi):not(.lit) > polygon,
   .node.hover:not(.selected):not(.multi):not(.lit) > ellipse,
@@ -1017,25 +822,15 @@
      pointer, so the middle stays the fill's and a neighbour a few pixels
      away is left alone. The width is set per entry, since it depends on
      how many borders that entry has. */
-  /* The pad is a FRAME, and it must not be filled.
-   *
-     `.node > rect` a few rules up sets fill:var(--panel) on every direct
-     child rect of an entry, and it is the more specific selector — a class
-     AND an element beats a class alone — so this pad, which is a direct
-     child rect, was quietly being painted as a solid white rectangle over
-     everything under it. It reaches past the entry's own border (by a
-     ring's depth, and by a whole ripple on a pocket reality), so what it
-     covered was the last few pixels of every connector arriving there:
-     lines that stopped short of the border, with white between. Named at
-     the same specificity, it is a frame again. */
+  /* Matching specificity so `.node > rect`'s panel fill does not paint the
+     hover pad, which reaches past the border and hid the ends of arriving
+     connectors. */
   .node > rect.node-hover-pad,
   .node > circle.node-hover-pad,
   .node-bio > circle.node-hover-pad,
   .node-hover-pad{fill:none;stroke:transparent;pointer-events:stroke;}
-  /* A portrait's pad is the whole square, not a ring: the circle is drawn
-     inside a box whose sides carry the ports and whose corners carry the
-     grips, and the pointer has to be able to cross the space between the
-     picture and them without the entry deciding it has been left. */
+  /* A portrait's pad is its whole square, so the pointer can reach the ports
+     and grips without leaving the entry. */
   .node > rect.node-hover-solid,
   .node-bio > rect.node-hover-solid,
   .node-hover-solid{fill:transparent;stroke:none;pointer-events:all;}
@@ -1060,11 +855,8 @@
   body.read-only .node-resize{display:none;}
   /* The link-copying button beside an entry: faint, and only while the
      entry is under the pointer, like the grips; full when it is reached. */
-  /* It stands a few pixels off the entry, so the hand reaching for it
-     leaves the entry first — across a portrait's card, or just the gap —
-     and the button went the moment it did (the owner's list of 9.11).
-     It stays a moment after the entry is left, pressable all the while,
-     and back on it the entry is hovered again. */
+  /* It stands off the entry, so it lingers a moment after the entry is left
+     and stays pressable. */
   .node-copy-link{opacity:0;visibility:hidden;cursor:pointer;pointer-events:auto;
     transition:opacity 110ms ease 450ms, visibility 0s linear 560ms;}
   .node:hover .node-copy-link{opacity:0.45;visibility:visible;transition-delay:0s, 0s;}
@@ -1081,13 +873,9 @@
      — invisible until the element is hovered, live only then — because it
      is the same kind of thing: a handle on the drawing for a property of
      the drawing. */
-  /* Live even while it cannot be seen — unlike the corner grips, which sit
-     INSIDE the box and are therefore already under a pointer that is on
-     the entry. This one stands off the corner, on open paper, so a rule
-     that only woke it on `.node:hover` could never be satisfied: reaching
-     for the handle meant leaving the entry, which put the handle away
-     again. Being live, the pointer arriving on it hovers the entry it
-     belongs to, and it appears under the hand. */
+  /* Live while invisible: the handle stands off the corner, so a rule woken
+     only by `.node:hover` would put it away as the hand reached for it.
+     Hovering it hovers its entry. */
   .node-rotate{opacity:0;transition:opacity 110ms ease;cursor:grab;pointer-events:auto;}
   .node:hover .node-rotate{opacity:1;}
   body.read-only .node-rotate{display:none;}
@@ -1106,11 +894,8 @@
     transition:opacity 110ms ease;
     pointer-events:none;
   }
-  /* A hint, not an announcement. Hovering an entry breathes the faintest
-     wash onto its four edges — enough to say they can be grabbed — and the
-     one actually under the pointer firms up without ever becoming a solid
-     bar laid over the border. A drop target during a drag is the one case
-     that earns full strength, because there you are aiming at it. */
+  /* A faint wash on hover says the edges can be grabbed; the one under the
+     pointer firms up. Full strength only as a drop target. */
   .node:hover .node-handle-band,
   svg.connector-dragging .node-handle-band{opacity:0.16;}
   .node-handle:hover .node-handle-band{opacity:0.6;}
@@ -1138,15 +923,9 @@
     stroke-dasharray:4 3;
     pointer-events:none;
   }
-  /* Every entry in a multi-selection, the primary one included, wears the
-     same mark a single selection does — and nothing on top of it.
-   *
-     The others used to be repainted in the accent at a heavier weight,
-     and the primary, which carries both classes, got that AND the
-     selection's glow: one entry in every set visibly more picked than the
-     rest, for a difference — which one the drawer describes — that the
-     drawing has no business showing. A callout on a connector between two
-     of them is lit with the same mark (see paintSelectionHighlight). */
+  /* Every entry in a multi-selection wears the single selection's mark, the
+     primary included and nothing more. A callout between two of them is lit
+     too (paintSelectionHighlight). */
   .node.multi > rect, .node.multi > polygon, .node.multi > ellipse,
   .node.multi > path, .node-bio.multi > circle, .node-bio.multi > .bio-ring,
   .node.multi > image,
@@ -1159,10 +938,8 @@
   .node.multi > rect.border-inner, .node.multi > path.border-inner,
   .node.multi > circle.border-inner,
   .node.lit > .node-hover-pad{filter:none;}
-  /* …and the connectors between them, their arrowheads, their notes and
-     the leaders of their callouts, lit the way a connector with its panel
-     open is. Lit alone was a heavier line in the connector's own colour,
-     which beside a row of glowing entries read as no highlight at all. */
+  /* …and the connectors between them, with heads, notes and leaders, lit as a
+     connector with its panel open. */
   body.multi-picked .edge.lit:not(.dbl-inner):not(.edge-hit),
   body.multi-picked .edge-arrow.lit,
   body.multi-picked .callout-leader.lit,
@@ -1189,11 +966,8 @@
      turn of every picture leaves it alone. */
   #viewport .glow-pic image, :root[data-theme] body #viewport .glow-pic.glow-pic.glow-pic image{filter:none !important;}
   .glow-pic{pointer-events:none;}
-  /* …but a picture's filter in the dark is not a shadow: it is the second
-     turn that puts it back the right way round under the drawing's (see
-     the theme above). Taken off with the shadows, every picture on the
-     chart came out as its negative for as long as the view moved (the
-     owner's list of 24.10). */
+  /* …but a picture's dark-mode filter is its second inversion, not a shadow;
+     removing it showed negatives while the view moved. */
   :root[data-theme="dark"] body.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport image{filter:invert(1) hue-rotate(180deg) !important;}
   /* The blurred band behind a card's picture is its blur, not a shadow,
      and keeps it through both of the above (see renderNodes). */
@@ -1214,21 +988,16 @@
   .connector-refused{pointer-events:none;}
   .connector-refused circle{fill:var(--paper);stroke:var(--accent);stroke-width:1.6;}
   .connector-refused path{fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;}
-  /* An entry being aimed at during a connector drag says so by the EDGE
-     the connector would arrive at — the band under the pointer firms up,
-     which is the thing being chosen. Repainting the whole border in the
-     application's red said something else entirely: that the entry itself
-     was about to change, and in a colour it does not own. */
+  /* A connect target says so by the edge under the pointer, not by repainting
+     the whole border. */
   .node.connect-target > rect, .node.connect-target > polygon,
   .node.connect-target > ellipse, .node-bio.connect-target > circle,
   .node.connect-target > path{
     stroke-width:2.2;
   }
   .node-link{cursor:pointer;}
-  /* A tab's outline is the entry's border carried on round it, so it is
-     drawn at the border's weight (1.6, as .node > rect and NODE_BORDER_W):
-     at 0.9 and 0.75 the link's tab and the language tabs read as thinner
-     things stuck onto the box (the owner's report, 22.10). */
+  /* A tab's outline continues the entry's border, so it has the border's
+     weight (1.6, NODE_BORDER_W). */
   .node-link-bg{fill:var(--paper);stroke:var(--tab-ink,var(--accent));stroke-width:1.6;stroke-linejoin:round;}
   /* A tab's open foot reaches into the border it grows out of by half its
      outline (the owner's list of 15.12): ended flush with the border's
@@ -1266,31 +1035,17 @@
      fade into the state it was already in. */
   .no-fade .edge, .no-fade .edge-arrow, .no-fade .edge-note,
   .no-fade .amalgam-bead{transition:none;}
-  /* One colour, one rendered colour.
-   *
-     This used to be 0.85 while an amalgam's bar, its merged arrow and —
-     crucially — EVERY arrowhead on the chart were 1. So a connector was
-     drawn in two shades of its own colour: the line a little washed out,
-     the head on the end of it full strength, and a merged construction
-     beside it darker than the ordinary connector next to it. Nothing said
-     what the difference meant, because it did not mean anything. Full
-     strength everywhere; the fade is what DIM is for. */
+  /* Full opacity, like arrowheads and amalgam bars, so a connector is one
+     shade; fading is DIM's job. */
   .edge.struct{stroke-width:calc(1.6px * var(--ew, 1));opacity:1;}
-  /* A picked line's glow is as strong at any weight (the owner's list of
-     19.12): the glow is the line blurred, so a line three times as heavy
-     lit half as much again round it. Its light is thinned by its weight,
-     as an entry's is by its border's (--gw): the powers are the ones that
-     drew a line at ×3 with the stock one's light, measured. */
+  /* A picked line's glow is the same at any weight: its light is divided by
+     the weight (--gw), with powers measured to match the stock line. */
   .edge{--gw:var(--ew, 1);}
   .edge.dim{opacity:0.05;}
   .edge.lit{opacity:1;stroke-width:calc(2.4px * var(--ew, 1));}
   .edge-hit{fill:none;stroke:transparent;stroke-width:14px;cursor:pointer;pointer-events:stroke;}
-  /* The "double" line style: a wide rail in the connector's paint with a
-     narrower paper-coloured stroke down its middle, which reads as two
-     thin parallel lines. Both halves grow together when the connector is
-     lit, so the gutter stays the same fraction of the line at either
-     weight; the inner one is opaque so the rail underneath it cannot show
-     through the gutter as a wash of colour. */
+  /* The double style: a wide rail with an opaque paper-coloured stroke down
+     its middle; both grow together when lit, keeping the gutter's proportion. */
   /* The same band and gutter an entry's double border is drawn with —
      DOUBLE_BAND_W and DOUBLE_GAP_W; the two have to move together. */
   .edge.struct.dbl-outer{stroke-width:calc(3.8px * var(--ew, 1));}
@@ -1300,16 +1055,11 @@
   .edge.struct.dbl-inner.dim{opacity:0.05;}
   /* The merged bar reads as one solid line, so its segments are drawn a
      little heavier than a lone connector and butt together squarely. */
-  /* A lineage feeding an amalgam draws its own stretch of the shared bar as
-     the tail of its own line, so the bar is these tails laid end to end.
-     Butt caps keep two neighbouring colours meeting exactly on their seam
-     instead of each rounding a little way over the other. */
+  /* An amalgam's bar is its members' tails end to end; butt caps keep the
+     colours meeting on their seams. */
   .edge.amalgam-member, .edge.amalgam-reach{stroke-linecap:butt;opacity:1;}
   /* A control row that has nothing to decide here. */
-  /* A control that cannot be used should not behave as though it can.
-     "not-allowed" and a hover highlight both invite the click they are
-     about to refuse; a plain cursor and no reaction say the row is simply
-     inert, which is what an amalgam's shared arrowhead makes it. */
+  /* An inert row (an amalgam's shared arrowhead): plain cursor, no hover. */
   .style-choice.disabled{opacity:0.4;}
   .style-choice.disabled button{cursor:default;}
   /* One disabled button inside a live row reads the same as a whole
@@ -1319,10 +1069,7 @@
   .style-choice button:disabled{opacity:0.4;cursor:default;}
   .style-choice button:disabled:hover{color:var(--ink-dim);border-color:var(--line);}
   .edge.amalgam-out{stroke-width:2.2;opacity:1;}
-  /* Lit with the rest when an entry it belongs to is picked (the owner's
-     list of 24.11): its own weight held it at 2.2 while every other line
-     the selection lights went from 1.6 to 2.4, so the merged arrow was the
-     one line that did not answer. Heavier by the same half. */
+  /* Lit by the same half as other lines (2.2 → 3.3). */
   .edge.amalgam-out.lit{stroke-width:3.3;}
   /* A merge's bar, to take hold of: a click picks it out, a carry moves it
      along the merged arrow (see drawBarGrip). The cursor says which way it
@@ -1385,21 +1132,15 @@
      canvas, so it stays readable where it crosses the grid or another line. */
   .edge-note-plate{fill:var(--paper);stroke:var(--ink);stroke-width:0.8;}
   .edge-note-plate.bare{stroke:none;}
-  /* On the ordinary baseline, like every other text on the chart. It was
-     set on its middle, which moved the glyphs down by half their height
-     while everything laid out beside them — an underline, the measured
-     ink the plate is built round — was placed from where the layout said
-     the baseline was, so a rule under a word in a note was drawn through
-     it. renderNodeText already centres the block on the point it is given. */
+  /* On the ordinary baseline like all chart text, so underlines and the
+     measured plate line up; renderNodeText centres the block. */
   .edge-note-text{
     font-family:Arial, Helvetica, sans-serif,'Noto Color Emoji';font-weight:500;font-size:8.5px;
     fill:var(--ink);text-anchor:middle;
     pointer-events:none;
   }
-  /* A note written along its line takes the pointer on its letters, and is
-     ringed in the paper (or its own ground) so a line or the grid under
-     it never runs through the words — what the plate does for a level one.
-     The ring is a copy of the words underneath them; see drawNoteAlong. */
+  /* A note along its line takes the pointer on its letters and is ringed in
+     paper so lines never run through the words (drawNoteAlong). */
   .edge-note-text.edge-note-along{pointer-events:visiblePainted;}
   .edge-note-along-frame{stroke:var(--ink);}
   .edge-note-along-ground{stroke:var(--paper);}
@@ -1418,15 +1159,10 @@
   .edge-open > path{stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;}
   .edge-open.lit > path{stroke-width:2.4;}
   .edge-arrow.lit, .amalgam-bead.lit{opacity:1;}
-  /* A merge's junction and a split swell while they are carried, as a
-     callout's point does in the hand, and only then: picking the line
-     they stand on leaves them as they are (the owner's lists of 15.11 and
-     19.11). Scaled about their own middle, so nothing they stand on moves. */
-  /* The transition stands on the dot itself, not on the state that grows
-     it, so it shrinks back as smoothly as it grew (the owner's list of
-     30.11, evening). A split also grows under the pointer, as a callout's
-     point and a corner's dot do; a merge's junction still only in the
-     hand. */
+  /* A merge's junction and a split swell only while carried, about their own
+     middle. */
+  /* The transition is on the dot so it shrinks back smoothly. A split also
+     grows under the pointer; a junction only in the hand. */
   .amalgam-bead, .node-split > circle:not(.split-hit):not(.node-hover-pad){
     transform-box:fill-box;transform-origin:center;transition:transform 90ms ease-out;
   }
@@ -1436,24 +1172,13 @@
 
 
   /* ---------- The side tabs: tags, references and the legend ----------
-     Three drawers spaced down the left edge, each with its own tab, and
-     each given a third of the edge's height from the start. A drawer
-     opens into its own third and no further, so any of them can be open
-     together and none moves another: every tab stands where it always
-     stood, open or shut. The drawers are the same size, and a list longer
-     than its drawer scrolls inside it.
-
-     They were briefly pages of one window. That made the sizes equal and
-     the tabs still, and it also meant one page at a time — the tags could
-     not stay open while a reference was looked up. */
+     Three drawers down the left edge, each in its own third, so any can be
+     open together and no tab moves. A long list scrolls inside its drawer. */
   .side-tabs{
     --side-tab-len:44px;
     --side-tab-gap:8px;
-    /* The column stops above the coordinates box in the corner, so a
-       drawer opened at the foot of it ends over the box instead of on it,
-       and the box never has to move out of the way (the owner's ask,
-       22.10: it used to slide right whenever any drawer opened). 52px is
-       the box's 16 from the bottom, its 24 of height, and 12 between. */
+    /* The column stops above the coordinates box (16 from the bottom + 24
+       tall + 12 gap), so a drawer never covers it. */
     position:absolute;top:14px;bottom:52px;left:0;
     width:26px;
     z-index:30;
@@ -1489,11 +1214,8 @@
   }
   .side-tab.open .side-tab-body{visibility:visible;
     animation:side-tab-rise 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);}
-  /* A drawer comes up out of its tab, a little past its size and back
-     (the owner's ask, 24.10): the chart has nothing else that moves when
-     it is opened, and a panel that is simply there reads as a jump. Shut,
-     it goes back into its tab the same way (the owner's list of 28.10),
-     and takes no pointer while it goes (setSideTab). */
+  /* A drawer rises out of its tab with a slight overshoot and goes back the
+     same way, taking no pointer while it goes (setSideTab). */
   /* Out of its tab sideways, and no larger or smaller on the way: a
      drawer that grew as it came drew its words upward to their place and
      back down past it, which read as the words jumping (24.11). */
@@ -1561,10 +1283,8 @@
   .side-tab.open .side-tab-handle{color:var(--ink);}
   .legend-list{overflow-y:auto;flex:1;min-height:0;padding:6px 8px;
     scrollbar-width:thin;scrollbar-color:var(--ink-faint) transparent;}
-  /* A scrollbar that is drawn, not one that appears only while scrolling:
-     the window is a fixed size now, and the bar is how a reader learns
-     there is more of the list below the edge. Given its own look, a
-     WebKit bar stays on screen where the system would have hidden it. */
+  /* A drawn scrollbar: the window is fixed-size, so the bar is how a reader
+     learns there is more below. */
   .legend-list::-webkit-scrollbar{width:8px;}
   .legend-list::-webkit-scrollbar-track{background:transparent;}
   .legend-list::-webkit-scrollbar-thumb{background:var(--ink-faint);border-radius:4px;
@@ -1621,11 +1341,8 @@
   /* The blue that marks a tag that does something to the entries
      carrying it, not merely names them (SPECIAL_TAGS): its star eyelet,
      and the star in front of the group that holds such tags. */
-  /* As tall as the capitals of the name beside it, and no taller (the
-     owner's notes of 20.11), and drawn rather than typed: a
-     ★ comes from whichever font a device has it in, and stood higher or
-     lower beside the name from one to the next. Its middle is the middle
-     of the capitals. */
+  /* Drawn, as tall as the name's capitals and centred on them; a typed ★ sits
+     differently per font. */
   .legend-group-name:has(> .special-mark){display:inline-flex;align-items:center;gap:0.35em;}
   .legend-group-name .special-mark{width:0.84em;height:0.84em;flex:0 0 auto;fill:#2f6fb5;position:relative;top:-0.04em;}
   .legend-item .count{font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';font-size:9.5px;color:var(--ink-faint);}
@@ -1679,10 +1396,8 @@
   /* ---- where a tag lives before it is filed ------------------------
      No heading: it is not a category, it is the space under the search
      box. A rule under it sets it off from the first real category. */
-  /* Outlined all round with a dashed line: a holding place rather than a
-     category, which a solid frame or a heading would make it look like.
-     An outline, not a border: a border would push the tags inside it a
-     pixel off the column every other row's name, count and ✕ stand in. */
+  /* A dashed outline marks a holding place rather than a category; an
+     outline, not a border, keeps the tags aligned with every other row. */
   .legend-loose{
     padding:3px 0;margin:2px 0 6px;
     outline:1px dashed var(--ink-faint);outline-offset:-1px;border-radius:6px;
@@ -1772,30 +1487,18 @@
   .icon-action.shut .eye-shut{display:block;}
   .icon-action.shut{opacity:0.45;}
 
-  /* A tag field keeps its text box — the whole list stays visible and
-     editable in one place — and gains a picker beside it so an existing
-     tag can be chosen rather than retyped (and misspelled into a second,
-     nearly identical tag, which is how tag lists rot). */
+  /* Tag fields keep the text box and gain a picker, so existing tags are
+     chosen rather than retyped into near-duplicates. */
   /* Tags are picked from what exists, never typed. Free text is how a tag
      list rots: one misspelling becomes a second, nearly identical tag that
      filters separately and looks the same. */
   .tag-field-row{display:flex;gap:5px;align-items:flex-start;flex-wrap:wrap;position:relative;}
   .tag-chips{display:flex;gap:4px;flex-wrap:wrap;flex:1;min-width:0;}
-  /* ---- the shape of a tag ------------------------------------------
-     A tag is not the same kind of thing as a category, a reference or an
-     entry, and on the panels it used to look exactly like all of them: a
-     word in a row, or a word in a small rounded box. So every tag on the
-     page is now drawn as a TAG — a luggage label with a pointed end and
-     an eyelet — and nothing else on the page wears that shape. It is one
-     class, used by the chips in the entry's settings, by the rows in the
-     Tags tab and by the line in the drawer, so the three can
-     never drift apart.
-
-     Built from a real border plus a rotated square rather than a
-     clip-path, because a clip-path cuts the border off with the corner
-     and leaves the point drawn in fill alone. The square carries only its
-     two OUTER edges, so what shows is a continuous outline all the way
-     round the label. */
+  /* ---- the shape of a tag -----------------------------------------
+     Every tag on the page is a luggage label with a point and an eyelet, one
+     class for the chips, the Tags tab and the drawer. A real border plus a
+     rotated square (only its two outer edges drawn), since a clip-path would
+     cut the border off at the point. */
   .tag-shape{
     position:relative;
     display:inline-flex;align-items:center;gap:4px;
@@ -1808,17 +1511,9 @@
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';
     white-space:nowrap;
   }
-  /* The point is exactly as tall as the label it belongs to.
-   *
-     Drawn at a fixed eleven pixels it was a hair taller than the shape at
-     one size and a hair shorter at another, so its top and bottom corners
-     missed the label's own corners and the outline showed a step where the
-     two met. A square whose diagonal IS the label's outer height lands its
-     corners on them at every font size: side = height / sqrt(2), the
-     border counted in (box-sizing) and the height taken from the padding
-     box plus the two border pixels. Centred on the label's left edge by
-     its own width, since that width is not a number this stylesheet
-     knows. */
+  /* The point's diagonal equals the label's outer height, so its corners meet
+     the label's at any font size: side = height / sqrt(2), centred on the
+     left edge by its own width. */
   .tag-shape::before{
     content:'';position:absolute;left:0;top:50%;
     box-sizing:border-box;
@@ -1887,10 +1582,9 @@
 
   /* An entry a hidden tag carries, and the lines that touch it: barely
      there, and nothing a press can find (fadeForTags). */
-  /* Over every opacity a connector's own rules give it: `.edge.struct`
-     says 1, and outranked the plain class, so a hidden entry's line stood
-     at full strength with only its arrowhead faded (the owner's list of
-     7.11). A line drawn only while lit stays undrawn. */
+  /* Over every opacity a connector's rules set (`.edge.struct` says 1), so a
+     hidden entry's line fades with its head. A line drawn only while lit
+     stays undrawn. */
   .tag-hidden{opacity:0.1 !important;pointer-events:none !important;}
   /* The NSFW veil (NSFW_TAG). To the author a ghost, as faint as a hidden
      entry and never in the way; to a reader the badge itself, over the
@@ -1992,10 +1686,8 @@
   .editor-field select.media-kind-select{margin-bottom:6px;}
   .media-facts:empty{display:none;}
   .media-facts{display:flex;flex-direction:column;gap:4px;margin-bottom:5px;}
-  /* A fact stands under the kind it belongs to, stepped in and set
-     smaller, its name beside its box rather than over it (the owner's
-     sketch of 2.11, evening): three facts used to be three full-width
-     fields, taller than the rest of the panel's questions together. */
+  /* A media fact stands under its kind, indented and smaller, its name beside
+     the box. */
   .editor-field label.media-fact{
     display:flex;align-items:center;gap:6px;margin:0 0 0 14px;
     font-size:9px;letter-spacing:0.4px;
@@ -2027,11 +1719,8 @@
      give ground: min-width:0 lets a flex item shrink below its content,
      and the break rules stop one long unbroken label from pushing the
      pencil off the end of the panel. */
-  /* One line, cut with an ellipsis. Wrapping kept the whole title readable
-     but let a long one push the panel's head down the page, and the head is
-     a label for the panel rather than the text itself — the full label is
-     right below it in the editor. The title still shares its row with two
-     buttons, so min-width:0 is what lets it give ground at all. */
+  /* One line with an ellipsis: the head is a label and the full text is right
+     below. min-width:0 lets it shrink beside its buttons. */
   .detail-head h2{
     margin:0;font-family:'IBM Plex Sans',sans-serif,'Noto Color Emoji';font-size:16px;font-weight:700;
     line-height:1.25;flex:1 1 auto;min-width:0;
@@ -2057,10 +1746,8 @@
   .detail-tags{display:flex;flex-wrap:wrap;gap:5px 4px;align-items:center;}
   .detail-tags .tag-shape{text-transform:none;letter-spacing:0;}
   .detail-body{overflow-y:auto;flex:1;padding:12px 16px 20px;}
-  /* The note now lives in the drawer as an editor that is locked until you
-     ask to change it — read like text, edit in place, Apply to commit. The
-     locked state is deliberately flat and borderless so the drawer still
-     reads as a description rather than a form until you engage with it. */
+  /* The drawer's note is a locked editor: flat and borderless so it reads as
+     text until edited. */
   /* No rule under it (the owner's list of 19.11): the dashed line said
      "a form ends here" under a note that is read, not filled in. */
   .detail-note-block{padding-bottom:10px;margin-bottom:10px;}
@@ -2078,10 +1765,8 @@
   .mini-toolbar button.tb-list-btn{padding:3px 7px;line-height:0;}
   .mini-toolbar button.tb-list-btn.on{background:var(--accent);color:#fff;border-color:var(--accent);}
 
-  /* A language tab is a chip in the Tags row's clothes — see the field in
-     index.html. The one difference is that its name is TYPED, so the chip
-     holds a field rather than a word; it is set in the same face, at the
-     same size, with no frame of its own, so the chip reads as one thing. */
+  /* A language tab is a Tags-row chip whose name is typed: same face and
+     size, no frame of its own. */
   .lang-tab-chip .lang-tab-name{
     background:none;border:none;padding:0;margin:0;outline:none;
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';font-size:10px;
@@ -2090,25 +1775,13 @@
   .lang-tab-chip:focus-within{border-color:var(--accent);}
   .lang-tab-chip .lang-tab-name::placeholder{color:var(--ink-faint);}
   .lang-tab-chips:empty::before{content:'No tabs';}
-  /* Locked is a state of the FIELD, not of the words in it.
-   *
-     This used to set the text in a dimmed italic of its own, so an entry's
-     note was the one piece of formatted text on the page that did not look
-     like what it was: everything the reader had written in it — the face,
-     the weight, the colour — arrived under an italic slant and a grey they
-     had not asked for, and pressing the pencil changed the way their own
-     words looked. Only the form's chrome is dropped now; the text is drawn
-     exactly as it is drawn everywhere else. */
+  /* Locked styles the field, not the words: the text is drawn as it is
+     everywhere else. */
   .rich-surface.locked{
     background:transparent;border-color:transparent;padding:0;
     min-height:0;cursor:default;
-    /* A locked field is being READ, not filled in, so it is as long as
-       what is in it — up to a point. Left with no ceiling at all, a
-       comment with three figures in it grew past the height of the drawer
-       and pushed everything below it — the lineage, the connections —
-       clean off the bottom, so the panel had a beginning and no end. Past
-       half the window it gets a scrollbar of its own and the sections
-       under it stay where they are. */
+    /* A locked field is as tall as its content, up to half the window, then
+       scrolls, so the sections below stay reachable. */
     max-height:56vh;overflow-y:auto;
   }
   .rich-surface.locked:empty:before,
@@ -2137,10 +1810,7 @@
     padding:7px 9px;
   }
   .editor-field input[type="text"]:focus{outline:none;border-color:var(--accent);}
-  /* The editable stand-in for a formatting-capable textarea. Deliberately
-     wears the exact chrome of the .editor-field textarea it replaces, so
-     swapping one for the other doesn't change how the form looks — only
-     that the formatting is now visible instead of written as markup. */
+  /* The rich editor wears the exact chrome of the textarea it replaces. */
   .rich-surface{
     width:100%;
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';font-size:12px;line-height:1.5;
@@ -2150,11 +1820,9 @@
     white-space:pre-wrap;word-break:break-word;
   }
   .rich-surface:focus{outline:none;border-color:var(--accent);}
-  /* The words a hex value is being typed FOR.
-     A document has one selection and the hex box takes it, so the chosen
-     run is painted by a custom highlight instead — the same wash the real
-     selection wears, so nothing about the trip to the colour field looks
-     like the choice was thrown away. */
+  /* The run a hex is being typed for: the hex box takes the document's
+     selection, so the run is painted by a custom highlight in the selection's
+     colour. */
   ::highlight(held-selection){background:rgba(194,59,34,0.26);}
   .rich-surface:empty:before,
   .rich-surface > div:only-child:empty:before{
@@ -2162,11 +1830,7 @@
   }
   .rich-surface b, .rich-surface strong{font-weight:700;}
   .rich-surface i, .rich-surface em{font-style:italic;}
-  /* A reading's own styling lives further down, beside the rest of the
-     rich surface's typography. What stood here set it at a fixed 8px in
-     the ACCENT colour — so every annotation in every field was drawn in
-     the application's red whatever the text around it was, and the field
-     showed something the chart would never draw. */
+  /* A reading's styling is further down, with the rich surface's typography. */
   .detail-edit-form .rich-surface{font-size:11.5px;}
 
   .mini-toolbar{display:flex;gap:4px;margin-bottom:5px;align-items:center;flex-wrap:wrap;}
@@ -2187,21 +1851,16 @@
   .tb-caps-glyph span:last-child{font-size:8.5px;}
   .tb-line-group{display:flex;align-items:center;gap:4px;flex:0 0 auto;}
   .tb-line-style{min-width:0;}
-  /* Font family + size live in the toolbar rather than as their own labelled
-     fields further down — the same place every drawing tool (Visio,
-     Paint.NET, a word processor) puts them, right next to bold/italic. They
-     are still the plain <select>/<input> the form logic already reads; only
-     their size and chrome change to sit in a button row. */
+  /* Font face and size sit in the toolbar next to bold/italic, as in any
+     drawing tool; still the plain select/input the form reads. */
   .mini-toolbar .tb-sep{
     width:1px;align-self:stretch;background:var(--line);margin:0 3px;flex:0 0 auto;
   }
   /* The field's ✓, for a field whose Enter makes a new line: last in
      the row, whatever the toolbar's wiring adds after it. */
   .mini-toolbar .tb-done{display:none;order:99;margin-left:auto;}
-  /* Small and in the accent, as the toolbar's other buttons are; the
-     tick inside it is a suggestion's Done's (.suggest-done), drawn rather
-     than typed, so the two read as one mark (the owner's list of 7.11,
-     and the morning after: "not green — the same tick"). */
+  /* Small and in the accent like the toolbar; the tick is the same drawn mark
+     as a suggestion's Done (.suggest-done). */
   /* The in-node field shows it everywhere: its Enter is a new line on
      any keyboard, as a note's is (the owner's word of 20.11). */
   body.touch-input .mini-toolbar .tb-done, #nodeEditorBar .tb-done{display:inline-flex;align-items:center;justify-content:center;
@@ -2272,11 +1931,8 @@
   .mini-toolbar button[data-wrap="bold"]{font-weight:700;}
   .mini-toolbar button[data-wrap="italic"]{font-style:italic;font-family:Georgia,'Times New Roman',serif;font-size:11px;}
   .mini-toolbar button, .mini-toolbar .tb-size-field{height:22px;box-sizing:border-box;}
-  /* The buttons that set how words look are one square each (the owner's
-     list of 29.11): B, I, the two rules, a reading, a sticker and a
-     reference, as wide as they are tall — so the row reads as a set and none of them
-     is wider for having more inside it. A rule's ▾ is beside its square,
-     not part of it. */
+  /* The formatting buttons are squares so the row reads as a set; a rule's ▾
+     sits beside its square. */
   .mini-toolbar button[data-wrap="bold"], .mini-toolbar button[data-wrap="italic"],
   .mini-toolbar .tb-split > button.tb-line-btn, .mini-toolbar button.tb-ruby-btn,
   .mini-toolbar button.tb-sticker-btn, .mini-toolbar button.tb-ref-btn, .mini-toolbar button.tb-caps-btn{
@@ -2344,10 +2000,8 @@
     font-size:8.5px;letter-spacing:0.2px;line-height:1.1;text-align:center;
   }
 
-  /* The second line of a double border. Named so the entry's own border
-     rules — the panel fill, the selection's glow — do not claim it: it is
-     one half of a border, not a border of its own. Its weight is set where
-     it is drawn, the same as the first line's (see DOUBLE_LINE_W). */
+  /* A double border's second line, named so the border rules (fill, glow) do
+     not claim it. Its weight is set where it is drawn (DOUBLE_LINE_W). */
   .node > rect.border-inner, .node > path.border-inner, .node > circle.border-inner,
   .node.selected > rect.border-inner, .node.selected > path.border-inner,
   .node.selected > circle.border-inner,
@@ -2367,11 +2021,8 @@
   }
 
   /* ---------- The round + in the corner ----------
-     Zoom has the wheel and two fingers, so the corner the zoom buttons
-     stood in is the add button's now. The styles stand in a column above
-     it; their padding, not a margin, is what separates them from the
-     button, so the pointer travelling up crosses no gap and the widget's
-     mouseleave does not shut the column under it. */
+     The styles stand in a column above it, separated by padding rather than
+     margin, so the pointer crosses no gap that would close it. */
   .add-fab{
     position:absolute;bottom:16px;right:16px;z-index:25;
     display:flex;flex-direction:column;align-items:flex-end;
@@ -2452,12 +2103,9 @@
   .add-fab-customize svg{width:16px;height:16px;display:block;transition:transform 0.2s ease;}
   .add-fab.open.figures .add-fab-customize svg{transform:rotate(90deg);}
   .add-fab-customize:hover, .add-fab.figures .add-fab-customize{border-color:var(--accent);color:var(--accent);}
-  /* The figures stand to the left of the column, inside the same widget,
-     so the pointer crossing to them has not left it; the padding on the
-     right is that crossing, and it runs right up to the column (62px is
-     the column's width): since the gear moved on to Default's corner, a
-     gap of thirty pixels was left between them, the pointer left the
-     widget in it and the menu shut (the owner's list of 2.11, evening). */
+  /* The figures stand left of the column inside the same widget; the right
+     padding reaches the column (62px wide) so the pointer never leaves the
+     widget crossing to them. */
   /* Both cards rise into place rather than appear, and sink as they go
      (the owner's list of 22.11, evening); hidden, they take no pointer,
      so the widget's edge is where it was. */
@@ -2572,10 +2220,7 @@
   .add-fab-figures-head.foldable:hover .legend-group-fold{color:var(--accent);}
   .add-fab-figures-head .plus-mini{margin-left:4px;}
 
-  /* Undo, redo and the guides, small, under the counts at the end of the
-     bar (the owner's list of 23.10): they stood as two big round buttons
-     in the corner of the chart, and only once the page had been touched.
-     They are for whoever edits, whatever they edit with. */
+  /* Undo, redo and the guides: small, under the counts at the end of the bar. */
   .topbar-end{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:0 0 auto;}
   .topbar-tools{display:flex;align-items:center;gap:4px;}
   body.read-only .topbar-tools{display:none;}
@@ -2591,11 +2236,8 @@
   .touch-tools{display:flex;}
   .touch-tools button{width:22px;}
   .touch-tools button:first-child{border-radius:4px 0 0 4px;}
-  /* Two halves of one key, each with its whole border and the second
-     laid a pixel over the first, so the line between them is one line;
-     the half under the pointer is lifted over its neighbour, so either
-     half lights all four of its sides (the owner's list of 5.12: one
-     half lit the line between them and the other did not). */
+  /* Two halves of one key, the second overlapping the first by a pixel; the
+     hovered half is raised so all four of its sides light. */
   .touch-tools button + button{margin-left:-1px;border-radius:0 4px 4px 0;}
   .touch-tools button{position:relative;}
   .touch-tools button:hover:not(:disabled){z-index:1;}
@@ -2642,10 +2284,9 @@
     padding:5px 9px;box-shadow:var(--shadow);
   }
   .coord{display:flex;align-items:center;gap:7px;}
-  /* Sized from the length of its text (--coord-len, set by showCoord) and
-     contained, so the numbers changing on every frame of a pan do not lay
-     out the page — and the chart with it. The 41px is what is not text:
-     padding 18, border 2, gap 7, the ⌖ less its overhang 14. */
+  /* Sized from its text length (--coord-len, showCoord) and contained, so
+     numbers changing every frame of a pan do not lay out the page. 41px is
+     the non-text: padding 18, border 2, gap 7, the ⌖ 14. */
   .coord{
     box-sizing:border-box;contain:size layout;
     width:calc(var(--coord-len, 7) * 1ch + 41px);height:24px;
@@ -2720,11 +2361,8 @@
   .note-overlay-body .fig-grip{display:none;}
   .note-overlay-empty{color:var(--ink-faint);}
 
-  /* The chart as text (41-text-view.js). A document, so it is set like
-     one: the names as links, everything else as the about panel's prose.
-     Each level is indented a little and marked with a rule, and the rule
-     stops moving in past a few levels — a long line of sequels would
-     otherwise walk off the right of a phone. */
+  /* The chart as text (41-text-view.js), set as a document: names as links,
+     indented levels marked by rules that stop indenting after a few. */
   .about-actions{margin:0 0 12px;}
   /* The owner's addresses: four marks in the faint ink of the version line
      above them, each taking its own colour under the pointer. */
@@ -2853,15 +2491,9 @@
   .editor-status.ok{background:rgba(64,140,80,0.1);color:#2c7a41;border:1px solid rgba(64,140,80,0.3);}
   .editor-status.info{background:var(--panel-2);color:var(--ink-dim);border:1px solid var(--line);}
 
-  /* Selects get the browser's native dropdown chrome unless it's turned
-     off — next to the flat themed text inputs around them that read as a
-     foreign control, and the missing line-height left them a couple of
-     pixels shorter than the inputs too. appearance:none plus a drawn
-     chevron and the inputs' own line-height makes the whole form one set.
-     The chevron is a literal hex rather than var(--ink-faint) because a
-     CSS variable can't be interpolated into a background-image URL; the
-     palette is single-theme here (see the token block up top), so the one
-     value is correct in every state the page has. */
+  /* Selects drawn like the inputs: no native chrome, a drawn chevron, the
+     inputs' line-height. The chevron is a literal hex because a variable
+     cannot go into a background URL. */
   .editor-field select{
     width:100%;font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';font-size:12px;line-height:1.5;
     background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:5px;
@@ -2885,17 +2517,10 @@
   }
   .editor-field input[type="number"]:focus{outline:none;border-color:var(--accent);}
   .checkbox-field-row{display:flex !important;flex-direction:row !important;align-items:center;gap:9px;cursor:pointer;}
-  /* This row is itself a <label> inside .editor-field, so it already picks
-     up the shared label treatment (10px uppercase mono, ink-faint). Its
-     text span must not override that with a size and color of its own, or
-     this one caption sits noticeably bigger and darker than every other
-     field label in the form. */
+  /* The row is itself a label in .editor-field, so its caption inherits the
+     shared label style. */
   .checkbox-field-row .toggle-caption{font-size:inherit;color:inherit;letter-spacing:inherit;}
-  /* A themed toggle switch standing in for the bare browser checkbox — the
-     rest of the editor UI (inputs, selects, buttons) is all flat panels
-     with a var(--line) border and a var(--accent) active state, and a
-     default OS checkbox looked like a foreign control dropped on top of
-     it. Same on/off semantics, just drawn to match. */
+  /* A themed toggle in place of the native checkbox; same semantics. */
   .toggle-switch{position:relative;display:inline-block;flex:0 0 auto;width:32px;height:18px;}
   .toggle-switch input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;}
   .toggle-switch .toggle-track{
@@ -2925,12 +2550,9 @@
   }
   .edge-popover.open{display:flex;}
 
-  /* ---- the in-node editor ------------------------------------------
-     Not a panel: a field standing ON the entry, with its toolbar floating
-     above it. So there is no card around the whole thing — a card would
-     be a second box drawn over the box the reader is editing — only the
-     toolbar has a ground of its own, and the field itself is transparent
-     enough that the entry's border still reads through it. */
+  /* ---- the in-node editor -----------------------------------------
+     A field standing on the entry with a floating toolbar; no card around it,
+     and the field is translucent so the entry's border shows through. */
   .node-editor{
     position:absolute;top:0;left:0;z-index:96;
     width:max-content;
@@ -2945,15 +2567,11 @@
     box-shadow:var(--shadow);
     padding:4px 5px;margin:0 0 4px;
   }
-  /* One width whatever face it names. As wide as its name, the button
-     grew when Arial became IBM Plex Sans, the row no longer fitted, and
-     the toolbar jumped to two rows over the words being typed (the
-     owner's video of 7.12). A long name ends in an ellipsis instead. */
+  /* A fixed width with an ellipsis, so a longer face name cannot push the
+     toolbar onto two rows. */
   .node-editor .mini-toolbar button.tb-face-btn{width:100px;max-width:none;justify-content:space-between;}
-  /* The field wears the entry's own face, size and centring — set on the
-     element by syncNodeEditorLook, since they are the entry's and not the
-     stylesheet's to know. What is fixed here is that it looks like a field
-     you can type in and not like a second entry. */
+  /* The field wears the entry's face, size and alignment
+     (syncNodeEditorLook); here it only needs to look typeable. */
   /* No frame (the owner's word of 20.11). The field is the words alone,
      standing where the drawing writes them; the box, card, figure or
      plate under it is the entry's own, and the words drawn there are put
@@ -2968,22 +2586,10 @@
     overflow:visible;
     text-align:center;
   }
-  /* Broken where the THING IT IS STANDING ON breaks it, and nowhere else.
-   *
-   * Two of the four things this field opens on wrap their text and two do
-   * not, and the field has to do whatever the drawing under it does or what
-   * you type and what you get are different shapes.
-   *
-   * An entry's label is laid out on one line and allowed to run past the box
-   * when it is long — so at pre-wrap the field broke a long label at its own
-   * border while the drawing carried straight on. `pre` keeps the newlines
-   * that are in the text, invents none, and the box grows with the words
-   * exactly as the entry's own text does; the entry's width is the FLOOR,
-   * set as a min-width by positionNodeEditor.
-   *
-   * A portrait's card and a connector's plate DO wrap — both are laid out to
-   * a fixed width and run to as many lines as they need — so on those the
-   * field keeps wrapping at the width of the thing it covers. */
+  /* Wraps where the drawing under it wraps. An entry's label is one line that
+     may run past the box, so `pre` (min-width from positionNodeEditor); a
+     portrait card and a connector plate wrap at a fixed width, so they keep
+     wrapping. */
   .node-editor[data-wrap="off"] .rich-surface{
     white-space:pre;
     word-break:normal;
@@ -3114,11 +2720,8 @@
   .comment-compose-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   .comment-compose-row input[type=text]{flex:1;min-width:130px;}
   .comment-compose-row .editor-btn{white-space:nowrap;}
-  /* Never shorter than four lines of what is typed into it. On a phone,
-     with the keyboard up, the card is the strip above the keys, and a
-     field that gave way to everything else came out too short to show a
-     single line (the owner's report, 23.10); what gives way now is the
-     card, which scrolls (below). */
+  /* At least four lines tall: on a phone the card scrolls rather than the
+     field shrinking. */
   .comment-compose textarea{
     width:100%;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:12.5px;line-height:1.55;
     background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:5px;
@@ -3219,11 +2822,8 @@
   /* My files: two sections, scrolled together inside the menu. */
   .files-body{max-height:min(62vh, 520px);overflow-y:auto;overscroll-behavior:contain;
     margin:0 -6px;padding:0 6px;}
-  /* The room above and below a heading is its padding, not a margin: a
-     fold animates the section with overflow hidden, which stops a margin
-     collapsing through it, so every heading but the first (whose margin
-     was 2px) jumped by its margin as a section opened or shut (the
-     owner's list of 29.11). */
+  /* Heading spacing is padding, not margin: a folding section clips overflow,
+     so a margin jumped as it opened. */
   .files-head{
     display:flex;align-items:center;gap:6px;margin:0;padding:10px 0 2px;
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';font-size:10px;
@@ -3354,11 +2954,8 @@
     color:var(--ink-dim);font-size:9px;line-height:1;cursor:pointer;
   }
   .sticker-del:hover{border-color:var(--accent);color:var(--accent);}
-  /* In My files the cross sits inside its tile's corner (the owner's video
-     of 5.12): a section folds by closing over its rows with its overflow
-     clipped, and a cross hanging out over the tile's edge was cut in half
-     while it moved and came back whole after. A drive's mark steps aside
-     for it. */
+  /* In My files the cross sits inside its tile's corner, so a folding section
+     does not clip it; a drive's mark steps aside. */
   #stickerOverlay .sticker-del{top:3px;right:3px;}
   #stickerOverlay .file-cell:has(.sticker-del) .file-cloud{right:23px;}
   .sticker-empty{font-size:12px;color:var(--ink-faint);padding:14px 0;}
@@ -3442,10 +3039,8 @@
   }
   .rich-surface ol, .note-overlay-body ol{padding-left:2.3em;}
   .rich-surface li, .note-overlay-body li{padding-left:0.1em;}
-  /* A divider is the line under the drawer's tags, in any of the kinds a
-     word can be underlined with, running almost to the edges of the
-     window it is in, with its title over it at the left, as a section's
-     heading stands over its rule in a wiki (the owner's note of 19.11). */
+  /* A divider: a line in any underline style across the window, its title
+     over it at the left. */
   .note-rule{
     display:block;margin:10px 0 6px;white-space:normal;user-select:none;
     --rule-line:1px solid var(--line);
@@ -3480,13 +3075,9 @@
   .rich-surface:not(.locked) .note-rule{cursor:pointer;border-radius:3px;}
   .rich-surface:not(.locked) .note-rule:hover{background:var(--panel-2);}
   .rich-surface .note-rule.picked{background:rgba(194,59,34,0.16);outline:1px solid var(--accent);}
-  /* On the chart itself a note's list and its dividers are text: an item
-     is its words after "• " or "1. ", a divider a row of box-drawing
-     strokes round its title (flattenNoteBlocks, 03-markup) — a label has
-     no room for a document's indents. The field standing on the drawing
-     sets them the same way, or every item stood an indent to the right of
-     where it would be drawn and a divider was a rule across the field the
-     drawing never shows. */
+  /* On the chart a list item is text after "• " or "1. " and a divider is
+     box-drawing strokes (flattenNoteBlocks); the field on the entry sets them
+     the same way. */
   .node-editor .rich-surface ul, .node-editor .rich-surface ol{
     list-style:none;margin:0;padding:0;counter-reset:rhz-item;
   }
@@ -3533,10 +3124,8 @@
   }
   .rule-panel .rule-del:hover{color:var(--accent);}
 
-  /* A figure standing in the flow of a comment, the way one stands in a
-     document: on its own line, the width of the column, with the caption
-     it was given underneath. It is contenteditable="false", so the caret
-     steps over the whole thing rather than into it. */
+  /* A figure in a comment stands on its own line at column width with its
+     caption; contenteditable=false, so the caret steps over it. */
   .rich-figure{
     position:relative;
     display:block;margin:7px 0;max-width:100%;
@@ -3546,12 +3135,8 @@
   .rich-figure img, .rich-figure video{
     display:block;width:100%;height:auto;max-height:320px;object-fit:contain;
   }
-  /* A figure is placed and sized by hand, like everything else on this
-     chart. Carried by its own body — the whole picture is the handle — and
-     resized by the corner, which is where every other resize on this page
-     is done. Both only while the comment is open for writing: a locked
-     comment is being read, and a picture that moves under the pointer
-     while you are reading is a picture in the way. */
+  /* Carried by its body and resized by the corner, only while the comment is
+     open for writing. */
   .rich-surface:not(.locked) .rich-figure{cursor:grab;}
   .rich-surface:not(.locked) .rich-figure.dragging{cursor:grabbing;opacity:0.5;}
   .rich-figure > .fig-grip{
@@ -3587,17 +3172,11 @@
     height:1.5em;width:auto;vertical-align:-0.32em;margin:0 1px;
     object-fit:contain;
   }
-  /* …except in the field typed on an entry, which has to set its words as
-     the entry draws them or the field outgrows the box it stands on (the
-     owner's list of 24.10): there a sticker is the square the drawing
-     gives it, STICKER_CAP of an em, sitting where the drawing sits it —
-     a fifth of itself below the line. */
+  /* …except in the in-node field, which sets a sticker as the drawing does:
+     STICKER_CAP of an em, a fifth below the line. */
   .node-editor .sticker-inline{width:0.78em;height:0.78em;margin:0;vertical-align:-0.156em;}
-  /* A rule in the field where paintUnderlines draws it on the chart (the
-     owner's list of 24.11, "once and for all"): its top a seventh of the
-     size below the baseline, as thick as the drawing's, through the
-     descenders. The browser's own place for it, from the face, was a
-     pixel or more higher at every zoom. */
+  /* A rule placed as paintUnderlines draws it: a seventh of the size below
+     the baseline, its thickness, through descenders. */
   .node-editor .rich-surface, .node-editor .rich-surface *{
     text-underline-position:auto;text-underline-offset:0.14em;
     text-decoration-thickness:max(0.055em, calc(0.7px * var(--vs, 1)));
@@ -3704,14 +3283,10 @@
   .link-goes-input:focus, .link-mark-input:focus{outline:none;border-color:var(--accent);}
 
   /* ---- the crop chooser -------------------------------------------
-     A square selection over a scaled preview. The frame's position is
-     kept in the image's own pixels, not the preview's, so resizing the
-     window (or a different-sized preview) cannot drift the selection. */
+     A selection over a scaled preview, kept in the image's own pixels so
+     resizing cannot drift it. */
   .crop-overlay{
-    /* Above everything, because it is opened FROM the other overlays: the
-       sticker manager sits at 90 and its picker at 140, and at 60 the
-       cropper appeared underneath the very panel that launched it — the
-       dialog was visible but every click went to the panel behind it. */
+    /* Above every overlay it is opened from (stickers 90, picker 140). */
     position:fixed;inset:0;z-index:200;display:none;
     align-items:center;justify-content:center;
     background:rgba(12,14,18,0.55);backdrop-filter:blur(2px);
@@ -3733,10 +3308,7 @@
     align-items:center;justify-content:center;
     background:var(--panel-2);border:1px solid var(--line);border-radius:5px;
     overflow:hidden;user-select:none;touch-action:none;
-    /* Room for the grips. They straddle the selection's corners by 6px, so
-       a selection flush against the edge of the picture — which is where it
-       starts, and where it often belongs — would have its grips clipped
-       away by the overflow and become impossible to grab. */
+    /* Padding so grips at the picture's edge are not clipped. */
     box-sizing:border-box;padding:14px;
   }
   .crop-stage img{
@@ -3755,11 +3327,8 @@
     position:absolute;width:12px;height:12px;background:#fff;
     border:1px solid rgba(0,0,0,0.45);border-radius:2px;
   }
-  /* A round selection is the same square with a round hole: the huge
-     spread shadow follows the border-radius, so one property does both the
-     frame and the dimming. The grips stay on the square's corners — they
-     are the handles of the bounding box, and putting them on the circle
-     itself would make them overlap the picture they are meant to frame. */
+  /* A round selection: the spread shadow follows border-radius, framing and
+     dimming at once. Grips stay on the square's corners. */
   .crop-frame.circle{border-radius:50%;}
   .crop-grip[data-grip="nw"]{left:-6px;top:-6px;cursor:nwse-resize;}
   .crop-grip[data-grip="ne"]{right:-6px;top:-6px;cursor:nesw-resize;}
@@ -3775,10 +3344,8 @@
   .amalgam-bead-ground.bead-carried{transform:scale(1.6);}
 
   /* ---- callouts ------------------------------------------------------
-     The card itself is an entry and is drawn as one; only the line joining
-     it to the place on the connector it is talking about lives here. Its
-     stroke comes from the connector's own paint, set per element, so only
-     the geometry is written down. */
+     The card is an entry; only the leader is here, its stroke set per element
+     from the connector's paint. */
   .leader-line{stroke-width:1;fill:none;}
   .leader-line.dbl-outer{stroke-width:3;}
   .leader-line.dbl-inner{stroke-width:1;stroke:var(--paper);}
@@ -3801,10 +3368,8 @@
      paintSelectionHighlight. */
   .callout-leader.dim{opacity:0.14;}
   .callout-leader.lit{opacity:1;}
-  /* A comment card is a lighter thing than a reality — it is a remark
-     about the chart rather than a part of what the chart describes — so
-     its border is thinner and its text a shade quieter. Everything else
-     about it is an ordinary entry, ports and connectors included. */
+  /* A comment card is a remark about the chart: thinner border, quieter text,
+     otherwise an ordinary entry. */
   .node-callout > rect{stroke-width:1.1;}
   /* A drafting leader's words stand on a shelf, with no card: the box is
      still there to be taken hold of, and shows only while it is. */
@@ -3844,10 +3409,8 @@
   .leader-aim{stroke:var(--accent);stroke-width:1.4;stroke-dasharray:5 3;
     vector-effect:non-scaling-stroke;pointer-events:none;}
   .leader-aim-tip{fill:var(--accent);stroke:none;}
-  /* Three kinds of place, three marks: the fine steps small and faint, the
-     middle of each straight run a quieter solid, and the middle of the
-     whole connector a ring that cannot be taken for either. The ring round
-     a bead is the place the note being moved is sitting on. */
+  /* Fine steps small and faint, mid-runs quieter solid, the connector's
+     middle a ring; the ring round a bead is where the moving note sits. */
   .leader-snap{fill:var(--accent);opacity:0.45;}
   .leader-snap-leg{fill:#2f6f9f;opacity:0.8;}
   .leader-snap-mid{fill:var(--paper);stroke:var(--accent);stroke-width:1.8;opacity:1;}
@@ -3860,29 +3423,20 @@
   body.read-only .style-callout-add{display:none;}
 
   /* ---- references --------------------------------------------------
-     The mark is the only clickable thing inside a text. Everything else
-     on the chart's text layer is inert so that a label can be dragged, so
-     pointer-events are turned back on for just this one tspan. */
+     The mark is the only clickable thing inside a text; the rest of the text
+     layer is inert so labels can be dragged. */
   .ref-mark{
     fill:var(--accent);opacity:0.55;
     pointer-events:auto;cursor:pointer;
   }
   .ref-mark:hover{opacity:1;}
-  /* …and nothing an entry wears answers the pointer while ANOTHER entry is
-     open. The badge, the chips and the citations are controls that belong
-     to their own entry; with the reader looking at a different one they are
-     part of the picture, not part of the page, and the pointer says so —
-     no hand, no highlight, no press. A press lands on whatever is under
-     them, which is the box itself where they overlap it. */
+  /* While another entry is open, its badge, chips and citations are picture,
+     not controls: no hand, no hover, no press. */
   body.entry-open .node:not(.selected) .ref-mark,
   body.entry-open .node:not(.selected) .lang-chips,
   body.entry-open .node:not(.selected) .node-link,
-  /* The grips and the rotation arm are the same kind of thing: they are
-     handles ON an entry, and an entry nobody is looking at does not offer
-     to be resized or turned. They are drawn for every box, so without this
-     a stray press near a faded corner reshaped a box away from the one
-     being read — the one case where the wrong target is not just clicked
-     but permanently changed. */
+  /* Grips and the rotation arm are off on entries not being read, so a stray
+     press cannot reshape the wrong box. */
   body.entry-open .node:not(.selected) .node-resize,
   body.entry-open .node:not(.selected) .node-rotate,
   body.entry-open .node:not(.selected) .node-copy-link{pointer-events:none;}
@@ -4054,12 +3608,9 @@
     border:1px solid var(--line);border-radius:3px;
     padding:0 2px;margin:0 1px;cursor:default;user-select:all;
   }
-  /* …except in the field written on the entry itself, where the words
-     are seen as they will be drawn, and a citation is drawn as the mark
-     renderNodes sets (the owner's list of 9.11): the run's own face, a
-     little over half its size (REF_FS_SCALE), raised by REF_RISE of the
-     run, and faint — not a grey box of typewriter type. Raised by a length
-     in its OWN size, so 0.38 of the run is 0.38 / 0.56 of the mark. */
+  /* …except in the in-node field, where a citation is drawn as on the chart:
+     the run's face at REF_FS_SCALE, raised by REF_RISE of the run (so 0.38 /
+     0.56 of the mark's own size), faint. */
   .node-editor .ref-chip{
     font-family:inherit;font-size:0.56em;vertical-align:0.68em;line-height:0;
     background:none;border:none;padding:0;margin:0;opacity:0.55;
@@ -4108,23 +3659,15 @@
   .ask-field textarea{resize:vertical;min-height:56px;}
   .ask-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;}
 
-  /* The `hidden` attribute must actually hide.
-     The UA stylesheet gives [hidden] display:none, but that is the weakest
-     rule there is: any author rule setting a display — .style-row{flex},
-     say — beats it, and the element stays on screen
-     while element.hidden reports true. That gap is invisible to a test
-     that checks the property rather than the computed style, which is
-     exactly how a permanently-visible row got past one here. */
+  /* `hidden` must hide: the UA's display:none loses to any author display
+     rule. */
   [hidden]{display:none !important;}
 
   /* An unset border colour: an empty square in the swatch row. */
   .swatch-blank{background:transparent !important;box-shadow:none;border:1px dashed var(--ink-faint);}
 
-  /* Item: formatting must not reach an atomic token.
-     The serializer already keeps wrappers from enclosing one, but while
-     the text is being edited execCommand can still put a chip inside a
-     <b> or a coloured <span>. These make that visually inert, so the chip
-     never flickers into someone else's styling and back. */
+  /* Formatting must not reach an atomic chip, even when execCommand wraps one
+     during editing. */
   .ref-chip{
     font-weight:400 !important;font-style:normal !important;
     text-decoration:none !important;
@@ -4170,10 +3713,8 @@
   .hex-reset:hover{color:var(--accent);}
 
   /* ---- carrying a row from one place in a list to another ------------
-     See beginListDrag. A row that can be picked up says so by its cursor;
-     the place it would land says so by a line or a wash, never by moving
-     the rows around underneath the pointer — a list that rearranges itself
-     while you are still deciding is a list you cannot aim at. */
+     See beginListDrag. The landing place is a line or a wash; the rows never
+     move under the pointer. */
   .draggable-row{cursor:grab;}
   body.list-dragging .draggable-row{cursor:grabbing;}
   body.list-dragging{user-select:none;}
@@ -4215,11 +3756,8 @@
   }
 
   /* ---- a reading, while it is being written -------------------------
-     A contenteditable draws <ruby>/<rt> in the browser's own defaults —
-     a serif face at half size, sitting on the text's own colour — which
-     matched nothing else in this editor and looked like foreign markup
-     pasted in. It is set here in the same face and weight the chart draws
-     it in, so what is being typed looks like what will be drawn. */
+     Ruby set in the chart's face and weight, not the browser's serif
+     defaults. */
   .rich-surface ruby{ruby-position:over;}
   /* Where a link node goes, shown beside it while the pointer is on it. */
   .link-preview{opacity:0.5;}
@@ -4228,35 +3766,19 @@
   .link-preview.pickable *{pointer-events:all;}
   .link-preview.pickable:hover{opacity:0.85;}
   .link-preview *{animation:none !important;transition:none !important;}
-  /* The face and the scale are the chart's; everything else the annotation
-     carries is its own. Pinning the weight here flattened a bold reading
-     back to regular in the field while the chart drew it bold — the field
-     showing something other than what it was writing. */
-  /* …and the size and the height are the chart's too (RUBY_SCALE and
-     RUBY_RISE, 05-render-text): the browser lays a reading on top of the
-     base's whole line box, a third of its own size higher than the chart
-     draws it, and the field showed the reading floating off the word it
-     belongs to (the owner's list of 28.10). Since the chart sets a reading
-     clear of the tallest letter under it (the list of 15.11), the field's
-     is seated by measure instead (seatFieldReadings, 30-node-editor) —
-     a fixed nudge agreed with the chart only on the faces it was set on. */
+  /* Face and scale are the chart's; weight and the rest are the run's own. */
+  /* …and size and height too (RUBY_SCALE, RUBY_RISE). The browser sets a
+     reading higher than the chart, so it is seated by measure
+     (seatFieldReadings). */
   .rich-surface ruby rt{
     font-family:inherit;
     font-size:0.652em;line-height:1;
     text-align:center;
     position:relative;
   }
-  /* On the entry itself the field is the drawing, and the drawing does not
-     set a reading the way a browser does. The chart lays the word out at
-     its own width and centres the reading over it, hanging past both ends
-     when it is the longer (layoutLine, 05-render-text); a browser makes
-     the ruby as wide as the wider of the two and spreads the word's
-     letters across it. So a long reading pushed "Up" apart from "rising"
-     and the rest of the line past the box's edge while it was being
-     written, and closed up again the moment it was done (the owner's
-     video of 21.11). Here the reading is taken out of the line: it
-     stands over the middle of its word and makes no room for itself,
-     which is what the chart does. */
+  /* On the entry the reading is taken out of the line and stands centred over
+     its word without making room, as layoutLine draws it; a browser ruby
+     would spread the word to the reading's width. */
   .node-editor .rich-surface ruby{display:inline;position:relative;white-space:nowrap;}
   /* The drawing shows through: the field's own ink is not painted, only
      its caret and what is selected (inkFromDrawing). */
@@ -4274,16 +3796,10 @@
     color:transparent;-webkit-text-fill-color:transparent;
     background:color-mix(in srgb, var(--accent) 28%, transparent);
   }
-  /* …and the line it stands on is as tall as the drawing's. The chart
-     gives every line the same slot, LINE_H at the entry's size, and a line
-     carrying a reading RUBY_EXTRA more (wrapAndMeasure); a run set larger
-     makes no line taller, it only reaches further into the next. A browser
-     grows the line box to whatever is in it, so the field's lines came
-     apart wherever a word was set larger, and — once the reading left the
-     line — not at all over a reading. A run in the field therefore makes
-     no line box of its own (line-height 0: the field's strut alone sets
-     the line), and a reading props its line up by an empty mark of
-     exactly the height the drawing adds, worked out in seatFieldReadings. */
+  /* Lines as tall as the drawing's: LINE_H at the entry's size, RUBY_EXTRA
+     more with a reading (wrapAndMeasure). Runs get line-height 0 so only the
+     strut sets the line, and a reading props its line with an empty mark
+     (seatFieldReadings). */
   .node-editor .rich-surface :is(span, b, i, strong, em, font, u, s, ruby, a):not(rt, rt *, .note-rule *){line-height:0;}
   .node-editor .rich-surface ruby::before{
     content:'';display:inline-block;width:0;height:var(--ruby-lift, 0px);vertical-align:baseline;
@@ -4292,11 +3808,7 @@
     position:absolute;left:50%;top:0;transform:translateX(-50%);
     white-space:pre;
   }
-  /* A reading just made, still empty, is a place to type into: wide
-     enough for the caret. It used to be outlined in dashes as well (the
-     owner's list of 26.11); now the entry makes room over the word for
-     it as soon as it is made, which shows where it goes, and the owner
-     asked for the dashes to go (29.11). */
+  /* A fresh empty reading is wide enough for the caret. */
   .rich-surface rt[data-fresh]{
     min-width:1.6em;min-height:1em;display:inline-block;
   }
@@ -4310,10 +3822,8 @@
   }
 
   /* ---- smart guides -------------------------------------------------
-     A hairline through everything the entry in your hand has lined up
-     with. It is drawn over the chart rather than under it — the point is
-     to see the alignment, not to hunt for it behind a box — and it is
-     never thicker than a line, because it is an answer, not an object. */
+     Hairlines over the chart through whatever the carried entry lines up
+     with. */
   .align-guide{
     stroke:var(--accent);
     stroke-width:1;
@@ -4361,21 +3871,15 @@
   .style-bar[hidden], .style-bar-group[hidden]{display:none;}
   /* Pinned by a double click on its ground (the owner's list of 8.12). */
   .style-bar.pinned{border-color:var(--accent,#e8590c);box-shadow:0 0 0 1px var(--accent,#e8590c),var(--shadow);}
-  /* The gap between the bar and what it stands on is the bar's too (the
-     owner's list of 30.11, evening): six pixels of bare chart, and a hand
-     that crossed them over a connector's wide hit line, or a little too
-     slowly, lost the bar on the way to it. An unseen strip fills the gap
-     and runs a little past either end, on whichever side the thing is. */
+  /* An unseen strip fills the gap between the bar and its target, a little
+     past either end, so the hand does not lose the bar crossing it. */
   .style-bar::before{content:'';position:absolute;left:var(--bridge-l,-8px);right:var(--bridge-r,-8px);top:100%;height:6px;}
   .style-bar.bar-under::before{top:auto;bottom:100%;}
   .style-bar.dropping{z-index:98;}
   .style-bar-group{display:flex;gap:2px;align-items:center;}
   .style-bar-group:not([hidden]) ~ .style-bar-group:not([hidden]){padding-left:6px;border-left:1px solid var(--line);}
-  /* A moving picture's player, over its foot while the pointer is on it
-     — see 37-style-bar.js. Dark glass whatever the theme, as a player's
-     buttons are, since what is under them is a picture, not the page.
-     Over the menus too: on a phone the tap that offers it also opens the
-     picture's own menu, which lay over the buttons and took their taps. */
+  /* A moving picture's player over its foot while hovered (37-style-bar.js):
+     dark glass in any theme, above the menus so a phone's tap reaches it. */
   .picture-player{
     position:absolute;z-index:97;transform-origin:0 0;display:flex;gap:3px;padding:3px;
     background:rgba(20,22,26,0.62);border-radius:14px;
@@ -4457,32 +3961,18 @@
   .version-foot{font-size:11.5px;color:var(--ink-faint);margin:10px 0 0;}
 
   /* ---------- A phone ----------------------------------------------
-     Below this width the bar's single row cannot hold the wordmark, nine
-     buttons, the search and the Save — it simply ran off the right edge,
-     taking the search and every button past the second with it. So the
-     bar becomes two rows: the wordmark beside the search, and the buttons
-     with Save at the end. The entry counts are dropped rather than
-     squeezed in; they are a curiosity, and the space is the chart's.
-
-     An open tab takes the whole width but its own tab's. Beside a chart
-     this narrow there is
-     no "beside", and a panel two thirds of the screen wide leaves a strip
-     of drawing too thin to be any use while being exactly wide enough to
-     tempt a finger into it. */
+     The bar becomes two rows: wordmark and search, then the buttons with Save
+     at the end; counts are dropped. An open tab takes the whole width but its
+     own tab. */
   @media (max-width: 720px){
     body, .app{height:100dvh;}
-    /* As on a wide screen (the owner's list of 22.11, evening): the keys
-       that work on the chart on the left, two rows of them, and the
-       language, the account and Save on the right; the wordmark and the
-       search over them, the toolbar under them, its whole width. A grid,
-       so the right-hand column stays a column whichever keys there are. */
+    /* Keys that work on the chart on the left in two rows; language, account
+       and Save on the right; wordmark and search above, toolbar below. A grid
+       keeps the right column a column. */
     .topbar{display:grid;grid-template-columns:repeat(var(--keys, 5), 34px) minmax(0, 1fr) auto;gap:6px;padding:7px 10px;align-items:center;}
-    /* The bar is put away in two steps while the chart is carried up, and
-       comes back when it is carried down (followWithPhoneBar): its upper
-       keys and the account first, then the toolbar. The wordmark and the
-       search stay: they are where a reader is and how they get anywhere
-       (the owner's list of 24.10, evening). A step fades where it stands,
-       the bar behind it still the bar, and then gives its height up. */
+    /* The bar folds away in two steps while the chart is carried up
+       (followWithPhoneBar): upper keys and account, then the toolbar;
+       wordmark and search stay. Each step fades, then gives up its height. */
     .topbar > *{transition:opacity 0.15s ease;}
     .topbar.slid > :not(.brand):not(.search-wrap):not(.toolrow){opacity:0;pointer-events:none;}
     .topbar.gone > :not(.brand):not(.search-wrap):not(.toolrow){display:none !important;}
@@ -4493,12 +3983,8 @@
        the search slid down six pixels and back each time the keys went
        or came (the owner's list of 29.11). */
     .topbar.folding{overflow:hidden;align-content:start;}
-    /* While the bar folds, its toolbar keeps to the bar's lower edge.
-       Laid out in the grid it is the bar's last row, and a bar closing
-       from below cut it off first: for the length of the fold it was not
-       there, and the bar showed white where it had been (the owner's
-       list of 23.11) — then it came back when the keys above it had gone.
-       Held to the edge, it rises with it, over the keys fading behind. */
+    /* While folding, the toolbar is held to the bar's lower edge and rises
+       with it, instead of being cut off first. */
     .topbar{position:relative;}
     /* …and on the bar's own edges: a grid's child placed absolutely is
        placed in its grid area, inside the bar's padding, so it stood ten
@@ -4535,10 +4021,8 @@
        given a row of its own while it has something to say rather than
        being cut to fit beside the buttons. */
     .save-state{grid-column:1 / -1;margin-left:0;white-space:normal;justify-self:start;}
-    /* Saying only how the chart stands — unsaved, saving, saved — it is
-       to the right of Save, in the column under the account (the owner's
-       list of 23.11), on two short lines if it must, and Save steps left
-       to make room. A refusal, which is a sentence, keeps its own row. */
+    /* State-only messages sit right of Save under the account, on two lines
+       if needed; a refusal keeps its own row. */
     .save-state.show:not(.err){grid-row:3;grid-column:-2 / -1;justify-self:end;max-width:92px;
       padding:3px 8px;gap:5px;line-height:1.15;border-radius:10px;}
     .save-state.show:not(.err) ~ .save-btn{grid-column:-3 / -2;}
@@ -4564,16 +4048,10 @@
     .search-results{max-height:min(320px, 55dvh);}
 
     .side-tabs{top:8px;bottom:8px;}
-    /* On a phone a drawer is as wide as on a wide screen, and never wider
-       than the screen beside the tabs leaves: it was the whole width of
-       the phone, the chart gone behind it (the owner's lists of 25.11 and
-       26.11 — the bug was that width, not its height). */
+    /* A drawer is as wide as on a wide screen, never wider than the screen
+       beside the tabs. */
     .side-tab-body{width:min(252px, calc(100vw - 46px));}
-    /* The entry drawer is a sheet from the bottom instead. It opens on
-       every tap of an entry, so a panel over the whole screen would have
-       hidden the chart each time anything on it was picked — and the
-       entry that was picked is the one thing the reader wants to keep
-       seeing while its details are read. */
+    /* The entry drawer is a bottom sheet, so the picked entry stays in view. */
     .detail{left:0;right:0;top:auto;bottom:var(--sheet-lift, 0px);width:auto;height:auto;max-height:52dvh;
             border-radius:12px 12px 0 0;border-bottom:none;
             transform:translateY(calc(100% + 20px));}
@@ -4593,11 +4071,7 @@
     .add-fab{right:12px;bottom:12px;}
     /* Under the open sheet there is nowhere for it to stand. */
     .add-fab.shifted{display:none;}
-    /* The view's place stays on a phone too — it is how a reader says
-       where on the chart they are, and the ⌖ beside it is the one way back
-       to the middle. Down in the corner by the tabs, where the add button
-       on the other side leaves room, and not chased across by a drawer,
-       which on a phone covers the whole width anyway. */
+    /* The view's place stays on a phone, in the corner by the tabs. */
     .coord{left:40px;bottom:12px;padding:6px 9px;}
     .coord .coord-home{width:24px;height:24px;font-size:15px;}
     /* The ⌖ is 24 here: 47px besides the text, and 32 high. */
@@ -4608,13 +4082,9 @@
   }
 
   /* ---------- A finger --------------------------------------------
-     Several handles on the chart appear only under a hovering pointer —
-     the bands an entry's connectors are drawn from, its corner grips, the
-     arrow that turns a caption, the grip that sizes a picture in a note —
-     and the bands are not even there to be pressed until then. A finger
-     does not hover. So once the page has been touched, the entry that was
-     last tapped or is selected shows them, which is the same entry a
-     hovering mouse would have been on. (38-touch.js sets the class.) */
+     Handles that appear on hover (bands, grips, the caption's turn arrow, a
+     note picture's grip) show on the last tapped or selected entry once the
+     page has been touched (38-touch.js). */
   body.touch-input .node.hover .node-handles,
   body.touch-input .node.selected .node-handles{pointer-events:auto;}
   body.touch-input .node.hover .node-handle-band,
@@ -4631,11 +4101,8 @@
   body.touch-input .draggable-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 
   /* ---- a colour is a square ---------------------------------------
-     See squareForHexInput: the square of a colour, and the box its code is
-     typed in, which stands where the square was while it is open. One look
-     wherever a colour is set. The doubled class outweighs the older,
-     per-place rules for these fields (.mini-toolbar input.tb-hex and the
-     rest), which drew each of them a little differently. */
+     See squareForHexInput: the square, and the code box standing in its place
+     while open. The doubled class outweighs older per-place rules. */
   .hex-shut.hex-shut{display:none !important;}
   /* Doubled for the same reason, and box-sizing set outright: on a toolbar
      `.mini-toolbar button` gives every button padding of 9px a side, which
@@ -4774,12 +4241,9 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .switch-menu .switch-off{margin-top:8px;}
 .fixed-port{fill:var(--paper);stroke:var(--ink);stroke-width:1.1;pointer-events:none;
   transform-box:fill-box;transform-origin:center;transition:transform 110ms ease;}
-/* An entry with ports of its own (the owner's list of 1.12, evening): no
-   strip is lit along its sides, and a side with no port is not taken hold
-   of at all; under the pointer it is the ports themselves that grow: the
-   one nearest the pointer (litPortNear; the owner's list of 4.12), the
-   side a connector is dragged over, and the one a carried end would
-   land on. */
+/* An entry with its own ports: no lit side strips, sides without a port are
+   inert, and the port under the pointer, dragged over or landed on grows
+   (litPortNear). */
 .node.own-ports .node-handle-band{display:none;}
 .node.own-ports .node-handle.no-port{pointer-events:none !important;}
 .fixed-port.lit,
@@ -4790,11 +4254,8 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .fixed-port.near{transform:scale(1.7);}
 .fixed-port.near{stroke:var(--accent);display:inline !important;}
 .node-style-btn.tpl{position:relative;}
-/* A tile's pen and cross are the small round buttons in its corners that
-   My files has (.sticker-del), in every menu of tiles — a kind of one's
-   own, a figure of one's own (the owner's list of 14.12: they had grown
-   to a finger's size on a phone and stood over the picture). Shown with
-   the pointer on the tile, and always where there is no pointer. */
+/* A tile's pen and cross are the small corner buttons My files has (.sticker-
+   del), shown on hover, always without a pointer. */
 .node-style-btn.tpl .tpl-drop, .node-style-btn.tpl .tpl-edit, .figure-template .figure-template-drop{
   position:absolute;top:3px;width:16px;height:16px;padding:0;box-sizing:border-box;
   display:flex;align-items:center;justify-content:center;
@@ -5023,13 +4484,8 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .look-back-mark.ghost{stroke-dasharray:8 5;fill:rgba(22,163,74,.06);}
 .look-back-mark.ghost.gone{fill:rgba(217,45,32,.06);}
 
-/* One weight for every symbol on a control (the owner's list of 14.12).
-   Each icon was drawn on a grid of its own at a stroke of its own, and
-   came out anywhere from two thirds of a pixel to two; stroked in screen
-   pixels instead, whatever its grid and size, every one is the same.
-   The letters that stood for symbols are drawings now (53-glyphs.js).
-   A preview of an entry (entry-preview) shows the entry's own border,
-   which is its look, not a symbol, and keeps it. */
+/* One stroke width for every control symbol, in screen pixels (53-glyphs.js).
+   An entry preview keeps its own border. */
 :root{--glyph-stroke:1.4px;}
 :is(button, [role="button"], .icon-btn, .guide-toggle, .icon-action, .files-head, .legend-group-fold,
     .tpl-drop, .tpl-edit, .style-bar, .bar-drop, .add-fab, .node-style-btn, .detail-link)
@@ -5040,10 +4496,8 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .ui-glyph{width:1em;height:1em;display:inline-block;vertical-align:-0.14em;overflow:visible;
   fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;}
 
-/* Every control eases from one look to the next (the owner's list of
-   14.12): a button lit, picked, pointed at or put out changes its colours
-   over a moment rather than at once. Under :where(), so a rule of any
-   weight that times its own transition — a turn, a slide — keeps it. */
+/* Every control eases between looks; under :where() so a rule timing its own
+   transition keeps it. */
 :where(button, [role="button"], .icon-btn, .guide-toggle, .icon-action, .node-style-btn, .add-fab-more,
        .add-fab-customize, .add-fab-preset, .chip, .tag-chip, .lang-option, .editor-btn, .tpl-drop, .tpl-edit,
        .figure-template-drop, .sticker-del, .style-bar-drop-face, input[type="checkbox"]){

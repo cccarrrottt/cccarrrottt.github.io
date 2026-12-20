@@ -1,35 +1,12 @@
 /* =========================================================================
    SEEN FROM FAR AWAY
-   -----------------------------------------------------------------------
-   A map that is zoomed out far enough that its entries are a few pixels
-   tall shows nothing a reader can use: the words are specks, the lines a
-   mesh, and the page is still laying out and painting every one of them.
-   So past a point the chart stops drawing its entries and draws what they
-   ADD UP to, the way a game's map does when you pull back from it (the
-   owner's reference is Hollow Knight's): first a patch of colour for each
-   cluster of entries that share a tag, then — further out still — one for
-   each category those tags are filed under. A tag is meant to become a
-   work within a franchise, and a category the franchise itself, so the
-   further out you are, the bigger the thing each patch stands for.
-
-   The level is decided by how tall an ordinary entry is ON THE SCREEN, not
-   by the zoom factor, so a chart of large boxes and one of small ones
-   change over at the same apparent size. A click on a patch zooms in to
-   it, to where its entries can be read again.
-
-   The patches are worked out only when the level changes or the chart
-   does, and the entries' layers are simply not displayed while they show
-   — which is where the saving is: nothing hidden is laid out or painted.
-
-   The state is `var`, not `let`: applyTransform asks for the level on the
-   very first fit, before this part has run.
-   ========================================================================= */
+   Zoomed out until entries are specks, the chart is drawn as patches, one per
+   cluster of a tag or category, each named in readable type. */
 /* Below these heights, in screen pixels, an ordinary entry is drawn as
    part of a patch: by tag, then by category. */
 var LOD_TAG_PX = 5, LOD_CAT_PX = 2.4;
-/* How near two entries of one tag must stand, in chart units, to be one
-   cluster rather than two — a few entries' widths. A category stands for
-   a whole franchise, so its works are gathered from much further apart. */
+/* How near two entries of one tag stand to be one cluster: a few entries'
+   widths; a category's reach is much larger. */
 var LOD_REACH = 150, LOD_CAT_REACH = 1000;
 // How far a patch stands out round the entries it covers.
 var LOD_PAD = 26;
@@ -78,9 +55,8 @@ function lodLevelNow(){
   return px < LOD_CAT_PX ? 2 : px < LOD_TAG_PX ? 1 : 0;
 }
 function markLodStale(){ lodStale = true; lodHeightMemo = null; syncLod(); }
-/* Asked on every change of view: cheap unless the level has changed, when
-   the patches are drawn afresh; otherwise only their labels are resized,
-   since they are kept a readable size on the screen. */
+/* Asked on every view change: patches are redrawn only when the level changes;
+   otherwise only their labels are resized. */
 function syncLod(){
   if(typeof viewport === 'undefined') return;
   const level = lodLevelNow();
@@ -91,10 +67,8 @@ function syncLod(){
   } else if(level) sizeLodLabels();
   if(!level){ lodStale = true; if(document.body.classList.contains('lod-keeping')) markLodKept(new Set()); }
 }
-/* What the selection frame holds stays drawn as it is when the chart is
-   seen from far away (the owner's list of 30.11): what is being worked
-   on does not turn into a patch under the hand. Only the frame's: the
-   tool is the editor's (50-select-area.js), so a reader keeps none. */
+/* What the selection frame holds stays drawn as it is from far away
+   (50-select-area.js). */
 function lodKept(){
   if(typeof areaToolOn === 'undefined' || !areaToolOn || typeof selArea === 'undefined' || !selArea) return new Set();
   return new Set([...multiSelection].filter(id=> nodes.has(id)));
@@ -131,9 +105,8 @@ function lodNameOf(key){
   if(key === UNTAGGED) return '';
   return key.startsWith('cat:') ? key.slice(4) : key;
 }
-/* Entries that share a key and stand within `reach` of one another, as
-   clusters — joined through any chain of such neighbours. A grid of
-   reach-sized cells keeps it to the neighbours that could be near. */
+/* Entries sharing a key within `reach` of one another, as clusters through
+   chains of neighbours, found via a grid of reach-sized cells. */
 function lodClusters(keyOf, reach, kept){
   const groups = new Map();
   nodes.forEach(n=>{
@@ -189,14 +162,7 @@ function lodHull(pts){
   }
   return lower.slice(0, -1).concat(upper.slice(0, -1));
 }
-/* A hull's own sides are RULED, and corner-cutting leaves them so: a
-   cluster four entries wide came out as a lozenge, round at the ends and
-   flat along the top. Nothing about a cluster's edge is straight, so
-   every side is given a midpoint pushed out along its own outward
-   normal, a tenth of its length, before the corners are cut. A short
-   side moves almost not at all and a long one bows, which is what makes
-   a blob out of a figure. The hull is convex, so "outward" is simply
-   away from its middle. */
+/* Each hull side gets a midpoint pushed out, so no edge stays straight. */
 function lodBow(pts, share){
   const n = pts.length;
   if(n < 3) return pts;
@@ -218,13 +184,7 @@ function lodBow(pts, share){
   }
   return out;
 }
-/* A hull is a POLYGON, and a patch of a dozen entries came out as an
-   unmistakable many-sided figure — a shape with corners, standing for a
-   cluster that has none. Corner-cutting (Chaikin) replaces every corner
-   with the two points a quarter in along its sides, a few times over:
-   the straight runs stay where they were, the corners round off, and
-   what is left is a blob. The hull is closed, so the cutting wraps round
-   it; three passes is where it stops changing to the eye. */
+/* Corner-cutting (Chaikin) smooths the hull polygon into a blob. */
 function lodBlob(pts, passes){
   let p = pts;
   for(let k = 0; k < (passes || 3) && p.length > 2; k++){
@@ -238,13 +198,8 @@ function lodBlob(pts, passes){
   }
   return p;
 }
-/* …and the long straight runs between them bowed outward, because a
-   cluster's edge is not a ruled line either. Corner-cutting leaves a
-   straight run exactly where it was, so a patch over a row of entries
-   came out as a lozenge: round at the ends, flat along the top. A closed
-   Catmull-Rom through the rounded outline bulges each span by a fraction
-   of its own length, which is what makes the difference between a figure
-   and a blob. */
+/* …and long straight runs are bowed outward first, since corner-cutting leaves
+   them straight. */
 function lodBlobPath(pts){
   const n = pts.length;
   if(n < 3) return '';
@@ -259,11 +214,8 @@ function lodBlobPath(pts){
   }
   return d + 'Z';
 }
-/* One patch per cluster: the hull round its entries, drawn with a stroke
-   as wide as the padding and round joins, so its corners come out as
-   arcs round the outermost boxes — a blob, not a polygon. Fill and stroke
-   are one colour and the group is made translucent as a whole, so the
-   overlap of the two does not show as a darker rim. */
+/* One patch per cluster: the hull stroked as wide as the padding with round
+   joins, fill and stroke one colour. */
 function drawLod(level){
   const layer = lodLayer();
   while(layer.firstChild) layer.removeChild(layer.firstChild);
@@ -325,20 +277,8 @@ syncLod();
 
 /* =========================================================================
    THE OVERVIEW
-   -----------------------------------------------------------------------
-   The whole chart drawn small in the corner over the coordinates, with a
-   frame for the part of it the view is showing. Pressing or dragging on it
-   moves the view there, at the zoom it already had.
-
-   It is a canvas and draws boxes only — no text, no lines — because it is
-   read for where things ARE, and because it is drawn again on every
-   movement of the view: six hundred filled rectangles are nothing to a
-   canvas, where a second copy of the SVG would be the whole chart again.
-   It is drawn only while it is shown, and at most once a frame.
-
-   `var` and function declarations, like the rest of this part: the view
-   asks for a redraw on its very first move, before this part has run.
-   ========================================================================= */
+   The whole chart drawn small in the corner, with a frame for the view;
+   pressing or dragging moves the view. */
 var MINIMAP_KEY = 'rizomatica.minimap';
 var MINIMAP_PAD = 30;                 // chart units round the outermost entries
 var minimapFrame = 0, minimapFit = null;
@@ -353,9 +293,8 @@ function syncMinimap(){
   if(minimapFrame || !minimapOpen()) return;
   minimapFrame = requestAnimationFrame(()=>{ minimapFrame = 0; drawMinimap(); });
 }
-/* The chart's extent, and with it how chart units map onto the canvas. The
-   view's own frame is taken in too, so the frame never falls off the edge
-   when the view wanders beyond the last entry. */
+/* The chart's extent and how its units map onto the canvas, the view's frame
+   included. */
 function minimapLayout(cw, ch){
   const b = computeBounds();
   const r = svgSize();
@@ -369,10 +308,8 @@ function minimapLayout(cw, ch){
   const ox = (cw - (x1 - x0) * k) / 2 - x0 * k, oy = (ch - (y1 - y0) * k) / 2 - y0 * k;
   const z = minimapZoom || {k: 1};
   if(z.k <= 1.001) return {k, ox, oy, view: v};
-  /* Brought closer by the wheel: the point the overview is centred on is
-     its own, kept in chart units, and follows the view's frame only when
-     the frame would leave it — so the chart's own view is never touched
-     by looking closer at the overview (the owner's list of 24.11). */
+  /* Zoomed by the wheel about its own centre, which follows the view's frame
+     only when the frame would leave it; the chart's view is untouched. */
   const kk = k * z.k;
   const half = {x: cw / 2 / kk, y: ch / 2 / kk};
   const fx = (v.x0 + v.x1) / 2, fy = (v.y0 + v.y1) / 2;
@@ -415,9 +352,8 @@ function drawMinimap(){
   c.strokeRect(v.x0 * fit.k + fit.ox + 0.75, v.y0 * fit.k + fit.oy + 0.75,
                Math.max(2, (v.x1 - v.x0) * fit.k - 1.5), Math.max(2, (v.y1 - v.y0) * fit.k - 1.5));
 }
-/* Shown and hidden by its button on the bar; where it stands is its own,
-   moved by the grip, and goes back to the corner whenever it is shown
-   again (the owner's list of 22.11). */
+/* Shown and hidden by its bar button; moved by its grip, back in the corner
+   when shown again. */
 function setMinimap(open){
   const p = document.getElementById('minimapPanel');
   if(!p) return;
@@ -457,10 +393,7 @@ function setMinimap(open){
     grip.addEventListener('pointercancel', drop);
   }
   if(p && cv){
-    /* The point pressed becomes the middle of the view. The layout is the
-       one the canvas was last drawn with, so where the press lands is
-       where the reader saw the chart — not where a redraw since might
-       have moved it to. */
+    /* The point pressed becomes the view's middle, using the layout last drawn. */
     const goTo = ev=>{
       const fit = minimapFit;
       if(!fit) return;
@@ -475,9 +408,7 @@ function setMinimap(open){
       goTo(ev);
     });
     cv.addEventListener('pointermove', ev=>{ if(held) goTo(ev); });
-    /* The wheel brings the overview closer or takes it back out to the
-       whole chart, about the point under the pointer; the chart's view
-       stays exactly where it was. */
+    /* The wheel zooms the overview about the pointer; the chart's view stays. */
     cv.addEventListener('wheel', ev=>{
       ev.preventDefault(); ev.stopPropagation();
       const fit = minimapFit;

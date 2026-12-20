@@ -1,16 +1,9 @@
 /* Cropping a portrait and shrinking a picture to keep: the editor's,
    moved from 26-bio-crop.js out of a reader's program (8.12). Lazy on the
    site. */
-/* `shape` is 'circle' for a character bio, 'square' for a sticker and
-   'rect' for a card's picture or a picture element, which may be any
-   rectangle.
-   It changes only what the chooser DRAWS. The selection stays a square
-   either way, because a bio's picture is stored square and clipped to a
-   circle when the entry is rendered — so a circular selection would be
-   the same rectangle with the corners thrown away twice. What the round
-   frame buys is honesty: the user sees the part that will actually
-   survive the clip, instead of picking a square and being surprised by
-   which corners vanish. */
+/* `shape` is 'circle' for a bio, 'square' for a sticker, 'rect' for a card's
+   picture or picture element. It changes only the drawing; a bio and sticker
+   selection stays square. */
 function openCropper(file, title, shape){
   return new Promise((resolve, reject)=>{
     const url = URL.createObjectURL(file);
@@ -34,12 +27,8 @@ function openCropper(file, title, shape){
     probe.src = url;
   });
 }
-/* The part a person chooses is what they want to SEE inside the frame;
-   the frame's border then lies over its edge. Taken exactly, a thin
-   border (under one unit) left a gap between itself and the picture, and
-   the cure was resizing the picture by hand (the owner's list of 8.12).
-   So a portrait's crop is taken this much wider on every side — as far as the image
-   goes — and keeps its proportion. */
+/* The chosen part is what shows inside the frame, so a little more is taken
+   under the border (CROP_BLEED). */
 const CROP_BLEED = 0.03;
 function bledCrop(crop, iw, ih){
   const s = crop.s, t = crop.t || crop.s;

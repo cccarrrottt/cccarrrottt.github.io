@@ -1,17 +1,7 @@
 /* =========================================================================
    ENTRIES OF THE OWNER'S OWN MAKING, AND PORTS FIXED BY HAND
-   -------------------------------------------------------------------------
-   The owner's list of 25.11. Save as template, in the menu a right click
-   or a held finger opens on one entry, keeps that entry's look and size
-   under a name (SETTINGS.nodeTemplates; templateLookOf, 21-edit-model.js),
-   and the + menu offers it beside the kinds it always had. Ports, in the
-   same menu, fixes how many ports each side has (opts.ports) — a fibre
-   splitter's one in on the left and four out on the right — and the
-   router seats connectors only there (resolvePorts, 09-bends-ports.js).
-   A template keeps its ports, so a splitter is made once and put down
-   as often as wanted. On the site it is part of the editor's file
-   (LAZY_PARTS).
-   ========================================================================= */
+   Save as template (right click or held finger on one entry) keeps its look
+   under a name; ports fixed by hand are its own, where connectors meet it. */
 const portsMenu = document.createElement('div');
 portsMenu.className = 'bg-menu ports-menu';
 portsMenu.id = 'portsMenu';
@@ -70,9 +60,7 @@ function buildPortsMenu(id){
   any.addEventListener('click', ev=>{ ev.stopPropagation(); setPorts(id, null); buildPortsMenu(id); });
   portsMenu.appendChild(any);
 }
-/* Only on an entry that has them (the owner's list of 30.11, evening):
-   ports are part of what a custom entry is made as, in the maker below,
-   and an entry made without them is not given them afterwards. */
+/* Only on an entry that has them: ports are made with it in the maker. */
 function openPortsMenu(x, y, id){
   const pn = nodes.get(id);
   if(readOnlyView || !switchable(pn) || !pn.ports) return;
@@ -134,20 +122,14 @@ function addFromTemplate(t, at){
   openNodeEditor(id);
   return id;
 }
-/* A template drawn by the chart's own drawing (the owner's list of 30.11,
-   evening: its button is to look exactly as the entry is drawn), into an
-   <svg> of its own, at the size `fit` asks and the proportion it has. It
-   is an entry nobody can point at, so nothing in it answers a press. */
+/* A template drawn by the chart's own drawing into its own <svg>, at `fit`'s
+   size and its own proportion; nobody can point at it. */
 let entryPreviewSeq = 0;
 function entryPreviewSvg(opts, fit){
   const id = 'tpl-preview-' + (++entryPreviewSeq);
   const look = JSON.parse(JSON.stringify(opts || {}));
-  /* With no size of its own, an entry is as small as its words, and a
-     template has none: drawn so, the plain box was a square ten units
-     wide (the owner's list of 15.12, evening). It is shown at the size the
-     maker offers instead, a box of 120 by 48; one drawn as a figure keeps
-     the proportion its figure has, grown to stand as large, so that its
-     border is drawn at the weight the box's is. */
+  /* With no size of its own a template would be tiny, so it is shown at the
+     maker's 120 by 48. */
   const draw = ()=>{
     const n = entryModelOf([id, '', undefined, undefined, undefined, undefined, Object.assign(look, {pos: [0, 0]})]);
     n.x = 0; n.y = 0;
@@ -172,11 +154,7 @@ function entryPreviewSvg(opts, fit){
     const defs = el('defs', {}, out);
     got.defs.forEach(d=> defs.appendChild(d));
     got.pieces.forEach(p=> out.appendChild(p));
-    /* Framed on what was drawn, not on the entry's box: a figure that
-       keeps its proportion, or grows round its words, stands off the box
-       it was given, and the stage showed it off centre and squeezed (the
-       owner's list of 15.12, evening). Measured where the page lays it
-       out, unseen, since a drawing nobody has placed has no extent. */
+    /* Framed on what was drawn, not on the box, so a figure is centred. */
     const probe = el('svg', {width: 1, height: 1, style: 'position:absolute;left:-9999px;top:0;visibility:hidden'});
     probe.appendChild(out);
     document.body.appendChild(probe);
@@ -190,12 +168,10 @@ function entryPreviewSvg(opts, fit){
   return out;
 }
 
-/* ---- The maker ----
-   The owner's list of 30.11, evening: Custom..., always in the specials'
-   window, opens a window that makes an entry of one's own, laid out as
-   Windows' private character editor is — what is being made on top, as
-   it will be drawn, and what it is made of under it, ports included. Saved,
-   it is a template among the specials and stands in the + column. */
+/* ---- The maker
+   Custom... opens a window to make an entry of one's own, laid out like
+   Windows' private character editor: the entry on top as it will be drawn, its
+   settings below. */
 const makerOverlay = document.createElement('div');
 makerOverlay.className = 'about-overlay maker-overlay';
 makerOverlay.id = 'makerOverlay';
@@ -318,9 +294,7 @@ function buildMaker(){
   name.addEventListener('input', ()=>{ d.name = name.value; });
   name.addEventListener('keydown', ev=>{ ev.stopPropagation(); if(ev.key === 'Enter') saveMaker(); });
   nr.appendChild(name);
-  /* The figure it is drawn as, a box or one of the flowchart's, picked
-     by its picture as the add menu's figures are (the owner's list of
-     1.12: shapes are shown, not named). */
+  /* Its figure, a box or a flowchart one, picked by picture. */
   const fr = row('Figure');
   const grid = document.createElement('div');
   grid.className = 'maker-figures';
@@ -395,10 +369,8 @@ function buildMaker(){
   };
   colours('Border', 'colors', 'Add a colour to the border');
   colours('Fill', 'bg', 'Add a colour to the fill');
-  /* How its outline is drawn, and its corners, as the style bar has
-     them: the border a menu of its pictures, the corners one button,
-     lit for rounded. No words (the owner's list of 1.12). The size has
-     a switch of its own, below. */
+  /* Its outline and corners as the style bar has them; the size has its own
+     switch below. */
   const lr = row('Outline');
   const bar = document.createElement('div');
   bar.className = 'style-bar preset-bar maker-bar';
@@ -441,9 +413,8 @@ function buildMaker(){
   });
   crow.appendChild(cb);
   bar.appendChild(crow);
-  /* A section behind a switch, as the drawer's multi-language tabs are
-     (the owner's list of 4.12): off, it is not asked and the entry does
-     what Default does; on, its fields stand under it. */
+  /* A section behind a switch: off, the entry does what Default does; on, its
+     fields show. */
   const section = (caption, on, flip)=>{
     const wrap = document.createElement('label');
     wrap.className = 'checkbox-field-row maker-switch';
@@ -494,9 +465,8 @@ function buildMaker(){
     unit.textContent = 'cells of the grid';
     sr.appendChild(unit);
   }
-  /* Whether it may be joined to the same entry more than once (the
-     owner's word of 9.12): off, as every entry is, two entries are joined
-     by one connector; on, by as many as are drawn (joinsAgain). */
+  /* Multi-connecting: on, two entries may be joined by as many connectors as
+     are drawn (joinsAgain). */
   section('Multi-connecting', d.opts.multi === true, on=> makerSet('multi', on ? true : undefined))
     .classList.add('maker-multi-switch');
   /* Its ports, side by side, once asked for: a count on any side fixes
@@ -563,9 +533,8 @@ function syncTemplatePicks(){
     cap.textContent = t.name;
     cap.setAttribute('translate', 'no');
     b.appendChild(cap);
-    // No × here (1.12, evening): a template is forgotten from the node
-    // manager only, and asked about first — the + column is for putting
-    // things down, and a × beside every button there was a slip away.
+    // No × here: a template is forgotten from the node manager, after a
+    // question.
     b.addEventListener('click', ev=>{
       ev.stopPropagation();
       if(ev.pointerType === 'mouse'){ beginPlacing('rect', at=> addFromTemplate(t, at)); return; }

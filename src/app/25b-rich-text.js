@@ -1,23 +1,7 @@
-/* ---------------------------------------------------------------------
-   Writing in a text: the rich-text commands of the toolbar, a colour
-   taken over a selection, the hex box's selection kept while it is open,
-   and the note's commit. Taken out of 25-figures.js (0.27.2): a reader
-   reads text and never writes it, and on the site this is in the
-   editor's file (LAZY_PARTS).
-   ------------------------------------------------------------------ */
-/* A reading is ONE thing, however many characters it covers.
- *
- * Formatting works on a range, and a range can end in the middle of a word
- * — including in the middle of the word a reading sits over. Colouring
- * `Upri` out of `[[Uprising|reading]]` made the browser split the <ruby>
- * in two so that each half could carry its own colour, and what came back
- * out was a reading over `Upri` followed by the loose letters `s` and
- * `ing`: the word came apart under a mark that is supposed to be attached
- * to the whole of it.
- *
- * So a range that starts or ends inside a reading is widened to take the
- * whole of it. The reading then takes the formatting as a unit, which is
- * also the only thing the markup can express. */
+/* Writing in a text: toolbar commands, colour over a selection, the hex box's
+   held selection, the note's commit. Editor only, lazy on the site. */
+/* A reading is one thing: a selection ending inside one is widened to cover it,
+   so the <ruby> is never split. */
 function widenOverRuby(surface, range){
   if(!range) return range;
   const halfOf = (node)=>{
@@ -29,13 +13,8 @@ function widenOverRuby(surface, range){
   };
   const h1 = halfOf(range.startContainer), h2 = halfOf(range.endContainer);
   if(!h1 && !h2) return range;
-  /* A selection lying wholly within ONE half of one reading is left alone.
-     Both halves are markup in their own right now, so formatting part of a
-     base — or an annotation on its own, which is the whole point — is
-     something the stored form can say. Only a selection that straddles the
-     two, or runs out of the reading entirely, is widened: that is the case
-     the browser answers by splitting the <ruby> in two, which came back
-     out as a reading over the first half and loose letters after it. */
+  /* A selection wholly within one half of a reading is left alone; only one
+     straddling both is widened. */
   if(h1 && h2 && h1.ruby === h2.ruby && h1.anno === h2.anno) return range;
   const a = h1 && h1.ruby, b = h2 && h2.ruby;
   const wide = range.cloneRange();
@@ -46,14 +25,7 @@ function widenOverRuby(surface, range){
   return wide;
 }
 // Applies a formatting command to whichever rich surface has focus.
-/* A colour put on words is THE colour of those words, whatever they wore.
- *
- * Wrapping them in a new span left any colour around them or inside them
- * where it was, and the stored markup keeps one colour per run — the
- * outermost — so a second colour on the same words was nested inside the
- * first and lost on the way out: colouring words twice did nothing. Now
- * colours inside the new run are taken off, and a coloured run around it
- * is split, keeping its colour on either side and not over these words. */
+/* A colour put on words replaces what they wore: one colour per run. */
 function carriesColour(el){
   return el.nodeType === 1 &&
     (!!(el.style && el.style.color) || (el.tagName === 'FONT' && el.hasAttribute('color')));
@@ -92,9 +64,8 @@ function takeColourOver(span, surface){
     a = up;
   }
 }
-/* The parts of a selection that lie in each of a field's lines, when it
-   lies in more than one: null otherwise. Lines whose part holds nothing
-   are left out. */
+/* The parts of a selection in each of a field's lines, or null if it lies in
+   one; empty parts are left out. */
 function linePartsOf(surface, range){
   const isLine = (n)=> n && n.nodeType === 1 && n.parentNode === surface && /^(DIV|P)$/.test(n.tagName);
   const lineOf = (c, off, end)=>{
@@ -118,14 +89,8 @@ function linePartsOf(surface, range){
   }
   return parts.length ? parts : null;
 }
-/* A run's look put round a selection that crosses lines. A field's lines
-   are blocks, and a span round two of them is an inline holding blocks:
-   the browser lays that out with an empty line box before and after each
-   block, so ruling three lines in the in-entry editor pushed them apart,
-   and taking the rule off left the span, and the gaps, where they were
-   until the field was closed (the owner's list of 15.11). Each line's
-   words get a wrapper of their own instead, a copy of `wrap`, and the
-   lines stay lines. Returns what to insert. */
+/* A look put round a selection crossing lines is applied line by line: a span
+   round blocks lays out with empty line boxes. */
 function wrapInlineRuns(frag, wrap){
   const isBlock = (n)=> n.nodeType === 1 && /^(DIV|P)$/.test(n.tagName);
   if(!Array.from(frag.childNodes).some(isBlock)){ wrap.appendChild(frag); return wrap; }
@@ -144,33 +109,19 @@ function wrapInlineRuns(frag, wrap){
   });
   return frag;
 }
-/* The words just given a face or a size are still the words chosen, so a
-   second press (another face, then a size) works on them too. The range
-   was spent by extractContents, and left alone the browser put the caret
-   after the new run — the selection the owner saw break (30.11, evening). */
+/* The words just given a face or size stay chosen, so a second press works on
+   them. */
 function reselect(sel, first, last){
   if(!sel || !first || !last || !first.parentNode || !last.parentNode) return;
   const back = document.createRange();
   back.setStartBefore(first); back.setEndAfter(last);
   sel.removeAllRanges(); sel.addRange(back);
 }
-/* A command run line by line over a selection that crosses lines, the
-   last line first so the earlier ranges stay where they were; the words
-   it covered are picked again as one selection afterwards. True when it
-   did, false when the selection is in one line and the caller goes on.
- *
-   A face, a size or a colour put round two lines made a span holding the
-   lines' blocks — `<span><div>…</div></span>` — which the browser lays
-   out with empty line boxes about each block, and in which Enter put the
-   new line where the caret did not go: a face picked for the whole field
-   and an Enter at its end left the caret on the first line and the box a
-   line short (the owner's video of 7.12). The rules and small capitals
-   were already put on line by line; these three now are too. */
+/* A command run line by line, last first, then the words picked again as one;
+   true if it did, false if the selection is in one line. */
 function runPerLine(surface, sel, range, again){
-  /* A selection made by picking the whole field starts and ends on the
-     field itself, around its lines rather than in them, and a single line
-     picked that way came out of extractContents as its block, to be
-     wrapped whole. Its ends are taken into the lines they stand beside. */
+  /* A select-all starts and ends on the field itself; its ends are moved into
+     the lines. */
   const isLine = (n)=> n && n.nodeType === 1 && /^(DIV|P)$/.test(n.tagName);
   if(range.startContainer === surface){
     const line = surface.childNodes[range.startOffset];
@@ -201,10 +152,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
   // Ask for tags rather than inline styles, so what comes back out is
   // <b>/<i> and maps straight onto the stored markup.
   try{ document.execCommand('styleWithCSS', false, false); }catch(e){}
-  /* Every command below reads the live selection for itself, so widening
-     it here reaches all of them — bold and italic included, which go
-     through execCommand and would otherwise split a reading just as
-     colouring did. */
+  /* Every command reads the live selection, so widening it here reaches all,
+     execCommand bold and italic included. */
   {
     const sel0 = window.getSelection && window.getSelection();
     if(sel0 && sel0.rangeCount){
@@ -212,9 +161,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
       if(!r0.collapsed && surface.contains(r0.commonAncestorContainer)) widenOverRuby(surface, r0);
     }
   }
-  /* A list is the browser's own, so its Enter and Backspace carry on and
-     leave it the way they do in every editor; pressed again over a list,
-     the same button takes it off. */
+  /* Lists are the browser's own; pressed again over a list, the button removes
+     it. */
   if(kind === 'ul' || kind === 'ol'){
     document.execCommand(kind === 'ul' ? 'insertUnorderedList' : 'insertOrderedList');
     tidyNoteLists(surface);
@@ -222,15 +170,9 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
   }
   if(kind === 'bold'){ document.execCommand('bold'); return; }
   if(kind === 'italic'){ document.execCommand('italic'); return; }
-  /* Taking a colour OFF. There is no execCommand for "inherit", so the
-     colour is stripped from the elements the selection actually covers.
-     Without this a coloured run was permanent: an amalgam paints its label
-     from its own border gradient, and a run given a flat colour could
-     never be handed back to it. */
-  /* Size, exactly as face: strip whatever the selection already carries,
-     then wrap it in the new one. Kept separate from the face branch only
-     because the two are independent — a run can be set in one face at one
-     size, and changing either must leave the other alone. */
+  /* Taking a colour off: stripped from the covered elements, since there is no
+     execCommand for inherit. */
+  /* Size, like face: strip, then wrap; the two stay independent. */
   if(kind === 'size' || kind === 'unsize'){
     const sel = window.getSelection && window.getSelection();
     if(!sel || !sel.rangeCount) return;
@@ -276,18 +218,9 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     surface.dispatchEvent(new Event('input', {bubbles:true}));
     return;
   }
-  /* A rule under the words or through them.
-   *
-   * Toggling, not stacking: pressing it again on a run that already has
-   * one takes it off. A citation is stepped around — it is a chip
-   * pointing at a reference, and a line drawn across a number reads as a
-   * number that has been struck out. `restyle` re-applies the kind of
-   * line without toggling, which is what the style picker beside the
-   * buttons does. */
-  /* Small capitals, on and off as a rule is (the owner's list of 29.11,
-     evening): pressed over words already in them it takes them off,
-     splitting the run round the selection, and otherwise one wrapper goes
-     round the selection with whatever caps were inside it taken out. */
+  /* A rule under or through the words, toggling. Citations are stepped around.
+     `restyle` changes a rule's style in place. */
+  /* Small capitals toggle like a rule. */
   if(kind === 'caps'){
     const sel = window.getSelection && window.getSelection();
     if(!sel || !sel.rangeCount) return;
@@ -370,11 +303,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     const range = sel.getRangeAt(0);
     if(range.collapsed || !surface.contains(range.commonAncestorContainer)) return;
     const had = hadAll !== undefined ? hadAll : !restyle && !!lineStateOf(surface)[kind === 'under' ? 'under' : 'strike'];
-    /* A selection across lines is ruled, or cleared, line by line, each
-       line's part on its own: taken out whole it came back as lines of
-       its own, so ruling from the middle of one line to the middle of
-       the next split both in two (the owner's list of 15.11). Whether the
-       rule goes on or off is decided once, for the whole selection. */
+    /* A selection across lines is ruled or cleared line by line; on or off is
+       decided once for all of it. */
     const parts = linePartsOf(surface, range);
     if(parts){
       const done = [];
@@ -402,9 +332,7 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
         const keeps = child.getAttribute(other);
         child.style.textDecorationLine = keeps ? otherLine : '';
         if(keeps) child.style.textDecorationStyle = (LINE_STYLES[keeps] || LINE_STYLES.solid).css;
-        /* …and the rule's style with it: a span left holding nothing but
-           a text-decoration-style was no longer bare, stayed, and kept
-           whatever it had wrapped where it had been put. */
+        /* …and its style, so an emptied span goes. */
         else child.style.removeProperty('text-decoration-style');
         const bare = child.tagName === 'SPAN' && !keeps &&
           (!child.getAttribute('style') || !child.getAttribute('style').trim()) &&
@@ -418,13 +346,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     };
     strip(frag);
     if(had){
-      /* The rule may be on a run AROUND the selection rather than inside
-         it — a space ruled by itself, a word picked out of a ruled line —
-         and then the fragment holds only text, and went back inside the
-         run that rules it: pressing the button again did nothing (the
-         owner's list of 7.11, on a space). The run is split round the
-         selection instead, keeping its rule either side and not over it,
-         as a colour's run is (takeColourOver). */
+      /* The rule may be on a run around the selection; then it is split round
+         the selection. */
       const mark = document.createElement('span');
       mark.appendChild(frag);
       range.insertNode(mark);
@@ -470,17 +393,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
         sel.removeAllRanges(); sel.addRange(back);
       }
     } else {
-      /* One wrapper around the whole selection.
-       *
-       * A citation inside it is exempt without being stepped around: a
-       * rule is a text decoration, and a decoration is not propagated into
-       * an atomic inline-level box — which is what `.ref-chip` is made,
-       * for exactly this reason. That holds at any depth, which a pass
-       * over the fragment's top-level children did not: a citation sitting
-       * inside a bold run within the selection was wrapped like ordinary
-       * text and drawn through. The chart applies the same exemption from
-       * the other side, since a citation is laid out as its own tspan and
-       * never takes the run's styling. */
+      /* One wrapper round the whole selection; a citation is exempt because
+         `.ref-chip` is an atomic inline box, which decorations do not enter. */
       const wrap = document.createElement('span');
       wrap.style.textDecorationLine = line;
       wrap.style.textDecorationStyle = (LINE_STYLES[style] || LINE_STYLES.solid).css;
@@ -535,11 +449,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     surface.dispatchEvent(new Event('input', {bubbles:true}));
     return;
   }
-  /* Bold, italic and readings off. execCommand can turn bold and italic
-     off only by toggling, which turns them ON where they were absent — so
-     the tags are unwrapped by hand, exactly as the colour is. A reading
-     collapses to the word it was over; the reading itself is an
-     annotation, and there is nowhere for it to go. */
+  /* Bold, italic and readings off: unwrapped by hand, since execCommand only
+     toggles. */
   if(kind === 'unstyle'){
     const sel = window.getSelection && window.getSelection();
     if(!sel || !sel.rangeCount) return;
@@ -552,12 +463,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
         strip(child);
         const t = child.tagName;
         if(t === 'RUBY'){
-          /* A reading is CONTENT, not formatting: the annotation is
-             something the author wrote, and clearing the formatting is not
-             a licence to delete it. This used to collapse the whole thing
-             to its base word, so pressing ⟲ silently threw the reading
-             away. What comes off is the formatting inside it, which the
-             recursion above has already done. */
+          /* A reading is content: clearing formatting clears it inside the
+             reading but keeps the annotation. */
           child.removeAttribute('style');
           return;
         }
@@ -606,11 +513,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
         if(!carriesColor) return;
         if(el.style) el.style.removeProperty('color');
         if(el.tagName === 'FONT') el.removeAttribute('color');
-        /* A span that existed only to carry the colour is now noise — but
-           a citation IS a span that carries a colour, its own, and
-           unwrapping it left the number it happens to display standing in
-           the text as three ordinary characters pointing at nothing. A
-           sticker's placeholder is the same shape. Neither is a wrapper. */
+        /* Unwrap colour-only spans, but not a citation or a sticker
+           placeholder, which are spans too. */
         const atomic = el.getAttribute &&
           (el.getAttribute('data-ref') || el.getAttribute('data-sticker'));
         const bare = !atomic && (el.tagName === 'FONT' ||
@@ -637,9 +541,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
       surface.dispatchEvent(new Event('input', {bubbles:true}));
       return;
     }
-    // Wrapped by hand rather than via execCommand('foreColor'), which
-    // emits <font> on some engines and CSS spans on others; one span with
-    // an inline color maps cleanly onto the {{#hex|…}} markup either way.
+    // Wrapped by hand, not execCommand('foreColor'), so it maps onto {{#hex|…}}
+    // on every engine.
     const span = document.createElement('span');
     span.style.color = hex;
     try{
@@ -655,12 +558,7 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     pick.selectNodeContents(span);
     sel.removeAllRanges();
     sel.addRange(pick);
-    /* The surface has to be TOLD it changed. Bold and italic go through
-       execCommand, which fires `input` itself; a span wrapped by hand does
-       not, and every commit on this page hangs off that event. So the
-       colour appeared in the box, was never written to the entry, never
-       reached the chart, and was gone the next time the form was opened —
-       from the outside, a colour button that did nothing. */
+    /* A hand-made change fires `input` itself, which every commit hangs off. */
     surface.dispatchEvent(new Event('input', {bubbles:true}));
     return;
   }
@@ -670,13 +568,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     const range = sel.getRangeAt(0);
     if(!surface.contains(range.commonAncestorContainer)) return;
 
-    // Ruby cannot nest: the stored markup has no grammar for a reading
-    // inside a reading ([[a|[[b|c]]]] is not parseable), and the browser
-    // would happily build one. Two ways to end up nested, both refused:
-    // the caret already sitting inside a ruby, or a selection that spans
-    // one. When the caret is already in a ruby the useful thing to do is
-    // put it on that ruby's own annotation, which is almost certainly
-    // what was meant.
+    // Ruby cannot nest: a caret inside a reading or a selection spanning one is
+    // refused.
     let anchor = range.commonAncestorContainer;
     if(anchor.nodeType === 3) anchor = anchor.parentNode;
     const enclosing = anchor && anchor.closest ? anchor.closest('ruby') : null;
@@ -685,12 +578,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
       if(rt) caretIntoReading(surface, rt);
       return;
     }
-    /* Nothing picked: the press is about a reading the caret has just
-       come out of, or the word it stands in — never a new reading over
-       nothing. It used to put one over the placeholder "word" wherever
-       the caret was, and a caret that had slipped out of the reading being
-       typed was at the end of the words, so a second press while writing a
-       reading added "word" there (the owner's list of 26.11). */
+    /* Nothing picked: the press is about the reading the caret just left, or
+       its word; never a new reading over nothing. */
     if(range.collapsed){
       const near = readingBesideCaret(surface, range);
       if(near){ caretIntoReading(surface, near.querySelector('rt') || near); return; }
@@ -704,31 +593,12 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     const contents = range.cloneContents();
     if(contents.querySelector && contents.querySelector('ruby')) return;
 
-    /* A reading is text ABOVE text, and a sticker or a citation is not
-       text: `range.toString()` returns nothing for them, so putting a
-       reading over a selection containing one silently deleted it. Rather
-       than destroy them, the command declines — turning a reading off for
-       exactly the things it cannot be applied to. */
+    /* A selection containing a sticker or citation gets no reading:
+       range.toString() would drop them. */
     const holder = document.createElement('div');
     holder.appendChild(range.cloneContents());
     if(holder.querySelector('[data-sticker], [data-ref]')) return;
-    /* The word keeps everything it was wearing.
-     *
-       This used to take `range.toString()` — the selection's bare
-       characters — and put THAT under the reading, so putting a reading
-       over a word that was bold, coloured, underlined or struck through
-       silently returned it to plain text; over a whole label, the whole
-       label. And it stripped every `]` and `|` out of the base as it went,
-       on the grounds that those two characters separate a reading's halves
-       in the stored form — which was true before both halves learned to
-       escape them, and has since meant that `asdasd[1]` came back as
-       `asdasd[1`, a character short.
-     *
-       The selected content is moved into the reading exactly as it stands.
-       A selection spanning a line break is the one thing that cannot be:
-       a reading is one unit on one line, and a fragment carrying a block
-       would build a `<ruby>` around a `<div>`. That falls back to the
-       words alone. */
+    /* The word keeps its formatting under the reading. */
     const frag = range.extractContents();
     const ruby = document.createElement('ruby');
     const probe = document.createElement('div');
@@ -740,10 +610,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
       if(!probe.textContent.trim()){ range.insertNode(frag); return; }
       ruby.appendChild(frag);
     }
-    /* Empty, waiting for its words: it used to say "reading", which had
-       to be typed over and, left, was a reading of "reading" (the owner's
-       list of 25.11). Held open while the caret is in it (fresh), and
-       gone as soon as it is left empty. */
+    /* Empty, waiting for its words; held open while the caret is in it, gone
+       when left empty. */
     const rt = document.createElement('rt');
     rt.textContent = '\u200b';
     rt.dataset.fresh = '1';
@@ -754,16 +622,8 @@ function applyRichCommand(surface, kind, arg, restyle, hadAll){
     surface.dispatchEvent(new Event('input', {bubbles:true}));
   }
 }
-/* The caret into a reading, to be typed in at once.
- *
-   Put on the reading's own text, after the zero-width space a new one
-   holds, rather than round the element: a selection of a whole inline
-   element is one a browser may lift out of it when typing replaces it,
-   and one at the element's edge is one it may settle outside. Where the
-   browser still will not keep a caret in a reading (some do not let one
-   into an <rt> at all), the reading gets a box of its own over its word,
-   and what is typed there is the reading (the owner's list of 26.11: the
-   first press left the caret where it was, waiting). */
+/* The caret goes inside the reading's text, after its zero-width space, so
+   typing stays in it. */
 function caretIntoReading(surface, rt){
   if(!rt) return;
   surface.focus({preventScroll:true});
@@ -825,12 +685,7 @@ function closeReadingBox(back){
   if(typeof dropEmptyReadings === 'function') dropEmptyReadings(h.surface, true);
   h.surface.dispatchEvent(new Event('input', {bubbles:true}));
 }
-/* A reading typed away to nothing is no reading: its word stands on its
-   own again, and a new reading is put over it with the Ruby button. The
-   empty slot used to stay — written to the chart as the bare word, but
-   still in the field, where nothing could be typed into it again (the
-   owner's list of 15.11). The caret goes where the reading was, after
-   its word. */
+/* A reading typed to nothing is removed; its word stands alone again. */
 /* The reading being typed in a box of its own in this field, if any
    (openReadingBox, 25b-rich-text.js). */
 function boxedReading(surface){
@@ -929,12 +784,7 @@ function rememberSurfaceSelection(box){
 function restoreSurfaceSelection(box){
   const surface = surfaceForHexBox(box);
   if(!surface) return surface;
-  /* A LIVE selection in the surface always wins over the remembered one.
-     The remembered range is there for the case where focus went into the
-     hex box to type a value; once the reader has gone back and picked
-     different words, it is stale — and restoring it put the colour on the
-     first run again and dragged the visible selection back there with it,
-     which is exactly what a second colour on a second phrase looked like. */
+  /* A live selection in the surface wins over the remembered one. */
   const sel = window.getSelection && window.getSelection();
   if(sel && sel.rangeCount){
     const live = sel.getRangeAt(0);
@@ -979,9 +829,7 @@ function queueDetailNoteCommit(){
 }
 /* Only writing in a field reaches this, so it is here rather than in
    the part a reader runs (moved in the fourth review, 14.12). */
-/* The browser's list commands leave lists wherever they like — inside the
-   line they were made from, with a stray break after. A list is a line of
-   the document's own here, so it is lifted to the top. */
+/* Lists the browser made are lifted to the top level as lines of their own. */
 function tidyNoteLists(surface){
   // Moving a node takes the caret out of it, so where it was is put back.
   const sel = window.getSelection();

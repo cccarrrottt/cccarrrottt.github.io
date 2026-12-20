@@ -1,44 +1,13 @@
-/* ---------------------------------------------------------------------
-   The in-node editor.
-
-   An entry's words used to be written in the settings drawer: click the
-   entry, find the pencil, and type into a form at the other side of the
-   screen while the thing being changed sat where it always was. The two
-   were connected only by a live preview — which is to say, by the reader
-   watching two places at once.
-
-   They are one place now. A double click puts a field on the entry
-   ITSELF, at the entry's own width, in the entry's own face and size and
-   ink, with the toolbar floating just above it. It is written as a note
-   is (the owner's word of 20.11): Enter starts a new line, and the field
-   is let go of with a click anywhere else, which is what a reader does
-   next anyway, with Escape, Ctrl+Enter or the ✓ on its toolbar. The
-   drawer still holds everything an entry has that is not its words, and
-   its Label field still works exactly as it did — this is a second way in,
-   not a replacement for the form.
-
-   The entry underneath keeps redrawing as you type, so it grows and wraps
-   under the field, and the field is put back over it after every redraw.
-   --------------------------------------------------------------------- */
+/* The in-node editor: an entry's words are typed on the entry itself, in a
+   field laid over its drawing. */
 const nodeEditor = document.getElementById('nodeEditor');
 const nodeEditorText = document.getElementById('nodeEditorText');
-/* `var`, deliberately: applyTransform runs while the page is still being
-   built, long before this line is reached, and it asks whether the in-node
-   field is open. A `let` is in its temporal dead zone until then — and a
-   dead-zone read throws even from inside a typeof — so the first transform
-   of the session took the whole boot down with it. */
+/* `var`: applyTransform asks for it during boot, before this line, and a `let`
+   would be in its dead zone even under typeof. */
 var nodeEditorUndoPushed = false, nodeEditorCommitTimer = 0;
 var noteEditorPaintFrame = 0;
-/* WHAT the field is open on.
- *
- * Four things on this chart are a piece of text drawn on the drawing: an
- * entry's label, a portrait's card, a connector's note, and a callout. All
- * four used to be typed into a form somewhere else — three different forms
- * — and all four are now written where they are drawn, by one field. What
- * differs between them is only three questions: where is the box, what
- * does it currently say, and what does saying something else mean. So the
- * target is an object that answers those three, and everything else about
- * the field is the same code. */
+/* What the field is open on: an entry's label, a portrait's card, a connector's
+   note, or a callout. */
 function sameEditorTarget(a, b){
   if(!a || !b || a.kind !== b.kind) return false;
   // Two tabs of one entry are two different pieces of text, so moving
@@ -47,19 +16,15 @@ function sameEditorTarget(a, b){
     ? (a.id === b.id && (a.tab ?? null) === (b.tab ?? null))
     : (a.from === b.from && a.to === b.to);
 }
-/* Which of an entry's texts is on the screen right now — its label, or the
-   language tab it has been switched to. An entry with tabs shows one text
-   at a time, and the one it is showing is the one a reader who double-clicks
-   it means. */
+/* Which of an entry's texts is shown: its label or a language tab. */
 function shownTabOf(id){
   const n = nodes.get(id);
   if(!n || !n.langTabs || !n.langTabs.length) return null;
   const k = activeLangTab.get(id);
   return (k == null || k < 0 || k >= n.langTabs.length) ? null : k;
 }
-/* Where the field goes: over the entry's own box — or, for a portrait,
-   over the CARD, because a portrait's words are on the card and the circle
-   holds a picture; or, for a connector's note, over the plate. */
+/* Where the field goes: over the entry's box, a portrait's card, or a note's
+   plate. */
 function nodeEditorBoxFor(t){
   if(!t) return null;
   if(t.kind === 'note'){
@@ -74,17 +39,15 @@ function nodeEditorBoxFor(t){
   if((n.shape || '') === 'ellipse'){
     const g = bioCardLayer && bioCardLayer.querySelector(
       `.bio-card-g[data-id="${cssEscape(n.id)}"]`);
-    /* The card's own rectangle, which the card wrote down for us — not the
-       group's bounding box, which also contains the stub joining it to the
-       portrait and so begins at the circle's rim. */
+    /* The card's own rectangle, as it recorded it, not the group's box with the
+       stub. */
     const box = g && g.dataset.box && g.dataset.box.split(' ').map(Number);
     if(box && box.length === 4 && box.every(v=> Number.isFinite(v))){
       const [bx, by, bw, bh] = box;
       const turn = quarterTurnOf(n);
       if(!turn) return {x:bx, y:by, w:bw, h:bh};
-      /* A turned portrait's card has gone round its portrait (see
-         drawOneBioCard): the field stands at the card's turned middle and
-         is turned itself; `outer` is the card as drawn. */
+      /* A turned portrait's card: the field stands at the card's turned middle,
+         turned too; `outer` is the card as drawn. */
       const px = n.x + n.w/2, py = n.y + n.h/2;
       const a = turn * Math.PI / 180, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a));
       const dx = bx + bw/2 - px, dy = by + bh/2 - py;
@@ -94,15 +57,12 @@ function nodeEditorBoxFor(t){
               outer: {x: mx - side.w/2, y: my - side.h/2, w: side.w, h: side.h}};
     }
   }
-  /* A turned entry writes its words along its own length, so the field is
-     the UPRIGHT box — the same middle, the sides the other way round — and
-     is turned to match; `outer` is the box as drawn, which the toolbar has
-     to clear. */
+  /* A turned entry: the field is the upright box, turned to match; `outer` is
+     the box as drawn, for the toolbar to clear. */
   const turn = quarterTurnOf(n);
   const outer = {x:n.x, y:n.y, w:n.w, h:(n.h || 0)};
-  /* A card writes its heading in a band of its own, below the picture.
-     The field covers that band — found in the upright card and turned
-     about the card's middle with the rest of it. */
+  /* A card's heading band below the picture, found in the upright card and
+     turned with it. */
   if(n.card && n.cardHead && n.cardHead.h > 0){
     const sideways = turn === 90 || turn === 270;
     const uw = sideways ? outer.h : outer.w, uh = sideways ? outer.w : outer.h;
@@ -119,13 +79,8 @@ function nodeEditorBoxFor(t){
   }
   return turn ? Object.assign({turn, outer}, outer) : outer;
 }
-/* The toolbar's height is part of where the field goes — the field stands
-   under it — and it can change after the field was placed: a face
-   arriving widens the font's name, the row no longer fits, and the tick
-   goes down to a second row. The field went down with it, a row below the
-   words it was covering, and the caret blinked under the text (the
-   owner's screenshot of 5.12). So a toolbar that changes height places
-   the editor again. */
+/* The toolbar's height can change after placing (a face arrives, a row wraps),
+   so the field is placed again. */
 let nodeEditorBarH = 0;
 if(typeof ResizeObserver === 'function'){
   const bar = document.getElementById('nodeEditorBar');
@@ -145,63 +100,22 @@ function positionNodeEditor(){
   const r = svg.getBoundingClientRect();
   const left = (r.left - host.left) + box.x*vs + vx;
   const top  = (r.top  - host.top ) + box.y*vs + vy;
-  /* The field is the entry's own width, so a label wraps in the field
-     exactly where it will wrap on the entry. The toolbar is NOT: it is a
-     row of buttons whose size is its own business, and squeezing it to the
-     width of a narrow entry turned five controls into five rows.
-   *
-     The floor is in CHART units, not screen ones. Written as a flat 120
-     screen pixels it stopped shrinking as the drawing was zoomed out while
-     the type inside it went on shrinking — so at a distance the field was
-     a wide box with a line of ants in it, several times the size of the
-     entry it was standing on. Multiplied by the zoom, the field and its
-     words shrink together and the two always read as one thing. */
-  /* Whether the thing under the field wraps its own text. A portrait's card
-     and a connector's plate are laid out to a fixed width and run to as many
-     lines as they need; an entry's label is put on one line and allowed to
-     run past the box. The field does the same as whatever it is covering —
-     see the stylesheet, where the two cases are spelled out. */
+  /* The field is the entry's width, so a label wraps as on the entry; the
+     toolbar keeps its own width. */
+  /* Whether the thing under the field wraps: a card and a plate do, at a fixed
+     width; a label is one line that may run past its box. */
   const tn = nodeEditorTarget.kind === 'entry' ? nodes.get(nodeEditorTarget.id) : null;
-  /* A remark — a connector's note or a callout — wraps as well, but not at
-     the width it has NOW. Its plate or card is closed on the words it holds
-     and widens as more are typed, up to a width of its own; only past that
-     does it fold. So the field does exactly that: it is as wide as its
-     words (`width:max-content`) and folds at the remark's ceiling, which
-     is `fitW`. It used to be held at the plate's present width, so the
-     field broke a line the drawing still had room for — and, opened on a
-     callout, it was not folded at all and was set at an entry's size
-     rather than a remark's, a field half again as big as the card. */
+  /* A note or callout widens with its words up to its own ceiling, then folds;
+     the field does the same. */
   const remark = nodeEditorTarget.kind === 'note' || (tn && isCalloutNode(tn));
-  /* …except that a CALLOUT does not fill to its ceiling before it folds.
-     Its card picks a width that balances its lines (see renderNodes), so a
-     short remark of three words can already stand on two lines well under
-     the ceiling — and a field folding only at the ceiling opened as one
-     long line, half as tall and half again as wide as the card under it.
-     So on a callout the fold is the card's own present width: the card is
-     laid out again on every keystroke and the field follows it there. The
-     extra pixel is the hair by which a browser sets a line wider than the
-     drawing measured it, which would otherwise fold the field a word
-     early. */
+  /* …but a callout balances its lines (renderNodes), so the field folds where
+     the callout does. */
   const fitW = !remark ? 0
     : nodeEditorTarget.kind === 'note' ? EDGE_NOTE_MAXW
     : tn.w - 2 * textInsetFor(tn) + 1;
   const wraps = !remark && !!(tn && (tn.shape || '') === 'ellipse');
   nodeEditor.dataset.wrap = remark ? 'fit' : wraps ? 'on' : 'off';
-  /* The field starts as exactly the box it stands on — never bigger.
-   *
-   * It used to have a floor of its own, 120 units wide, and the height of
-   * the textarea it replaced, so on a small entry the field opened as a
-   * slab several times the size of the thing being edited and hid the
-   * entries round it. Now the box sets the size and the field fits its
-   * words into it: measured bare, then padded out to the box; where the
-   * type's line is taller than a box closed on its ink, the field hangs
-   * over the box rather than squeeze the line. As the words grow the entry grows under them, and the
-   * field — put back over it after every redraw — grows with it.
-   *
-   * Where the field wraps, the width is the box's and is not negotiable;
-   * where it does not, the box's width is a floor (`width:max-content`), so
-   * the field is the entry's width until the words need more, which is
-   * what the entry itself does. */
+  /* The field starts as the box it stands on, never bigger. */
   const w = box.w*vs, hBox = box.h*vs;
   const surf = rec.surface.style;
   const lineH = parseFloat(rec.surface.dataset.lineH) || 0;
@@ -220,27 +134,17 @@ function positionNodeEditor(){
     surf.width = '';
     surf.minWidth = '0px';
   }
-  /* Never drawn in to fit. A box closed on its ink is shorter than the
-     line its words stand on, and pressing the line to the box's height
-     set the words on top of one another — the field showed the text
-     squeezed where the entry shows it as it is. The field keeps the
-     drawing's own line and hangs over the box, above and below alike. */
+  /* Never squeezed to fit: the field keeps the drawing's line height. */
   const fitted = rec.surface.getBoundingClientRect();
   const padY = Math.max(0, (hBox - fitted.height) / 2);
-  /* An empty field has no words to centre, only a caret, and what it
-     measures as is the browser's idea of an empty line — a width that is
-     not the caret's, so the caret stood off the middle of a wide box
-     (the owner's screenshot of 1.12, evening). Empty, the field is the
-     box's width with no padding across, and the caret goes where the
-     field's own alignment puts it. */
+  /* Empty, the field is the box's width, so the caret is centred. */
   const empty = !rec.surface.textContent.replace(/\u200b/g, '') && !rec.surface.querySelector('img, video, .sticker-glyph');
   const padX = wraps || empty ? 0 : Math.max(0, (w - fitted.width) / 2);
   surf.padding = padY.toFixed(2) + 'px ' + padX.toFixed(2) + 'px';
   // The padding is inside the ceiling's box, so the ceiling makes room for it.
   if(remark) surf.maxWidth = (fitW * vs + edgePx + 2 * padX).toFixed(2) + 'px';
-  /* The browser sets a line a hair wider than the drawing measured it.
-     That hair is let hang over the field's edge rather than make the field
-     bigger than the box; so is a line taller than a box closed on its ink. */
+  /* A line slightly wider or taller than the box hangs over the field's edge
+     rather than enlarging it. */
   const hang = Math.max(0, (fitted.height - hBox) / 2);
   if(!wraps){
     surf.minWidth = w + 'px';
@@ -251,53 +155,26 @@ function positionNodeEditor(){
   const barH = bar ? bar.getBoundingClientRect().height : 0;
   nodeEditorBarH = barH;
   const gap = 4;
-  /* Vertically CENTRED on the entry, because that is where the entry
-     writes its words. A field pinned to the top of the box would put what
-     is being typed a line above where it will end up. */
+  /* Centred vertically on the entry, where it writes its words. */
   const fieldH = rec.surface.getBoundingClientRect().height || NODE_EDITOR_MINH * vs;
   const fieldTop = top + (box.h*vs - fieldH)/2;
   const outerTop = box.outer ? (r.top - host.top) + box.outer.y*vs + vy : fieldTop;
   const barW = bar ? bar.getBoundingClientRect().width : w;
-  /* Grown past the entry, the field grows BOTH WAYS. An entry writes its
-     words centred on itself and lets a long one hang off either end; a
-     field pinned to the entry's left edge and growing rightwards would put
-     the same words somewhere else entirely. */
+  /* Grown past the entry, it grows both ways, as a centred label does. */
   const fieldW = rec.surface.getBoundingClientRect().width || w;
-  /* Only where it is allowed to grow. A field that wraps is the width of the
-     thing it covers and starts where that thing starts; one that grows past
-     the box is showing words that hang off both ends, and centring is the
-     only placement that puts them where the drawing puts them. */
+  /* Only where it may grow; a wrapping field starts where its box starts. */
   const fieldLeft = wraps ? left : left - Math.max(0, (fieldW - box.w*vs) / 2);
-  /* The FIELD stands on its entry, wherever that is; only the TOOLBAR is
-     kept on the page.
-   *
-     The two used to be kept on the page together, by the wider of the
-     two — and the toolbar is a row of buttons up to 340 pixels long. On a
-     phone that is most of the screen, so any entry right of the first
-     fifth of it had its field pushed left off its words to make room for
-     the buttons above it: the field "slid off sideways" the moment it
-     opened. The toolbar is not part of what is being edited and can stand
-     anywhere over it; the field is, and has exactly one place to be. A
-     field over an entry that is half off the view is half off the view —
-     the entry is too, and the chart can be moved under it. */
+  /* The field stands on its entry; only the toolbar is kept on the page. */
   const x = fieldLeft;
   const barX = Math.max(6, Math.min(fieldLeft, host.width - barW - 6));
   if(bar) bar.style.marginLeft = (barX - x).toFixed(2) + 'px';
   /* Over a turned entry the field is drawn taller than it is laid out, so
      the toolbar is held off by the difference to stay clear of it. */
   const lift = Math.max(0, fieldTop - outerTop);
-  /* With no room above the entry for its toolbar — an entry at the very
-     top of the view — the toolbar goes UNDER it rather than pushing the
-     field down off the words, which is what holding the whole editor on
-     the page used to do. */
+  /* With no room above, the toolbar goes under the entry. */
   const above = fieldTop + hang - barH - gap - lift;
-  /* On a phone the toolbar goes UNDER the field whenever there is room.
-     Words picked out with a finger bring up the phone's own menu — cut,
-     copy, paste — and it stands ABOVE them, which is exactly where the
-     toolbar was: the two covered each other, and part of a label could not
-     be formatted at all. Under, it is held off by the height of the
-     teardrop handles the phone hangs below a selection. Where the keyboard
-     leaves no room under the field, it goes back above. */
+  /* On a phone the toolbar goes under the field when there is room, clear of
+     the phone's own cut/copy/paste menu. */
   const touch = document.body.classList.contains('touch-input');
   const handles = touch ? 26 : 0;
   const vv = window.visualViewport;
@@ -305,9 +182,7 @@ function positionNodeEditor(){
   const roomUnder = fieldTop + fieldH + handles + gap + barH <= viewBottom - 6;
   const under = above < 6 || (touch && roomUnder);
   nodeEditor.classList.toggle('bar-under', under);
-  /* The toolbar keeps its gap from the BOX, which stands `hang` inside
-     the field; so the field runs on under the toolbar's gap by that much,
-     and the field stays centred on the box it stands on. */
+  /* The toolbar's gap is from the box, which stands `hang` inside the field. */
   const sep = (gap + lift - hang).toFixed(2) + 'px';
   if(bar){
     bar.style.marginBottom = under ? '' : sep;
@@ -318,36 +193,18 @@ function positionNodeEditor(){
   surf.transformOrigin = box.turn ? 'center' : '';
   nodeEditor.style.left = x + 'px';
   nodeEditor.style.top  = y + 'px';
-  /* Seated again now that the field has the width it will keep: a
-     reading seated while the field was still at the last thing's width
-     could have had its word on another line. */
+  /* Readings seated again now the field has its final width. */
   if(!fieldComposing) seatFieldReadings(rec.surface);
   alignEditorOnInk();
 }
-/* The last word on where the field stands: on the words it is covering.
- *
- * Everything above places the field by the BOX — centred on it, padded out
- * to it — and that is right only as far as the drawing writes its words in
- * the middle of its box, which it does not quite: an SVG line stands on a
- * baseline worked out from the face's own metrics, an HTML line in a line
- * box, and the two put the same words a little apart. A little in chart
- * units, which the zoom then multiplies — so the field sat on its entry at
- * the zoom the chart opens at and slid a few pixels down it as the chart
- * was brought closer, on an entry, a note and a callout alike.
- *
- * So once it is placed, the words in the field are measured against the
- * words drawn under it and the whole editor is moved by the difference.
- * Only by a difference smaller than the words themselves: a larger one is
- * not a misplacement but a drawing that has not caught up with the typing
- * yet, and the next redraw puts the field back. A turned field is left as
- * placed — its words run along the other axis. */
+/* The last word on placement: the field is moved onto the words it covers,
+   letter on letter, since the drawing does not centre its ink exactly. */
 function alignEditorOnInk(){
   const t = nodeEditorTarget;
   const rec = richFields.get('nodeEditorText');
   if(!t || !rec || nodeEditor.hidden) return;
-  /* Measured with the lines where their layout puts them; the seating
-     the last keystroke gave them is written again at the end, or taken
-     away where nothing seats them now. */
+  /* Measured with lines where their layout puts them; the previous seating is
+     rewritten or removed afterwards. */
   seatWritten = false;
   let drawn = null;
   try{ drawn = holdLines([...rec.surface.children], {translate: 'none'}, ()=> alignEditorOnInkHeld(t, rec)); }
@@ -386,13 +243,8 @@ function alignEditorOnInkHeld(t, rec){
     if(g) drawn = [...g.querySelectorAll(':scope > .node-label-text, :scope .node-label-text')];
   }
   stretchLinesToDrawing(rec.surface, drawn);
-  /* A sticker in the words is drawn beside the text, not in it (an
-     <image> cannot live in a <text>), so the line's ink runs on past the
-     text to the last sticker. Measured from the text alone, the line's
-     middle was short of the drawing's by half the stickers, and the field
-     was moved that far off its entry (the owner's screenshot of 29.10:
-     "Dghdhx" and two stickers, the field a sticker's width to the left).
-     They count across only; up and down the words are the line. */
+  /* Stickers are drawn beside the text, so the line's ink runs on to the last
+     sticker. */
   const glyphs = drawn.length ? [...new Set(drawn.map(e=> e.parentNode))]
     .flatMap(h=> [...h.querySelectorAll(':scope > .sticker-glyph, :scope > .sticker-missing')]) : [];
   let l = Infinity, tp = Infinity, r = -Infinity, b = -Infinity;
@@ -414,14 +266,7 @@ function alignEditorOnInkHeld(t, rec){
   if(!f.width || !f.height) return;
   let dx = (l + r)/2 - (f.left + f.right)/2;
   let dy = (tp + b)/2 - (f.top + f.bottom)/2;
-  /* Up and down, by the first letter rather than by the whole block. The
-     block's height is the ink of everything in it, and a reading counts
-     in it differently on the two sides — the drawing's tspan reaches as
-     far as its face's box, the field's reading as far as its own — so a
-     label with a reading on its first line stood a unit lower in the field
-     than on the chart. A letter's box is the face's ascent and descent at
-     that letter's size on both sides, so two of them can be laid one on
-     the other exactly. */
+  /* Vertically by the first letter's baseline, not the block's ink. */
   const firstDrawn = drawn.flatMap(e=> [...e.querySelectorAll('tspan')])
     .find(e=> !e.querySelector('tspan') && !e.classList.contains('ruby-anno') &&
                !e.classList.contains('text-gap') && /\S/.test(e.textContent));
@@ -440,10 +285,7 @@ function alignEditorOnInkHeld(t, rec){
         if(m && q.height){
           const pen = firstDrawn.getStartPositionOfChar(i);
           const start = new DOMPoint(pen.x, pen.y).matrixTransform(m);
-          /* Across, by the same letter's pen too: the middle of the whole
-             block counts an italic's overhang on one side and not the
-             other, and put every letter of "**bold** *it*" a third of a
-             pixel to the right. Up and down, by its baseline. */
+          /* Across by the same letter's pen, not the block's middle. */
           dx = start.x - q.left;
           const below = new DOMPoint(e.x, e.y + e.height).matrixTransform(m).y - start.y;
           dy = start.y - (q.bottom - below);
@@ -457,14 +299,8 @@ function alignEditorOnInkHeld(t, rec){
   seatLinesOnPixels(rec.surface, drawn);
   return drawn;
 }
-/* Every letter the field is measured by is measured through this one
-   range. A range is live: the page keeps every one it has handed out up
-   to date through every change to the document until it is collected, so
-   the few hundred a keystroke's measuring used to make (three passes over
-   every letter, in stretchLinesToDrawing alone) made each node the next
-   redraw took away cost a walk over all of them — two thirds of a
-   phone's redraw of the connectors went in removeChild (the owner's
-   videos of 14.12). It lets go of the letter as soon as it has its box. */
+/* Every letter measured through one reused Range: live ranges are kept up to
+   date by the page until collected. */
 const letterRange = document.createRange();
 function letterBox(tn, j){
   letterRange.setStart(tn, j); letterRange.setEnd(tn, j + 1);
@@ -473,20 +309,8 @@ function letterBox(tn, j){
   return q;
 }
 function letGoOfLetter(){ letterRange.setStart(document, 0); letterRange.collapse(true); }
-/* What is not a letter stands where the drawing has it too (the owner's
- * list of 24.11: "once and for all").
- *
- * With every line seated, the letters agree to the device pixel — and a
- * sticker and a reading still did not, by a pixel this way or that,
- * depending on the zoom: the field lays a picture out on a whole pixel
- * and a reading at a height worked out from the face, where the drawing
- * puts each at the fraction its arithmetic gives. Worked out again here
- * the same way would only be a third place for the two to differ. So
- * each is measured against the one the drawing made — the n-th sticker
- * against the n-th, a reading's first letter's pen and baseline against
- * the drawing's — and moved the rest of the way by a translation, which
- * lays nothing out again. More than a few pixels apart is not this, and
- * is left alone. */
+/* What is not a letter (a sticker, a reading) stands where the drawing has it
+   too. */
 function seatInlinesOnDrawing(surface, drawn){
   if(!surface || !drawn || !drawn.length || fieldComposing) return;
   const near = (dx, dy)=> Math.abs(dx) <= 4 && Math.abs(dy) <= 4;
@@ -507,11 +331,8 @@ function seatInlinesOnDrawing(surface, drawn){
   const rts = [...surface.querySelectorAll('rt')];
   rts.forEach(rt=> rt.style.removeProperty('translate'));
   if(!rts.length || annos.length !== rts.length) return;
-  /* A reading is text, and text in the field is painted a pixel from where
-     its geometry says (see seatLinesOnPixels) — so a reading is seated by
-     where it stands from its own word, as the drawing has it, and the word
-     carries the line's correction to both. The letters of the two sides
-     are paired in order, as the lines' are. */
+  /* A reading is seated by its offset from its own word, as drawn; the word
+     carries the line's correction to both. */
   const drawnLetters = [];
   drawn.flatMap(e=> [...e.querySelectorAll('tspan')])
     .filter(e=> !e.querySelector('tspan') && !e.closest('.ruby-anno') && !e.classList.contains('text-gap'))
@@ -570,24 +391,8 @@ function seatInlinesOnDrawing(surface, drawn){
     seatingReadings = was;
   }
 }
-/* Across a line, the field's letters and the drawing's can drift apart
- * as the line goes on (the owner's screenshots of 23.11, a phone: the
- * first letter of the line on its letter and the last a couple of pixels
- * short). The drawing sets each word where the widths it MEASURED put it,
- * at the size the chart is drawn at; the field lets the browser advance
- * its letters at the size the zoom has made them. On this machine the two
- * agree to a fiftieth of a pixel. On a phone's Chrome they need not: a
- * face is hinted, or its advances rounded, differently at different sizes,
- * and the difference is the same sign at every letter, so it adds up along
- * the line.
- *
- * So each line of the field is given the letter- and word-spacing that lay its
- * letters best on the drawing's — found, not assumed: the line is laid out
- * once as it is and once with a twentieth of an em of spacing, which says how far each
- * letter moves per pixel (a reading's word, a sticker and a centred line
- * included), and the spacing is what fits the drawing's letters, by least
- * squares, relative to the line's first letter. Where they already agree
- * it comes out as nothing and no rule is written. */
+/* Across a line, letters drift as it goes on: the drawing places each word by
+   measured widths. */
 var nodeEditorStretch = null;
 function stretchLinesToDrawing(surface, drawn){
   if(!nodeEditorStretch){
@@ -630,11 +435,8 @@ function stretchLinesToDrawing(surface, drawn){
   /* In ems, so a larger run and a reading over its word, measured at
      their own sizes on the drawing, are spaced in proportion to them. */
   const rule = (n, ls, ws)=> `#nodeEditor .rich-surface > :nth-child(${n + 1}){letter-spacing:${ls}em;word-spacing:${ws}em;}`;
-  /* Laid out three ways by the lines' own style, set and taken off again
-     at once: a stylesheet rewritten restyles the whole page, three times a
-     keystroke, and the lines' own style only themselves. What the lines
-     are given in the end still goes in the sheet, which a line typed after
-     one does not copy. */
+  /* Laid out three ways by the lines' own style, set and removed at once, since
+     rewriting a stylesheet restyles the page. */
   const spaced = (ls, ws)=> holdLines(lines, {'letter-spacing': ls, 'word-spacing': ws}, at);
   // As the lines stand with no rule of their own: what they inherit.
   const before = spaced('inherit', 'inherit');
@@ -647,10 +449,8 @@ function stretchLinesToDrawing(surface, drawn){
     if(idx.length < 3) return;
     /* One row of letters: a line the field has wrapped is left alone. */
     if(idx.some(i=> Math.abs(before[i].y - before[idx[0]].y) > 2)) return;
-    /* Two ways to move a letter — a little after every letter, and a
-       little after every space, since the drawing places each WORD by
-       its measured width and lets the face space the letters inside it —
-       fitted together: the least-squares answer of two unknowns. */
+    /* Two ways to move letters (after each letter, after each space), fitted by
+       least squares. */
     const o = idx[0];
     let aa = 0, ab = 0, bb = 0, ae = 0, be = 0, off = 0;
     idx.forEach(i=>{
@@ -679,24 +479,9 @@ function stretchLinesToDrawing(surface, drawn){
   writeSheet(nodeEditorStretch, rules.join('\n'));
   stretchLinesToDrawing.last = {drawnX, typed};
 }
-/* Laid one on the other, the two baselines agree to a hundredth of a
- * pixel — and the words still showed a whole pixel apart (the owner's list
- * of 22.11, evening: "not a pixel between them"). That pixel is the
- * painting, not the layout. Chromium places an HTML line on the nearest
- * whole CSS pixel (two device pixels at a time at a density of two), and
- * an SVG line on the device pixel its baseline is in at a density of one,
- * on the nearest at two; the field then paints one device pixel above the
- * drawing. Measured by painting each alone and sweeping it across a pixel
- * in steps of a twentieth. At densities between and beyond (1.25, 1.5,
- * 2.625, 3) the rule for two was the nearest found: the same pixels or
- * one device pixel off, where the baseline alone was up to three.
- *
- * So each line of the field is moved, by a translation — which the browser
- * does carry out to the single device pixel — from where HTML would paint
- * it to where the drawing paints the same line. Each line on its own,
- * since the two step down by a fraction of a pixel a line and round it
- * differently; by a stylesheet, not by the lines' own style, which a line
- * typed after one would copy. */
+/* Baselines agree to a hundredth, yet the paint can be a pixel off: Chromium
+   snaps an HTML line to the nearest pixel, so each line is offset to land where
+   the drawing paints. */
 var nodeEditorSeat = null;
 function seatLinesOnPixels(surface, drawn){
   if(!nodeEditorSeat){
@@ -729,11 +514,8 @@ function seatRulesFor(surface, drawn){
       lines.set(line, {tn, j, at});
     }
   }
-  /* Across, each line onto the drawing's letters as a whole: the field
-     is placed by the first letter of its first line, and a line below it
-     is wherever its centring put it, which follows the widths each side
-     measured (stretchLinesToDrawing). By the mean of its letters' misses,
-     a part of a pixel at most where the two agree. */
+  /* Across, each line onto the drawing's letters as a whole, by the mean of its
+     letters' misses. */
   const across = new Map();
   const st = stretchLinesToDrawing.last;
   if(st && st.typed.length === st.drawnX.length){
@@ -767,15 +549,8 @@ function seatRulesFor(surface, drawn){
   return rules.join('\n');
 }
 const NODE_EDITOR_MINH = 22;
-/* A phone's browser zooms the whole PAGE in on a field whose type is
-   smaller than 16 pixels as it takes the focus, and pans the page to it —
-   which on this chart is nearly every field, since it is set at the size
-   the entry is drawn at, and an entry seen whole on a phone is small. The
-   page swung off sideways and stayed there: the chart is not the thing
-   that zoomed, so nothing on it could bring it back. While the field is
-   open the page's zoom is held where it is; the chart's own zoom is what
-   makes the words bigger. Given back on close, so a reader can still
-   pinch the panels. */
+/* A phone zooms the page into a focused field set smaller than 16px; prevented
+   here, since nearly every field is. */
 const viewportMeta = document.querySelector('meta[name="viewport"]');
 const viewportFree = viewportMeta ? viewportMeta.getAttribute('content') : '';
 function holdPageZoom(on){
@@ -805,9 +580,7 @@ function openNodeEditor(id, opts){
   return openTextEditorOn({kind:'entry', id, tab: shownTabOf(id)}, opts);
 }
 /* And the same field on a connector's note. */
-/* A sum's connector says how its number is counted and nothing else, so
-   its note is not written but picked (the owner's list of 1.12): a list
-   of the operators under it, as the style bar's border list is. */
+/* A sum's connector note is picked from the operators, not written. */
 const MATH_OP_PICKS = ['+', '−', '×', '÷', '^', '%'];
 const MATH_OP_TITLES = {'+': 'Add', '−': 'Take away', '×': 'Multiply', '÷': 'Divide', '^': 'Raise to the power', '%': 'The remainder'};
 function openMathOpDrop(from, to){
@@ -824,18 +597,13 @@ function openEdgeNoteEditor(from, to, opts){
   if(readOnlyView) return false;
   if(isMathEdge(from, to)) return openMathOpDrop(from, to);
   const st = edgeStyleFor(from, to);
-  /* Words, or a note that has just been asked for and has none yet — which
-     is the only way a first note is ever written, since the field is where
-     the words come from. Every edge carries an empty `note` by default, so
-     emptiness alone cannot mean "there is a note here". */
+  /* Words, or a note just asked for: every edge carries an empty `note`, so
+     emptiness alone means nothing. */
   const starting = noteStarting && noteStarting.from === from && noteStarting.to === to;
   if(!st || (!st.note && !starting)) return false;
   const target = {kind:'note', from, to};
-  /* A note written along its line has no plate for the field to stand on
-     until somebody is writing in it (see drawEdgeNote), and the field
-     asked for the plate first — so it never opened, and the words could
-     not be changed (the owner's list of 30.10). It is marked as being
-     written first, and drawn level for the field. */
+  /* A note along its line has no plate until it is being written, so it is
+     marked as being written first. */
   if(st.noteAlong && !(nodeEditorTarget && sameEditorTarget(nodeEditorTarget, target))){
     if(nodeEditorTarget) closeNodeEditor(true);
     nodeEditorTarget = target;
@@ -865,9 +633,8 @@ function openTextEditorOn(target, opts){
   nodeEditor.hidden = false;
   veilDrawnWords(target);
   syncNodeEditorLook();
-  /* An entry's box grows under the field as the words are typed; a note's
-     plate is redrawn by the connector instead, so only the entry needs the
-     live preview the drawer's Label field uses. */
+  /* Only an entry needs the live preview; a note's plate is redrawn by its
+     connector. */
   if(target.kind === 'entry') beginLabelPreview(target.id, nodeEditorText, target.tab);
   positionNodeEditor();
   const rec = richFields.get('nodeEditorText');
@@ -882,16 +649,8 @@ function openTextEditorOn(target, opts){
   }
   return true;
 }
-/* Where a double click asked for the caret (the owner's list of 8.12).
- *
-   The field stands on the words it covers, letter on letter, so the
-   point that was clicked on the drawing is the same point in the field:
-   the caret goes between the letters there, into a reading only if the
-   reading is what was clicked. It used to go to the end of the words,
-   whatever was pressed — and where the words ended in a reading, the end
-   was inside the reading, so the caret opened in the little text over a
-   word (n28 on the owner's chart). Null when the point is not on the
-   field's words, and the end is used. */
+/* The caret goes where the double click was: the field lies letter on letter
+   over the drawing. */
 function caretInFieldAt(surface, x, y){
   if(!Number.isFinite(x) || !Number.isFinite(y)) return null;
   let r = null;
@@ -923,16 +682,8 @@ function caretAtEndOf(surface){
 }
 /* The field is set in the face, size, alignment and ink of whatever it is
    open on, so what is being typed looks like what it will be. */
-/* A size set on a run is in the chart's units, and the field is the
-   drawing at its zoom: the field's own size is multiplied by the zoom,
-   and a run's must be too — written as it is stored (data-size, px) it
-   stood at its size at 100% whatever the zoom, so a run made larger
-   looked larger or smaller in the field than it came out on the chart
-   (the owner's list of 11.11). And inside a reading, a run is drawn at
-   RUBY_SCALE of its size, as the chart draws an annotation (layoutLine).
-   The stored value stays data-size; only the shown size is scaled, and
-   it is scaled again whenever anything in the field changes or the zoom
-   does. */
+/* A run's size is in chart units, so it is multiplied by the zoom in the field
+   too. */
 function scaleFieldSizes(surface){
   surface.querySelectorAll('[data-size]').forEach(e=>{
     const v = parseFloat(e.dataset.size);
@@ -942,20 +693,11 @@ function scaleFieldSizes(surface){
     if(e.style.fontSize !== want) e.style.fontSize = want;
   });
 }
-/* A reading in the field stands as high over its word as the chart puts
- * it (rubyRise): clear of the word's tallest letter, by the letters
- * themselves.
- *
-   It used to be a fixed nudge in the stylesheet, set to agree with the
-   chart on one machine — and the chart's height is measured from the
-   face, so on a machine with other faces the two parted by a few pixels.
-   Here each reading's baseline and its word's are found where the
-   browser put them (an empty mark standing on each), and the reading is
-   moved by the difference, in its own ems so a zoom keeps it. */
+/* A reading stands as high over its word as the chart puts it (rubyRise),
+   measured from the letters. */
 let seatingReadings = false;
-/* How far over its baseline a plain line of the field reaches: the top of
-   the line box the field's own line-height makes. A reading's line is
-   lifted by RUBY_EXTRA over that (see the stylesheet's ruby::before). */
+/* How far a plain line reaches above its baseline in the field; a reading's
+   line adds RUBY_EXTRA. */
 function fieldLineReach(surface){
   const probe = document.createElement('div');
   const cs = getComputedStyle(surface);
@@ -976,10 +718,8 @@ function seatFieldReadings(surface){
   seatingReadings = true;
   try{
     const cs = getComputedStyle(surface);
-    /* The entry's own size, which is what the drawing makes room by: a
-       line carrying a reading is RUBY_EXTRA at the ENTRY's scale taller
-       than one that does not (wrapAndMeasure), whatever size the run the
-       reading sits in. The field's line box is given the same lift. */
+    /* The entry's own size sets RUBY_EXTRA's scale, as wrapAndMeasure does; the
+       field's line gets the same lift. */
     const entryFs = (parseFloat(cs.fontSize) || NODE_FS * vs) / (vs || 1);
     surface.style.setProperty('--ruby-lift',
       (fieldLineReach(surface) + RUBY_EXTRA * (entryFs / NODE_FS) * vs).toFixed(2) + 'px');
@@ -987,17 +727,10 @@ function seatFieldReadings(surface){
     rubies.forEach(ruby=>{
       const rt = ruby.querySelector('rt');
       if(!rt) return;
-      /* A reading takes no rule from the run it sits in (the owner's list
-         of 25.11), as the chart draws it: whatever rule it has is its own,
-         on the runs inside it. */
+      /* A reading takes no rule from its run. */
       rt.style.removeProperty('text-decoration-line');
       rt.style.removeProperty('text-decoration-style');
-      /* The height is rubyRise's, asked of the same letters at the same
-         sizes: the word's tallest letter run by run, RUBY_PAD at the size
-         the unit is set in, and the reading's depth at its largest run.
-         It was asked at the ENTRY's size, so a reading over a word set
-         larger stood where it would stand over a word of ordinary size —
-         inside the word. */
+      /* The height is rubyRise's, from the same letters at the same sizes. */
       const own = sizeOf(ruby);
       const texts = (root, skip)=>{
         const out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -1034,17 +767,7 @@ function seatFieldReadings(surface){
     seatingReadings = false;
   }
 }
-/* Nothing in the field is touched while a word is being composed.
- *
-   A phone's keyboard writes each word as a composition, which it keeps
-   replacing until the word is done, and it holds on to where that word
-   stands in the field. Seating a reading sets marks into the field and
-   takes them out again (seatFieldReadings, seatInlinesOnDrawing), and
-   done under a composition that moved the word from under the keyboard:
-   it wrote the word again beside itself, letters doubled (the owner's
-   video of 14.12, "Moviebdxbb"). What a word being composed changes is
-   seated once it is done. And a letter typed outside every reading moves
-   no reading off its word, so it seats none. */
+/* Nothing in the field is touched while a phone keyboard composes a word. */
 var fieldComposing = false;
 function touchesReadings(records){
   return records.some(r=> r.type !== 'characterData' ||
@@ -1078,10 +801,7 @@ function syncNodeEditorLook(){
     rec.surface.style.setProperty('--vs', String(vs));
     rec.surface.dataset.lineH = (EDGE_NOTE_LINE_H * vs).toFixed(2);
     rec.surface.style.lineHeight = rec.surface.dataset.lineH + 'px';
-    /* …in the connector's ink, which the note is drawn in: the field
-       showed the page's default black over a note drawn red (the owner's
-       list of 3.11). A line in two colours writes its note in a gradient,
-       which a field cannot wear; it takes the first. */
+    /* …in the connector's ink; a gradient's first colour. */
     rec.surface.style.color = noteInkOf(nodeEditorTarget.from, nodeEditorTarget.to);
     rec.surface.style.setProperty('--rt-ink', rec.surface.style.color || 'var(--ink)');
     return finishNodeEditorLook(rec);
@@ -1096,10 +816,8 @@ function syncNodeEditorLook(){
   rec.surface.style.setProperty('--vs', String(vs));
   rec.surface.dataset.lineH = (LINE_H * (size / NODE_FS) * vs).toFixed(2);
   rec.surface.style.lineHeight = rec.surface.dataset.lineH + 'px';
-  /* …and the ink: the entry's own, or the one it inherits — a callout
-     the connector's, an amalgam its lineages'. Typed into an entry with
-     no words yet, the field used to show the default ink until the words
-     were saved and drawn (the owner's list of 28.10). */
+  /* …and the ink: the entry's own or inherited (a callout the connector's, an
+     amalgam its lineages'). */
   rec.surface.style.color = n.labelInk || '';
   rec.surface.style.setProperty('--rt-ink', n.labelInk || 'var(--ink)');
   rec.surface.style.setProperty('--rt-face', fontFamilyFor(n.font));
@@ -1114,14 +832,8 @@ function noteInkOf(from, to){
   const fill = getComputedStyle(t).fill || '';
   const ref = /url\(["']?#([^"')]+)["']?\)/.exec(fill);
   if(!ref) return fill && fill !== 'none' ? fill : '';
-  /* A line in a gradient writes its note in that gradient, and the note
-   * stands somewhere along it: the colour the field takes is the one the
-   * gradient has THERE. It took the first stop, which is the colour at
-   * the line's start, and over a note in the middle of a green-to-dark
-   * line the field was a lighter green than the words it covers (the
-   * owner's list of 2.11). The gradient runs between two points in the
-   * chart's own space (makeEdgeGradient), so the note's middle is
-   * projected on to it and the two stops either side are mixed. */
+  /* Over a gradient line, the field takes the gradient's colour where the note
+     stands. */
   const grad = document.getElementById(ref[1]);
   const stops = grad ? [...grad.querySelectorAll('stop')] : [];
   if(!stops.length) return '';
@@ -1129,9 +841,8 @@ function noteInkOf(from, to){
   const num = (k)=> parseFloat(grad.getAttribute(k));
   const x1 = num('x1'), y1 = num('y1'), x2 = num('x2'), y2 = num('y2');
   if(stops.length < 2) return colourOf(stops[0]);
-  /* A note wears the line's colours across itself now (ownGradientOf, the
-     owner's comment on the 1.12 previews), so the field over it takes the
-     colour its own sweep has in its middle. */
+  /* A note wears the line's colours across itself (ownGradientOf), so the field
+     takes its middle. */
   let u = 0.5;
   if(grad.getAttribute('gradientUnits') === 'userSpaceOnUse'){
     if(![x1, y1, x2, y2].every(Number.isFinite)) return colourOf(stops[0]);
@@ -1151,10 +862,8 @@ function noteInkOf(from, to){
   return `rgb(${mix('r')},${mix('g')},${mix('b')})`;
 }
 function finishNodeEditorLook(rec){
-  /* A remark on a connector is written in the CONNECTOR'S ink — a note and
-     a callout both follow the line they belong to — so the field offers no
-     colour box while it is open on one of them. The ⟲ stays: it clears a
-     face, a size, a bold or a rule, none of which is the line's to decide. */
+  /* A remark on a connector is in the connector's ink, so no colour box; ⟲
+     stays for face, size and rules. */
   const hex = nodeEditor.querySelector('.tb-hex');
   const inherits = nodeEditorTarget &&
     (nodeEditorTarget.kind === 'note' ||
@@ -1168,9 +877,8 @@ function finishNodeEditorLook(rec){
      does, so the words stand where they did when it was drawn. */
   rec.surface.style.borderWidth = Math.max(0.6, 1.6*vs).toFixed(2) + 'px';
 }
-/* How the words are set in the field: the way the thing being edited sets
-   them. A connector's note is centred on the drawing; an entry's label,
-   a caption or a callout stands the way it was set (opts.align). */
+/* Words are set as the edited thing sets them: a note centred, others by
+   opts.align. */
 function nodeEditorAlign(){
   const t = nodeEditorTarget;
   const n = t && t.kind === 'entry' ? nodes.get(t.id) : null;
@@ -1181,9 +889,8 @@ function commitNodeEditorText(){
   if(!t || readOnlyView) return;
   const text = nodeEditorText.value;
   if(t.kind === 'note'){
-    /* The preview below has usually written this text into EDGE_STYLES
-       already, so an unchanged note is not a reason to skip the save
-       state: the chart may still differ from what was saved. */
+    /* The preview has usually already written the text into EDGE_STYLES, so an
+       unchanged note still updates the save state. */
     const kept = edgeStyleFor(t.from, t.to);
     if((kept.note || '') === text){ refreshSaveUI(); return; }
     /* A sum's connector says only how its number is put to the rest. */
@@ -1192,9 +899,8 @@ function commitNodeEditorText(){
       return;
     }
     if(!nodeEditorUndoPushed){ pushUndo(); nodeEditorUndoPushed = true; }
-    /* commitEntry, not applyEdit: the snapshot was taken once, before the
-       first keystroke reached the chart, and a second one here would be of
-       the preview — undo would land on half-typed text. */
+    /* commitEntry, not applyEdit: the snapshot was taken before the first
+       keystroke. */
     commitEntry(()=>{
       /* A note written down to nothing is not a note: it goes the way an
          emptied note goes anywhere else, taking its placement with it. */
@@ -1225,9 +931,7 @@ function commitNodeEditorText(){
     const found = workingEntry(id);
     if(!found) return;
     if(k !== null){
-      /* A tab's words go back into the tab they came from, and nothing else
-         about the entry is touched — the label, the other tabs and every
-         option keep exactly what they had. */
+      /* A tab's words go back into their tab; nothing else changes. */
       const opts = entryOpts(found.entry);
       const tabs = Array.isArray(opts.langTabs) ? opts.langTabs.map(x=> Object.assign({}, x)) : [];
       if(!tabs[k]) return;
@@ -1236,26 +940,14 @@ function commitNodeEditorText(){
       putEntry(found.index, found.entry, opts);
       return;
     }
-    /* The words, and nothing else: a size set by hand stays.
-     *
-       Writing in an entry used to give it back its own size, because a box
-       shrunk by hand stayed shrunk however much was typed into it and the
-       words ran out past its border. A box sized by hand now grows to hold
-       its words by itself (minSize, renderNodes), so that reason is gone —
-       and the cure had become the fault: the commit made a pause in the
-       typing and an Enter both threw the hand-set size away, and the box
-       jumped to the size and the place an unsized box takes (the owner's
-       list of 7.11). */
+    /* The words only: a hand-set size stays and grows to hold them. */
     setField(found.entry, 'label', text);
     putEntry(found.index, found.entry, entryOpts(found.entry));
   });
   if(labelPreview && labelPreview.id === id){
     labelPreview.original = text;
-    /* The commit drew the entry from the chart, and the chart has no line
-       opened at the end and not yet written on — only the preview holds
-       that one, nor a space at the end of a line. Drawn without them the
-       box went back to one line under a field of two, after any pause in
-       the typing on an empty last line (the owner's video of 7.12). */
+    /* The preview's trailing line and space are kept after the commit, so the
+       box does not shrink mid-typing. */
     if(previewedLabel(labelPreview.input) !== text) renderLabelPreview();
   }
 }
@@ -1276,50 +968,23 @@ function closeNodeEditor(keep){
   const took = keep !== false && commitNodeEditorText() !== false;
   endLabelPreview(took);
   nodeEditor.hidden = true;
-  /* The field goes with the editor, focus and all. Hidden, it could keep
-     the focus — the browser lets go of it only when it next lays the page
-     out — and while it held it the page's shortcuts took it for typing:
-     Ctrl+S straight after Esc saved nothing. */
+  /* The field goes with the editor, focus included, so shortcuts work at once. */
   if(nodeEditor.contains(document.activeElement)) document.activeElement.blur();
   veilDrawnWords(null);
   holdPageZoom(false);
   nodeEditorTarget = null;
   nodeEditorUndoPushed = false;
-  /* A note that was asked for and never written stops being drawn here.
-     Whatever the field decided — words, or nothing — the note is now an
-     ordinary one, and an ordinary one with no words is not drawn at all. */
+  /* A note asked for and never written is no longer drawn. */
   noteStarting = null;
   // A note left as a single space while it was being typed is not a note.
   if(wasNote){ redrawEdges(); applyVisibility(); }
 }
 /* Enter is a new line here, as in a note; Ctrl+Enter still settles it. */
 setRichEnter('nodeEditorText', ()=> closeNodeEditor(true), {breaks: true});
-/* No frame (the owner's word of 20.11): the field is the words and
- * nothing else, standing on the entry, the card's band, the figure or
- * the note's plate as they are drawn. It used to be a panel with an
- * accent frame laid over the box, so writing in an entry was writing in
- * a box laid on it; now the box under the field is the entry's own.
- *
- * So the words DRAWN under the field are put out of sight while it is
- * open — the field's own are where they stand, and both at once were the
- * same words twice, a hair apart. By a sheet of their own, keyed on what
- * is being written in, so it holds through every redraw the typing
- * makes; the drawing itself is not touched, and what an edit keeps or
- * redraws (drawOrKeep) is as it was. */
+/* No frame: the field is the words alone, standing on what is drawn. */
 var nodeEditorVeil = null;
-/* An entry's own words, though, are shown as the chart draws them, and
- * the field only holds the caret and the selection over them (the owner's
- * list of 24.11: the field "slightly differs from what is drawn — once and
- * for all"). Every pass of seating the field on the drawing brought it to
- * within a device pixel, and a pixel is what a browser's two ways of
- * painting differ by: an HTML line, a picture in it and a rule under it
- * land on whole pixels, the drawing on the fractions its arithmetic gives,
- * and which way each rounds depends on the zoom and the screen. Shown
- * through, the words being written ARE the drawing — the typing redraws
- * the entry every frame (beginLabelPreview) — so a rule, a sticker or a
- * reading cannot stand anywhere else. A note is not redrawn as it is
- * typed, and a language tab's field is not seated on its drawing, so
- * those still show the field's own words. */
+/* An entry's own words show as the chart draws them; the field only holds caret
+   and selection over them. */
 function inkFromDrawing(t){
   return !!t && t.kind === 'entry' && t.tab == null;
 }
@@ -1340,8 +1005,7 @@ function veilDrawnWords(t){
     : [`.node[data-id="${cssEscape(t.id)}"]`, `.bio-card-g[data-id="${cssEscape(t.id)}"]`];
   nodeEditorVeil.textContent = on.map(s=> s + words).join(',\n') + '{opacity:0 !important;}';
 }
-/* The ✓ on the field's toolbar, since Enter is a line break. Pressed without taking the focus, so the field
-   is still the one being settled when the click arrives. */
+/* The ✓, since Enter is a line break; pressed without taking focus. */
 {
   const done = document.getElementById('nodeEditorDone');
   if(done){
@@ -1352,22 +1016,18 @@ function veilDrawnWords(t){
 /* A phone's keyboard coming up resizes the window; the field is put back
    on its entry, and its toolbar back on the narrower page. */
 window.addEventListener('resize', ()=>{ if(nodeEditorTarget) positionNodeEditor(); });
-/* Chrome on Android no longer resizes the window for its keyboard — only
-   the visual viewport — and the toolbar's room under the field is
-   measured against that. */
+/* Android Chrome resizes only the visual viewport for its keyboard; the toolbar
+   is measured against that. */
 if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
   if(nodeEditorTarget) positionNodeEditor();
 });
-/* The surface writes through to this textarea, which fires no input event
-   of its own, so both the preview and the commit are driven from the
-   surface — the same wiring the drawer's Label and a callout's card use. */
+/* The surface writes to the textarea without an input event, so preview and
+   commit are driven from the surface. */
 (()=>{
   const rec = richFields.get('nodeEditorText');
   if(!rec) return;
   rec.surface.addEventListener('input', ()=>{
-    /* A number is counted as it is typed (the owner's list of 30.11):
-       its sums change with each digit, not once the typing pauses. What
-       is not yet a number — a lone minus — waits as any typing does. */
+    /* A number is counted as typed; a lone minus waits. */
     const t = nodeEditorTarget, n = t && t.kind !== 'note' && nodes.get(t.id);
     if(n && n.math === 'number' && t.tab == null && mathNumberOf(nodeEditorText.value) !== null){
       if(nodeEditorCommitTimer){ clearTimeout(nodeEditorCommitTimer); nodeEditorCommitTimer = 0; }
@@ -1380,9 +1040,8 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
     // put back by the preview that redraws it, where there is one.
     if(!(labelPreview && n && labelPreview.id === n.id)) requestAnimationFrame(positionNodeEditor);
   });
-  /* A note has no live preview of its own — the connector redraws it — so
-     the plate follows what is typed by being redrawn, on the same frame
-     budget the entries use. */
+  /* A note's plate follows typing by being redrawn, on the entries' frame
+     budget. */
   rec.surface.addEventListener('input', ()=>{
     if(!nodeEditorTarget || nodeEditorTarget.kind !== 'note') return;
     if(noteEditorPaintFrame) cancelAnimationFrame(noteEditorPaintFrame);
@@ -1393,10 +1052,8 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
       const kept = edgeStyleFor(t.from, t.to);
       // A sum's connector shows only an operator, even half typed.
       if(isMathEdge(t.from, t.to) && nodeEditorText.value.trim() && !mathOpOf(nodeEditorText.value)) return;
-      /* The preview writes into EDGE_STYLES, which is a saved region, so
-         the chart as it was has to be on the undo stack before the first
-         letter lands in it — otherwise the snapshot the commit takes is of
-         the typed text, and undo has nothing to go back to. */
+      /* The preview writes into EDGE_STYLES, so the chart is pushed on the undo
+         stack before the first letter. */
       if(!nodeEditorUndoPushed){ pushUndo(); nodeEditorUndoPushed = true; }
       setEdgeStyleOverride(t.from, t.to,
         Object.assign({}, kept, {note: nodeEditorText.value || ' '}));
@@ -1406,24 +1063,10 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{
     });
   });
 })();
-/* Anywhere else settles it — the toolbar and its pickers excepted, since
-   pressing a button on the field's own toolbar is working IN the field.
- *
- * The pickers are not inside the field: they are placed against the
- * viewport and live at the end of the page. They were excused here by
- * class names nothing on the page carries, so the press that chose a
- * sticker or a citation closed the field first — and the insert then
- * landed in a field that was no longer open. The names are the ones the
- * pickers actually wear. */
+/* Anywhere else settles it, except the field's toolbar and its pickers (placed
+   against the viewport). */
 const NODE_EDITOR_SATELLITES = '#nodeEditor, .sticker-picker, #stickerPicker, #refPicker, #mediaPicker, .mini-toolbar, .tb-drop';
-/* …and a press on the thing being written in is writing in it. The field
-   is laid over the entry's words but not over every pixel of the entry —
-   it is aligned to the ink — so a press on the words a hair off the field
-   reached the entry: the field was committed and closed, and the entry's
-   own click opened its panel (the owner's report, 22.10). The press goes
-   back to the field instead, and the click it ends in goes nowhere.
-   Its grips are not its words: a corner, the turn handle or a connector
-   strip is work on the entry's shape, and goes on as it always did. */
+/* …and a press on the thing being written in is writing in it. */
 function pressIsOnEditedThing(t){
   const e = nodeEditorTarget;
   if(!e || !t || !t.closest) return false;

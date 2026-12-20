@@ -1,43 +1,7 @@
 /* =========================================================================
    A FINGER, READ AS A MOUSE
-   -----------------------------------------------------------------------
-   Every gesture on this chart was written for a mouse: some forty places
-   listen for mousedown, follow mousemove on the window and finish on
-   mouseup, and they read Shift and Ctrl off the event to decide what kind
-   of drag it is. A phone sends none of that. It sends touches, and of the
-   mouse events it then makes up for compatibility it sends only the three
-   a tap needs — down, up and click, all at once, after the finger has
-   gone. So on a phone nothing could be carried, no connector drawn, no
-   corner pulled; one finger panned the canvas wherever it landed, an
-   entry included, and a pinch zoomed about the top-left corner of the
-   chart rather than about the fingers.
-
-   Teaching each of those forty places about touches would be forty
-   chances to get it subtly different. This part does the opposite: it
-   turns the finger into the mouse those places already understand, so
-   there is one mechanism for both and every drag behaves on glass the way
-   it behaves under a mouse, including the parts of it that were hard to
-   get right.
-
-   What a finger cannot say is which keys are held, and on this chart the
-   keys matter. So a HOLD stands in for them: a finger that stays still for
-   a moment before it moves is a finger with the modifier down. Off the
-   entries that is Shift — the selection box instead of a pan, a bend or a
-   connector end kept to its steps — and on an entry it is Ctrl: a held tap adds an entry to the selection or
-   takes it out, and a held drag carries an entry without snapping, exactly
-   what Ctrl does under a mouse.
-
-   Two fingers are the canvas's own: they pan and zoom about the point
-   between them, and they are never anything else, because there is no
-   mouse gesture they could be standing in for.
-
-   Outside the canvas the page is ordinary HTML and a finger already works
-   there: buttons click, fields focus, panels scroll. Only two kinds of
-   thing in the panels are carried rather than pressed — a tag or reference
-   row being refiled, a picture in a note being moved — and a finger on
-   those is far more often scrolling the panel than picking anything up. So
-   there they wait for a hold, and a finger that simply moves scrolls.
-   ========================================================================= */
+   Every gesture was written for a mouse, so touches are translated into mouse
+   events: one finger is the mouse, two pan and zoom. */
 const TOUCH_SLOP = 8;          // px a finger may wander and still be a tap
 const TOUCH_HOLD = 420;        // ms of stillness that turns a press into a hold
 const TOUCH_DOUBLE = 330;      // ms between two taps that make a double
@@ -48,43 +12,25 @@ const TOUCH_NOW = '#canvas, .fig-grip';
 /* Carried only after a hold, so that a finger moving on them still
    scrolls the panel they are in. */
 const TOUCH_HELD = '.draggable-row, .rich-surface:not(.locked) .rich-figure';
-/* Never translated. A field takes the finger the way it takes the mouse,
-   and its caret, selection handles and keyboard are the browser's. Asked
-   only of what is NOT one of the above: a picture in a note stands inside
-   an editable surface, and is still carried. */
+/* Never translated: fields take the finger as they take the mouse. A picture in
+   a note is still carried. */
 const TOUCH_NATIVE = 'input, textarea, select, [contenteditable="true"]';
 
-/* Guides, for a finger. Under a mouse the guides are asked for by holding
-   Shift while carrying — an entry lines up on its neighbours, a bend on
-   its route's corners, a callout swings to eighths, a connector's end
-   comes to its marks. A finger has no Shift, and the hold that stands in
-   for keys is already spoken for on an entry (it means Ctrl, a carry free
-   of the grid). So the button on the toolbar holds Shift down for
-   it: while it is lit, every finger that MOVES something moves it with
-   Shift held. Only the moves and the release — never the press, because
-   a press with Shift on open canvas is the selection box, and a finger
-   panning the chart must go on panning. A held finger keeps its own
-   meaning: a free carry asked for on purpose outranks a standing offer. */
+/* Guides for a finger: a toolbar button stands for Shift while carrying. */
 let touchGuides = false;
 const guideToggle = document.getElementById('guideToggle');
 if(guideToggle) guideToggle.addEventListener('click', ()=>{
   touchGuides = !touchGuides;
   guideToggle.setAttribute('aria-pressed', touchGuides ? 'true' : 'false');
 });
-/* Hops, beside the guides: whether a level connector arches over the
-   upright one it crosses (drawHops). It belongs to the chart, not to the
-   one looking at it — SETTINGS.hops, saved, an edit like any other and
-   undone like one — so a reader sees the chart the way its owner set it.
-   The button is kept in step from the drawing (syncHopsToggle), which is
-   what an undo goes through too. */
+/* Hops beside the guides (drawHops): SETTINGS.hops, saved and undoable, so
+   readers see what the author chose. */
 const hopsToggle = document.getElementById('hopsToggle');
 if(hopsToggle) hopsToggle.addEventListener('click', ()=>{
   applyEdit(()=>{ if(SETTINGS.hops === false) delete SETTINGS.hops; else SETTINGS.hops = false; });
 });
-/* The button stands on the toolbar now, where a mouse reaches it too, and
-   it means the same under a mouse: a carry made while it is lit is made
-   with Shift held. Again the moves and the release only, and only with
-   the button down — never the press, never the pointer merely passing. */
+/* On the toolbar for a mouse too: a carry while it is lit is made with Shift
+   held (moves and release only). */
 ['mousemove', 'mouseup'].forEach(type=> window.addEventListener(type, (ev)=>{
   if(!touchGuides || ev.shiftKey || !ev.isTrusted) return;
   if(type === 'mousemove' && !(ev.buttons & 1)) return;
@@ -107,15 +53,8 @@ if(touchTools){
   document.addEventListener('touchend', ()=> setTimeout(syncTouchTools, 0), {passive: true});
   syncTouchTools();
 }
-/* Cut, copy, paste and delete, as a phone offers them over selected text:
- * a long press on an entry brings up a row of them above the finger. An
- * entry that is NOT selected yet is added to the selection first, as a
- * held tap always has (it stands for Ctrl), and the row comes up over the
- * whole selection — so picking several is holding them one after another.
- * It used to add the entry and stop there, and the menu came only on a
- * second hold: a long press on a thing that answered with nothing. A long
- * press on a connector opens its panel and offers Delete; on empty canvas
- * the row offers only Paste. Any other touch puts it away. */
+/* Cut, copy, paste and delete above the finger on a long press; an unselected
+   entry is added first. */
 const touchMenu = (()=>{
   const m = document.createElement('div');
   m.className = 'touch-menu';
@@ -169,10 +108,8 @@ const touchMenu = (()=>{
   if(host) host.appendChild(m);
   return m;
 })();
-/* `kind` is what was held: 'selection' (or true) offers everything, a
-   connector ('edge') Delete and whichever of Merge and Unmerge it can take,
-   and anything else only Paste. The merged arrow is not deleted on its
-   own; Unmerge is how it goes. */
+/* `kind`: 'selection' (or true) offers everything; 'edge' Delete and Merge/Unmerge;
+   anything else Paste. The merged arrow goes by Unmerge. */
 function openTouchMenu(x, y, kind, byMouse){
   /* Open paper offers Paste, and the field's ground (49-background.js). */
   let offers = (kind === true || kind === 'selection') ? ['cut', 'copy', 'paste', 'array', 'delete']
@@ -190,15 +127,12 @@ function openTouchMenu(x, y, kind, byMouse){
     if(t && splitOffered(t.from, t.to)) offers.push('split');
   }
   /* A split, held on its own, offers a new line out of it. */
-  /* …and nothing an entry is offered: it is a point on a line, not a
-     thing to cut, copy or paste (the owner's list of 8.12). Delete takes
-     it out and joins the line again. */
+  /* …nothing for a split: Delete removes it and rejoins the line. */
   if((kind === true || kind === 'selection') && multiSelection.size <= 1 && isSplitNode(nodes.get(selectedId))){
     offers = ['branch', 'delete'];
   }
-  /* One entry with a box, held on its own, may have its ports fixed, be
-     made a switch or saved as a template (51-switch.js, 52-templates.js) —
-     the last two while they are not SHELVED. */
+  /* One boxed entry held alone may have ports fixed, become a switch or be
+     saved as a template (51-switch.js, 52-templates.js), unless SHELVED. */
   /* A switch is made from the + menu, and set up from its own bar (the
      owner's list of 4.12): it is no longer offered here. */
   if((kind === true || kind === 'selection') && multiSelection.size <= 1 && switchable(nodes.get(selectedId))){
@@ -238,10 +172,8 @@ function closeTouchMenu(){ touchMenu.hidden = true; }
 document.addEventListener('touchstart', ev=>{
   if(!touchMenu.hidden && !touchMenu.contains(ev.target)) closeTouchMenu();
 }, {passive: true, capture: true});
-/* Whether a held tap here asks for the menu, and which one: on an entry
-   that is part of the selection, the whole menu; on one that is not,
-   the same once it has been added ('add'); on a connector, Delete; on
-   empty canvas, Paste. */
+/* Which menu a held tap asks for: selected entry, the whole menu; unselected,
+   the same after adding ('add'); connector, Delete; empty canvas, Paste. */
 function touchMenuFor(st){
   if(readOnlyView || !st.held) return null;
   const g = st.target.closest && st.target.closest('.node');
@@ -252,9 +184,7 @@ function touchMenuFor(st){
   }
   const line = st.target.closest && st.target.closest('.edge-hit');
   if(line && line.dataset.to) return 'edge';
-  /* A stretch of a merge's bar is its lineage, and offers what that
-     lineage's connector does — Unmerge and Delete (the owner's list of
-     30.10); a right click already did. */
+  /* A stretch of a merge's bar offers what its lineage's connector does. */
   if(st.target.closest && st.target.closest('.amalgam-bar-hit')) return 'bar';
   const thing = '.edge-hit, .amalgam-bar-hit, .amalgam-junction-hit, .edge-note, .leader-line-hit, .leader-dot-hit, #bendLayer, .bio-card-g, .node-aura';
   return (svg.contains(st.target) && !st.target.closest(thing)) ? 'canvas' : null;
@@ -265,14 +195,8 @@ const TOUCH_THINGS = '.node, .edge-hit, .amalgam-bar-hit, .edge-note, .leader-li
 function touchOnOpenCanvas(target){
   return !!target && svg.contains(target) && !target.closest(TOUCH_THINGS);
 }
-/* A double tap on open paper zooms, as it does on every map a phone has.
- *
- * In, by two, about the place tapped — and from as far in as the chart
- * goes, back out to the whole of it, so the same gesture that went in is
- * the way out again and nobody has to find a pinch for it. A mouse has the
- * wheel for this and its double click on paper does nothing, so this is
- * the finger's alone. Eased rather than jumped: a view that changes in one
- * frame leaves the reader looking for where they were. */
+/* A double tap on paper zooms in by two about the tap; from fully in, out to
+   the whole chart. */
 const TOUCH_ZOOM_MAX = 3, TOUCH_ZOOM_MS = 220;
 let touchZoomAnim = 0;
 function touchZoomAt(x, y){
@@ -290,18 +214,13 @@ function touchZoomAt(x, y){
   }
   vs = from.vs; vx = from.vx; vy = from.vy;
   const t0 = performance.now(), id = ++touchZoomAnim;
-  /* Eased in the scale's logarithm, so going in by two and coming back
-     out look like the same motion run the two ways round; the corner of
-     the view is placed from the world point under the finger, so that
-     point stays under it all the way. */
+  /* Eased in log scale, the tapped world point kept under the finger. */
   const step = (now)=>{
     if(id !== touchZoomAnim) return;
     const k = Math.min(1, (now - t0) / TOUCH_ZOOM_MS);
     const e = 1 - Math.pow(1 - k, 3);
     const s = Math.exp(Math.log(from.vs) + (Math.log(to.vs) - Math.log(from.vs)) * e);
-    /* Where the two views agree on a fixed screen point, the zoom pivots
-       on it; going in, that is the tap. Solved from the two ends rather
-       than assumed, so the way out to the whole chart pivots too. */
+    /* The pivot is solved from the two views, so zooming out pivots too. */
     const d = to.vs - from.vs;
     if(Math.abs(d) > 1e-9){
       const px = (from.vx * to.vs - to.vx * from.vs) / d;
@@ -327,9 +246,7 @@ let touchGesture = null;
 let touchLastTap = null;
 let touchHoverChain = [];
 
-/* The page learns it is being touched the first time it is. It is a class
-   rather than a media query because a laptop with a touch screen is both,
-   and what matters is how THIS reader is reaching the chart. */
+/* A class once the page is touched: a laptop with a touch screen is both. */
 function noteTouchInput(){
   if(!document.body.classList.contains('touch-input')) document.body.classList.add('touch-input');
 }
@@ -346,12 +263,8 @@ function touchMouse(type, target, x, y, mods, detail){
   return target.dispatchEvent(ev);
 }
 
-/* Hover, as a finger has it: what was last touched is what the pointer is
-   on. Entering and leaving are sent the way a mouse sends them — to every
-   element whose box the pointer crossed into or out of, because the
-   entries listen for mouseenter on themselves — and over and out are sent
-   too, to the innermost element, because the style bar listens on the
-   layer for those, which bubble. */
+/* Hover for a finger: what was last touched; enter and leave are sent to every
+   element crossed, as a mouse sends them. */
 function touchHoverAt(el, x, y){
   const prev = touchHoverChain[0] || null;
   if(prev !== el){
@@ -385,19 +298,15 @@ function touchClickTarget(a, b){
   return b;
 }
 
-/* The press itself, sent late. A finger that comes down might be the first
-   of two, and a pinch must not begin by picking up whatever the first
-   finger landed on — so nothing is said to the chart until the finger has
-   either moved or let go. */
+/* The press is sent late: nothing goes to the chart until the finger moves or
+   lifts, so a pinch picks nothing up. */
 function touchPress(st, mods){
   st.mods = mods || null;
   st.pressed = true;
   touchHoverAt(st.target, st.x0, st.y0);
   const free = touchMouse('mousedown', st.target, st.x0, st.y0, st.mods, 1);
-  /* A real press moves the focus to what was pressed — off a field in a
-     panel, which is how a field learns it is done with. The touch that
-     carried this one was cancelled, so its press has no default to do
-     that; done here instead, unless the chart cancelled the press. */
+  /* A real press moves focus off a field; the cancelled touch did not, so it is
+     done here. */
   const active = document.activeElement;
   if(free && active && active !== document.body && !st.target.contains(active)) active.blur();
 }
@@ -409,19 +318,14 @@ function touchHeld(st){
 
 function touchModsFor(st){
   if(!st.held) return null;
-  /* Shift on open canvas draws the selection box; on anything else the
-     hold means Ctrl, which is what carries an entry free of the grid and
-     what adds a click to the selection instead of replacing it. The line
-     is drawn where the canvas draws it: its own press asks only whether
-     it landed inside an entry. */
+  /* Shift on open canvas draws the selection box; elsewhere the hold means
+     Ctrl. */
   return st.target.closest('.node') ? {ctrl: true} : {shift: true};
 }
 
 /* ---- two fingers ---------------------------------------------------- */
-/* Whatever is under the fingers stays under them: the world point at their
-   midpoint is pinned there while they spread, close and travel. The basis
-   is taken again whenever a finger joins or leaves, so lifting one of two
-   carries straight on as a one-finger pan. */
+/* What is under the fingers stays there; the basis is retaken when a finger
+   joins or leaves. */
 function pinchBasis(st, touches){
   const rect = svg.getBoundingClientRect();
   let cx = 0, cy = 0;
@@ -457,39 +361,30 @@ document.addEventListener('touchstart', ev=>{
   noteTouchInput();
   const t0 = ev.changedTouches[0];
   let target = ev.target && ev.target.nodeType === 1 ? ev.target : null;
-  /* A finger is a blob, and the browser hands its touch to whatever near
-     it listens — on an entry that is often a border's connector strip
-     rather than the box the finger is plainly on. With a box closed to a
-     pixel off one line of words the strips are a few pixels from its
-     middle, so a finger meant to carry the entry drew a connector out of
-     it instead. Where the exact point under the finger is the same entry
-     and not a strip, the entry is what was touched. */
+  /* A finger is a blob: when it lands on a connector strip of a box it is
+     plainly on, it is given to the box. */
   if(target && target.closest('.node-handle')){
     const exact = document.elementFromPoint(t0.clientX, t0.clientY);
     if(exact && !exact.closest('.node-handle') &&
        exact.closest('.node') === target.closest('.node')) target = exact;
   }
 
-  /* A gesture still on the books while this is the only finger down is one
-     whose end never reached us. It is closed rather than joined — joined,
-     every touch after it would be read as a second finger, for good. */
+  /* A gesture still open while this is the only finger is closed, not joined. */
   if(touchGesture && ev.touches.length === 1){
     const old = touchGesture;
     touchGesture = null;
     clearTimeout(old.holdTimer);
     if(old.pressed && !old.pinch) touchMouse('mouseup', touchTargetAt(old.x, old.y), old.x, old.y, old.mods);
   }
-  /* A finger joining one already down. On the canvas that is a pinch —
-     unless the first finger is already carrying something, which a second
-     finger brushing the glass must not drop. */
+  /* A second finger on the canvas pinches, unless the first is carrying
+     something. */
   if(touchGesture){
     const st = touchGesture;
     if(st.kind !== 'now' || !svg.contains(st.target)) return;
     ev.preventDefault();
     if(st.pressed && !st.pinch){
-      /* Carrying an entry, a connector, a corner — unless a pencil or an
-         eraser is in the hand, when the first finger was writing, and a
-         second means the map is to move instead (44-ink.js). */
+      /* Carrying, unless a pencil or eraser is in hand: then two fingers move
+         the map (44-ink.js). */
       if(!dragging && !(typeof inkTool !== 'undefined' && inkTool)) return;
       touchMouse('mouseup', touchTargetAt(st.x, st.y), st.x, st.y, st.mods);
     }
@@ -500,9 +395,7 @@ document.addEventListener('touchstart', ev=>{
     return;
   }
   if(!target || ev.touches.length !== 1) return;
-  /* A row's own eye and ✕ are buttons, and a button is pressed, not
-     carried — the row's press says the same. A video's controls are the
-     reason it is in the note at all. */
+  /* Buttons are pressed, not carried; a video's controls are its own. */
   if(target.closest('button, a, video')) return;
   const now = target.closest(TOUCH_NOW);
   const held = !now && target.closest(TOUCH_HELD);
@@ -523,9 +416,8 @@ document.addEventListener('touchstart', ev=>{
        asked for, and the finger is still on it. */
     if(st.kind === 'held') touchPress(st, null);
   }, TOUCH_HOLD);
-  /* On the canvas the finger is ours from the start: no scrolling, no
-     page zoom, and none of the browser's late compatibility events, which
-     would arrive after ours and do every tap twice. */
+  /* On the canvas the finger is ours: no scroll, no page zoom, no late
+     compatibility events. */
   if(st.kind === 'now') ev.preventDefault();
 }, {passive: false, capture: true});
 
@@ -545,10 +437,7 @@ function touchMoved(ev){
   } else if(!st.pressed){
     if(!far) return;
     clearTimeout(st.holdTimer);
-    /* A reader cannot carry anything, and under a mouse a drag that starts
-       on an entry simply does nothing for them. Under a finger that is
-       most of the screen once the chart is zoomed in to be read, so for a
-       reader every drag on the chart is a pan. A tap is still a tap. */
+    /* A reader carries nothing, so every drag on the chart pans. */
     if(readOnlyView && svg.contains(st.target)) st.target = svg;
     touchPress(st, touchModsFor(st));
   }
@@ -585,10 +474,8 @@ function touchFinish(ev, cancelled){
     return;
   }
   if(cancelled) return;
-  /* A held tap on an entry, a connector or empty canvas: the menu. What
-     was held is first taken hold of the way a tap would — an entry added
-     to the selection (a held tap is Ctrl), a connector's panel opened —
-     so the menu's Delete has something to act on. */
+  /* A held tap opens the menu, after taking hold of what was held the way a tap
+     would. */
   const menu = touchMenuFor(st);
   if(menu === 'bar'){
     touchLastTap = null;
@@ -610,10 +497,7 @@ function touchFinish(ev, cancelled){
       touchPress(st, mods);
       touchMouse('mouseup', under, st.x0, st.y0, mods, 1);
       touchMouse('click', touchClickTarget(st.target, under), st.x0, st.y0, mods, 1);
-      /* Only over what the tap really took hold of. A dimmed connector
-         behind a selection answers a tap by letting the selection go,
-         and a Delete offered then would have nothing to delete — or,
-         worse, the wrong thing. */
+      /* Only over what the tap really took hold of. */
       const id = st.target.closest('.node') && st.target.closest('.node').dataset.id;
       const got = menu === 'add' ? (selectedId === id || multiSelection.has(id))
         : edgePopover.classList.contains('open') && !!currentEdgeStyleTarget;
@@ -640,16 +524,9 @@ function touchFinish(ev, cancelled){
     return;
   }
   touchLastTap = mods ? null : {t: ev.timeStamp, x: st.x0, y: st.y0};
-  /* The finger is still "on" what it tapped, and a mouse resting there
-     would be offered whatever hovering offers — the style bar above all,
-     which a press puts away and nothing but arriving again brings back.
-     Under a mouse arriving again is free; a finger can only tap again,
-     which would put it away again. So a tap ends by arriving once more. */
-  /* Arriving AT the place it was tapped. It was sent with no place at
-     all, which is (0, 0): harmless for an entry, whose bar stands over
-     the entry, but a connector's bar stands where the pointer met the
-     line — so on a phone it went up in the top corner of the page, under
-     the header, and the connector looked as if it had no bar at all. */
+  /* After a tap, mouse arrival is resent so hovering offers what it offers a
+     mouse (the style bar above all). */
+  /* …at the place tapped, not (0, 0). */
   const rest = touchHoverChain[0];
   if(rest && rest.isConnected) rest.dispatchEvent(new MouseEvent('mouseover',
     {bubbles:true, view:window, relatedTarget: null, clientX: st.x0, clientY: st.y0}));
@@ -660,13 +537,8 @@ document.addEventListener('touchmove', touchMoved, {passive: false, capture: tru
 document.addEventListener('touchend', touchEnded, {passive: false, capture: true});
 document.addEventListener('touchcancel', touchCancelled, {passive: false, capture: true});
 
-/* A touch belongs to the element it began on for its whole life, and its
-   events are sent there even after that element has left the page — where
-   they no longer reach the document. On this chart that happens: carrying
-   an entry redraws it, and the finger is still on the old one. So the
-   element is listened to directly as well, for as long as the touch lasts;
-   whichever hears an event first handles it, and the other sees it was
-   handled. */
+/* A touch belongs to the element it began on even after that leaves the page,
+   so events are listened for on the window too. */
 let touchFollowed = null;
 function touchFollow(el){
   if(touchFollowed){
@@ -688,23 +560,13 @@ document.addEventListener('contextmenu', ev=>{
   if(touchGesture) ev.preventDefault();
 }, true);
 
-/* The same menu from a right click (the owner's ask, 22.10): Cut, Copy,
- * Paste, Array and Delete over what was clicked, as a long press gives
- * them on a phone. What was clicked is taken hold of as a left click
- * would — an entry outside the selection becomes the selection, as it
- * does in every file manager, and a connector's panel opens — so the menu
- * acts on what the pointer was on. A right click inside the selection
- * keeps the selection whole. Text being written keeps the browser's own
- * menu, which is where spelling and the clipboard live there. */
+/* The same menu from a right click: Cut, Copy, Paste, Array, Delete over what
+   was clicked. */
 svg.addEventListener('contextmenu', ev=>{
   if(touchGesture || readOnlyView) return;
   const t = ev.target;
   if(t.closest && t.closest('[contenteditable="true"], [contenteditable="plaintext-only"], input, textarea')) return;
-  /* Nothing on the chart gets the browser's menu (the owner's list of
-     29.10): a right click on a merge's bar, a corner or a callout's point
-     used to fall through to Back, Reload and Print, because the menu
-     below only knew entries, connectors and paper. Each of those things
-     stands for an entry or a connector, and the menu is that one's. */
+  /* Nothing on the chart gets the browser's menu. */
   ev.preventDefault();
   const st = {held: true, target: t};
   let kind = touchMenuFor(st), id = null;
@@ -736,12 +598,8 @@ svg.addEventListener('contextmenu', ev=>{
     openTouchMenu(ev.clientX, ev.clientY, kind, true);
   }
 });
-/* What a right click on a thing that is not an entry, a connector or
-   paper stands for, taken hold of as the menu needs it: a stretch of a
-   merge's bar is its lineage, a note on a line and the corners of the
-   picked line are that line, a callout's point and leader are the
-   callout, a merge's junction is the merged entry, and an entry's glow
-   or picture card is the entry. */
+/* What a right click on something else stands for: a bar stretch is its
+   lineage, a note or corner its line, a callout's point its callout. */
 function rightClickHolds(t, ev){
   if(!t.closest) return null;
   const note = t.closest('.edge-note');
@@ -769,17 +627,9 @@ document.addEventListener('keydown', ev=>{
   if(ev.key === 'Escape' && !touchMenu.hidden){ closeTouchMenu(); ev.stopPropagation(); }
 }, true);
 
-/* ---- the entry's sheet on a phone -------------------------------------
- *
- * On a phone the entry's panel is a sheet from the bottom, and it opened
- * at half the screen on every tap of an entry — over the chart the entry
- * was picked from (the owner's list of 1.11). It comes up folded now, its
- * heading and tags and nothing more, and is opened and folded again by
- * its heading: a swipe up opens it, a swipe down folds it, and folded, a
- * swipe down puts it away as ✕ does. A tap on the heading does the first
- * two for a hand that does not swipe. It opens by itself when anything in
- * it is to be written in — the ✎, a field taking the focus.
- * ------------------------------------------------------------------- */
+/* ---- the entry's sheet on a phone
+   The panel is a sheet from the bottom; it comes up folded, and is opened by
+   its handle. */
 const entrySheet = document.getElementById('detail');
 const entrySheetHead = entrySheet && entrySheet.querySelector('.detail-head');
 const phoneSheet = window.matchMedia('(max-width: 720px)');
@@ -799,21 +649,13 @@ function entrySheetState(){
        : entrySheet.classList.contains('peek') ? 'peek'
        : entrySheet.classList.contains('full') ? 'full' : 'half';
 }
-/* The room a sheet opened all the way may take: down from under the top
-   bar, so the bar — Save, undo, the search — is never under it, and the
-   sheet's own heading never goes off the top of the screen (the owner's
-   list of 2.11: an entry's form, opened, covered everything and there was
-   no way to put it away). */
+/* The room an open sheet may take: from under the top bar down. */
 function measureSheetRoom(){
   if(!entrySheet) return;
   const bar = document.querySelector('.topbar');
   const top = bar ? bar.getBoundingClientRect().bottom : 0;
-  /* With the keyboard up, Chrome on Android shrinks only the visual
-     viewport: the sheet stood on the page's bottom edge, behind the keys,
-     with the room measured above them, so typing in a field of it left
-     a strip of the sheet and a blank under it (the owner's list of
-     19.12). It stands on the keyboard instead: lifted by what the keys
-     cover, and its room what is left between them and the top bar. */
+  /* With the keyboard up, the sheet stands above it (--sheet-lift,
+     measureSheetRoom). */
   // Not the page zoomed in by a pinch, which shrinks it the same way.
   const vv = window.visualViewport && !(window.visualViewport.scale > 1.01) ? window.visualViewport : null;
   const seen = vv ? vv.offsetTop + vv.height : window.innerHeight;
@@ -828,11 +670,7 @@ function measureSheetPeek(){
   entrySheet.style.setProperty('--sheet-peek', (entrySheetHead.offsetHeight + tagsH + 1) + 'px');
 }
 if(entrySheet && entrySheetHead){
-  /* Folded is where it rests, open or shut. It used to be put back to
-     the drawer's own height as it went and folded again as it came, and
-     the two ran into each other: a tap on an entry brought up a tall
-     sheet that shrank as it rose — the jump. Now opening and shutting is
-     only the slide, and the fold is set while nothing is showing. */
+  /* Folded is where it rests, open or shut. */
   if(phoneSheet.matches) setEntrySheet('peek');
   measureSheetRoom();
   let wasOpen = entrySheet.classList.contains('open');
@@ -877,10 +715,8 @@ if(entrySheet && entrySheetHead){
   if(toggle) toggle.addEventListener('click', unfold, true);
   entrySheet.addEventListener('focusin', ev=>{ if(!entrySheetHead.contains(ev.target)) unfold(); });
 
-  /* The heading is a handle: the sheet follows the finger the whole way,
-     and on letting go settles on the nearer of folded and open — or goes,
-     pulled down past its fold. It used to move only on letting go, in one
-     step to one or the other. */
+  /* The heading is a handle: the sheet follows the finger and settles on folded
+     or open, or goes if pulled past its fold. */
   let swipe = null;
   const heightNow = ()=> entrySheet.getBoundingClientRect().height;
   const pxOf = (name, fallback)=>{
@@ -935,16 +771,8 @@ if(entrySheet && entrySheetHead){
   });
 }
 
-/* A finger has no pointer to rest anywhere, but a phone still matches
-   :hover — on the last thing tapped, until something else is. Every rule
-   written for a mouse resting on a button then held after the tap: a key
-   left lit, a row left shaded, a count left hidden, as though the finger
-   were still there (the owner's list of 28.11). Where the page's own
-   device says it cannot hover, those rules are taken out of the
-   stylesheets as the page opens — every one, so a rule added later needs
-   nothing of its own — and a selector list loses only its :hover members.
-   Everything a finger must reach has its own rule under body.touch-input
-   (.hover, .selected), which this leaves as it is. */
+/* A phone keeps :hover on the last thing tapped, so hover rules are scoped to a
+   real mouse. */
 function splitSelectors(text){
   const out = [];
   let depth = 0, from = 0;
@@ -980,14 +808,7 @@ function dropHoverOnTouch(){
 }
 dropHoverOnTouch();
 
-/* ---- The phone's bar takes as many keys a row as it has room for ----
-   The owner's list of 14.12: the keys stood five to a row whatever was
-   beside them, so My files, Suggestions and Export went down to a row of
-   their own while the first row had room, and a key put away left a hole
-   the rest did not close. The grid's key columns are now as many as fit
-   beside what stands at the right of that row (the language, the account,
-   Save), counted again whenever the screen or a key changes. Five stays
-   the least, since the wordmark and the search are laid out over five. */
+/* ---- The phone's bar takes as many keys a row as fit */
 const PHONE_KEYS_LEAST = 5;
 function fitPhoneKeys(){
   const bar = document.querySelector('.topbar');
@@ -996,9 +817,7 @@ function fitPhoneKeys(){
     if(bar.style.getPropertyValue('--keys')) bar.style.removeProperty('--keys');
     return;
   }
-  /* Not while the bar is folding away or folded (followWithPhoneBar):
-     its keys are put out of sight then, not out of the bar, and counting
-     them would lay the bar out again under a finger carrying the chart. */
+  /* Not while the bar is folding or folded (followWithPhoneBar). */
   if(bar.matches('.slid, .gone, .folding, .slid2, .gone2')) return;
   const keys = [...bar.children].filter(k=> k.classList.contains('icon-btn') && k.offsetParent !== null);
   const most = Math.max(PHONE_KEYS_LEAST, keys.length);
@@ -1011,21 +830,15 @@ function fitPhoneKeys(){
       .map(c=> c.getBoundingClientRect())
       .filter(r=> r.width && Math.abs(r.top - top) < 30)
       .map(r=> r.left));
-  /* n keys fit when the n-th of them ends short of the wall — and the
-     grid as a whole is still inside the bar: the account's column is as
-     wide as its widest row, Save's and the state's below included, and a
-     grid too wide runs off the screen rather than overlapping. */
+  /* n keys fit when the n-th ends short of the wall and the grid still fits the
+     bar. */
   const fits = n=>{
     const row = keys.slice(0, n);
     if(!row.length) return true;
     const top = row[0].getBoundingClientRect().top;
     return Math.max(...row.map(k=> k.getBoundingClientRect().right)) <= wallOf(top) - 6 && bar.scrollWidth <= bar.clientWidth + 1;
   };
-  /* Worked out from one look at the bar as it stands — a key's width,
-     the gap, the wall — rather than by laying the bar out again for every
-     count from the most down (the fourth review, 14.12: on a slow phone
-     each of those was a layout of the whole bar). The guess is then
-     checked once, and only if it does not fit is a count lower tried. */
+  /* Worked out from one measurement of the bar, not a layout per count. */
   let n = most;
   if(keys.length > 1){
     const a = keys[0].getBoundingClientRect(), b = keys[1].getBoundingClientRect();
@@ -1043,9 +856,7 @@ function fitPhoneKeys(){
   let queued = false;
   const later = ()=>{ if(queued) return; queued = true; requestAnimationFrame(()=>{ queued = false; fitPhoneKeys(); }); };
   if(bar){
-    /* A key shown or put away (hidden, or a style that hides it) — not
-       the bar's own classes, which fold it, nor its own style, which is
-       where the count is written. */
+    /* A key shown or hidden, not the bar's own classes or style. */
     new MutationObserver(list=>{ if(list.some(m=> m.target !== bar)) later(); })
       .observe(bar, {attributes: true, subtree: true, childList: true, attributeFilter: ['hidden', 'style']});
     /* …and once it has unfolded, counted again. */

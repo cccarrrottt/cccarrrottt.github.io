@@ -2,54 +2,22 @@
    Selection / highlighting / detail panel
    ------------------------------------------------------------------ */
 let selectedId = null;
-/* Multi-selection. selectedId stays the "primary" one — the entry the
-   detail drawer describes and the single-node commands act on — while
-   multiSelection holds every id currently picked, including that one. A
-   selection of one behaves exactly as it always did. */
-/* Everything that fades when one entry is being looked at. The lines
-   themselves, an amalgam's bar and its merged arrow all carry `.edge` and
-   were always covered; the arrowheads and the beads are their own shapes
-   in their own layer and were not, so selecting an entry faded the chart
-   around it and left every arrowhead on top at full strength. An amalgam's
-   pieces name the entry they merge into but no single source, so a bar is
-   lit whenever the entry it feeds is — which is what it means. */
+/* Multi-selection: selectedId is the primary (the entry the drawer describes);
+   multiSelection holds every picked id, the primary included. */
+/* Everything that fades while one entry is looked at, including arrowheads and
+   beads in their own layers. */
 const DIMMABLE_EDGE_PARTS = '.edge, .edge-note, .edge-arrow, .amalgam-bead, .callout-leader';
 const multiSelection = new Set();
-/* Which entries and connectors are lit, and which step back.
- *
- * Pulled out of selectNode because the LIVE PREVIEW needs it too. Typing
- * in a label redraws every entry from scratch to show the words as they
- * are typed, and a freshly drawn entry carries no highlight — so the whole
- * chart came back to full strength on every keystroke and dimmed again a
- * moment later when the edit settled. From the outside: the chart flashing
- * at you while you type. */
-/* Whether ANY entry is open, written on the page itself.
- *
- * The stylesheet needs it: what an entry wears — its link badge, its
- * language chips, its citations — stops answering the pointer while a
- * different entry is being looked at, and a rule can only say that if it
- * can tell the difference between "nothing is open" and "something else
- * is". A class on the body is the one place both states are visible to
- * every rule at once. */
+/* Which entries and connectors are lit and which step back; separate from
+   selectNode because a live preview redraw needs it too. */
+/* Whether any entry is open, as a class on the page, so the stylesheet can turn
+   off other entries' badges, chips and citations. */
 function markEntryOpen(on){
   try{ document.body.classList.toggle('entry-open', !!on); }catch(e){}
 }
-/* `opts.edgesOnly` is the frame of a drag, as it is for applyVisibility.
- *
-   Carrying an entry about changes no part of WHAT is picked: the same
-   entries are lit, the same scenery is stepped back, the same tags are
-   alive. The connectors are the one thing the frame rebuilds, so they
-   are the one thing that has to be told again. Everything else — a class
-   written onto every entry, every aura, every patch of ground, the
-   portraits' cards and the tag list — was being written again, to the
-   same value, on every frame of every carry, and the cost of it grew
-   with the number of entries picked: carrying a lassoed dozen was slower
-   than carrying one for no reason a reader could see. */
-/* A sum is one thing: its numbers, the result they make and the bar
-   between them (the owner's list of 5.12: "При фокусе должна
-   подсвечиваться сразу вся математическая конструкция"). Picking any part
-   of it picks out the whole — the result's terms, any sum counted into
-   it and any it is counted into — and null for an entry in no sum. */
+/* `opts.edgesOnly` is a drag frame: only the connectors are rebuilt, so only
+   they are told again. */
+/* A sum is one thing: picking any part lights its numbers, result and bar. */
 function mathConstructOf(id){
   const n = nodes.get(id);
   if(!n || !n.math) return null;
@@ -71,24 +39,8 @@ function paintSelectionHighlight(id, opts){
   glowPrepareSoon();
   const edgesOnly = !!(opts && opts.edgesOnly);
   if(!edgesOnly) markEntryOpen(id);
-  /* A picture or a loose caption belongs to no lineage, so there is
-     nothing for it to light and nothing that should step back for it.
-   *
-     It used to fall through to the arithmetic below, which found it
-     related to exactly itself and faded the ENTIRE chart out behind it.
-     Nobody saw that from a click, because selectNode returns early for a
-     free element and never reaches here — but the live text preview calls
-     this directly on every keystroke, so colouring a word in a caption, or
-     bolding it, or pressing the reset button, dimmed the whole drawing to
-     a ghost until the commit a half-second later redrew it. A flash of
-     transparency across the chart, on every press of every formatting
-     button. It clears the wash instead, which is also the right answer
-     when a free element is selected after an entry that had dimmed
-     things.
-   *
-     A split is picked the way a connector is (the owner's list of 15.12):
-     it is a point on a line, not an entry with a lineage of its own, so
-     picking it lights it and steps nothing else back. */
+  /* A picture or loose caption has no lineage: nothing lights and nothing steps
+     back. */
   if(isFreeShape(n.shape || '') || isSplitNode(n)){
     if(edgesOnly){
       qEdges(DIMMABLE_EDGE_PARTS).forEach(p=>{ p.classList.remove('lit'); p.classList.remove('dim'); });
@@ -109,15 +61,8 @@ function paintSelectionHighlight(id, opts){
     syncTagLiveliness();
     return;
   }
-  /* A multi-selection is a set of equals.
-   *
-     It used to be the primary's lineage with the rest of the set added on
-     top: the one entry the drawer describes kept its parents and children
-     lit and every connector it had, wherever they went, while the eleven
-     others beside it lit only what ran between picked entries. So one
-     member of the set looked more picked than the rest, by its glow and by
-     the half of the chart it brought along. With more than one entry
-     picked, what is lit is the set, and what runs between its members. */
+  /* A multi-selection is a set of equals: no member's lineage is lit beyond the
+     rest. */
   const multi = multiSelection.size > 1;
   try{ document.body.classList.toggle('multi-picked', multi); }catch(e){}
   const related = new Set([id]);
@@ -126,21 +71,13 @@ function paintSelectionHighlight(id, opts){
     n.children.forEach(c=>related.add(c));
     // An array is what it holds: picking it steps none of that back.
     if(isArrayNode(n)) arrayMembersDeep(n).forEach(m=> related.add(m));
-    /* …and so an entry joined to an array is joined to everything in it:
-       the frame and what it holds are lit with it, not only the frame
-       (the owner's list of 30.11, evening). */
+    /* …and an entry joined to an array is joined to everything in it. */
     [...n.parents, ...n.children].forEach(r=>{
       const a = nodes.get(r);
       if(a && isArrayNode(a)) arrayMembersDeep(a).forEach(m=> related.add(m));
     });
   }
-  /* A callout is part of the connector it points at.
-   *
-     Selecting an entry lights the lines that reach it and steps everything
-     else back — and a remark ABOUT one of those lines was being stepped
-     back with the rest of the chart, so picking an entry faded out the
-     very note explaining how it is joined to its neighbour. Whatever is
-     lit takes its callouts with it. */
+  /* A callout is part of the connector it points at, lit with it. */
   nodes.forEach(c=>{
     if(!isCalloutNode(c) || !c.leader) return;
     if(multi ? multiSelection.has(c.leader.from) && multiSelection.has(c.leader.to)
@@ -148,10 +85,7 @@ function paintSelectionHighlight(id, opts){
       related.add(c.id);
     }
   });
-  /* And it works the other way too: a callout selected lights the
-     connector it is a remark about, since that is the only thing on the
-     chart it is related to. Without this, clicking a callout faded out
-     everything the reader had clicked it to look at. */
+  /* …and a selected callout lights its connector. */
   if(!multi && isCalloutNode(n) && n.leader){
     related.add(n.leader.from);
     related.add(n.leader.to);
@@ -163,19 +97,12 @@ function paintSelectionHighlight(id, opts){
     const c = nodes.get(x);
     if(c && isCalloutNode(c) && c.leader) pickedAbout.add(c.leader.from + '\u0000' + c.leader.to);
   });
-  /* Everything in a multi-selection counts as related. Dimming is about
-     the ONE entry being looked at; when a dozen have been picked out with
-     a lasso, dimming eleven of them and lighting the twelfth's neighbours
-     put the selection highlight underneath the dim wash, and only a few of
-     the picked entries looked picked at all. */
+  /* Everything in a multi-selection counts as related. */
   if(multi) multiSelection.forEach(x=> related.add(x));
   const sum = multi ? null : mathConstructOf(id);
   if(sum) sum.forEach(x=> related.add(x));
 
-  /* A callout on a connector the set lights is lit with it — a remark
-     about the very line between two picked entries is part of what was
-     picked out, and stepping it back with the rest of the chart left the
-     line glowing and its explanation grey. */
+  /* A callout on a connector the set lights is lit with it. */
   if(!edgesOnly){
     /* Selected, an entry shows its grips and strips on a touch screen and
        while it is open (see nodeControlsWanted). */
@@ -188,36 +115,21 @@ function paintSelectionHighlight(id, opts){
       g.classList.toggle('lit', multi && related.has(gid) && !multiSelection.has(gid) &&
         g.classList.contains('node-callout'));
     });
-    /* An entry's scenery is part of the entry, so picking the entry
-       picks it out too: the echo and the stack glow with the box they
-       belong to rather than staying grey beside it. */
+    /* An entry's scenery is lit with the entry. */
     auraLayer.querySelectorAll('.node-aura').forEach(g=>{
       const gid = g.dataset.id;
       g.classList.toggle('dim', !related.has(gid));
       g.classList.toggle('picked', gid === id || multiSelection.has(gid) || gid === decorPick);
     });
   }
-  /* The GROUND steps back with everything else.
-   *
-     A tag's scenery comes in two halves that live in two different layers
-     — the echo and the stack in the aura layer above the entries, the
-     weave and the comb in the ground layer under them — and only the
-     first half was being faded. So picking out an entry stepped the whole
-     chart back except for the gold lattice and the grey comb under other
-     people's entries, which stayed exactly as bright as they had been and
-     became the loudest thing on a page that was supposed to be quiet. */
+  /* The ground (weave, comb) steps back with everything else, not only the aura
+     layer. */
   if(!edgesOnly) fanLayer.querySelectorAll(GROUND_PARTS).forEach(g=>{
     g.classList.toggle('dim', !related.has(g.dataset.id));
   });
-  /* EVERY piece of a connector, not only its line. The arrowheads, the
-     ring caps, an amalgam's members, its merged arrow and its beads all
-     live in their own layers under their own classes — so selecting an
-     entry faded the lines of the chart around it and left every arrowhead
-     and every merged bar at full strength on top. */
-  /* The leaders live in the connector layer and are found by qEdges, but
-     they answer to the callout they belong to as well as to the connector
-     they hang off — a leader with its card faded away is a line pointing
-     out of nothing. */
+  /* Every piece of a connector: heads, ring caps, merge members, merged arrow
+     and beads, in their own layers. */
+  /* Leaders answer to their callout as well as their connector. */
   edgeLayer.querySelectorAll('.callout-leader').forEach(g=>{
     const lit = related.has(g.dataset.id);
     g.classList.toggle('lit', lit);
@@ -231,22 +143,13 @@ function paintSelectionHighlight(id, opts){
     if(p.classList.contains('callout-leader')) return;
     /* A connector drawn again from an entry ("A~~2") is lit with A. */
     const end = p.dataset.from, src = baseIdOf(end), dst = p.dataset.to;
-    /* An amalgam's beads and its merged arrow name the entry they feed but
-       no single source — the whole point is that they belong to the merge
-       rather than to any one lineage. Judged by their source they matched
-       nothing and were dimmed away to invisibility while the coloured bar
-       around them stayed lit, so selecting a merged construction appeared
-       to delete its junctions. They follow the entry they feed instead. */
+    /* An amalgam's beads and merged arrow belong to the merge, so they are
+       judged by the entry they feed. */
     /* A callout selected lights the one connector it is about — the two
        entries it joins are in `related` for exactly this. */
     const aboutMe = isCalloutNode(n) && n.leader &&
       end === n.leader.from && dst === n.leader.to;
-    /* …except a joint bead, which belongs to the two lineages it joins.
-       Following the merge, every dot on the bar stayed lit when ONE parent
-       was picked out — dots between two other lineages, on stretches of
-       bar that had themselves stepped back, still at full strength. A
-       joint answers to its own pair; the bead at the junction, which every
-       lineage feeds, still answers to the merge. */
+    /* …except a joint bead, which answers to the two lineages it joins. */
     const pair = p.dataset.pair ? p.dataset.pair.split('\u0000') : null;
     /* …and to every lineage whose way to the junction runs through it. */
     const via = p.dataset.via ? p.dataset.via.split('\u0000') : [];
@@ -266,11 +169,8 @@ function paintSelectionHighlight(id, opts){
   paintBioCardDim();
   syncTagLiveliness();
 }
-/* The scenery picked on its own: an echo or a stack clicked where it
-   stands, lit as everything else on the chart is lit when it is picked,
-   and let go by the next click anywhere else. Nothing else answers to
-   it — the entry is not selected by it, because the reader pointed at
-   the scenery and not at the box. */
+/* Scenery picked on its own, lit as a picked thing is; the entry is not
+   selected by it. */
 var decorPick = null;
 function setDecorPick(id){
   const next = (id && nodes.has(id)) ? id : null;
@@ -303,9 +203,7 @@ function toggleInSelection(id){
       const next = multiSelection.values().next().value;
       if(next) selectNode(next); else deselect();
     } else if(selectedId){
-      /* What is lit is the set, so the set shrinking is a repaint — the
-         one let go of kept its connectors lit, and a set down to one
-         stayed a set until something else was clicked. */
+      /* What is lit is the set, so the set shrinking repaints. */
       paintSelectionHighlight(selectedId);
     }
   } else {
@@ -328,29 +226,15 @@ function selectNode(id, opts){
   /* …and so is a link node, whose colour and destination are on its bar
      and which has no words, notes or lineage of its own to show. */
   if(isLinkNode(n) || isBareSpecial(n) || isSplitNode(n)) opts = Object.assign({}, opts, {quiet: true});
-  // A picture or a loose block of text has no lineage, no tags and no note
-  // — the entry panel would be almost entirely empty for it — so it is
-  // selected (draggable, resizable, deletable) without opening one.
+  // A picture or loose text is selected without opening a panel.
   const free = n.shape === 'image' || n.shape === 'textbox';
   if(free){
-    /* The entry form belongs to the entry it was opened for, and this is
-       no longer that entry — so it closes, exactly as it does when any
-       other selection is made.
-     *
-       It used to return before reaching that, leaving the form open on
-       screen showing one entry's fields while `selectedId` had already
-       moved to the picture. The next keystroke in the label box committed
-       the whole form onto the picture: its archetype and its image URL
-       replaced by another entry's label and colours, with the free
-       element's own menu open on top at the same time. Two editors, one
-       target, and a picture destroyed by typing. */
+    /* The entry form closes, as on any other selection. */
     if(!(opts && opts.keepEditForm)) closeEditForm();
     if(!(opts && opts.keepSelection)){
       if(!multiSelection.has(id)){ multiSelection.clear(); multiSelection.add(id); }
     }
-    /* Through the shared painter, which for a free element marks it
-       selected and clears the dim wash — so picking a caption after an
-       entry does not leave the rest of the chart faded out behind it. */
+    /* Through the shared painter, which also clears the dim wash. */
     paintSelectionHighlight(id);
     return;
   }
@@ -361,10 +245,7 @@ function selectNode(id, opts){
   }
   if(!(opts && opts.keepEditForm)) closeEditForm();
   paintSelectionHighlight(id);
-  /* A callout says everything it has to say on the card. Opening the entry
-     drawer beside it would fill the right-hand third of the screen with a
-     title, an empty tag line, an empty note and two empty lineage lists —
-     so it is selected, highlighted and carryable, with no drawer. */
+  /* A callout is selected with no drawer: everything is on its card. */
   if(opts && opts.quiet){
     document.getElementById('detail').classList.remove('open');
     updateAddFabPosition();
@@ -373,27 +254,20 @@ function selectNode(id, opts){
 
   document.getElementById('detailSwatch').style.background = n.color;
   document.getElementById('detailTitle').innerHTML = inlineToHtml(n.label);
-  /* The form is only refilled as it OPENS, so a field shut for one
-     archetype has to be reconsidered whenever the selection moves —
-     otherwise a picture's shut Label row stayed shut on the next entry. */
+  /* The form is refilled only as it opens, so a field shut for one archetype is
+     reconsidered on every selection. */
   syncLabelFieldForShape(null);
   if(typeof editShapeInput !== 'undefined'){
     /* The same reconsideration the Label row gets: a field offered for one
        archetype has to be taken away again on the next entry. */
     syncBioCardField({value: n.shape || 'rect'});
   }
-  /* A portrait's panel is about the words on its card, so the card is up
-     for as long as the panel is. It used to depend on how the entry had
-     been reached: clicking the circle opened it, arriving by the search
-     box, an undo or the keyboard did not, and the panel then discussed a
-     card nobody could see. */
+  /* A portrait's card is up for as long as its panel is, however the entry was
+     reached. */
   if((n.shape || '') === 'ellipse') openBioCard(n.id, true);
   else if(bioCardPinned) closeBioCard();
   {
-    /* No tags, no line. "Untagged" said nothing an empty row does not say
-       already, and it took a strip of the drawer to say it — on a chart
-       where most entries carry no tags, every panel opened with a label
-       announcing an absence. */
+    /* No tags, no line. */
     const line = document.getElementById('detailTags');
     const shown = readerTags(n.tags);
     const has = shown.length > 0;
@@ -403,28 +277,14 @@ function selectNode(id, opts){
       : '';
   }
 
-  /* Anything still sitting in the typing pause belongs to the entry it was
-     written for, not to this one. It is settled before the field is handed
-     over — and the field is not reset out from under someone who is still
-     writing in it. */
+  /* Anything pending in the typing pause is settled for the entry it was
+     written for before the field is handed over. */
   if(detailNoteEditing && detailNoteOwner && detailNoteOwner !== id) flushDetailNoteCommit();
   if(!(detailNoteEditing && detailNoteOwner === id)) showDetailNote(n.note || '');
 
-  /* The two lineage lists are gone.
-   *
-     They repeated, as a list of names, exactly what the reader is looking
-     at: the lines on the chart already say what this entry came out of and
-     what came out of it, and they say it in the place where it means
-     something — beside the entries themselves, in the colours of the
-     lineages. The panel's copy could only ever be a worse version of that,
-     and it took the bottom third of a narrow panel to be worse in.
-     Jumping to a neighbour is what the chart, the search box and the
-     side tabs are for. */
+  /* No lineage lists: the lines on the chart say it. */
 
-  /* The entry panel describes ONE entry. With several selected there is no
-     single subject for it to describe, and it would only be in the way of
-     the thing you are actually doing — moving them as a group — so it
-     stays shut until the selection narrows back to one. */
+  /* With several selected, the entry panel stays shut. */
   const many = multiSelection.size > 1;
   document.getElementById('detail').classList.toggle('open', !many);
   if(many) closeEditForm();
@@ -432,10 +292,7 @@ function selectNode(id, opts){
 }
 
 svg.addEventListener('click', (ev)=>{
-  /* A click on an entry's scenery picks the SCENERY. It is drawn under
-     the entries, in a layer that answers to nothing else, so a click
-     that lands on it is a click on empty canvas as far as everything
-     below is concerned — which let go of whatever was selected. */
+  /* A click on an entry's scenery picks the scenery. */
   const band = ev.target.closest && ev.target.closest('.node-aura-hit');
   if(band && !readOnlyView){
     ev.stopPropagation();
@@ -467,10 +324,7 @@ function deselect(){
   syncTagLiveliness();
   document.getElementById('detail').classList.remove('open');
   closeEditForm();
-  /* A picture's or a caption's menu belongs to the element it was opened
-     for. With nothing selected there is no such element, and leaving the
-     menu up left a live Delete button — and a text field that still
-     committed — pointing at something the reader had just let go of. */
+  /* A picture's or caption's menu closes with nothing selected. */
   closeFreeMenu();
   positionSwapButton();
   updateAddFabPosition();
@@ -485,13 +339,8 @@ function updateAddFabPosition(){
 /* ---------------------------------------------------------------------
    The side tabs
    ------------------------------------------------------------------ */
-/* One surface at a time from the top bar. Each of these opens from a
-   button standing next to the others, so two of them open at once is two
-   panels covering each other rather than two things you asked for: opening
-   any one of them closes whichever was already up. Looked up by id at call
-   time because they are created all over this file. The tabs at the left
-   edge are not among them: they cover none of these, and each keeps its
-   own state until it is pressed again. */
+/* One top-bar surface at a time: opening one closes the others. Looked up by id
+   at call time, since they are created later. */
 const TOOLBAR_SURFACES = ['filePopover', 'stickerOverlay', 'cloudOverlay', 'aboutOverlay', 'textViewOverlay', 'historyOverlay', 'langMenu'];
 function closeToolbarMenus(keep){
   TOOLBAR_SURFACES.forEach(id=>{
@@ -500,12 +349,8 @@ function closeToolbarMenus(keep){
     if(elm) elm.classList.remove('open');
   });
 }
-/* A menu the top bar opens drops from its own button, as a menu does,
-   rather than from a corner of the screen the eye then has to go and
-   find (the owner's ask, 22.10). It is placed once, as it opens: under
-   the button's left edge, pulled in from the right so it never runs off
-   a narrow window, and just below the bar, which is where its offset
-   parent starts. */
+/* A top-bar menu drops from its own button, placed once as it opens, pulled in
+   so it stays on screen. */
 function placeUnderButton(pop, btn){
   if(!pop || !btn) return;
   const host = pop.offsetParent || document.body;
@@ -519,9 +364,8 @@ const SIDE_TABS = ['tagsPanel', 'refsPanel', 'keyPanel', 'mediaPanel'];
 function sideTabsOpen(){
   return SIDE_TABS.map(id=> document.getElementById(id)).filter(p=> p && p.classList.contains('open'));
 }
-/* Opening or shutting one drawer. The others are left exactly as they
-   were — each has its own third of the edge, so none has to make way by
-   closing. The coordinates box stays put: the column ends above it. */
+/* Opening or shutting one drawer; each has its own third of the edge, so the
+   others stay. */
 function setSideTab(panel, open){
   if(!panel) return;
   /* Shut, it is drawn a moment longer, going back into its tab. */
@@ -548,12 +392,8 @@ SIDE_TABS.forEach(id=>{
    ------------------------------------------------------------------ */
 const searchInput = document.getElementById('searchInput');
 const searchResults = document.getElementById('searchResults');
-/* Every text an entry can show is searched, not only its main one: a
-   title kept on a language tab is as much the entry's name as the one it
-   opens with, and a reader looking for it by that name used to find
-   nothing. A hit says which text it was found in — the tab's own chip, as
-   it stands on the entry — and picking it opens the entry ON that text,
-   so what the reader typed is what they then see. */
+/* Every text an entry can show is searched, language tabs included; a hit shows
+   the tab's chip, and picking it opens that tab. */
 function searchHits(q){
   const hits = [];
   nodes.forEach(n=>{
@@ -596,14 +436,8 @@ searchInput.addEventListener('input', ()=>{
     const tagsLabel = readerTags(n.tags).map(t=> tagShapeHtml(t, {special: tagIsSpecial(t), why: SPECIAL_TAGS[t]})).join('');
     const row = document.createElement('div');
     row.className='row';
-    /* The colour goes in escaped, like everything else here. It comes from
-       the chart's data rather than from anything typed in this box, and a
-       file brought in from elsewhere is not obliged to have put a real
-       colour there at all.
-       The chip for an entry's own text is `sr-main`, not `main`: that is
-       the name of the chart's own frame, which every menu over the chart
-       measures itself from, and the chip came first in the page — once a
-       search had shown one, the bars and panels were placed from a span. */
+    /* The colour is escaped: it comes from chart data. The main text's chip is
+       `sr-main`, since `main` is the chart's own element. */
     const chip = hit.chip == null ? '' :
       `<span class="sr-tab${hit.tab === null ? ' sr-main' : ''}" title="${hit.tab === null ? 'The main text' : escapeHtml('The \u201c' + hit.chip + '\u201d text')}">${escapeHtml(hit.chip)}</span>`;
     row.innerHTML = `<div class="dot" style="background:${escapeHtml(n.color || '')}"></div>${chip}<div>${inlineToHtml(hit.text)}</div><div class="cl">${tagsLabel}</div>`;
@@ -618,11 +452,8 @@ searchInput.addEventListener('input', ()=>{
 /* ---------------------------------------------------------------------
    A link to one entry
    ------------------------------------------------------------------ */
-/* The page's own address with the entry after the #, and the tab it is
-   showing if it is not the main one — so a link sent to somebody opens
-   the entry the way the sender was looking at it. The fragment never
-   reaches a server, and the page reads it on the way in (below), so the
-   same link works on the site, from a disk and from a copy elsewhere. */
+/* The page's address with `#entry=…` and the tab shown, so a link opens the
+   entry as the sender saw it. The fragment never reaches a server. */
 function entryLink(id){
   const n = nodes.get(id);
   if(!n) return '';
@@ -649,11 +480,8 @@ function entryFromHash(hash){
               Object.prototype.hasOwnProperty.call(was, out.entry)) ? String(was[out.entry]) : out.entry;
   return {id, tab};
 }
-/* The entry of THIS chart a link names, if it names one: a bare
-   `#entry=…`, this page's own address, or the published site's — the same
-   chart wherever it is opened, which is how a link copied on the site
-   still means this chart inside an artifact or a copy on disk. Anything
-   else, or an entry this chart does not have, is an ordinary link. */
+/* The entry of this chart a link names: a bare `#entry=…`, this page's address
+   or the published site's. Anything else is null. */
 function entryLinkTarget(raw){
   if(typeof raw !== 'string' || !raw.trim()) return null;
   let u;
@@ -671,15 +499,8 @@ function linkNodeTarget(n){
   const to = (nodes.has(raw) ? {id: raw, tab: null} : null) || entryLinkTarget(raw);
   return to && to.id !== n.id ? to : null;
 }
-/* What a link node stands for, for its preview: the entry at the end of
- * where it goes (the owner's list of 28.10).
- *
-   Two link nodes are how two entries far apart are joined: each stands
-   beside its own entry, joined to it by a connector, and goes to the
-   other. A link going to such a link stands for the entry ON THE FAR
-   SIDE of it, not for the little circle — so a link node reached is
-   asked which entry it is joined to, and failing one, where it goes in
-   turn. A circle of links stands for nothing. */
+/* What a link node stands for, for its preview: the entry at the end of where
+   it goes, following a link to another link to its far entry. */
 function linkShownTarget(n){
   const seen = new Set([n && n.id]);
   let to = linkNodeTarget(n);
@@ -695,18 +516,12 @@ function linkShownTarget(n){
   }
   return null;
 }
-/* A faint, smaller copy of that entry beside a link node while the
-   pointer is on it, so where it goes can be seen without going. Copied
-   from the entry's own drawing, so it is the entry as it stands; a copy
-   carries none of its handles, names or ids, which belong to the entry. */
+/* A faint half-size copy of that entry beside the link node on hover, without
+   handles, names or ids. */
 const LINK_PREVIEW_SCALE = 0.5, LINK_PREVIEW_GAP = 10 + COPY_LINK_R * 2;
 const linkPreviewLayer = el('g', {id:'linkPreviewLayer', style:'pointer-events:none;'}, viewport);
-/* Every entry a link node stands for (the owner's list of 5.12: "если
-   несколько нод ссылаются на одну ноду link, нужно чтобы вокруг неё при
-   наведении возникало несколько полупрозрачных превью"): where it goes,
-   and where every link going to IT comes from — each as the entry on the
-   far side, as linkShownTarget finds it. Its own entries are not among
-   them: they are beside it already. */
+/* Every entry a link node stands for: where it goes, and where each link node
+   pointing at it goes. */
 function linkJoinedOf(t){
   return lineageParentsOf(t).concat(lineageChildrenOf(t))
     .map(id=> nodes.get(id)).filter(q=> q && !isLinkNode(q) && !isArrayNode(q));
@@ -730,9 +545,8 @@ function linkShownTargets(n){
 let linkPreviewShownFor = null, linkPreviewTimer = 0;
 function showLinkPreview(id){
   clearTimeout(linkPreviewTimer);
-  /* Several previews are there to be pressed, so the pointer has to be
-     able to cross from the circle to one of them: they wait a moment
-     before going, and a preview under the pointer keeps them. */
+  /* Several previews can be pressed: they linger a moment, and one under the
+     pointer keeps them. */
   if(id == null && linkPreviewLayer.querySelector('.link-preview.pickable')){
     linkPreviewTimer = setTimeout(()=>{ linkPreviewShownFor = null; linkPreviewLayer.replaceChildren(); }, 450);
     return;
@@ -778,11 +592,8 @@ function showLinkPreview(id){
   });
   if(linkPreviewLayer.firstChild) linkPreviewShownFor = n.id;
 }
-/* Where the copy stands: to the right of the link if that is clear, or
-   else to its left, below or above it — whichever covers the least of
-   the other entries and stays on screen. It only ever stood to the right,
-   over whatever stood there, and could not be read (the owner's list of
-   2.11, evening). */
+/* Where the copy stands: right, left, below or above, whichever covers least
+   and stays on screen. */
 function linkPreviewSpot(n, W, H, taken){
   const gap = LINK_PREVIEW_GAP;
   const cx = n.x + n.w / 2 - W / 2, cy = n.y + n.h / 2 - H / 2;
@@ -833,9 +644,8 @@ function openEntryFromHash(){
   if(want && nodes.has(want.id)) openEntryOn(want.id, want.tab);
 }
 window.addEventListener('hashchange', openEntryFromHash);
-/* Handing a link over: to the clipboard, or where the clipboard is refused
-   (an insecure origin, an old browser), to the address bar, which is the
-   next best place to take it from. The button that asked says which. */
+/* A link to the clipboard, or where refused, to the address bar. The asking
+   button says which. */
 async function copyEntryLink(id, button, idleTitle){
   const url = entryLink(id);
   if(!url) return;
@@ -859,12 +669,8 @@ if(detailLink){
   });
 }
 searchInput.addEventListener('blur', ()=> setTimeout(()=>searchResults.classList.remove('show'),150));
-/* A press anywhere else puts the search away — the query with it. The
-   blur above only ever ran when the press took the focus, and on the
-   chart it does not (the canvas keeps the press for itself), so the list
-   stayed open over the drawing unless the press landed somewhere near
-   the toolbar. Asked in the capture phase, before anything on the chart
-   can swallow the press. */
+/* A press anywhere else closes the search; asked in the capture phase, since
+   the canvas keeps presses from taking the focus. */
 document.addEventListener('pointerdown', ev=>{
   const t = ev.target;
   if(t && t.closest && (t.closest('#searchInput') || t.closest('.search-results'))) return;
@@ -873,14 +679,11 @@ document.addEventListener('pointerdown', ev=>{
   searchInput.value = '';
   if(document.activeElement === searchInput) searchInput.blur();
 }, true);
-/* Whether the keyboard currently belongs to something being typed in. The
-   shortcuts below all defer to it: a key that means "delete the entry" or
-   "jump to search" on the chart means the character itself in a field. */
+/* Whether the keyboard belongs to a field being typed in; shortcuts defer to
+   it. */
 let keyboardOnChart = false;
-/* Which kinds of INPUT actually swallow a keystroke. A colour well, a
-   checkbox, a radio, a range or a file button hold focus without taking
-   any text, and Delete means the chart's Delete while one of them is
-   focused, not "erase a character" in a field that has none. */
+/* Input types that take text; a colour well, checkbox, radio, range or file
+   button do not. */
 const TEXT_INPUT_TYPES = new Set(
   ['text','search','url','tel','password','email','number','date','time','month','week']);
 function typingInField(){
@@ -890,43 +693,22 @@ function typingInField(){
   if(keyboardOnChart) return false;
   if(ae.isContentEditable) return true;
   if(ae.tagName === 'TEXTAREA') return true;
-  /* A drop-down is NOT typing.
-   *
-     A native select keeps focus after a choice is made, and it used to
-     count here — so picking Orthogonal from a connector's Path menu and
-     then pressing Delete did nothing at all, on a connector whose panel
-     was open with its own Delete button sitting in it. Nothing is being
-     typed into a list of five words. */
+  /* A drop-down is not typing, so Delete after a choice still deletes. */
   if(ae.tagName === 'SELECT') return false;
   if(ae.tagName === 'INPUT') return TEXT_INPUT_TYPES.has((ae.type || 'text').toLowerCase());
   return false;
 }
-/* Who the keyboard belongs to: the drawing, or a field.
- *
- * Picking an entry up calls preventDefault on its mousedown — so the
- * browser never starts selecting text as the entry is carried — and
- * preventDefault on a mousedown also cancels the focus change that press
- * would otherwise have made. So whatever field was last typed in KEPT the
- * keyboard: click into a label, click back onto the chart, press Delete,
- * and nothing happens, because as far as the shortcut could tell you were
- * still typing. That is the Delete key "sometimes stopping".
- *
- * Blurring the field on that press is the obvious answer and the wrong
- * one: a blur commits what was typed, a commit redraws the chart, and the
- * entry under the pointer is replaced between the press and the release —
- * so no click ever completes on it and the press selects nothing. What is
- * actually wanted is not to move the focus but to know where the LAST
- * press was, which is what a reader means by which of the two they are
- * working in. */
+/* Who the keyboard belongs to: carrying an entry calls preventDefault on
+   mousedown, which also keeps the focus where it was, so the press is tracked
+   here. */
 document.addEventListener('focusin', ev=>{
   const t = ev.target;
   if(t && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')){
     keyboardOnChart = false;
   }
 });
-/* What Delete takes away: the connector whose panel is open, or the
-   entries picked. One function, because a phone's delete button means the
-   same as the key (see touchTools); answers whether there was anything. */
+/* What Delete removes: the open connector, or the picked entries. Shared with
+   the phone's delete button; answers whether anything went. */
 function deletePicked(){
   if(readOnlyView) return false;
   if(edgePopover.classList.contains('open') && currentEdgeStyleTarget){
@@ -944,41 +726,28 @@ function deletePicked(){
   return false;
 }
 document.addEventListener('keydown', e=>{
-  // A modal question owns the keyboard while it is up. Without this,
-  // Escape closed the panel behind it and Delete deleted the entry behind
-  // it, both while the question was still on screen waiting for an answer.
+  // A modal question owns the keyboard while it is up.
   if(askOverlay.classList.contains('open')) return;
-  /* The search shortcut goes by key position too, for the same reason as
-     the Ctrl combinations below — and, like them, not while something is
-     being typed. It used to check only that the search box itself did not
-     have focus, so the first `/` of any URL, path or date typed anywhere
-     in the application was swallowed and the rest of the line went into
-     the search box. */
+  /* The search shortcut goes by key position and not while typing. */
   if((e.code==='Slash' || e.key==='/') && !e.ctrlKey && !e.metaKey &&
      document.activeElement!==searchInput && !typingInField()){
     e.preventDefault(); searchInput.focus();
   }
   if(e.key==='Escape'){
-    // Same effect as that panel's own close (✕) button — whichever panel
-    // is topmost/open gets closed first, most-specific first, so Escape
-    // never skips past an open popover straight to deselecting the chart.
+    // Escape closes the topmost panel first, never skipping a popover to
+    // deselect.
     if(nodeEditorTarget){ closeNodeEditor(true); return; }
     if(closeAddFab()) return;
     if(commentsOverlay.classList.contains('open')){ commentsOverlay.classList.remove('open'); return; }
     if(bioCardNodeId){ closeBioCard(); return; }
     if(noteOverlay && noteOverlay.classList.contains('open')){ noteOverlay.classList.remove('open'); return; }
     /* About, the sticker library and the File menu: the three the top bar
-       opens. Only About was listed, so Escape walked straight past an
-       open sticker library or File menu to deselecting the chart, and
-       they stayed up — which went unseen while opening the Add form
-       happened to shut them. */
+       opens. */
     if(TOOLBAR_SURFACES.some(id=> document.getElementById(id).classList.contains('open'))){
       closeToolbarMenus(); return;
     }
     if(edgePopover.classList.contains('open')){ closeEdgePopover(); return; }
-    // A picture's or a caption's own menu is a panel like any other, and
-    // was the one Escape never reached — so it stayed open, still holding
-    // a Delete button, over an element that was no longer selected.
+    // A picture's or caption's own menu too.
     if(freeMenu.classList.contains('open')){ closeFreeMenu(); return; }
     if(detailEditForm.style.display==='block'){ closeEditForm(); return; }
     /* Last of all, since they are what stays open while the chart is
@@ -989,28 +758,18 @@ document.addEventListener('keydown', e=>{
   }
   if(readOnlyView && (e.key==='Delete' || e.key==='Backspace')) return;
   if(e.key==='Delete' || e.key==='Backspace'){
-    // Same effect as clicking that context's own "Delete" button — never
-    // hijacked while the user is actually typing (Backspace has to keep
-    // erasing text in every field, including these two keys' own textareas).
+    // Like the context's Delete button, never while typing.
     if(typingInField()) return;
     if(deletePicked()) e.preventDefault();
     return;
   }
-  // ---- clipboard + undo ------------------------------------------------
-  // Same guard as Delete/Backspace above: inside any text field these keys
-  // belong to the field, where the browser's own copy/paste/undo is what
-  // the user means.
+  // ---- clipboard + undo
+  // Inside a text field these keys are the field's.
   if(e.ctrlKey || e.metaKey){
     const ae = document.activeElement;
     const typing = ae && (ae.tagName==='INPUT' || ae.tagName==='TEXTAREA' || ae.isContentEditable);
     if(typing) return;
-    /* Read the PHYSICAL key, not the character it produces. On a Cyrillic
-       layout Ctrl+C is Ctrl+С — a different character entirely — and every
-       shortcut on this page silently stopped working the moment the layout
-       changed. `e.code` names the key by its position ("KeyC"), which is
-       the same key on every layout, so the shortcuts belong to the keyboard
-       rather than to the alphabet. e.key is kept as the fallback for the
-       rare input device that reports no code. */
+    /* The physical key (`e.code`), so shortcuts work on every layout. */
     const key = (/^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : (e.key || '')).toLowerCase();
     // Copy stays available to readers — it only fills the clipboard.
     if(readOnlyView && key !== 'c') return;
@@ -1063,9 +822,8 @@ document.addEventListener('keydown', e=>{
 /* ---------------------------------------------------------------------
    Stats + init
    ------------------------------------------------------------------ */
-/* What the counts count (the owner's list of 22.11): an entry is a thing
-   the chart is about, so a loose line of text, a link to another entry and
-   a picture are not entries, and a line to or from one is not a link. */
+/* What the counts count: a loose text, a link node and a picture are not
+   entries, and a line to one is not a link. */
 function countedEntry(n){
   return !!n && !['textbox', 'link', 'image'].includes(n.shape || '');
 }
@@ -1079,18 +837,10 @@ function updateStats(){
 }
 updateStats();
 
-/* ---------------------------------------------------------------------
-   Redraw everything from the working data.
-
-   Called after every edit. Deliberately does NOT touch the viewport — an
-   edit shouldn't yank the chart out from under you — and re-selects the
-   node you had selected if it still exists, so the drawer doesn't shut
-   itself every time you change something in it.
-   ------------------------------------------------------------------ */
-/* `moved` says the edit only put entries somewhere else (saveNodePositions):
-   an entry it did not move is kept without being drawn (drawOrKeep), and
-   the drawers, which list tags, references and kinds of media and nothing
-   about where anything stands, are left as they are. */
+/* Redraw everything from the working data after every edit; the viewport stays
+   and the selection is kept if it still exists. */
+/* `moved` says the edit only moved entries (saveNodePositions): unmoved entries
+   are kept (drawOrKeep) and the drawers left alone. */
 function rebuildChart(how){
   const keepSelected = selectedId;
   const moved = !!(how && how.moved);
@@ -1118,15 +868,9 @@ function rebuildChart(how){
   dropOrphanFloaters();
   showChartWords();
 }
-/* What a reader has turned — a switch pressed, a lever moved, a number a
-   scenario set — drawn without drawing the chart again. The reckoner
-   (src/core/reckon.js) says what each entry now is; the entries whose look
-   that changes are drawn afresh, the connectors after them, and nothing
-   else. A press used to be rebuildChart: at 600 entries 126 ms, most of it
-   drawing six hundred entries and the drawers' lists to find them the same
-   (tools/bench-reader-click.js). An entry that comes out another size —
-   a pill's words of another width, a sum with more digits — moves what is
-   round it, and that is a chart drawn again, as before. */
+/* What a reader turned (a switch, a lever, a scenario's number) drawn without
+   redrawing the chart: the reckoner (src/core/reckon.js) says what changed;
+   those entries and then the connectors are redrawn. */
 function readerTurned(ids){
   const was = new Map(), inkWas = new Map();
   const sig = n=> JSON.stringify([n.switch, n.lever && n.lever.at, n.colors, n.label, n.mathValue]);
@@ -1145,9 +889,7 @@ function readerTurned(ids){
   renderNodes({only: changed});
   if(changed.some(id=> boxes.get(id) !== box(nodes.get(id)))){ rebuildChart(); return; }
   const turned = new Set(changed);
-  /* A connector wears the colour of the entry it runs into, and a merge
-     its lineages'; one whose entries kept their colour is as it was, and
-     is not drawn again (33 of the 42 ms a press still cost at 600). */
+  /* Connectors whose entries kept their colour are not redrawn. */
   if(changed.some(id=> inkWas.get(id) !== JSON.stringify([nodes.get(id).color, nodes.get(id).colors]))){
     structEdges.forEach(e=>{ if(turned.has(e.to)) e.color = nodes.get(e.to).color; });
     redrawEdges();
@@ -1159,32 +901,21 @@ function readerTurned(ids){
   /* A sum's words are in the drawers' lists and the text version too. */
   if(changed.some(id=> nodes.get(id).math)){ buildSideTabs(); textViewChanged(); }
 }
-/* Whatever floats over the chart for one thing goes when that thing does.
-   Each of these used to be shut by the one path that deleted — the Delete
-   key closed the connector's popover and nothing else — so an entry taken
-   away while its style bar stood over it left the bar there until the next
-   click (the owner's report, 23.10), and undoing the entry's arrival, a
-   cut or an import did the same to the menus as well. Asked here, after
-   every redraw, it no longer matters which way the thing went. The bar is
-   put back over what it stands for as well, which may have moved. */
+/* Whatever floats over the chart for one thing goes when that thing does,
+   however it was removed. */
 function dropOrphanFloaters(){
   const edgeGone = (t)=> !t || !nodes.has(t.from) || !nodes.has(t.to);
   if(styleBarTarget) syncStyleBar();
   if(currentEdgeStyleTarget && edgeGone(currentEdgeStyleTarget)) closeEdgePopover();
   if(freeMenuId && !nodes.has(freeMenuId)) closeFreeMenu();
-  /* The picture's player stands over a picture the redraw may just have
-     moved, replaced or taken away: a dragged entry left it behind where
-     the picture had been until the pointer next moved. */
+  /* The picture's player is placed again after a redraw. */
   if(picturePlayerFor) placePicturePlayer();
   const t = nodeEditorTarget;
   if(t && (t.kind === 'note' ? edgeGone(t) : !nodes.has(t.id))) closeNodeEditor(false);
 }
 
-/* The add button is positioned against whatever part of the canvas the
-   panels have left showing, so a window that changes size has to have it
-   placed again. This listener was here with an empty body — registered, so
-   it read as handled, and doing nothing: resize a window with the drawer
-   open and the control sat where the old edge used to be, under it. */
+/* The add button is placed against the visible canvas, so a resize places it
+   again. */
 window.addEventListener('resize', ()=> updateAddFabPosition());
 openingView();
 applyVisibility();
@@ -1193,11 +924,8 @@ applyVisibility();
 setTimeout(openEntryFromHash, 0);
 
 
-/* A key on the top bar is lit while the menu it opens is open, as the
-   studio's, the overview's and the pencil's are (the owner's list of
-   5.12: My files, Suggestions, Import/Export and About were not). Watched
-   rather than set where each opens, since each is shut from half a dozen
-   places — its ✕, Escape, another menu, a click on the chart. */
+/* A top-bar key is lit while its menu is open; watched, since menus close from
+   many places. */
 const TOOLBAR_KEYS = {stickerOverlay: 'filesToggle', commentsOverlay: 'commentsToggle',
                       filePopover: 'fileToggle', aboutOverlay: 'aboutToggle'};
 function syncToolbarKeys(){
@@ -1218,16 +946,9 @@ if(typeof MutationObserver === 'function'){
 }
 syncToolbarKeys();
 
-/* ---- A picture or a clip, looked at closely (the owner's list of 5.12:
- * "При двойном нажатии на изображение или видео (но не стикер), оно
- * должно открываться для детального просмотра на той же странице").
- *
- * Over the whole page, on the page itself: the picture as big as the
- * window allows, the wheel bringing it closer about the pointer, a drag
- * moving it about, a double click putting it back; a clip with its
- * controls, playing. Escape, the cross or a press on the dark round it
- * puts it away. A sticker is a word in a text, not a picture to study,
- * and is never opened here. */
+/* ---- A picture or clip looked at closely
+   A double click on an image or video (not a sticker) opens it full size on the
+   page, over the chart. */
 const mediaViewer = document.createElement('div');
 mediaViewer.className = 'media-viewer';
 mediaViewer.hidden = true;
@@ -1237,11 +958,9 @@ mediaViewer.innerHTML = '<div class="media-viewer-stage"></div><div class="media
   '<button type="button" class="media-viewer-close" aria-label="Close">✕</button>';
 document.body.appendChild(mediaViewer);
 let mediaView = null;
-/* A file from one of the owner's drives, as bytes. MEGA's is decrypted
-   by the service a part at a time (a free plan's CPU, worker/clouds/mega.js),
-   so one past a part is asked for part by part and put together here;
-   the others come whole. `wanted` is asked between parts, so a window
-   closed meanwhile stops the asking. */
+/* A drive file as bytes. MEGA's is decrypted by the service a part at a time
+   (worker/clouds/mega.js), so it is fetched part by part; `wanted` stops it
+   when the window closes. */
 const DRIVE_PART = 2 * 1024 * 1024, DRIVE_MOST = 64 * 1024 * 1024;
 async function driveFileBytes(src, wanted){
   if(!/\/cloud\/mega\/file\b/.test(src)){
@@ -1267,9 +986,8 @@ async function driveFileBytes(src, wanted){
   }
   return new Blob(parts, {type});
 }
-/* A picture kept on the chart as a lighter copy is opened as it is on the
-   drive (9.12): the copy at once, the original in its place once it has
-   come, so the window never waits empty. */
+/* A picture kept as a lighter copy is opened with the copy at once and the
+   original in its place once it arrives. */
 function showOriginalIn(img, original){
   const view = mediaView;
   const swap = url=>{
@@ -1384,16 +1102,8 @@ document.addEventListener('dblclick', ev=>{
 /* ---------------------------------------------------------------------
    The light under what stands on a line
    ------------------------------------------------------------------ */
-/* A split's dot, a merge's bead and a note's plate stand on a connector,
-   and picked out each wore its glow as an entry does — drawn over
-   everything under it, the line included, so the line seemed lit for a
-   finger's width either side of the dot (the owner's list of 19.12). Their
-   light is a trace of them in underGlowLayer, under every connector, which
-   #sel-halo turns into the glow alone: the line runs over it unlit, and
-   the light shows round the dot where the line is not.
-   The trace follows its piece by watching the layers the pieces are in
-   (a class picked or let go, a carry's transform, a piece drawn again),
-   so no path that picks, carries or draws has to know it is there. */
+/* A split's dot, a merge's bead and a note's plate stand on a connector, so
+   their light is a trace in underGlowLayer, under the lines. */
 const UNDER_GLOW_PIECES = [
   ['.node-split:is(.selected, .multi)', ':scope > circle:not(.split-hit):not(.node-hover-pad), :scope > path'],
   ['.edge-note.edge-picked, body.multi-picked .edge-note.lit', ':scope > .edge-note-plate:not(.bare)'],
@@ -1447,9 +1157,8 @@ function seatUnderGlows(){
 function underGlowsSoon(){
   if(!underGlowFrame) underGlowFrame = requestAnimationFrame(seatUnderGlows);
 }
-/* Not while the chart is drawn whole: a rebuild of six hundred entries
-   is thousands of changes to note, and it ends by painting the selection
-   again, which is watched. */
+/* Not while the whole chart is drawn: a full rebuild repaints the selection,
+   which is watched. */
 function underGlowsHold(){ if(underGlowWatch) underGlowWatch.disconnect(); }
 function underGlowsWatch(){
   if(!underGlowWatch) return;

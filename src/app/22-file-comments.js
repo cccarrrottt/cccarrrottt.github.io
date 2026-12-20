@@ -1,19 +1,5 @@
-/* ---------------------------------------------------------------------
-   The chart as a file.
-
-   Export is what actually frees this page from any host: it writes the
-   current chart back into a complete copy of the document and hands it to
-   you as a download. That file is the whole thing — drawing, editor,
-   contents — and opens with no server, no account and no runtime. Import
-   is the way back in: point it at any Rizomatica API page and this one takes
-   on that chart.
-
-   Import reads only the chart — the JSON a page or Export the contents
-   writes, or the marked regions of a file from before that — and reads it
-   with a JSON reader rather than by running it. A chart file is data
-   someone may have sent you; it should not be able to run code just
-   because you opened it here.
-   ------------------------------------------------------------------ */
+/* The chart as a file. Export writes the current chart into a complete copy of
+   the document: drawing, editor, contents, opening with no server or account. */
 const filePopover = document.getElementById('filePopover');
 const fileStatusEl = document.getElementById('fileStatus');
 const fileImportInput = document.getElementById('fileImportInput');
@@ -29,10 +15,7 @@ function chartFileName(){
   return `rizomatica-api-${stamp}.html`;
 }
 
-/* Handing the person a file: a blob URL on an <a download>. It used to
- * take a second route as well, through the claude.ai viewer's downloads
- * capability, because a link is inert inside that viewer; the page is not
- * published there any more. */
+/* Handing a file over: a blob URL on an <a download>. */
 function saveViaLink(text, name){
   const url = URL.createObjectURL(new Blob([text], {type:'text/html'}));
   const a = document.createElement('a');
@@ -41,23 +24,15 @@ function saveViaLink(text, name){
   setTimeout(()=> URL.revokeObjectURL(url), 30000);
 }
 
-/* The chart's regions, as a page before 0.23 kept them and as the
- * serializers still write them. Not a file anybody is handed any more:
- * chartJsonOf reads it into the chart's JSON, which is what Save sends and
- * what Export the contents writes. */
+/* The chart's regions as the serializers write them; chartJsonOf reads them
+   into the JSON Save sends. */
 function chartDataOnly(){
   const parts = writeChartParts();
   return REGION_NAMES.map(name=>
     `/* @@EDIT:${name}:START@@ */\n${parts[name]}\n/* @@EDIT:${name}:END@@ */`
   ).join('\n\n') + '\n';
 }
-/* The chart's CONTENTS, without the page around them: the same file as
- * src/chart.json, with the pictures inside it. A full export is the whole
- * application — hundreds of kilobytes of drawing code wrapped around a few
- * kilobytes of entries — which is the right thing to keep, and the wrong
- * thing to hand to somebody who is going to rebuild the page anyway. Put
- * in place of src/chart.json, it is the chart the next build draws; opened
- * with Import, it is the chart this page shows. */
+/* The chart's contents without the page: src/chart.json with pictures inlined. */
 async function exportChartData(){
   clearFileStatus();
   let out, name;
@@ -78,9 +53,7 @@ async function exportChart(){
   clearFileStatus();
   let out, name;
   try{
-    /* The copy is the one file there is. Opened from somebody's disk it is
-       their own chart and edits into their own browser — the site is the only
-       address where it starts as a reader. */
+    /* The copy is one file; opened from a disk it is its holder's own chart. */
     out = ensureFullDocument(writeChart(await readOwnSource()));
     // The copy is one file, whatever the page it came from kept beside it.
     out = await inlineMediaRefs(out);
@@ -94,12 +67,8 @@ async function exportChart(){
   setFileStatus('ok', 'Exported as ' + name + '.');
 }
 
-/* Pull the four regions out of another Rizomatica API page.
-
-   The regions are JavaScript literals in the file, but they are read here
-   as JSON — the two overlap for exactly the shapes this chart stores, and
-   a JSON reader cannot execute anything. Anything that is not plain data
-   is rejected instead of being run. */
+/* The four regions of another Rizomatica API page, read as JSON so nothing can
+   run; anything not plain data is rejected. */
 function readRegionArray(src, name){
   const body = extractRegion(src, name);
   if(body === null) return null;
@@ -113,24 +82,8 @@ function readRegionArray(src, name){
   }catch(e){ return null; }
 }
 
-/* The array literal this file writes, read back as JSON.
- *
- * This used to be four regular expressions run over the whole text, and
- * every one of them reached inside string contents it had no business
- * touching. `key:` -> `"key":` turned a label reading `Hello {{s:cat}}`
- * into `Hello {{"s":cat}}`, destroying the sticker; it quoted the `b:` in
- * an ordinary sentence like `Note: a, b: c`. The un-escaper knew `\'` and
- * `\\` but not `\n`, so every multi-line note came back with a visible
- * backslash-n in it. Import is the ONE path that does not need this page's
- * host to work, which makes silently rewriting the text it imports the
- * worst place in the file for a bug like this.
- *
- * So it is a scanner rather than a search-and-replace: it knows when it is
- * inside a string and when it is not, which is precisely the knowledge the
- * regular expressions lacked. It handles the subset this file emits —
- * strings, numbers, booleans, null, undefined, arrays, objects with bare
- * keys, comments and trailing commas — and nothing else, because nothing
- * else is ever written. */
+/* The array literal this file writes, read back as JSON by a scanner that never
+   touches string contents. */
 function jsLiteralToJson(src){
   const isIdStart = c=> /[A-Za-z_$]/.test(c);
   const isIdPart  = c=> /[A-Za-z0-9_$]/.test(c);
@@ -208,9 +161,8 @@ function jsLiteralToJson(src){
   return parts.map(x=> x.s).join('');
 }
 
-// The same reader, for the one region that holds an object rather than a
-// list. Wrapped in brackets so the scanner sees a value in a position it
-// understands, then unwrapped.
+// The same reader for the one region that holds an object: wrapped in brackets,
+// then unwrapped.
 function readRegionObject(src, name){
   const body = extractRegion(src, name);
   if(body === null) return null;
@@ -221,11 +173,8 @@ function readRegionObject(src, name){
     return (Array.isArray(val) && val[0] && typeof val[0] === 'object') ? val[0] : null;
   }catch(e){ return null; }
 }
-/* The chart in a file, as plain values, whichever form the file is in:
-   the JSON this page saves and exports (chartFileText), a page with that
-   JSON inside it, or the regions every page before 0.23 and its "Export
-   the contents" wrote. Everything after this reads the values and does not
-   care which. */
+/* The chart in a file as plain values, whatever its form: this page's JSON, a
+   page with it inside, or the regions of pages before 0.23. */
 function chartOfText(text){
   if(/^\s*\{/.test(text)){
     let d;
@@ -247,12 +196,8 @@ function chartOfText(text){
           comments: readRegionArray(text, 'COMMENTS'), tagCats: readRegionArray(text, 'TAGCATS'),
           refs: readRegionArray(text, 'REFS'), settings: readRegionObject(text, 'SETTINGS')};
 }
-/* And the other way: the chart as JSON with every item a record, which
-   is what chart.schema.json (published beside the site) describes. Made
-   from the regions as written rather than from the page's working values,
-   so it carries exactly what a Save would and nothing the page keeps for
-   itself. Pictures are inside it, as they are in every file that leaves
-   the site. */
+/* The chart as JSON with every item a record (chart.schema.json), made from the
+   regions as written, so it carries what a Save would. */
 function chartJsonOf(text){
   const c = chartOfText(text);
   const settings = Object.assign({}, c.settings || {});
@@ -279,14 +224,10 @@ function importChartFromText(text){
   const stickersIn = sanitizeStickers(c.stickers || []);
   const mediaIn = sanitizeMedia(c.media || []);
   const commentsIn = c.comments || [];
-  /* Older exports predate categories and simply have no such region. That
-     is not a broken file — it is a chart with no categories — so it reads
-     as an empty list rather than refusing the import. */
+  /* An older file without categories is a chart with none. */
   const catsIn = sanitizeTagCats(c.tagCats || []);
   const refsIn = sanitizeRefs(c.refs || []);
-  /* And the chart's own settings, which import used to skip — so a chart
-     brought in from a file quietly kept the OPEN chart's citation colour
-     and lost its own. */
+  /* And the chart's own settings. */
   const settingsIn = c.settings;
   /* A file written in a form this page does not know yet is a file from a
      newer page; read by this one it would come out partly, and wrongly. */
@@ -349,9 +290,8 @@ function importChartFromText(text){
     ['legendNames', 'legendHidden', 'legendAdded', 'legendOwn', 'legendIcons'].forEach(k=>{
       if(rowsIn[k]) SETTINGS[k] = rowsIn[k]; else delete SETTINGS[k];
     });
-    /* What the chart is called and says it is (showChartWords,
-       20-about.js): the chart's, so a file that names none is not given
-       the name of the chart it replaced. */
+    /* The chart's name and words (showChartWords) are the file's: a file naming
+       none is not given the replaced chart's. */
     ['title', 'description', 'about'].forEach(k=>{
       const v = settingsIn && typeof settingsIn[k] === 'string' ? settingsIn[k] : '';
       if(v.trim()) SETTINGS[k] = v; else delete SETTINGS[k];
@@ -402,27 +342,9 @@ document.getElementById('fileClose').onclick = ()=> filePopover.classList.remove
 filePopover.addEventListener('click', ev=> ev.stopPropagation());
 document.getElementById('fileExport').onclick = (ev)=>{ ev.stopPropagation(); exportChart(); };
 document.getElementById('fileExportJson').onclick = (ev)=>{ ev.stopPropagation(); exportChartData(); };
-/* ---------------------------------------------------------------------
-   The chart as a picture
-   ---------------------------------------------------------------------
-   What is on the screen is already an SVG, so a picture is that SVG cut
-   loose from the page: framed on everything drawn rather than on the
-   window, with what the stylesheet gives each element written onto the
-   element itself — a lone SVG file has no stylesheet, and without this
-   every box would come out black. Only what differs from a bare element
-   of the same kind is written, which keeps a large chart's file to a
-   fraction of what writing every property would.
-
-   Left out: whatever is there to be pressed or dragged rather than looked
-   at (the handles, the bends, the guides), the patches drawn from far
-   away, and the marks of suggestions. The entries are drawn as they are
-   at full size whatever the zoom, and nothing is picked.
-
-   The faces the chart is set in are carried inside the file, but only the
-   pieces of them that hold a character the chart actually uses: a PNG is
-   painted from the SVG as an image, and an image may not fetch anything,
-   so a face left outside would come out as the system's. If the fonts
-   cannot be fetched, the picture is still made, in the system's faces. */
+/* The chart as a picture: the on-screen SVG cut loose, framed on everything
+   drawn, with computed styles written onto each element since a lone SVG has no
+   stylesheet. */
 const PICTURE_SKIP = '#lodLayer, #underGlowLayer, #bendLayer, #guideLayer, #leaderPickLayer, #leaderHitLayer, ' +
   '#alignGrid, #suggestionLayer, .node-handles, .marquee, .connector-rubber, .textbox-frame, title';
 const PICTURE_PROPS = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity',
@@ -467,10 +389,8 @@ function pictureDefaults(probe, tag){
   }
   return d;
 }
-/* The drawing as it stands, as one self-contained SVG document. Taken in
-   one go, with nothing in between that could redraw the chart under it:
-   the patches seen from far away are put aside for the moment it takes,
-   and put back. */
+/* The drawing as one self-contained SVG, taken in one go; far-view patches are
+   set aside for the moment. */
 function chartPictureSvg(){
   const bounds = pictureBounds();
   if(!bounds) throw new Error('there is nothing on the chart to draw.');
@@ -502,9 +422,8 @@ function chartPictureSvg(){
       if(i === 0) continue;
       const d = pictureDefaults(probe, a.localName);
       const style = [];
-      /* An element placed by its transform ATTRIBUTE keeps that, and the
-         view's own pan and zoom is not carried at all — computed, it
-         comes back as a matrix that would move the whole drawing. */
+      /* An element placed by its transform attribute keeps it; the view's pan
+         and zoom is not carried. */
       const placed = a === viewport || a.hasAttribute('transform');
       PICTURE_PROPS.forEach(p=>{
         if(placed && p.startsWith('transform')) return;
@@ -676,57 +595,28 @@ document.getElementById('fileForget').onclick = (ev)=>{
   setFileStatus('ok', 'Forgotten. Reload to go back to what is in the file itself.');
 };
 
-/* ---------------------------------------------------------------------
-   Who may edit.
-
-   Only the published site has a reader: there the page opens as one and
-   becomes an editor when the write service confirms the owner (36-site-
-   owner.js). This is not a lock — every reader has the editor's code, and
-   the service is what refuses a write. It is the page telling the truth
-   about a permission it does not hold: every control that writes is hidden
-   and the chart becomes a reader. Anywhere else the copy is its holder's
-   and is always an editor.
-
-   A copy on claude.ai used to learn the answer from the host's first
-   refusal and remember it in this browser; with that copy gone there is
-   nothing to remember, and a flag a reader's browser still holds from
-   then is not read.
-   ------------------------------------------------------------------ */
+/* Who may edit. Only the published site has a reader, who becomes an editor
+   once the write service confirms the owner (36-site-owner.js). Not a lock: the
+   service is what refuses a write. */
 function markReadOnly(){
   if(readOnlyView) return;
   readOnlyView = true;
   document.body.classList.add('read-only');
   if(inkTool) setInkTool(null);   // a reader holds no pencil
   setSaveState(null);
-  // This can run during load, before the panels it tidies up have been
-  // declared — nothing is open that early anyway, so each one is attempted
-  // separately and skipped if it isn't there yet.
+  // May run during load before these panels exist; each is tried separately.
   try{ closeEditForm(); }catch(e){}
   try{ closeEdgePopover(); }catch(e){}
-  /* …and drawn again, as markEditable does on the way back. Several
-     controls are left out by asking readOnlyView while they are built —
-     the side tabs' + buttons for a tag, a category and a reference, a
-     reference's pencil and ✕, the citation colour — and an answer that
-     arrives after the first draw (the service refusing a save as not the
-     owner's) would otherwise leave them built for the editor the page had
-     been. Before the first draw there is nothing to redo. */
+  /* …and drawn again, as markEditable does: some controls ask readOnlyView
+     while they are built. */
   try{ if(nodes.size) rebuildChart(); }catch(e){}
 }
-/* On the published site every visitor starts as a reader, and says so on
-   the first frame rather than drawing an editor and taking it away. The
-   owner is let back in by markEditable below, once the write service has
-   confirmed who they are — see SITE_API in 01-store.js and the sign-in in
-   36-site-owner.js. */
+/* On the site every visitor starts as a reader from the first frame; the owner
+   is let back in by markEditable once the service confirms them (SITE_API,
+   36-site-owner). */
 if(ON_SITE) markReadOnly();
-/* The owner's look at the chart as a reader (the owner's list of 2.11).
- *
- * Exactly what a reader's page does — markReadOnly — and back exactly as
- * the site lets the owner back in, but for one thing: nothing in this
- * page is thrown away or re-read on the way back. Whatever the owner had
- * not yet saved is still the chart in memory, and the save state reads it
- * again; a draft is not looked for, since there is none newer than what
- * is open. The service is not asked anything either way: this is a look,
- * not a sign-out. */
+/* The owner's look at the chart as a reader: markReadOnly, and back without
+   throwing anything unsaved away. */
 let readerPreview = false;
 document.getElementById('readerToggle').addEventListener('click', ()=> setReaderPreview(!readerPreview));
 /* The write service's answer when the account signed in is not the
@@ -735,32 +625,8 @@ function isReadOnlyError(e){
   return !!e && e.code === 'not_writer';
 }
 
-/* ---------------------------------------------------------------------
-   Suggestions.
-
-   A reader who thinks an entry is wrong, missing or not wanted says so here,
-   and the suggestion becomes an issue in the chart's repository, written
-   under the reader's own GitHub account. It is not stored in the chart:
-   kept there, every suggestion would be a commit, a rebuild of the site,
-   and an owner's open page suddenly behind the repository and refused at
-   Save. The write service (worker/index.js) does the writing; this is the
-   form and the list.
-
-   So it exists only on the published site, where the write service is.
-   Anywhere else — a disk, another host — there is nobody to carry a
-   suggestion, and the button is not shown rather than shown and failing.
-
-   A reader signs in to suggest, with the same GitHub sign-in the owner
-   uses, asked for as a reader's (`as=reader`). That session can read and
-   write suggestions and nothing else; the service checks it on every
-   request, and Save still asks for an owner. The owner sees the same list
-   with a way to close each one, and a mark on every entry that has one
-   open.
-
-   The COMMENTS region is still carried by Save, Export and Import as it
-   always was. It is what the earlier, claude.ai-era suggestions were kept
-   in, and a chart that has some keeps them; nothing here writes to it.
-   ------------------------------------------------------------------ */
+/* Suggestions: a reader's suggestion becomes an issue in the chart's repository
+   under their own GitHub account, not a part of the chart. */
 const commentsOverlay = document.getElementById('commentsOverlay');
 const commentsToggle = document.getElementById('commentsToggle');
 const commentKind = document.getElementById('commentStatus');
@@ -770,9 +636,7 @@ const commentList = document.getElementById('commentList');
 const commentMsgEl = document.getElementById('commentStatusMsg');
 const suggestAbout = document.getElementById('suggestAbout');
 const suggestSignInBtn = document.getElementById('suggestSignIn');
-/* GitHub's own mark, for whatever goes to GitHub: the sign-in in the bar
-   (36-site-owner) and a suggestion's way to its issue, with the arrow a
-   link off the page wears. */
+/* GitHub's mark, for what goes to GitHub. */
 const GITHUB_MARK_SVG = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">' +
   '<path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>';
 const GITHUB_OUT_SVG = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" ' +
@@ -832,9 +696,7 @@ function openSuggestions(entry){
   loadSuggestions();
 }
 
-/* The open suggestions, from the service. Signed out there is nothing to
-   ask with — the list is read with the reader's own sign-in — so the panel
-   says so instead. */
+/* The open suggestions, from the service. */
 async function loadSuggestions(){
   if(!SUGGESTIONS_ON) return;
   if(!suggestSignedIn()){ await loadPublicSuggestions(); return; }
@@ -852,16 +714,8 @@ async function loadSuggestions(){
   paintSuggestionMarks();
 }
 
-/* Signed out, the list is read from GitHub directly. The repository is
-   public, and so are its issues; nobody has to sign in to read what the
-   site is being asked to change, only to ask. GitHub allows a browser
-   sixty such reads an hour, which a reader opening the panel will not
-   come near, so nothing is kept between visits.
- *
-   An issue is taken for a suggestion by the same rule the write service
-   applies (readSuggestion in worker/suggestions.js): the LAST marker in its
-   text, naming a kind it knows. Kept in step by hand — the suite feeds
-   both the same issues. */
+/* Signed out, the list is read from GitHub directly: the issues are public,
+   within GitHub's sixty reads an hour. */
 const SUGGESTION_MARK = 'rhizome-suggestion:';
 const SUGGESTION_PAGES = 3;
 function readSuggestionIssue(issue){
@@ -969,9 +823,7 @@ function renderSuggestions(empty){
       link.title = 'Open it on GitHub'; link.setAttribute('aria-label', 'On GitHub');
       actions.appendChild(link);
     }
-    /* Done is a green round tick, Decline a red square cross (the
-       owner's ask, 23.10): two words of the same weight were read as two
-       of a kind, and the one the owner presses most was no easier to find. */
+    /* Done is a green round tick, Decline a red square cross. */
     // Closing one is the owner's; an editor writes the chart, not its replies.
     if(siteOwner && !siteEditor){
       const done = document.createElement('button');
@@ -981,10 +833,7 @@ function renderSuggestions(empty){
       done.onclick = ()=> resolveSuggestion(c, 'completed', done);
       const no = document.createElement('button');
       no.type = 'button'; no.className = 'suggest-decline';
-      /* The tick's size and nearly its weight: at twelve pixels and a
-         line thinner than a pixel and a half, standing on the half pixel
-         a list of comments often puts it on, the cross came out blotched,
-         one arm fainter than the other (the owner's list of 9.11). */
+      /* The tick's size and nearly its weight, so the cross is crisp. */
       no.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
       no.title = 'Decline: close it as not planned'; no.setAttribute('aria-label', 'Decline');
       no.onclick = ()=> resolveSuggestion(c, 'not_planned', no);
@@ -1012,9 +861,7 @@ async function resolveSuggestion(c, reason, btn){
   paintSuggestionMarks();
 }
 
-/* The same bargain as the rich fields: Enter posts, Shift+Enter breaks the
-   line. A plain textarea answers Enter with a newline of its own, so the
-   default has to be taken away before the button is pressed. */
+/* Enter posts, Shift+Enter breaks the line, as in the rich fields. */
 /* Enter in the title goes on to the words: a suggestion is not finished
    when its title is. */
 if(commentTitle) commentTitle.addEventListener('keydown', ev=>{
@@ -1054,11 +901,8 @@ suggestSubmitBtn.onclick = async ()=>{
 };
 suggestSignInBtn.onclick = ()=> siteSignIn('reader');
 
-/* A small mark on every entry with something open about it, so the owner
-   sees where the suggestions are without opening the list. Drawn into a
-   layer of its own over the chart, after every rebuild, since the entries
-   it sits on may have moved. Nothing to press: the list is where they are
-   read. */
+/* A small mark on every entry with an open suggestion, drawn in its own layer
+   after every rebuild; nothing to press. */
 function paintSuggestionMarks(){
   const old = document.getElementById('suggestionLayer');
   if(old) old.remove();
@@ -1102,26 +946,8 @@ window.addEventListener('beforeunload', e=>{
 });
 
 
-/* ---------------------------------------------------------------------
-   The draft: unsaved work kept against the page closing without asking.
-
-   The question beforeunload asks is only asked when there is someone to
-   ask. A power cut, a crash, a laptop whose battery ran out — the page is
-   simply gone, and with it everything since the last Save. So while
-   there is unsaved work, a copy of it is kept in this browser a moment
-   after each edit, and the next time this page opens it offers it back:
-   restore it, or throw it away. Nothing is put back without being asked —
-   the chart the page opens with is still the published one until the
-   reader says otherwise — and a Save, or undoing back to what was saved,
-   removes the copy, because there is nothing left for it to protect.
-
-   It is kept in IndexedDB rather than localStorage. A chart carries
-   pictures, and a megabyte or two of base64 is past what localStorage
-   will hold on some browsers; IndexedDB stores the chart as it is, and
-   does it off the main thread, so keeping a copy after every keystroke
-   costs the typing nothing. One copy per page, under the same key the
-   chart is saved under in this browser.
-   ------------------------------------------------------------------ */
+/* The draft: unsaved work kept in this browser while it lasts, so a crash or
+   power cut loses nothing. */
 const DRAFT_DB_NAME = 'rhizome.drafts', DRAFT_STORE = 'drafts';
 /* Long enough for a burst of typing to be one write, short enough that a
    power cut takes no more than the last few keystrokes. */
@@ -1141,10 +967,8 @@ async function draftDo(mode, fn){
 }
 function readDraft(){ return draftDo('readonly', st=> st.get(STORE_KEY)); }
 function dropDraft(){ return draftDo('readwrite', st=> st.delete(STORE_KEY)); }
-/* A fingerprint of a chart, so a draft can say which saved chart it was
-   made on top of. Not a security measure — only a way to notice that the
-   chart has been saved somewhere else since, which is the one case where
-   restoring the draft would quietly undo somebody's later work. */
+/* A fingerprint of a chart, so a draft knows which save it was made on; not
+   security. */
 function chartPrint(data){
   const text = JSON.stringify(data);
   let h = 0x811c9dc5;
@@ -1166,9 +990,7 @@ function scheduleDraft(){
   clearTimeout(draftTimer);
   draftTimer = setTimeout(()=> writeDraftNow(), DRAFT_DELAY);
 }
-/* The last edit before the page goes away is written at once rather than
-   left on the timer: a tab being closed or hidden gives the page a moment,
-   and the moment is spent here. */
+/* The last edit is written at once when the page is hidden or closed. */
 window.addEventListener('pagehide', ()=>{ if(draftTimer) writeDraftNow(); });
 document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState === 'hidden' && draftTimer) writeDraftNow();
@@ -1185,9 +1007,7 @@ function hideDraftBar(){
   if(bar) bar.remove();
   draftOffer = null;
 }
-/* Looked for once the page can edit: at once where it can from the start,
-   and when the owner is confirmed on the site, where it starts as a
-   reader. A reader never has a draft to be offered. */
+/* Looked for once the page can edit; a reader never has a draft. */
 async function lookForDraft(){
   if(draftLooked) return;
   if(readOnlyView || lookBackSha()) return;
@@ -1216,9 +1036,8 @@ function draftDb(){
   });
   return draftDbPromise;
 }
-/* The putting back itself, with no undo step and no redraw — for the one
-   caller that is not an edit: a Save kept on this device and not yet sent
-   (36-site-owner), which is what the chart IS on this device until it goes. */
+/* Putting a chart back with no undo step or redraw, for an unsent Save kept on
+   this device (36-site-owner). */
 function putChartData(data){
   if(Array.isArray(data.nodes)) workingNodes = data.nodes.map(entryInMemory);
   if(Array.isArray(data.edgeStyles)) refill(EDGE_STYLES, data.edgeStyles);
@@ -1237,9 +1056,7 @@ function putChartData(data){
   rebuildStickerMap();
   rebuildMediaMap();
 }
-/* The way back, which only the site uses. Everything that hides an editing
-   control does it through `body.read-only` or by asking readOnlyView while
-   it draws, so lifting the flag and drawing again is the whole of it. */
+/* The way back, used only by the site: lift `body.read-only` and draw again. */
 function markEditable(){
   if(!readOnlyView) return;
   // A tab looking back at an older version stays a look (48-history.js).
