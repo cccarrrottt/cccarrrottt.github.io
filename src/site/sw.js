@@ -20,7 +20,8 @@
  *
  * What it does not touch: anything on another origin — the write service,
  * whose every answer has to be live, and the webfonts, which the page does
- * without when they cannot be had.
+ * without when they cannot be had — but the pictures the service passes on,
+ * named by their bytes like those beside the page.
  */
 const CACHE = 'rizomatica-site-3';
 const PAGE = new URL('./', self.location).href;
@@ -42,7 +43,10 @@ self.addEventListener('fetch', ev => {
   const req = ev.request;
   if(req.method !== 'GET') return;
   const url = new URL(req.url);
-  if(url.origin !== self.location.origin) return;
+  if(url.origin !== self.location.origin){
+    if(MEDIA.test(url.pathname)) ev.respondWith(aPicture(req, ev));
+    return;
+  }
   /* The chart's own address, and only it. Every navigation used to get the
      chart, so any other page put beside it on the site — a 404, a second
      page — could never be reached once this worker was installed; and
@@ -76,12 +80,15 @@ function aPicture(req, ev){
   const range = req.headers.get('range');
   return caches.open(CACHE).then(c => c.match(req.url).then(hit => {
     if(hit) return range ? piece(hit, range) : hit;
-    return fetch(req).then(res => {
+    // The service's pictures are asked for openly, so the answer can be kept.
+    const ask = new URL(req.url).origin === self.location.origin ? req
+      : new Request(req.url, {mode: 'cors', credentials: 'omit', headers: range ? {Range: range} : {}});
+    return fetch(ask).then(res => {
       if(res.status === 200){
         const stored = c.put(req.url, res.clone()).then(() => keepLastTwo(c, req.url)).catch(() => {});
         if(ev) ev.waitUntil(stored);
       }
-      else if(res.status === 206 && ev) ev.waitUntil(fetch(req.url).then(whole => whole.status === 200 && c.put(req.url, whole)).catch(() => {}));
+      else if(res.status === 206 && ev) ev.waitUntil(fetch(req.url, {mode: 'cors', credentials: 'omit'}).then(whole => whole.status === 200 && c.put(req.url, whole)).catch(() => {}));
       return res;
     });
   }));
@@ -148,7 +155,8 @@ const namedIn = text => [...String(text || '').matchAll(/(?:src|href)="((?:app|s
 /* Pictures are let go the same way, by what the two pages' charts name.
    They are not fetched ahead: a picture is kept once it has been shown. A
    picture taken off the chart used to stay on the device for good. */
-const mediaIn = text => [...String(text || '').matchAll(/media\/[0-9a-f]{64}\.[a-z0-9]+/g)].map(m => new URL(m[0], PAGE).href);
+const mediaIn = text => [...String(text || '').matchAll(/media\/[0-9a-f]{64}\.[a-z0-9]+/g)].map(m => m[0]);
+const mediaName = at => at.slice(at.lastIndexOf('media/'));
 function keepWhatThePageNames(c, text, before){
   const names = namedIn(text), spared = names.concat(namedIn(before));
   if(!names.length) return Promise.resolve();
@@ -157,7 +165,7 @@ function keepWhatThePageNames(c, text, before){
     .then(() => c.keys())
     .then(keys => Promise.all(keys.filter(k => {
       const at = new URL(k.url).pathname;
-      return HASHED.test(at) ? spared.indexOf(k.url) < 0 : MEDIA.test(at) && !pictures.has(k.url);
+      return HASHED.test(at) ? spared.indexOf(k.url) < 0 : MEDIA.test(at) && !pictures.has(mediaName(at));
     }).map(k => c.delete(k))));
 }
 

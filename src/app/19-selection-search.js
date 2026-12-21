@@ -1071,11 +1071,11 @@ function openMediaViewer(m){
   } else if(m.kind === 'video'){
     shown = document.createElement('video');
     const poster = m.poster || (mediaOfSrc(m.src) || {}).poster;
-    if(poster) shown.poster = poster;
-    shown.src = m.src; shown.controls = true; shown.autoplay = true; shown.playsInline = true;
+    if(poster) shown.poster = shownSrc(poster);
+    shown.src = shownSrc(m.src); shown.controls = true; shown.autoplay = true; shown.playsInline = true;
   } else {
     shown = document.createElement('img');
-    shown.src = m.src; shown.alt = m.name || '';
+    shown.src = shownSrc(m.src); shown.alt = m.name || '';
     shown.draggable = false;
   }
   keepMediaHere(shown);

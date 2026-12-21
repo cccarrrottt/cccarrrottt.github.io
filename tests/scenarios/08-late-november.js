@@ -4027,7 +4027,10 @@
     try{
       await page.route('https://drive-service.test/**', async r => {
         const range = r.request().headers()['range'] || '';
-        const res = await w.default.fetch(new Request(r.request().url(), {headers: range ? {Range: range} : {}}), ENV);
+        // Asked for by this page, as the site's own: the service answers no other.
+        const from = r.request().headers()['referer'] || '';
+        const res = await w.default.fetch(new Request(r.request().url(), {headers: Object.assign(range ? {Range: range} : {}, from ? {Referer: from} : {})}),
+                                          {...ENV, ALLOWED_ORIGINS: ENV.ALLOWED_ORIGINS + ',' + new URL(page.url()).origin});
         asked.push((range || 'whole') + ' ' + res.status);
         const headers = {};
         res.headers.forEach((v, n) => { headers[n] = v; });

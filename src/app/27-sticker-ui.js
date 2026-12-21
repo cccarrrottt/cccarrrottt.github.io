@@ -143,7 +143,7 @@ function renderStickerLibrary(){
     const cell = document.createElement('div');
     cell.className = 'sticker-cell';
     const img = document.createElement('img');
-    img.src = s.src; img.alt = s.name || s.key;
+    img.src = shownSrc(s.src); img.alt = s.name || s.key;
     { const k = fileFormatBadge(s.src, s.name); if(k) cell.appendChild(k); }
     /* A sticker is its picture: no name box, and a cross in the corner deletes
        it. */
@@ -291,9 +291,9 @@ function chartFileCell(f){
      (YouTube does), and by a play mark where it does not. */
   const emb = f.kind === 'embed' ? embedOfSrc(f.src) : null;
   const pic = document.createElement(f.kind === 'video' ? 'video' : (emb && !emb.thumb) ? 'div' : 'img');
-  if(f.kind === 'video'){ pic.preload = 'metadata'; pic.muted = true; pic.playsInline = true; if(f.poster) pic.poster = f.poster; pic.src = f.src; }
+  if(f.kind === 'video'){ pic.preload = 'metadata'; pic.muted = true; pic.playsInline = true; if(f.poster) pic.poster = shownSrc(f.poster); pic.src = shownSrc(f.src); }
   else if(emb && !emb.thumb){ pic.className = 'file-embed-blank'; }
-  else { pic.alt = f.name || ''; pic.loading = 'lazy'; pic.src = emb ? emb.thumb : f.src; }
+  else { pic.alt = f.name || ''; pic.loading = 'lazy'; pic.src = emb ? emb.thumb : shownSrc(f.src); }
   const name = document.createElement('div');
   name.className = 'file-name';
   name.textContent = f.name || '';
@@ -735,7 +735,7 @@ function renderStickerPicker(){
     const b = document.createElement('button');
     b.type = 'button'; b.title = s.name || s.key;
     const img = document.createElement('img');
-    img.src = s.src; img.alt = s.name || s.key;
+    img.src = shownSrc(s.src); img.alt = s.name || s.key;
     b.appendChild(img);
     b.onclick = (ev)=>{ ev.stopPropagation(); insertSticker(s.key); };
     stickerPickerGrid.appendChild(b);

@@ -11,6 +11,7 @@ Releases before 0.9.0 were not numbered.
 - In My files every picture and clip has a © in its corner, for whose it is and on what ground the chart shows it: fair use (17 U.S.C. § 107), quotation under Article 32 of the Copyright Act of Japan, a Creative Commons licence, the public domain, or the owner's own words. Opened, a file says it under its name, as a wiki's page of a file does, with a link to the text of the law or the licence.
 - A reader on the site looks at the chart's pictures and clips without taking them: a picture has no Save in its menu, a clip has no download and no picture-in-picture. An Export a reader takes names the files at the site instead of carrying them inside; the owner's and an editor's Export carries them as before.
 - A Save keeps a drive picture's original and a clip's first frame, which it used to leave out of the file.
+- On the published site the chart's pictures, clips and fonts are passed on by the write service, and only to the site's own pages: a picture's address copied into another site, or opened on its own, shows nothing. The same holds for files from the owner's drives. The site no longer publishes the media folder beside the page.
 
 ## 0.34.4 — "Its own name, kept" (2026-12-21)
 

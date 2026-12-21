@@ -136,7 +136,7 @@ function giveOwnFace(opt){
   if(!document.fonts || typeof FontFace === 'undefined') return;
   if(had) try{ document.fonts.delete(had.face); }catch(e){}
   let face;
-  try{ face = new FontFace(opt.face, `url("${opt.src}")`, {display: 'swap'}); }
+  try{ face = new FontFace(opt.face, `url("${shownSrc(opt.src)}")`, {display: 'swap'}); }
   catch(e){ return; }
   userFaces.set(opt.face, {src: opt.src, face});
   document.fonts.add(face);

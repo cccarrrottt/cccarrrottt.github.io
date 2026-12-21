@@ -746,7 +746,13 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   {
     const CENV = {...ENV, GOOGLE_CLIENT_ID: 'g-id', GOOGLE_CLIENT_SECRET: 'g-secret', GOOGLE_API_KEY: 'g-key',
                   YANDEX_CLIENT_ID: 'y-id', YANDEX_CLIENT_SECRET: 'y-secret'};
-    const ccall = (p, init) => svc.fetch(new Request(SVC + p, init), CENV);
+    /* A file is asked for from a page of the site, as a browser does; `bare`
+       asks with no page behind it. */
+    const ccall = (p, init) => {
+      const headers = new Headers(init && init.headers);
+      if(!(init && init.bare) && !headers.has('Origin') && !headers.has('Referer')) headers.set('Referer', SITE + '/');
+      return svc.fetch(new Request(SVC + p, Object.assign({}, init, {headers})), CENV);
+    };
     const asked = [];
     const drive = {
       root: [{id: 'fold1', name: 'Pictures', mimeType: 'application/vnd.google-apps.folder'},
@@ -1059,7 +1065,11 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
        Yandex Disk is, and its files answered from their public link. */
     {
       const DENV = {...CENV, DROPBOX_APP_KEY: 'd-key', DROPBOX_APP_SECRET: 'd-secret'};
-      const dcall = (p, init) => svc.fetch(new Request(SVC + p, init), DENV);
+      const dcall = (p, init) => {
+        const headers = new Headers(init && init.headers);
+        if(!headers.has('Origin') && !headers.has('Referer')) headers.set('Referer', SITE + '/');
+        return svc.fetch(new Request(SVC + p, Object.assign({}, init, {headers})), DENV);
+      };
       const dpost = (p, t, b) => dcall(p, {method: 'POST', headers: {Authorization: 'Bearer ' + t, Origin: SITE, 'Content-Type': 'application/json'},
                                            body: JSON.stringify(b || {})});
       r = await dcall('/me', auth(tok));
@@ -1908,6 +1918,40 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           parts.slice(0, -1).every(p => p.includes('+')));
     globalThis.fetch = g.fetch;
     globalThis.fetch = gh.fetch;
+  }
+
+  /* A picture beside the chart is answered to the site's own pages only,
+     from the repository the chart is kept in, a clip's range passed on. */
+  {
+    const H = 'a'.repeat(64);
+    const seen = [];
+    const before = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      seen.push({url: String(input), range: init && init.headers && init.headers.Range});
+      return init && init.headers && init.headers.Range
+        ? new Response('abc', {status: 206, headers: {'Content-Range': 'bytes 0-2/10', 'Content-Length': '3'}})
+        : new Response('png-bytes', {status: 200, headers: {'Content-Length': '9'}});
+    };
+    const mcall = (p, headers) => svc.fetch(new Request(SVC + p, {headers: headers || {}}), ENV);
+    r = await mcall('/media/' + H + '.png', {Referer: SITE + '/'});
+    const got = await r.text();
+    check('a picture asked for from the site is answered, from the chart\'s repository, as what it is',
+          r.status === 200 && got === 'png-bytes' && r.headers.get('Content-Type') === 'image/png' &&
+          seen[0] && seen[0].url === `https://raw.githubusercontent.com/${ENV.REPO}/main/src/media/${H}.png`, JSON.stringify(seen));
+    r = await mcall('/media/' + H + '.mp4', {Referer: SITE + '/', Range: 'bytes=0-2'});
+    check('and a clip\'s part as a part', r.status === 206 && r.headers.get('Content-Range') === 'bytes 0-2/10' && seen[1].range === 'bytes=0-2',
+          JSON.stringify(seen[1]));
+    const asked = seen.length;
+    r = await mcall('/media/' + H + '.png', {Referer: 'https://elsewhere.example/page'});
+    const elsewhere = r.status;
+    r = await mcall('/media/' + H + '.png');
+    check('a page of another site, or none, is refused, and the repository is not asked',
+          elsewhere === 403 && r.status === 403 && seen.length === asked, elsewhere + ' ' + r.status);
+    r = await mcall('/media/' + H + '.svg', {Referer: SITE + '/'});
+    check('and nothing but a picture, a clip or a face named by its bytes is passed on', r.status === 404, String(r.status));
+    r = await svc.fetch(new Request(SVC + '/cloud/gdrive/file/pic1?mark=x', {headers: {Referer: 'https://elsewhere.example/'}}), ENV);
+    check('a drive\'s file asked for from another site is refused before anything else', r.status === 403, String(r.status));
+    globalThis.fetch = before;
   }
 
   /* The configuration. The three secrets live in Cloudflare; written into

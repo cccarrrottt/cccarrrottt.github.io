@@ -378,7 +378,12 @@ site") and `build_guard`:
   `04-assets.js`). The service writes what it commits itself, so a commit
   of one edit is a diff of the lines it changed.
 - **Pictures live in `src/media/`, named by the hash of their bytes**, and
-  the build copies them to `dist/media/`. The service refuses a file whose
+  the build copies them to `dist/media/`. With a write service the site
+  publishes no `media/`: the service passes each file on from the chart's
+  repository (`GET /media/…`, `worker/media.js`) to the site's own pages
+  only, by Origin or Referer (`fromTheSite`, which guards the drives' files
+  too), and the page asks it there (`shownSrc`; `chartSrcOf` back). The
+  chart still names `media/…`. The service refuses a file whose
   bytes are not its name and a chart naming a path nobody sent. Anything
   that leaves the site (Export, Export the contents, the PNG/SVG picture) inlines
   them again with `inlineMediaRefs` — but a reader's Export on the site
