@@ -11,9 +11,12 @@
    was built without version numbers, so the history starts here rather
    than pretending to earlier releases it cannot name.
    ------------------------------------------------------------------ */
-const APP_VERSION = '0.34.1';
+const APP_VERSION = '0.34.2';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.34.2', date:'2026-12-21', title:'Its own name, kept', notes:[
+    'What the chart is called is saved with it. The name, the description, the line under the wordmark and the words in About were shown as soon as they were typed, but none of them was written into the chart a Save sends, so the owner\'s name for the chart never reached the repository and the next load put the platform\'s name back.',
+  ]},
   {v:'0.34.1', date:'2026-12-20', title:'A new address', notes:[
     'The site moves to https://encyclopediarizomatica.github.io, published from the repository encyclopediarizomatica/encyclopediarizomatica.github.io: the page, the write service and the chart\'s schema name that address, and the chart\'s links to its own entries follow it. What this browser kept for the old address stays with the old address, so the owner signs in once more at the new one.',
   ]},
