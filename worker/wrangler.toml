@@ -54,7 +54,7 @@ fallthrough = false
 #   DROPBOX_APP_KEY, DROPBOX_APP_SECRET
 # tests/worker.js refuses this file if any of them appears in it.
 [vars]
-REPO = "cccarrrottt/cccarrrottt.github.io"
+REPO = "encyclopediarizomatica/encyclopediarizomatica.github.io"
 BRANCH = "main"
 OWNERS = "cccarrrottt"
 # Who writes the chart with the owner: GitHub logins, comma-separated. An
@@ -70,7 +70,7 @@ OWNERS = "cccarrrottt"
 # change the code and the workflows too — everything this service holds
 # back from an editor would be held back only by the page.
 EDITORS = ""
-ALLOWED_ORIGINS = "https://cccarrrottt.github.io"
+ALLOWED_ORIGINS = "https://encyclopediarizomatica.github.io"
 
 # Keeps what the service writes to its console, so the owner can read it in
 # the dashboard (the Worker → Logs): sign-in failures, and the faults the

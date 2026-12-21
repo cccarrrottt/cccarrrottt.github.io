@@ -3,13 +3,13 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.34.2';
+const APP_VERSION = '0.34.3';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
-  {v:'0.34.2', date:'2026-12-20', title:'Said in fewer words', notes:[
+  {v:'0.34.3', date:'2026-12-21', title:'Said in fewer words', notes:[
 'The comments in the code, the README and the notes on how the code is worked on are cut down to what each thing is for: a line or three, without the history of how it came to be, which the changelog and the repository keep.'
 ]},
-  {v:'0.34.1', date:'2026-12-20', title:'Light from under the line', notes:[
+  {v:'0.34.2', date:'2026-12-21', title:'Light from under the line', notes:[
 'A split\'s dot, a bead where lines merge and the plate of a note or a sum\'s sign, picked out, glow from under the connectors: their glow lay over the line they stand on, and the line looked lit for a finger\'s width either side of the dot.',
 'A lever keeps its glow when it is one of several picked, and a switch\'s pill glows with its box.',
 'A connector on a merge set to curve carries its callout and its notes along the curve, and its part of a lit merge is lit along the curve too, not along the corner it was drawn through. Onto the end of the bar it comes down under its port and turns once.',
@@ -19,6 +19,9 @@ const VERSION_LOG = [
 'On a phone, the entry\'s sheet stands on the keyboard while a field of it is written in, instead of behind it with a blank strip above.',
 'A card cut to its picture and turned on its side is met at its outline: its lines were met in the air beside the picture.'
 ]},
+  {v:'0.34.1', date:'2026-12-20', title:'A new address', notes:[
+    'The site moves to https://encyclopediarizomatica.github.io, published from the repository encyclopediarizomatica/encyclopediarizomatica.github.io: the page, the write service and the chart\'s schema name that address, and the chart\'s links to its own entries follow it. What this browser kept for the old address stays with the old address, so the owner signs in once more at the new one.',
+  ]},
   {v:'0.34.0', date:'2026-12-19', title:'Rizomatica', notes:[
 'The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart\'s name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.'
   ]},
