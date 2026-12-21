@@ -2958,7 +2958,6 @@
      does not clip it; a drive's mark steps aside. */
   #stickerOverlay .sticker-del{top:3px;right:3px;}
   #stickerOverlay .file-cell:has(.sticker-del) .file-cloud{right:23px;}
-  /* Whose a file is (0.35.0): a © in the bottom corner, lit once it is said. */
   #stickerOverlay .file-rights{position:absolute;right:3px;bottom:3px;z-index:2;width:16px;height:16px;
     display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:50%;
     background:var(--panel);color:var(--ink-faint);font-size:10px;line-height:1;cursor:pointer;}
@@ -4453,7 +4452,6 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .media-viewer-close{position:absolute;top:12px;right:14px;width:36px;height:36px;border-radius:50%;
   border:none;background:rgba(255,255,255,0.14);color:#fff;font-size:18px;cursor:pointer;}
 .media-viewer-close:hover{background:rgba(255,255,255,0.26);}
-/* Under it, its name and whose it is (0.35.0), as a wiki's file page says. */
 .media-viewer-foot{position:absolute;left:0;right:0;bottom:12px;display:flex;flex-direction:column;
   align-items:center;gap:4px;padding:0 16px;text-align:center;pointer-events:none;}
 .media-viewer-name{color:#ddd;font-size:13px;}

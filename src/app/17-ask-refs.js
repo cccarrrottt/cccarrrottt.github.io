@@ -22,7 +22,7 @@ function askFields(title, fields, message){
       wrap.className = 'ask-field';
       const lab = document.createElement('label');
       lab.textContent = f.label;
-      // A field with `options` ([value, words] pairs) is a choice among them.
+      // `options`: [value, words] pairs.
       const input = document.createElement(f.options ? 'select' : f.multiline ? 'textarea' : 'input');
       if(f.options) f.options.forEach(([v, w])=>{ const o = document.createElement('option'); o.value = v; o.textContent = w; input.appendChild(o); });
       else if(!f.multiline) input.type = 'text';

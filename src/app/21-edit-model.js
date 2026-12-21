@@ -489,9 +489,7 @@ function serializeTagCats(list){
   ).join('\n') + '\n];';
 }
 /* An embedded figure, written the way a sticker is: one line per item,
-   the source last because it is the long part. Every field a record may
-   have is written (MEDIA_EXTRA): until 0.35.0 only these four were, and a
-   Save dropped a drive picture's original and a clip's first frame. */
+   the source last because it is the long part. */
 const MEDIA_EXTRA = ['original', 'poster', 'holder', 'basis'];
 function serializeMedia(list){
   if(!list.length) return 'const MEDIA = [\n];';

@@ -362,7 +362,7 @@ function chartFileCell(f){
     del.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') go(ev); });
     cell.appendChild(del);
   }
-  /* …and a © that says whose it is and on what ground it is shown (0.35.0). */
+  // …and a © for whose it is.
   if(!readOnlyView){
     const own = document.createElement('span');
     own.className = 'file-rights' + (rightsOf(f.src) ? ' given' : '');
@@ -399,9 +399,8 @@ function chartFileCell(f){
   });
   return cell;
 }
-/* The holder and the basis, asked and written on every record of the file in
-   MEDIA; an entry's picture with none is given one, which a text may then
-   show as a figure like any other. Emptied, the fields go; the record stays. */
+/* Written on every record of the file in MEDIA; an entry's picture with none
+   is given one. */
 async function askFileRights(f){
   const now = rightsOf(f.src) || {holder: '', basis: ''};
   const known = Object.prototype.hasOwnProperty.call(RIGHTS_BASES, now.basis);

@@ -1001,11 +1001,8 @@ function showOriginalIn(img, original){
     driveFileBytes(original, ()=> mediaView === view).then(b=>{ if(b) swap(URL.createObjectURL(b)); }).catch(()=>{});
   } else swap(original);
 }
-/* Whose a file is and on what ground the chart shows it (0.35.0), said under
-   it as a file page of a wiki says it: the holder as the owner typed it, and
-   the basis either one of these, quoted with a link to the law or licence,
-   or the owner's own words. Kept on the file's record in MEDIA (`holder`,
-   `basis`); an entry's own picture has one there too once it is given. */
+/* Grounds a file's `basis` may name, quoted with a link; any other basis is
+   shown as written. */
 const RIGHTS_BASES = {
   'fair-use': ['Used for research and commentary under fair use, 17 U.S.C. \u00a7 107. All rights belong to the rights holder.',
                'https://www.law.cornell.edu/uscode/text/17/107'],
@@ -1050,9 +1047,7 @@ function paintRights(el, src){
     el.appendChild(b);
   }
 }
-/* A reader on the site looks at a file here and keeps nothing of it: no menu
-   with Save, no download in a clip's controls, no picture-in-picture. It
-   stops a click, not a screenshot, and is not meant to. */
+/* A reader looks at a file and takes none: it stops a click, not a screenshot. */
 function keepMediaHere(el){
   if(!readOnlyView) return;
   if(el.tagName === 'VIDEO'){ el.setAttribute('controlslist', 'nodownload'); el.disablePictureInPicture = true; }
