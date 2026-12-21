@@ -1,26 +1,7 @@
 /* =========================================================================
    WHERE THE CHART IS KEPT
-   -----------------------------------------------------------------------
-   The platform is meant to be forked, and a fork starts with no chart at
-   all: its first Save makes one. Where that one lives is the owner's to
-   say — the fork itself, or any repository the GitHub App has been let
-   into — and the owner may move it later. The answer is the site
-   repository's variable RIZOMATICA_DATA (tools/where.py reads it to publish,
-   and the write service reads it to save: livePlace, worker/index.js), so
-   no file of the platform changes, and a fork's "Sync fork" never meets
-   it.
-
-   Shown in About, to the owner on the site and nobody else (an editor
-   saves where the owner keeps it), and asked once at the first Save of a
-   chart with no home yet (saveToSite, 36d-save.js). Two ways to
-   change it: MOVE takes this chart, with its pictures, to a place that
-   holds none yet; OPEN switches to whatever is kept there, which is how a
-   second site shows a chart already kept somewhere. The service refuses
-   a move onto a chart, because two charts are not merged by moving one
-   onto the other.
-
-   An editing part (LAZY_PARTS, build.py): only the owner's page has it.
-   ========================================================================= */
+   A fork starts with no chart; its first Save makes one, at a place the owner
+   chooses from the page (POST /place, RIZOMATICA_DATA). */
 const aboutPlace = document.getElementById('aboutPlace');
 /* What /places last said: where the chart is, and where it could be. */
 let placeAnswer = null;
@@ -164,11 +145,9 @@ function firstSaveHere(){
 async function choosePlace(d, mode){
   const data = `${d.repo}/${d.path}@${d.branch}`;
   placeSay(mode === 'move' && siteBase !== NO_CHART ? 'Moving the chart…' : 'One moment…');
-  /* A move to another repository comes in parts (place, worker/place.js):
-     the service answers `more` while pictures are left to carry, and is
-     asked again until the chart itself has gone. A part that fails leaves
-     the chart where it was, with some of its pictures already beside the
-     new place, and asking again takes up where it stopped. */
+  /* A move to another repository comes in parts (worker/place.js): `more` while
+     pictures remain, until the chart itself has moved. A failed part leaves the
+     chart where it was. */
   let answer = null, res = null, body = null;
   for(let part = 0; part < 200; part++){
     answer = null;
@@ -194,10 +173,8 @@ async function choosePlace(d, mode){
     : 'Done. The site shows the chart from there in a few minutes.');
 }
 
-/* The chart kept at the place just chosen, put in place of this one as the
-   file it is, ids and all (not as Import takes a file, which gives every
-   entry a new id, so the next Save would rewrite each one): nothing to
-   save, since it is what is kept. */
+/* The chart at the new place replaces this one as is, ids and all, so there is
+   nothing to save. */
 function openKeptChart(text){
   const c = chartOfText(text);
   const list = k => Array.isArray(c[k]) ? c[k] : [];

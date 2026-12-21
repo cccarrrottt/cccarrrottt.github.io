@@ -1,32 +1,13 @@
-/* ---------------------------------------------------------------------
-   Figures in a comment.
-
-   The button lives on the comment's own toolbar and nowhere else. An
-   entry's LABEL is drawn into the chart as SVG text, and a picture cannot
-   go there — offering the button on every field would have been offering
-   something that silently vanished on three fields out of four.
-
-   A picture is redrawn to a sensible column width before it is stored,
-   the way a sticker and a portrait already are; a clip is stored as it
-   came, because there is no way to re-encode video in a page, and refused
-   outright above a size that would make the chart unopenable. A link is
-   the way out of that: it costs the chart nothing and needs the network.
-   ------------------------------------------------------------------ */
+/* Figures in a comment: the button is on the comment's own toolbar only, since
+   a label is SVG text. */
 const MEDIA_IMG_MAX = 760;               // px, the widest a stored picture is kept
 /* How wide a re-encoded clip is kept, and the floor below which shrinking
    it further buys a file nobody wants to watch. */
 const MEDIA_VIDEO_MAX_W = 640;
 const MEDIA_VIDEO_MIN_BPS = 140e3;
 const MEDIA_VIDEO_MAX_BPS = 2.4e6;
-/* How big the published page may get.
- *
- * The host refuses past its own limit — sixteen megabytes of rendered page
- * — and the refusal arrives at SAVE time, long after the picture was
- * chosen, with no way back but Ctrl+Z. Checking here means the answer
- * comes while the file is still in the reader's hand. Held a couple of
- * megabytes under the real ceiling, because what is measured here is the
- * page as it stands and what is published is the page plus whatever else
- * changes before Save. */
+/* How big the published page may get, checked when the file is chosen rather
+   than at Save. */
 const PUBLISH_BUDGET = 13.5 * 1024 * 1024;
 function publishedBytesWith(extra){
   const base = (typeof PRISTINE_HTML === 'string' && PRISTINE_HTML) ? PRISTINE_HTML.length : 0;
@@ -89,9 +70,7 @@ function renderMediaPicker(){
       b.appendChild(img);
     }
     b.onclick = (ev)=>{ ev.stopPropagation(); insertMedia(m.key); };
-    /* No × here (the owner's list of 1.12, evening): the picker places a
-       picture or a video, and taking one off the chart is My files' to do,
-       where every file is kept. */
+    /* No × here: removing a file is My files' job. */
     mediaPickerGrid.appendChild(b);
   });
 }
@@ -107,9 +86,7 @@ function insertMedia(key){
   const surface = mediaPickerTarget;
   closeMediaPicker();
   if(!surface) return;
-  /* On a line of its own, both sides. A figure is a block in the flow of
-     the prose, and dropping one into the middle of a sentence would leave
-     the sentence broken around something that cannot be read as a word. */
+  /* On a line of its own: a figure is a block in the prose. */
   insertIntoSurface(surface, `\n{{m:${key}}}\n`);
 }
 /* A still is redrawn at a sane width before it is stored. A page carrying
@@ -147,22 +124,7 @@ function readFileAsDataUrl(file){
     fr.readAsDataURL(file);
   });
 }
-/* Re-encoding a clip so it fits.
- *
- * There is no fixed size limit any more, because a fixed limit is the
- * wrong shape of answer: what matters is not how big the file is but
- * whether the page can still be published with it in, and that depends on
- * everything else the chart is already carrying. So the budget is worked
- * out, and a clip too big for it is re-encoded to fit rather than refused.
- *
- * Done by playing it and recording what comes out: the frames go through a
- * canvas at a smaller size, the sound rides along untouched, and the
- * recorder is given the bitrate that lands on the budget. It runs at
- * playing speed, because it IS the clip playing — a long one takes as long
- * as it lasts — so it says how far along it is and can be left alone.
- *
- * Below a floor bitrate the result is a clip nobody would want to watch,
- * and the honest answer there is a link, which costs the chart nothing. */
+/* Re-encoding a clip so the page still fits within its budget. */
 function canReencodeVideo(){
   return typeof MediaRecorder !== 'undefined' &&
          typeof HTMLCanvasElement.prototype.captureStream === 'function';
@@ -186,9 +148,8 @@ async function reencodeVideoToFit(file, budgetBytes, onProgress){
     v.src = url; v.muted = true; v.playsInline = true; v.preload = 'auto';
     await onceEvent(v, 'loadedmetadata');
     const dur = Math.max(0.2, await videoDuration(v));
-    /* The budget is in base64 characters, and base64 costs a third on top
-       of the bytes; the recorder is given bits per second, and a little is
-       held back for the container and the sound. */
+    /* The budget is in base64 characters (a third over the bytes); a little is
+       held back for container and sound. */
     const rawBudget = Math.floor(budgetBytes * 3 / 4);
     const bits = Math.floor(rawBudget * 8 / dur) - 64e3;
     if(bits < MEDIA_VIDEO_MIN_BPS){
@@ -203,9 +164,8 @@ async function reencodeVideoToFit(file, budgetBytes, onProgress){
     canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d');
     const stream = canvas.captureStream(24);
-    /* The sound comes off the source element rather than being decoded
-       again — a muted element still hands over its audio track, muting
-       being about this page's speakers and not about the stream. */
+    /* The sound comes off the source element; muting only silences this page's
+       speakers. */
     try{
       const from = v.captureStream ? v.captureStream() : (v.mozCaptureStream ? v.mozCaptureStream() : null);
       if(from) from.getAudioTracks().forEach(t=> stream.addTrack(t));
@@ -214,10 +174,7 @@ async function reencodeVideoToFit(file, budgetBytes, onProgress){
                                            audioBitsPerSecond: 48000});
     const chunks = [];
     let written = 0, overran = false;
-    /* The recorder is aimed at the budget, not held to it: a stretch of
-       hard-to-compress picture can overshoot. Watching what it actually
-       writes and stopping at the line gives a short clip that fits rather
-       than a whole one that cannot be saved — and says so. */
+    /* The recorder may overshoot, so it stops at the line and says so. */
     const cap = Math.floor(budgetBytes * 3 / 4);
     rec.ondataavailable = e=>{
       if(!e.data || !e.data.size) return;
@@ -239,17 +196,8 @@ async function reencodeVideoToFit(file, budgetBytes, onProgress){
     try{ v.pause(); }catch(e){}
     if(rec.state === 'recording') rec.stop();
     await stopped;
-    /* The container type WITHOUT the recorder's codec parameter.
-     *
-       A data: URL is split at its FIRST comma — everything before it is
-       the media type, everything after is the payload. The recorder's own
-       type is `video/webm;codecs=vp9,opus`, and a comma sits in the middle
-       of it: written into a data: URL verbatim, the type came out as
-       `video/webm;codecs=vp9` and the payload began `opus;base64,…`, read
-       as percent-encoded text rather than as base64. The bytes were all
-       there and no player could make anything of them. The codecs are
-       written in the container besides, so naming them in the URL was
-       never telling anyone anything they could not already see. */
+    /* The container type without codecs: a data: URL is split at its first
+       comma. */
     const out = new Blob(chunks, {type: (type.split(';')[0] || 'video/webm')});
     out.truncated = overran;
     return out;
@@ -257,14 +205,8 @@ async function reencodeVideoToFit(file, budgetBytes, onProgress){
     URL.revokeObjectURL(url);
   }
 }
-/* How long a clip is, when it will not simply say.
- *
- * A file written by a browser's own recorder — which is what a re-encoded
- * clip is, and what a clip recorded on a phone can be — carries no
- * duration in its header, and the element reports Infinity. Seeking past
- * the end forces the decoder to find the real end and report it, which is
- * the long-standing way round this; the seek is undone before anything is
- * played. */
+/* How long a clip is when its header does not say: seeking past the end forces
+   the element to find out. */
 function videoDuration(v){
   if(Number.isFinite(v.duration) && v.duration > 0) return Promise.resolve(v.duration);
   return new Promise(resolve=>{
@@ -359,9 +301,7 @@ if(mediaFile) mediaFile.addEventListener('change', async ()=>{
     const url = (mediaLinkInput.value || '').trim();
     if(!url) return;
     if(!mediaSrcOk(url)){ setMediaStatus('err', 'that link is not an http(s) address.'); return; }
-    /* Which of the two it is, guessed from the address. A link has no MIME
-       type until it is fetched, and guessing wrong only means the figure
-       is drawn with the wrong element, which the reader can see at once. */
+    /* Picture or video, guessed from the address. */
     /* A clip on YouTube and the like is kept as the address of that site's
        player for it (the owner's list of 5.12), and drawn in a frame. */
     const emb = videoEmbedOf(url);
@@ -411,10 +351,8 @@ function wireStickerButtons(){
   document.querySelectorAll('.mini-toolbar').forEach(bar=>{
     addFontButton(bar); addLineButtons(bar); addStickerButton(bar); addRefButton(bar);
     addMediaButton(bar);
-    /* In the order a word processor has them (the owner's list of 24.11):
-       the face and the size first, then bold, italic and the two rules,
-       then the rest. They are made after the buttons the page writes,
-       so they are put in their places here. */
+    /* In a word processor's order: face and size, bold, italic, the two rules,
+       then the rest. */
     const first = bar.querySelector('[data-wrap]');
     if(first) ['.tb-face-btn', '.tb-size-field', '.tb-size-reset'].forEach(q=>{
       const e = bar.querySelector(q);
@@ -427,16 +365,8 @@ function wireStickerButtons(){
 }
 wireStickerButtons();
 
-/* Choosing an entry's tags.
- *
- * The text box is gone. Typing a tag by hand is how a tag list rots: one
- * misspelling becomes a second, nearly identical tag that filters
- * separately and looks the same in the panel, and nothing ever notices.
- * Tags are made once, on the Tags tab, and here they are only chosen.
- *
- * The input element stays, hidden. It is still the canonical value —
- * everything that reads or writes an entry's tags goes through it — so
- * this is a new face on the same field rather than a new field. */
+/* Choosing an entry's tags from those made on the Tags tab, not by typing, so
+   no near-duplicates appear. */
 function currentTagsIn(input){
   return input.value.split(',').map(t=> t.trim()).filter(Boolean);
 }
@@ -558,17 +488,11 @@ const editBioCardField = document.getElementById('editBioCardField');
 const editBioCardCheck = document.getElementById('editBioCardCheck');
 const editImageField = document.getElementById('editImageField');
 const editImageInput = document.getElementById('editImageInput');
-/* A picture has no words, so the field that would write them is shut.
- *
- * The drawer offers one form for every archetype, and on an Image element
- * the Label row and its B / I / Ruby / colour toolbar were live but
- * pointless: whatever was typed there was thrown away on save, and the
- * toolbar acted on a field nothing would read. */
+/* A picture has no words, so the label field is shut. */
 function syncLabelFieldForShape(select){
   const rec = richFields.get('nodeEditorText');
-  /* Asked of the ENTRY when no field is named, because the form is only
-     refilled as it opens: switching entries with it already open leaves
-     the archetype select showing the one before. */
+  /* Asked of the entry when no field is named: the form is refilled only as it
+     opens. */
   const shape = select ? select.value
     : ((selectedId && nodes.get(selectedId) && nodes.get(selectedId).shape) || 'rect');
   const off = shape === 'image';
@@ -599,9 +523,7 @@ function syncImageFieldVisibility(select, field){
     && typeof editCardCheck !== 'undefined' && editCardCheck.checked;
   const wantsImage = select.value === 'ellipse' || select.value === 'image' || isCardHere;
   field.style.display = wantsImage ? '' : 'none';
-  /* Fitting and cropping are questions about a BAND, and only a card has
-     one — a portrait is cropped by its own round window and a
-     free-standing picture is the whole element. */
+  /* Fit and crop concern a card's band only. */
   const opts = document.getElementById('editCardImageOpts');
   if(opts) opts.style.display = isCardHere ? '' : 'none';
 }

@@ -6,13 +6,7 @@
 <title>Rizomatica API</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- The faces the interface is set in. Asked for as print-only and switched
-     to every medium once they have arrived, which is how a stylesheet is
-     fetched without the page waiting for it: the chart draws at once in the
-     fallback faces and again when these land (fontsLanded,
-     05-render-text.js). Waiting cost a first visit some 600 ms. The faces
-     an entry can be set in are not here: each is asked for the first time
-     an entry uses it (FONT_OPTIONS). -->
+<!-- The interface faces, loaded print-only and switched on when they land, so the chart draws at once in fallbacks and again after (fontsLanded). An entry's faces load on first use (FONT_OPTIONS). -->
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Color+Emoji&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <!-- @@HEAD:END@@ -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -146,11 +140,7 @@
     </svg>
 
 
-    <!-- The tags the chart filters by, the references it cites, what its
-         marks mean, the whole chart in small and the kinds of media its
-         cards are of, as five drawers spaced down the left edge. Each opens
-         and shuts on its own, into its own third of the edge, so any of
-         them can be open together and no tab ever moves. -->
+    <!-- The drawers down the left edge, each in its own third, so any can be open together and no tab moves. -->
     <div class="side-tabs" id="sideTabs">
       <section class="side-tab" id="tagsPanel">
         <button type="button" class="side-tab-handle" id="tagsTab" aria-expanded="false"
@@ -216,16 +206,7 @@
       <div class="detail-tags" id="detailTags">—</div>
       <div class="detail-body">
         <div class="detail-edit-form" id="detailEditForm" style="display:none;">
-          <!-- The Label box is gone.
-               An entry's words are written ON the entry: double-click it and
-               the field opens where the text is drawn, in the entry's own
-               face, size and ink, carrying the same toolbar this box used to
-               carry — the very same one, built by wireStickerButtons onto
-               every .mini-toolbar on the page. Keeping a second copy of the
-               words here meant two places to type the same sentence and a
-               live preview whose only job was to connect them; and the copy
-               that was further from the drawing was the one being typed in.
-               Everything an entry has that is NOT its words is still here. -->
+          <!-- An entry's words are written on the entry itself (double-click), with the same .mini-toolbar (wireStickerButtons). Everything else about the entry is here. -->
           <div class="editor-field" id="editCardField">
             <label class="checkbox-field-row" for="editCardCheck">
               <span class="toggle-switch">
@@ -277,11 +258,7 @@
             <div style="display:flex;gap:8px;margin-top:6px;align-items:center;">
               <button type="button" class="editor-btn" id="editImagePick">Choose file…</button>
             </div>
-            <!-- A card's picture is fitted whole and its band takes the
-                 depth the picture asks for. These two are the ways to say
-                 otherwise: fill the band and lose the edges, or set the
-                 depth by hand. They belong to a card, so they are only
-                 here when one is being edited. -->
+            <!-- A card's picture is fitted whole by default; these fill the band instead or set its depth by hand. Card-only. -->
             <div id="editCardImageOpts" style="display:none;margin-top:10px;">
               <label class="checkbox-field-row" for="editCardCropCheck">
                 <span class="toggle-switch">
@@ -301,11 +278,7 @@
               </label>
             </div>
           </div>
-          <!-- The two colour lists side by side: a colour is at most nine
-               characters, so a box the width of the panel was mostly
-               empty, and the two read as one question — what the entry is
-               drawn in. Each still takes a list: rings for the border, a
-               gradient for the ground. -->
+          <!-- Border rings and ground gradient side by side: short values, one question. -->
           <div class="editor-field-pair">
           <div class="editor-field" id="editColorsField">
             <label for="editColorsInput">Border colors</label>
@@ -364,13 +337,7 @@
           </div>
           <div class="editor-field" id="editLangTabsField" style="display:none;">
             <label>Language tabs</label>
-            <!-- The same field as Tags, and for the same reason: a tab is
-                 one short name in a row of short names, with a + to add one
-                 and an × to take it out. The WORDS of a tab are written on
-                 the entry — switch to the tab with its chip on the box and
-                 type where the text will be read — so a row here wide
-                 enough to hold a translation was a second, worse editor for
-                 something already being edited in the right place. -->
+            <!-- Like Tags: a row of short tab names with + and ×. A tab's words are typed on the entry with its chip selected. -->
             <div class="tag-field-row">
               <div class="tag-chips lang-tab-chips" id="editLangTabList"></div>
               <button type="button" class="icon-action add-plus" id="editLangTabAdd" title="Add a language tab"></button>

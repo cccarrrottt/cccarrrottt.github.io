@@ -1,19 +1,8 @@
 /* Carrying a merge's bar, and the guides and leash it is carried by:
    moved from 15-amalgam.js out of a reader's program (8.12). Lazy on the
    site. */
-/* The levels a bar being carried can be lined up with, and the line that
- * says so.
- *
-   Every other thing the hand carries — an entry, a corner — shows a guide
-   when it comes level with something, and the bar was the one that showed
-   nothing: it could only be put on the grid, and lining it up with the
-   bottom of a row of entries or with the run of another merge's bar was a
-   matter of squinting. It is offered the same three places an entry offers
-   on the bar's own level — near edge, middle, far edge of every entry — and
-   the level of every connector run and every other bar lying the same way.
-   The bar's lineages and its own merged arrow are left out: they move with
-   it. The level is a straight function of `lead` (the bar stands `lead`
-   beyond its lineages), so a level found is turned back into a lead. */
+/* Levels a carried bar can line up with, and the guide that shows it, as for an
+   entry or a corner. */
 function barGuide(st, lead){
   clearGuides();
   const rec = amalgamBars.get(st.id);
@@ -51,16 +40,8 @@ function barGuide(st, lead){
               y2: flat ? best.v.toFixed(2) : (hi + GUIDE_OVERHANG).toFixed(2)}, guideLayer);
   return best;
 }
-/* The parent's leash along its bar, taken when the drag starts.
- *
- * A parent carried along the bar stays between the lineages either side of
- * it: past a neighbour the lineages would cross and the colours the bar is
- * divided into would change hands. The two at the ends are free outward —
- * they are what sets the bar's length. Two
- * parents that really are meant to change places are swapped with the
- * button that appears when both are selected (see the swap below). The
- * junction the merged arrow leaves from is not a neighbour; a lineage may
- * pass over it. */
+/* A parent carried along its bar stays between its neighbours' lineages, so
+   colours never change hands; the two at the ends are free outward. */
 function barLeashFor(id, originCentre){
   const out = [];
   amalgamsFedBy(id).forEach(b=>{
@@ -69,9 +50,8 @@ function barLeashFor(id, originCentre){
     const i = list.findIndex(l=> l.from === id);
     if(i < 0) return;
     const centre = bar.axis === 'x' ? originCentre.x : originCentre.y;
-    /* The lineages at the two ends are what the bar's length IS, so they
-       may go outward as far as they like; only a neighbour stops a
-       lineage, and only at the least room two landings need. */
+    /* The end lineages set the bar's length, so only a neighbour stops a
+       lineage, at the least room two landings need. */
     const lo = i > 0 ? list[i-1].at + AMALGAM_PITCH : -Infinity;
     const hi = i < list.length - 1 ? list[i+1].at - AMALGAM_PITCH : Infinity;
     out.push({amalgam: b.id, axis: bar.axis, portOff: list[i].port - centre,
@@ -80,19 +60,8 @@ function barLeashFor(id, originCentre){
   });
   return out;
 }
-/* The places are the bar divided evenly, from its middle outward.
- *
- * A merge of n lineages has n even slots across its bar — the positions
- * the lineages would stand at if they were spaced out evenly — and they
- * are laid out symmetrically about the middle, so the division is the
- * same on both sides. With an odd number of lineages one slot IS the
- * middle; with an even number the middle falls between two, and is
- * offered as a place of its own. The amalgam, which stands under the bar
- * rather than on it, is also offered each lineage where it actually lands.
- *
- * `span` fixes the ends the division is made between; a parent carried
- * along its bar measures from where the bar was when it was picked up,
- * since the bar grows and shrinks under it as it goes. */
+/* The places are the bar divided evenly, symmetric about its middle: the slots
+   the lineages would take spaced out evenly. */
 function barPlacesFor(barRec, _carried, withLandings, span){
   const all = (barRec.landings || []).map(l=> l.at).sort((a, b)=> a - b);
   const n = all.length;
@@ -115,9 +84,8 @@ function barPlacesFor(barRec, _carried, withLandings, span){
   // slot, its own included, is somewhere it may be put.
   return places.sort((a, b)=> a.at - b.at);
 }
-/* What a single carried entry can line up with on a bar, if anything:
-   the bar, the places on it, and which point of the entry is being placed
-   — its middle for the amalgam, its port for a parent. */
+/* What a single carried entry can line up with on a bar: the bar, its places,
+   and the point being placed (the amalgam's middle, a parent's port). */
 function barTargetsFor(st){
   if(!st || !st.members || st.members.length !== 1) return [];
   const m = st.members[0], n = m.node;
@@ -137,18 +105,8 @@ function barTargetsFor(st){
   });
   return out;
 }
-/* A picked bar is lit the way a picked connector is — the same glow
-   (.edge-picked), round the bar and nothing else. It used to wear a halo
-   of its own, a wide band of accent under the line, which read as some
-   other kind of picked from every line beside it.
-
-   The glow cannot go on the lineages' own paths: each one is the line
-   coming down AND its stretch of the bar, so lighting it lit the whole
-   lineage. Each stretch is traced again under the chart in paper, the
-   lineage's own weight, and the glow is that tracing's shadow: the paper
-   is lost against the page, the stretch drawn over it hides the rest,
-   and what shows is the glow — along waves and through dashes as the
-   stretch itself goes. */
+/* A picked bar glows like a picked connector (.edge-picked), on a trace of the
+   bar alone, since the lineages' own paths also run off it. */
 function paintBarFocus(id){
   const rec = amalgamBars.get(id);
   (rec && rec.pieces || []).forEach(p=>{

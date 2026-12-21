@@ -38,10 +38,8 @@ function openRulePanel(surface, rule){
   el.style.top = Math.min(window.innerHeight - 120, box.bottom + 6) + 'px';
   rulePanel = {el, rule, surface};
 }
-/* A divider's title, typed where it stands, over the line at its left
-   (the owner's note of 19.11): a double click on the divider. Enter or
-   leaving keeps it, Escape puts back what was there, and a title typed
-   away to nothing is no title. */
+/* A divider's title, typed over its line by a double click. Enter or leaving
+   keeps it, Escape restores, empty is none. */
 function nameNoteRule(surface, rule){
   closeRulePanel();
   const was = rule.dataset.title || '';

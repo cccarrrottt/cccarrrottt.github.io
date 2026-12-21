@@ -49,10 +49,8 @@ export async function currentData(env, token){
   return {head: ref.object.sha, tree: commit.tree.sha, sha, media, sizes};
 }
 
-/* The pictures a save brings, checked: each one named for what its bytes
-   are, and every path the new chart names that was not in the old one
-   either already in the folder or in this save. A save that broke that
-   would publish a chart with holes in it, so it is refused instead. */
+/* A save's pictures: each named by its bytes, and every new path the chart
+   names present, or the save is refused. */
 export async function checkMedia(files, next, file, have){
   const out = [];
   if(files != null && (typeof files !== 'object' || Array.isArray(files))) throw httpError(400, 'the save\'s pictures are not a list of files.');
@@ -83,23 +81,10 @@ export async function readBlob(env, token, sha){
 
 /* ---- an editor's commit, made by the app ---------------------------- */
 
-/* An editor's save used to be committed with the editor's own token, so
-   GitHub refused it unless the editor could push to the repository — and
-   an account that can push can change the code, the workflows and through
-   them the deploy's secrets, with this service never asked. What the
-   service holds back from an editor (the settings, closing suggestions)
-   was then only manners.
-
-   With GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY set, an editor's save is
-   committed by the app itself, with a token for its installation on REPO
-   that can write contents and nothing else, good for an hour. The editor
-   needs no access to the repository at all, and this service is the one
-   door. Without them it is as it was, and an editor still needs Write.
-   The owner's own saves stay the owner's: their commits are theirs.
-
-   The key is the one GitHub hands as a .pem ("BEGIN RSA PRIVATE KEY",
-   PKCS#1). WebCrypto reads only PKCS#8, so a PKCS#1 key is wrapped in the
-   few bytes that make it one; a PKCS#8 key is taken as it is. */
+/* With GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY set, an editor's save is
+   committed by the app (contents only, one hour), so editors need no push
+   access, which would expose code and secrets. The owner's saves stay theirs.
+   GitHub's .pem is PKCS#1; WebCrypto reads PKCS#8, so it is wrapped. */
 export function appReady(env){ return !!(String(env.GITHUB_APP_ID || '').trim() && String(env.GITHUB_APP_PRIVATE_KEY || '').trim()); }
 export function derLength(n){
   if(n < 0x80) return [n];
@@ -133,9 +118,8 @@ export async function appJwt(env){
 export async function appToken(env){
   return appTokenFor(env, dataOf(env).repo, {contents: 'write'});
 }
-/* A token of the app's installation on one repository. `permissions`
-   narrows it to those; without them it has what the installation was
-   given, on that repository alone. */
+/* A token of the app's installation on one repository, narrowed to
+   `permissions` if given. */
 export async function appTokenFor(env, repo, permissions){
   let jwt;
   try{ jwt = await appJwt(env); }
@@ -149,13 +133,10 @@ export async function appTokenFor(env, repo, permissions){
   return got.token;
 }
 
-/* One commit, made with the Git Data API rather than the contents endpoint:
-   a chart with its pictures inside could run past a megabyte, which that
-   endpoint will not take, and the ref update is a fast-forward only —
-   a push that landed in between makes it fail rather than be overwritten. */
-/* `text` null commits the pictures alone, leaving chart.json as it is (a
-   move in parts, place). A picture given by `sha` is a blob the repository
-   has already — a move within one repository — and is named, not sent. */
+/* One commit via the Git Data API (the contents endpoint caps at a megabyte);
+   the ref update is fast-forward only, so a racing push fails it. */
+/* `text` null commits pictures alone (a move in parts). A picture given by
+   `sha` is a blob already in the repository. */
 export async function commitData(env, token, now, text, login, media, was, title){
   const d = dataOf(env);
   const blob = text === null ? null

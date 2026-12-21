@@ -1,57 +1,15 @@
-/* ---------------------------------------------------------------------
-   The sticker library.
-
-   A sticker is a small square picture that can be dropped into any text on
-   the chart the way an emoji can — inside an entry's label, a note, a
-   language tab, a loose text block. The library itself is a flat list of
-   {key, name, src}; a text refers to one by key, so the same picture used
-   in twenty places is stored once.
-   ------------------------------------------------------------------ */
-/* ---------------------------------------------------------------------
-   Embedded media.
-
-   A comment on an entry is a piece of prose, and prose that describes a
-   reality wants to be able to SHOW it — a frame from the episode, a clip
-   of the scene. So a comment may carry figures the way a document does:
-   they stand in the flow of the text, on lines of their own, at whatever
-   width the column gives them.
-
-   The store is a flat list of {key, name, kind, src}, exactly like the
-   sticker library, and a comment refers to one by key — so the same
-   picture used in three comments is stored once. `src` is normally an
-   embedded data: URI, which is what keeps the chart a single file that
-   needs nothing from the network; a link is allowed too, for a clip too
-   large to embed, and then the chart needs the network to show it.
-
-   Figures are for the COMMENT, not for the chart's own drawing: an entry's
-   box holds a name, and a video cannot be drawn into SVG text. So the
-   token is parsed everywhere and rendered only where there is a document
-   to put it in — see tokenizeLabel, which drops it for every other reader.
-   ------------------------------------------------------------------ */
+/* The sticker library: small square pictures dropped into any text like emoji.
+   A flat list of {key, name, src}; texts refer by key. */
+/* Embedded media for comments: figures standing in the text on lines of their
+   own. A flat list of {key, name, kind, src}, referred to by key. Parsed
+   everywhere but rendered only in documents (tokenizeLabel drops it elsewhere). */
 const MEDIA_KINDS = new Set(['image', 'video', 'embed']);
-/* A picture or a clip kept BESIDE the page rather than inside it.
- *
- * Embedded, the chart's pictures were most of the page — 1.2 MB of one
- * clip in a 2.8 MB build — and every Save on the site carried all of
- * them again to change one word. So on the site a picture is a file of its
- * own, `media/<sha256 of its bytes>.<ext>`, and the chart names it by that
- * path. The name is what the bytes ARE, so a file never changes once
- * written, the same picture used twice is one file, and the write service
- * can check that what it is handed is what it is called.
- *
- * The path is relative, and resolved against the page: an <img> or an SVG
- * <image> given it fetches it from beside the page, which is where the
- * build and the site put the folder. Nothing else in the drawing has to
- * know. What does is anything that has to carry the picture somewhere the
- * folder is not — an exported page, a picture of the chart — and that
- * asks inlineMediaRefs for the bytes.
- *
- * An SVG has no extension here, so it stays embedded (see below). A file
- * of one on the site would have an address, and an SVG opened at its
- * address is a document whose scripts run as the site, beside the owner's
- * session. As a data: URI it can only ever be drawn, and drawn as an
- * <img> or an <image> an SVG runs nothing. The service refuses the file
- * too (MEDIA_REF, worker/index.js). */
+/* Pictures kept beside the page as media/<sha256>.<ext>, named by their bytes:
+   written once, shared, checkable by the service. The relative path resolves
+   against the page; exports and chart pictures inline the bytes
+   (inlineMediaRefs). SVG has no extension here and stays embedded: opened at
+   its own address on the site its scripts would run (the service refuses it
+   too, MEDIA_REF). */
 const MEDIA_EXT = {
   'image/png':'png', 'image/jpeg':'jpg', 'image/gif':'gif', 'image/webp':'webp', 'image/avif':'avif',
   'image/bmp':'bmp', 'image/x-icon':'ico', 'image/vnd.microsoft.icon':'ico',
@@ -60,20 +18,16 @@ const MEDIA_EXT = {
      picture. A font runs nothing opened at its address. */
   'font/ttf':'ttf', 'font/otf':'otf', 'font/woff':'woff', 'font/woff2':'woff2'
 };
-/* Its patterns are written inside it rather than kept beside it: the model
-   asks mediaSrcOk while it loads the chart, in part 02, before anything
-   this part declares has been given a value. */
+/* Patterns live inside the function: part 02 asks before this part's consts
+   exist. */
 function mediaRefKind(src){
   const m = typeof src === 'string' && /^media\/[0-9a-f]{64}\.(png|jpg|gif|webp|avif|bmp|ico|webm|mp4|ogv|mov|ttf|otf|woff2?)$/.exec(src);
   return m ? (/^(webm|mp4|ogv|mov)$/.test(m[1]) ? 'video' : /^(ttf|otf|woff2?)$/.test(m[1]) ? 'font' : 'image') : null;
 }
-/* Embedded pictures in a region's text, lifted out into the files they
-   will be on the site: the text with each data: URI replaced by its path,
-   and the files the service has not been sent yet. A tiny one stays where
-   it is — a file of its own would cost a request to save a few hundred
-   bytes. Matched by what stands before `;base64,`, for the same reason
-   mediaSrcOk reads it that way: a recorder's `;codecs=vp9,opus` holds a
-   comma. A type with no extension to its name stays embedded. */
+/* Lifts embedded pictures out of a text into their site files: data: URIs
+   become paths, and the files not yet sent are returned. Tiny ones stay
+   embedded. The header is read up to `;base64,` (a codecs parameter may hold a
+   comma). */
 const LIFT_MIN = 2048;
 const DATA_URI_IN_TEXT = /data:((?:image|video|font)\/[A-Za-z0-9.+-]+)([^'"\\\s]*?);base64,([A-Za-z0-9+/]+=*)/g;
 const MEDIA_REF_IN_TEXT = /media\/[0-9a-f]{64}\.(?:png|jpg|gif|webp|avif|bmp|ico|webm|mp4|ogv|mov|ttf|otf|woff2?)/g;
@@ -113,10 +67,8 @@ async function liftMedia(parts){
   // back from the service with paths in it can be given its bytes again.
   return {parts: out, files, uris};
 }
-/* And back: every path in a text replaced by the bytes it names, for a copy
-   that will be opened where there is no folder beside it. A file that
-   cannot be fetched keeps its path — the copy is then short of a
-   picture, which is better than no copy. */
+/* Back: paths replaced by their bytes, for a copy opened with no folder beside
+   it. A file that cannot be fetched keeps its path. */
 const refData = new Map();
 function blobDataUrl(blob){
   return new Promise((ok, no)=>{
@@ -146,13 +98,8 @@ async function inlineMediaRefs(text){
   for(const ref of refs){ const uri = await mediaRefData(ref); if(uri) got.set(ref, uri); }
   return String(text).replace(MEDIA_REF_IN_TEXT, r => got.get(r) || r);
 }
-/* ---- Video from elsewhere (the owner's list of 5.12: "Добавь возможность
- * вставки видео с YouTube и других сторонних ресурсов").
- *
- * A link to a clip on one of these is kept as the address of the site's
- * own player for it, and shown in a frame. Only these: the site's policy
- * lets a frame come from them and nowhere else (site_policy, build.py,
- * keeps the same list). */
+/* Video from other sites, kept as that site's player address and shown in a
+   frame. Only these hosts; site_policy in build.py keeps the same list. */
 const VIDEO_EMBEDS = [
   // YouTube, without its cookies until the clip is played.
   {re: /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i,
@@ -199,10 +146,8 @@ function sanitizeMedia(list){
     seen.add(key);
     const kept = {key, name: typeof m.name === 'string' ? m.name : key,
                   kind: MEDIA_KINDS.has(m.kind) ? m.kind : 'image', src};
-    /* A picture from a drive is kept lighter, with the file as it is on
-       the drive beside it (9.12); a clip from one keeps its first frame.
-       Each on the terms of its own kind: the original is only ever a
-       drive's address, the frame only ever a picture. */
+    /* A drive picture is kept lighter with its original's address beside it; a
+       drive clip keeps its first frame as a poster. */
     const original = typeof m.original === 'string' ? m.original.trim() : '';
     if(kept.kind === 'image' && original && mediaSrcOk(original) && /^https:/i.test(original)) kept.original = original;
     const poster = typeof m.poster === 'string' ? m.poster.trim() : '';
@@ -211,40 +156,22 @@ function sanitizeMedia(list){
   });
   return out;
 }
-/* A figure is either carried in the file or fetched from the web, and
-   nothing else. `data:` is how an embedded one travels; http(s) is how a
-   linked one is reached. Everything else — javascript:, blob:, a bare
-   file path — is refused, for the same reason an entry's link is: a chart
-   can arrive from someone else, and opening it must not run their code. */
+/* A figure is data: (embedded) or http(s) (linked); anything else is refused,
+   since a chart may come from someone else. */
 function mediaSrcOk(src){
   if(typeof src !== 'string' || !src) return false;
   // A face is not a figure: see fontSrcOk.
   if(mediaRefKind(src)) return mediaRefKind(src) !== 'font';
-  /* An embedded one, header and all. Split on the marker rather than
-     matched in one pattern: a real media type can carry parameters, and a
-     browser's own recorder writes `;codecs=vp9,opus` — a comma inside the
-     header, which no single expression reads without also swallowing the
-     payload. What matters is what stands before `;base64,`. */
+  /* Embedded: split at `;base64,`, since a header may carry parameters with
+     commas. */
   const at = src.indexOf(';base64,');
   if(at > 5 && src.slice(0, 5).toLowerCase() === 'data:'){
     return /^(image|video)\/[a-z0-9.+-]+/i.test(src.slice(5, at));
   }
   return !!safeUrl(src) && /^https?:/i.test(safeUrl(src));
 }
-/* The same question about a picture that is not a figure.
- *
- * A sticker and an entry's portrait are drawn the same way a figure is, out
- * of bytes that can have come from somebody else's file — and they were not
- * asked it. Import sanitized MEDIA, TAGCATS and REFS and passed STICKERS
- * straight through, while a portrait went in as whatever `opts.image` said;
- * nothing about that ran anyone's code, because an <img> and an SVG <image>
- * do not execute a `javascript:` source, but "it happens not to be an <a>"
- * is not a rule anybody wrote down. A src on a foreign chart could still
- * name a host, and opening the chart would call on it.
- *
- * So the rule the figures already keep is the rule for every picture:
- * carried in the file, or fetched over http(s), and nothing else. Videos
- * are a figure's business alone — a sticker stands in a line of text. */
+/* The same rule for every picture (stickers, portraits): embedded or http(s)
+   only. Videos are figures only. */
 function pictureSrcOk(src){
   if(!mediaSrcOk(src)) return false;
   if(mediaRefKind(src)) return mediaRefKind(src) === 'image';
@@ -254,19 +181,14 @@ function pictureSrcOk(src){
   }
   return true;
 }
-/* A sticker library from somewhere else, admitted on the same terms the
-   figures are: a key the markup could actually name, and a source that is
-   a picture. An item failing either is dropped rather than refused, so a
-   chart with one bad sticker in it still opens — which is what sanitizeMedia
-   does, and for the same reason. */
+/* A foreign sticker library on the same terms; a bad item is dropped, not
+   refused. */
 function sanitizeStickers(list){
   const seen = new Set(), out = [];
   (Array.isArray(list) ? list : []).forEach(s=>{
     if(!s || typeof s !== 'object') return;
     const key = typeof s.key === 'string' ? s.key.trim() : '';
-    // The same shape the markup's {{s:key}} token will accept. A key outside
-    // it could never be written down in a text, so it is not a sticker at
-    // all — it is a record nothing can reach.
+    // A key the {{s:key}} token can name.
     if(!key || !/^[A-Za-z0-9_-]+$/.test(key) || seen.has(key)) return;
     const src = typeof s.src === 'string' ? s.src.trim() : '';
     if(!pictureSrcOk(src)) return;
@@ -286,9 +208,8 @@ function rebuildMediaMap(){
 }
 rebuildMediaMap();
 function mediaOf(key){ return mediaMap.get(key) || null; }
-/* The record a picture is shown from, by its address: a portrait or a
-   card's picture keeps the address alone, and opening it wants the
-   original its record names. */
+/* The media record for a picture's address, so opening it can find the
+   original. */
 function mediaOfSrc(src){
   if(!src) return null;
   for(const m of mediaMap.values()) if(m.src === src) return m;
@@ -302,12 +223,9 @@ function uniqueMediaKey(base){
   while(mediaMap.has(k + '-' + i)) i++;
   return k + '-' + i;
 }
-/* One figure as HTML. It is contenteditable="false" so the caret steps
-   over the whole thing rather than into it, and it carries its key so the
-   writer can read it back out — the same contract a citation chip keeps. */
-/* A figure's width, as a percentage of the column. Bounded at both ends:
-   below a tenth it is a smudge nobody can see and cannot be grabbed to be
-   made bigger again, and past the column there is nothing to gain. */
+/* One figure as HTML: contenteditable=false so the caret steps over it, and it
+   carries its key for the writer. */
+/* Figure width bounds, as a percentage of the column. */
 const FIGURE_MIN_W = 10;
 function clampFigureWidth(v){
   const n = Math.round(Number(v));
@@ -321,9 +239,8 @@ function mediaFigureHtml(key, width){
            ` title="This figure is no longer in the chart">\u25a2 figure</span>`;
   }
   const cap = escapeHtml(m.name || key);
-  /* A clip on another site plays in that site's own player, in a frame
-     only the hosts VIDEO_EMBEDS names may fill (embedOfSrc says no to any
-     other address, whoever wrote it into the chart). */
+  /* An embed plays in its site's player, only for hosts VIDEO_EMBEDS names
+     (embedOfSrc). */
   const emb = m.kind === 'embed' ? embedOfSrc(m.src) : null;
   if(m.kind === 'embed' && !emb){
     return `<span class="media-missing" data-media="${escapeHtml(key)}" contenteditable="false">\u25a2 ${cap}</span>`;
@@ -336,11 +253,8 @@ function mediaFigureHtml(key, width){
     ? `<video src="${escapeHtml(m.src)}"${m.poster ? ` poster="${escapeHtml(m.poster)}"` : ''} controls preload="metadata" playsinline></video>`
     : `<img src="${escapeHtml(m.src)}" alt="${cap}">`;
   const w = clampFigureWidth(width);
-  /* The width is written on the element AND kept on a data attribute. The
-     style is what the reader sees; the attribute is what the writer reads
-     back, and reading a percentage back out of a style string is exactly
-     the kind of round trip that loses a figure's size the first time a
-     browser normalises it. */
+  /* Width in the style for the reader and in data-w for the writer, which never
+     parses a style string. */
   const sized = w ? ` data-w="${w}" style="width:${w}%"` : '';
   return `<span class="rich-figure" data-media="${escapeHtml(key)}"${sized} contenteditable="false"` +
          ` title="${cap}">${inner}<i class="fig-grip"></i></span>`;
@@ -357,19 +271,13 @@ function stickerSrc(key){ const s = stickerMap.get(key); return s ? s.src : null
 function stickerName(key){ const s = stickerMap.get(key); return s ? (s.name || key) : key; }
 function stickerImgHtml(key){
   const src = stickerSrc(key);
-  /* A sticker whose picture has been removed still carries its key. The
-     placeholder used to be a bare span, so the editor could not tell it
-     from a typed character: opening the entry and touching one key wrote
-     the placeholder back as the literal ▢ and the citation was gone for
-     good — even though deleting a sticker deliberately leaves the token
-     behind so re-adding the picture brings it back. */
+  /* A sticker whose picture is gone keeps its key, so re-adding the picture
+     brings it back. */
   if(!src) return `<span class="sticker-missing-inline" data-sticker="${escapeHtml(key)}" title="This sticker is no longer in the library">▢</span>`;
   return `<img class="sticker-inline" data-sticker="${escapeHtml(key)}" src="${escapeHtml(src)}" alt="${escapeHtml(stickerName(key))}">`;
 }
-/* A citation inside an editing surface is one atomic chip: contenteditable
-   false, so the caret steps over it whole and a stray keystroke cannot
-   leave "[1" behind. It shows the CURRENT number but carries the key, and
-   only the key is read back out — see richHtmlToMarkup. */
+/* A citation in an editor is an atomic chip: shows the current number, carries
+   the key (see richHtmlToMarkup). */
 function refChipHtml(key){
   const c = refColor();
   const css = (c ? `color:${c};` : '') + refFaceCss();
@@ -381,17 +289,10 @@ function refTitle(key){
   if(i < 0) return 'This reference no longer exists';
   return refBodyText(REFS[i]) || 'Reference ' + refNumberText(i+1);
 }
-/* One run list as editor HTML. inlineToHtml is this, applied to a whole
-   label; a reading's two halves go through it as well, which is what makes
-   what is typed inside a reading look like what will be drawn. */
-/* What a reading's half adds to the run it sits in.
- *
- * Both halves inherit that run — a reading inside a bold phrase is bold —
- * and the wrappers around the whole unit already say so. Writing the
- * inherited part again inside them said it twice, and every trip through
- * the editor wrapped it once more: `[[base|anno]]` in a bold phrase came
- * back as `[[**base**|**anno**]]`, then `[[****base****|…]]`, growing
- * without limit for as long as the label was edited. */
+/* One run list as editor HTML (inlineToHtml applies it to a label; a reading's
+   halves go through it too). */
+/* What a reading's half adds beyond the run around it: writing the inherited
+   part again would grow the markup on every edit. */
 function rubyHalfRuns(unit, runs){
   const OWN = ['bold','italic','color','font','size','under','strike','caps'];
   return (runs || []).map(rt=>{
@@ -410,11 +311,8 @@ function inlineToHtml(label){
 }
 function runToHtml(t){
   {
-    /* Everything the run carries, wrapped from the outside in. A sticker
-       and a citation are pictures rather than text, so bold, italic and
-       colour are made inert on them by the stylesheet — but the SIZE
-       wrapper still has to reach them, because both are drawn in `em` and
-       that wrapper is how either of them is enlarged. */
+    /* Everything the run carries, outside in. Stickers and citations ignore
+       bold, italic and colour, but take size (drawn in em). */
     const inner =
       t.type === 'ref' ? refChipHtml(t.key) :
       t.type === 'media' ? mediaFigureHtml(t.key, t.w) :
@@ -423,10 +321,7 @@ function runToHtml(t){
         ? `<ruby>${runsToHtml(rubyHalfRuns(t, t.baseRuns))}` +
           `<rt>${runsToHtml(t.annoRuns)}</rt></ruby>` :
       escapeHtml(t.text);
-    /* A figure takes no run dressing at all. Bold, a colour or a face on
-       a paragraph says nothing about a picture inside it, and a size
-       wrapper — which is how a sticker is enlarged — would fight the
-       column width the figure is already sized to. */
+    /* A figure takes no run dressing; it is sized to its column. */
     if(t.type === 'media') return inner;
     if(t.type === 'ref' || t.type === 'sticker'){
       return t.size
@@ -434,10 +329,7 @@ function runToHtml(t){
         : inner;
     }
     let html = inner;
-    /* A box paints one kind of rule, so a run both underlined and struck
-       in two kinds is two boxes, one inside the other: as one it wore the
-       underline's kind through its strike as well (the owner's list of
-       25.11). Of the same kind, it is one box, as it always was. */
+    /* Underline and strike of different kinds are two nested boxes. */
     const ruled = (lines, kind, attrs, inner)=>
       `<span style="text-decoration-line:${lines};text-decoration-style:${(LINE_STYLES[kind] || LINE_STYLES.solid).css}"${attrs}>${inner}</span>`;
     if(t.under && t.strike && t.under !== t.strike){
@@ -460,26 +352,13 @@ function runToHtml(t){
 }
 
 
-/* How a moving picture moves: always (the absence of the field), never,
- * or only while the pointer is on the thing that wears it. Asked of a
- * picture an entry wears (`anim` among its options) and of a sticker (on
- * its record), and nowhere else — a figure in a note is read, not watched.
- *
- * A function rather than a list beside it for the reason mediaRefKind is
- * one: the model asks it while it loads the chart, in part 02, before
- * anything this part declares has a value. */
+/* How a moving picture moves: always (absent), never, or on hover. Asked of
+   entry pictures and stickers. A function because part 02 asks it first. */
 function pictureAnimOf(v){ return v === 'still' || v === 'hover' ? v : null; }
 
-/* Whether a picture has more than one frame, from its own bytes: a GIF
- * by being one; a WebP by the animation bit of its VP8X header; a PNG by
- * the acTL chunk an animated one must carry before its first IDAT. Only
- * the head of the picture is decoded — a few kilobytes of a megabyte.
- *
- * A file beside the page is asked once, by fetching it (the service
- * worker usually has it); until the answer is in it is a still picture,
- * which only means its player (37-style-bar.js) is not offered yet — the
- * next movement of the pointer over it asks again. A picture from another host is a GIF or nothing:
- * its bytes are not ours to read. */
+/* Whether a picture is animated, read from its header bytes (GIF; WebP's VP8X
+   bit; PNG's acTL). Files beside the page are asked once; foreign pictures are
+   judged by being a GIF. */
 const pictureMovesKnown = new Map();
 function animatedBytes(b){
   const at = (i, word)=> [...word].every((ch, k)=> b[i + k] === ch.charCodeAt(0));
@@ -518,10 +397,8 @@ function pictureMoves(src){
   return moves;
 }
 
-/* The same question of a file being chosen, before anything decides
-   whether to redraw it: a picture that moves is kept as it came — a canvas
-   keeps one frame — and an animated WebP or PNG (a messenger's sticker,
-   most often) is as much a moving picture as a GIF. */
+/* The same for a file being chosen: an animated picture is kept as it came,
+   since a canvas keeps one frame. */
 function fileMoves(file){
   if(!file) return Promise.resolve(false);
   if(/gif/i.test(file.type)) return Promise.resolve(true);
@@ -530,10 +407,8 @@ function fileMoves(file){
     .then(buf=> animatedBytes(new Uint8Array(buf)), ()=> false);
 }
 
-/* The first frame of a moving picture, drawn once on a canvas and kept by
- * its source, for every place that wears it still. A picture from another
- * host taints the canvas and cannot be read back; it is left moving rather
- * than left blank — the one outcome worse than not stopping. */
+/* First frames of moving pictures, drawn once on a canvas per source. A tainted
+   (foreign) canvas leaves the picture moving. */
 const stillFrames = new Map();   // src -> {url, failed, waiting: [fn]}
 function stillFrameOf(src, done){
   let f = stillFrames.get(src);
@@ -556,16 +431,9 @@ function stillFrameOf(src, done){
   img.src = src;
 }
 
-/* Every <image> on the chart is given its picture here, with the way that
- * picture is to move. Moving is the picture itself; still and on-hover
- * draw its first frame, and on-hover swaps the picture back in while the
- * pointer is over the entry, note or card it belongs to (see the listener
- * below). Still and hover are asked of the canvas whether or not the
- * picture was found to move: what decides is the choice written down, and
- * a still copy of a still picture looks exactly like the picture.
- *
- * The element is hidden until its first frame is ready, so a picture
- * asked to stand still does not play a few frames first. */
+/* Gives every chart <image> its picture and motion: still and hover draw the
+   first frame, hover plays while the pointer is over its owner. Hidden until
+   the first frame is ready. */
 function wearPicture(img, src, mode){
   const put = (u)=>{
     img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', u);
@@ -583,10 +451,8 @@ function wearPicture(img, src, mode){
     img.style.visibility = '';
   });
 }
-/* One listener for every picture that moves on hover: what the pointer is
- * over is followed up to the thing it belongs to, and that thing's
- * pictures play until the pointer is somewhere else. On a touch screen
- * the pointer is "over" for as long as the finger is down. */
+/* One listener for hover-play: the pointer's target is followed up to its
+   owner; on touch, for as long as the finger is down. */
 let animHoverHost = null;
 function playHostPictures(host, on){
   if(!host) return;
@@ -601,9 +467,8 @@ function playHostPictures(host, on){
 document.addEventListener('pointerover', (ev)=>{
   const t = ev.target;
   let host = (t && t.closest) ? t.closest('g.node, g.edge-note, g.bio-card-g') : null;
-  /* The picture's player (37-style-bar.js) stands over the picture but is
-     not inside it, and a picture that played on hover froze the moment
-     the pointer reached for the buttons that choose how it plays. */
+  /* The picture's player stands over the picture, so reaching for it keeps the
+     picture playing. */
   if(!host && t && t.closest && t.closest('#picturePlayer') && picturePlayerFor)
     host = qNode(`.node[data-id="${CSS.escape(picturePlayerFor)}"]`);
   if(host === animHoverHost) return;

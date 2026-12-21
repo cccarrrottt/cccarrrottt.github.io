@@ -1,22 +1,7 @@
 /* =========================================================================
    THE CHART'S HISTORY
-   -------------------------------------------------------------------------
-   Every Save on the site is a commit of the chart's file (DATA_PLACE:
-   src/chart.json, or wherever 00-config.js keeps it), so the history of
-   the chart is its repository's history of that one file — the way a
-   wiki's page has its own history (the owner's list of 22.11, night: "as
-   on TFWiki"). About opens it: each edit by when, by whom and what it was
-   called, newest first, with the change itself (what that edit did) and
-   everything since (what has changed from it to now) a link away on
-   GitHub, which draws the difference of two versions of the file better
-   than this page could.
-
-   Read from GitHub's API as anyone reads it, with no session: the chart's
-   history is as public as the repository is. Thirty to a page, and the
-   next thirty on asking. A copy with no way to GitHub (offline, a file on
-   disk with no connection) says it could not read it and still offers
-   the link, which is all the history there is to give it.
-   ========================================================================= */
+   Every Save is a commit of the chart's file (DATA_PLACE), so the history is
+   that file's commits, read from GitHub's API, with links to each change. */
 const historyOverlay = document.getElementById('historyOverlay');
 const historyToggle = document.getElementById('historyToggle');
 const historyList = document.getElementById('historyList');
@@ -38,19 +23,14 @@ async function fetchChartHistory(page, place){
   if(!Array.isArray(list)) throw new Error('GitHub answered with something else');
   return list;
 }
-/* Only the chart's own saves (the owner's list of 28.11). The file is
-   also touched by the platform's own work — a format moved on, a
-   picture made lighter — which is not an edit of the chart. A save from
-   the site says so: the write service signs every commit it makes
-   (saveTitle and the body under it, worker/index.js). */
+/* Only the chart's own saves: the write service signs them, and platform
+   commits touching the file are skipped. */
 function isChartSave(c){
   const m = String((c.commit && c.commit.message) || '');
   return /through the chart's own Save button/.test(m) || /^(Save the chart from the site|Chart: )/.test(m);
 }
-/* What a save did, as its title says it: "Chart: 2 entries added, 1
-   changed; 1 connector removed". The count beside it is what was added
-   less what was taken away, as a wiki's is the bytes; a save that only
-   changed things is ±0, and one from before the titles said is unknown. */
+/* What a save did, from its title: "Chart: 2 entries added, 1 changed; 1
+   connector removed". The count is added less removed. */
 function historySummary(title){
   const t = String(title || '');
   if(!/^Chart: /.test(t)) return {what: '', delta: null, minor: false};
@@ -78,9 +58,8 @@ function historyWhen(iso){
   try{ return d.toLocaleTimeString(lang, {hour: '2-digit', minute: '2-digit'}); }
   catch(e){ return d.toISOString().slice(11, 16); }
 }
-/* One line to a save, laid out as a wiki's recent changes are (the
-   owner's list of 28.11, after TFWiki): the version, when, how much,
-   who, the change itself, and what it was. */
+/* One line to a save, as a wiki's recent changes: version, when, how much, who,
+   the change, and what it was. */
 function historyRow(c, place){
   place = place || DATA_PLACE;
   const li = document.createElement('li');
@@ -175,10 +154,8 @@ function addHistoryRow(c, place){
   }
   historyList.appendChild(historyRow(c, place));
 }
-/* The history goes on past a move (the fourth review, 14.12): the file
-   at a new place begins with the commit that moved it there, which names
-   where it came from ("Chart: moved here from owner/name/path@branch",
-   place, worker/place.js), and the edits before it are that file's. */
+/* The history continues past a move: the commit that moved the file names where
+   it came from (worker/place.js), and the old place's history follows. */
 function historyMovedFrom(c){
   const m = /^Chart: moved here from (\S+)/.exec(String((c && c.commit && c.commit.message) || ''));
   const d = m && dataPlaceOf(m[1]);
@@ -269,24 +246,9 @@ new MutationObserver(()=>{
 
 /* =========================================================================
    THE CHART AS IT STOOD, AND WHAT HAS CHANGED SINCE
-   -------------------------------------------------------------------------
-   Each save in the history opens, in a tab of its own, as the chart it
-   was (the third review's item 14, 8.12): this page with `#at=<commit>`
-   in its address, read-only, drawing the chart's file (DATA_PLACE) of that commit
-   in place of its own, with the difference marked on it — what that save
-   had and is gone now in red, what has been added since as a dashed green
-   box where it stands now, what changed in amber and what only moved in
-   blue. "Now" on its bar draws today's chart with the same marks turned
-   round, and the two can be flipped between, which is how a picture's
-   difference is looked at; the connectors and settings are drawn as they
-   were but not marked. GitHub's own diff of the file is still a link away
-   in the history, for the lines themselves.
-
-   A tab of its own, so the owner's page — an unsaved edit, a draft, the
-   outbox — is never the page that looks back: this one asks nobody who
-   it is (checkSiteOwner), offers no draft (lookForDraft), never becomes
-   an editor (markEditable) and keeps nothing when it is closed.
-   ========================================================================= */
+   Each save opens in its own tab as the chart it was (#at=<commit>,
+   openLookBack), read-only for everybody (lookBackSha), with changes since
+   marked over it. */
 /* Which commit this page is looking back at, from its address: a
    function, so the parts before this one can ask it while the page opens. */
 function lookBackSha(){

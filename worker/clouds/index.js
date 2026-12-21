@@ -5,61 +5,36 @@ import {MAX_SMALL_BODY, RENEW_MARGIN, STATE_MINUTES, list} from '../config.js';
 import {esc, httpError, page, readJson} from '../http.js';
 import {fileMark, fileMarkOk, seal, unseal} from '../seal.js';
 
-/* ---- CLOUDS: the owner's Google Drive and Yandex Disk ----------------
- *
- * A picture or a clip can be kept in the owner's own cloud drive rather
- * than in the repository (the owner's choice of 20.11). The owner connects
- * a drive once, looks through it from My files and picks a file; the file
- * is made viewable by anyone with its link — a reader has to be able to
- * see it, and has no account of the owner's to see it with — and the chart
- * names it by an address on this service, which every reader's browser
- * asks and is answered from the drive:
- *
- *   GET /cloud/gdrive/file/<id>       the file, from Google Drive's API
- *                                     with GOOGLE_API_KEY, which reads a
- *                                     file shared by link and no other
- *   GET /cloud/yadisk/file?key=<k>    sent on to Yandex's download address
- *                                     for the published file <k>
- *
- * Neither needs the owner's account, so nothing of the owner's is kept to
- * answer readers: there is still no store. What a drive answers is the
- * file shared by link, which is all these two addresses can reach.
- *
- * The owner's own grant to the drive lives in the owner's SESSION, beside
- * the GitHub token and sealed the same way: `clouds: {gdrive: {at, atExp,
- * rt}, yadisk: {…}}`. Connecting is a popup like the sign-in, opened on a
- * ticket the page gets with its session, so nobody else can start one:
- *
- *   POST /cloud/<p>/ticket   (owner) a ticket for the popup, ten minutes
- *   GET  /cloud/<p>/connect  the popup: off to the provider's consent
- *   GET  /cloud/<p>/back     where it comes back; hands the page a grant
- *   POST /cloud/<p>/attach   (owner) the grant goes into the session
- *   POST /cloud/<p>/forget   (owner) and out of it again
- *   POST /cloud/<p>/list     (owner) one folder: its folders, pictures, clips
- *   POST /cloud/<p>/pick     (owner) share one file by link; its address
- *   GET  /cloud/yadisk/thumb a folder's preview, the token sealed in its address
- *   POST /cloud/restore      (owner) the drives kept by the page come back
- *                            into a new session (cloudKeep, 4.12)
- *   POST /cloud/mega/link    (owner) a MEGA file by its public link, and
- *   GET  /cloud/mega/file    what answers readers for it (see MEGA below)
- *   …/cloud/mega/picker…     MEGA's own folders, signed in with megajs in
- *                            a frame of this service (see MEGA's own
- *                            folders, below)
- *
- * A provider whose app is not set up here (no client id or secret) is
- * simply not offered: /me lists the ones that are.
- *
- *   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_API_KEY   secrets
- *   GOOGLE_PICKER_KEY, GOOGLE_APP_ID     optional: Google's own Picker, and
- *                                        drive.file instead of the drive
- *   GET  /cloud/gdrive/picker   the popup with Google's Picker in it, on a
- *                               ticket from POST /cloud/gdrive/picker-ticket
- *   YANDEX_CLIENT_ID, YANDEX_CLIENT_SECRET                   secrets
- *   DROPBOX_APP_KEY, DROPBOX_APP_SECRET                      secrets (5.12)
- *   GET  /cloud/dropbox/file?link=<l>  the file of a Dropbox link shared
- *                                      with anyone, asked of Dropbox with
- *                                      no account (see DROPBOX below)
- */
+/* ---- CLOUDS: the owner's Google Drive, Yandex Disk and Dropbox --------
+  *
+  * A picked file is shared by link, and the chart names it by an address
+  * on this service that answers readers without the owner's account:
+  *
+  *   GET /cloud/gdrive/file/<id>        via Drive's API with GOOGLE_API_KEY
+  *   GET /cloud/yadisk/file?key=<k>     the published Yandex file
+  *   GET /cloud/dropbox/file?link=<l>   a public Dropbox link
+  *
+  * The owner's grant lives in the sealed session (`clouds: {gdrive: {at,
+  * atExp, rt}, …}`). Connecting is a popup opened on a ticket:
+  *
+  *   POST /cloud/<p>/ticket   (owner) a ticket for the popup, ten minutes
+  *   GET  /cloud/<p>/connect  the popup: off to the provider's consent
+  *   GET  /cloud/<p>/back     where it comes back; hands the page a grant
+  *   POST /cloud/<p>/attach   (owner) the grant goes into the session
+  *   POST /cloud/<p>/forget   (owner) and out of it again
+  *   POST /cloud/<p>/list     (owner) one folder
+  *   POST /cloud/<p>/pick     (owner) share one file by link; its address
+  *   GET  /cloud/yadisk/thumb a preview, the token sealed in its address
+  *   POST /cloud/restore      (owner) kept drives back into a new session
+  *   POST /cloud/mega/link, GET /cloud/mega/file, …/cloud/mega/picker…
+  *                            MEGA (mega.js)
+  *   GET  /cloud/gdrive/picker  Google's Picker, on a picker-ticket
+  *
+  * A provider whose secrets are missing is not offered (/me lists those
+  * that are): GOOGLE_CLIENT_ID/SECRET/API_KEY, optional GOOGLE_PICKER_KEY
+  * and GOOGLE_APP_ID (drive.file), YANDEX_CLIENT_ID/SECRET,
+  * DROPBOX_APP_KEY/SECRET.
+  */
 export const CLOUDS = {
   gdrive: {
     name: 'Google Drive',
@@ -69,13 +44,9 @@ export const CLOUDS = {
       u.searchParams.set('client_id', env.GOOGLE_CLIENT_ID);
       u.searchParams.set('redirect_uri', back);
       u.searchParams.set('response_type', 'code');
-      /* With Google's own Picker set up (pickerReady), only the files the
-         owner picks in Google's window: drive.file reaches a file once it
-         has been picked there, sharing it included, and nothing else of
-         the drive. Without it, the whole drive, because the folders are
-         then looked through here, and only that scope may change who can
-         see a file the app did not make — a session that could be taken
-         would open every picture on the drive. */
+      /* With the Picker (pickerReady), drive.file: only picked files. Without
+         it the whole drive, since the folders are browsed here and only that
+         scope may share a file the app did not make. */
       u.searchParams.set('scope', pickerReady(env) ? DRIVE_FILE_SCOPE : DRIVE_SCOPE);
       u.searchParams.set('access_type', 'offline');
       // Which account, every time: connecting again is how it is changed.
@@ -101,8 +72,7 @@ export const CLOUDS = {
     token: (env, params) => cloudToken('https://oauth.yandex.ru/token',
       Object.assign({client_id: env.YANDEX_CLIENT_ID, client_secret: env.YANDEX_CLIENT_SECRET}, params))
   },
-  /* Dropbox (the owner's list of 5.12). An app of the "scoped access"
-     kind, with files.metadata.read, files.content.read,
+  /* Dropbox: a scoped-access app with files.metadata.read, files.content.read,
      sharing.write and account_info.read; offline, so it renews. */
   dropbox: {
     name: 'Dropbox',
@@ -123,16 +93,12 @@ export const CLOUDS = {
 };
 export const CLOUD_LIST_MAX = 200;
 export const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-/* Google's Picker: the owner chooses files in Google's own window, and
-   the service never looks through the drive. Needs a browser key with the
-   Picker API on (GOOGLE_PICKER_KEY, restricted to the service's address)
-   and the Cloud project's number (GOOGLE_APP_ID); both are shown to the
-   owner's browser, which is what they are for. */
-/* Google's Picker, only where it is asked for (GOOGLE_WINDOW = "picker")
-   as well as set up. The owner chose the service's own window over it
-   (16.12): Google's cannot be made to look like the other drives', and
-   with drive.file it draws no preview of a file the app has not been
-   given yet, which is every file not picked before. */
+/* Google's Picker needs a browser key with the Picker API, restricted to the
+   service's address (GOOGLE_PICKER_KEY), and the project number
+   (GOOGLE_APP_ID); both are public by design. */
+/* The Picker only when asked for (GOOGLE_WINDOW = "picker"): the owner prefers
+   the service's own window, which looks like the other drives' and can preview
+   unpicked files. */
 export function pickerReady(env){
   return !!(String(env.GOOGLE_PICKER_KEY || '').trim() && String(env.GOOGLE_APP_ID || '').trim()) &&
          String(env.GOOGLE_WINDOW || '').trim() === 'picker';
@@ -159,10 +125,7 @@ export function cloudGrant(got, old){
   return Object.assign({at: got.access_token, atExp: Date.now() + (Number(got.expires_in) || 3600) * 1000,
           rt: got.refresh_token || (old && old.rt) || null}, sc ? {sc} : {}, old && old.who ? {who: old.who} : {});
 }
-/* Whose drive it is (the owner's list of 4.12: the account is shown where
-   the drive is picked from, with a way to change it): asked of the drive
-   itself, which needs no more than the drive's own permission. Nothing
-   if the drive will not say. */
+/* The drive's account, asked of the drive itself; nothing if it will not say. */
 export async function cloudWho(name, at){
   try{
     if(name === 'gdrive'){
@@ -184,12 +147,9 @@ export async function cloudWho(name, at){
     return {name: String(u.display_name || login).slice(0, 120), email: login ? login + '@yandex.ru' : '', photo: null};
   }catch(e){ return null; }
 }
-/* The drives the owner had, sealed for the owner's page to keep (the
-   owner's list of 4.12): signing in with GitHub again starts a session
-   with no drives in it, and the page hands this back (POST
-   /cloud/restore) so they come back without a window. Sealed, it is
-   nothing to anyone who reads the page's storage, and it is taken only
-   from a session of the same login. */
+/* The owner's drives, sealed for the page to keep, so a new GitHub sign-in can
+   restore them (POST /cloud/restore) without a window. Taken only from a
+   session of the same login. */
 export const CLOUD_KEEP_DAYS = 180;
 export async function cloudKeep(env, s, clouds){
   const kept = {};
@@ -230,9 +190,8 @@ export async function cloudRestore(env, request, ctx){
   ctx.session = await sealClouds(env, s, clouds);
   return {connected: Object.keys(clouds), restored: back, lost, accounts: cloudAccounts(clouds), keep: await cloudKeep(env, s, clouds)};
 }
-/* The session sealed again with other drives in it. `owner` and `editor`
-   are what session() worked out for this request, never kept: a session
-   says who signed in, and the role is read from OWNERS each time. */
+/* The session resealed with other drives. `owner`/`editor` are this request's,
+   never kept. */
 export function sealClouds(env, s, clouds){
   const next = Object.assign({}, s, {clouds});
   delete next.owner; delete next.editor;
@@ -260,18 +219,13 @@ export async function cloudApi(url, token, init, scheme){
   if(!res.ok) throw httpError(502, `the drive answered ${res.status}.`);
   return res.status === 204 || res.status === 201 && !(res.headers.get('Content-Type') || '').includes('json') ? null : res.json();
 }
-/* What the chart can show of a drive's file. Never an SVG: a file this
-   service passes on is answered from the service's own address, where an
-   SVG opened by itself runs its scripts as the service (the site keeps
-   the same rule for media/*.svg). Google and Yandex call an SVG an image. */
+/* What the chart can show of a drive's file. Never an SVG: served from the
+   service's address it would run as the service. Drives call SVG an image. */
 export const kindOfMime = m => /^image\/svg/i.test(m || '') ? null : /^image\//.test(m || '') ? 'image' : /^video\//.test(m || '') ? 'video' : null;
-/* The headers every file passed on from a drive carries: anyone's page
-   may draw it, and — should anything that runs ever get through — the
-   policy's sandbox gives it no origin to run as. */
-/* Any page may read what it is passed on — and the part of a file it
-   asked for, which the page reads Content-Range to know (the owner's
-   choice of 9.12: a picture from a drive is fetched in parts and made
-   into a lighter copy, and MEGA answers no more than MEGA_PART at once). */
+/* Headers on every file passed on: any page may draw it, and the sandbox gives
+   anything that runs no origin. */
+/* Range is passed through and Content-Range exposed: drive pictures are fetched
+   in parts to make lighter copies, and MEGA answers at most MEGA_PART. */
 export const PASSED_ON = {'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff',
                    'Content-Security-Policy': "default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; sandbox"};
 
@@ -331,9 +285,8 @@ export async function cloudList(env, request, ctx, name){
   cloudOf(env, name);
   const s = await session(env, request, ctx, 'owner');
   const body = await readJson(request, MAX_SMALL_BODY, 'the folder');
-  /* A drive connected for Google's Picker reaches only the files picked
-     in it, and lists nothing else: it is let go of, and connected again
-     for the whole drive, as the Picker's ticket does the other way. */
+  /* A grant made for the Picker lists nothing, so it is dropped and the whole
+     drive connected again. */
   if(name === 'gdrive' && !pickerReady(env)){
     const sc = grantScopes(s.clouds && s.clouds.gdrive);
     if(sc.length && sc.indexOf(DRIVE_SCOPE) < 0){
@@ -354,9 +307,8 @@ export async function cloudList(env, request, ctx, name){
     u.searchParams.set('pageSize', String(CLOUD_LIST_MAX));
     u.searchParams.set('orderBy', 'folder,name');
     const got = await cloudApi(u.toString(), at);
-    /* Google's preview of a file not shared with anyone is answered only
-       to a request with the drive's token (some cells stayed empty, 16.12),
-       so it is named by an address here, as Yandex's is. */
+    /* Google's preview of an unshared file needs the token, so it is named by
+       an address here, as Yandex's is. */
     const self = new URL(request.url).origin;
     const exp = Date.now() + STATE_MINUTES * 60000;
     for(const f of (got && got.files) || []){
@@ -375,9 +327,8 @@ export async function cloudList(env, request, ctx, name){
     for(const f of (got && got.entries) || []){
       const kind = f['.tag'] === 'folder' ? 'folder' : f['.tag'] === 'file' ? kindOfMime(megaTypeOf(f.name)) : null;
       if(!kind) continue;
-      /* A Dropbox thumbnail is answered only with the owner's token, as a
-         Yandex preview is: named by an address here, the token sealed in
-         it (cloudThumb). A clip has none worth asking for. */
+      /* A Dropbox thumbnail needs the owner's token, so it goes through
+         cloudThumb with the token sealed in the address. Clips get none. */
       const thumb = kind === 'image'
         ? `${self}/cloud/dropbox/thumb?t=${await seal(env, 'cloud-thumb', {p: f.path_lower, at, exp})}` : null;
       all.push({id: f.path_lower, name: String(f.name || ''), kind, mime: kind === 'folder' ? null : megaTypeOf(f.name), thumb, v: String(f.rev || '')});
@@ -393,11 +344,9 @@ export async function cloudList(env, request, ctx, name){
     u.searchParams.set('fields', '_embedded.items.name,_embedded.items.path,_embedded.items.type,_embedded.items.mime_type,_embedded.items.preview,_embedded.items.modified');
     u.searchParams.set('preview_size', 'M');
     const got = await cloudApi(u.toString(), at, null, 'OAuth');
-    /* A Yandex preview is answered only with the owner's token, which an
-       <img> cannot send (the owner's list of 4.12: no file had one). Each
-       is named by an address on this service carrying the preview's
-       address and the token sealed together, good for the time the folder
-       is looked at; the token never reaches the page. */
+    /* A Yandex preview needs the owner's token, which an <img> cannot send: it
+       is named by an address here sealing the preview's URL with the token, for
+       as long as the folder is open. */
     const self = new URL(request.url).origin;
     const exp = Date.now() + STATE_MINUTES * 60000;
     const all = (await Promise.all(((got && got._embedded && got._embedded.items) || []).map(async f => {
@@ -411,19 +360,11 @@ export async function cloudList(env, request, ctx, name){
   }
   return {items};
 }
-/* Google's window for picking, opened as a popup on this service's own
-   address rather than in the site. Its script comes from apis.google.com
-   and it holds an access token to the drive; on the site, the first would
-   be a host the site's policy lets run scripts beside the owner's session,
-   and the second a key in the page. Here the popup's own policy lets in
-   Google and nothing else, and all the site gets back is what was picked,
-   by postMessage to the origin the ticket was asked from — which then goes
-   through /pick like a file chosen in the folders.
-
-   The token is handed only for a grant that reaches no more than
-   drive.file. A drive connected before the Picker was set up reaches the
-   whole drive, and is asked to connect again rather than have that token
-   put in a browser window. */
+/* Google's Picker runs in a popup on the service's address, so Google's script
+   and the drive token stay out of the site; the site gets only what was picked,
+   by postMessage to the ticket's origin, then through /pick. The token is
+   handed only for a drive.file grant; a whole-drive grant is asked to
+   reconnect. */
 export async function cloudPickerTicket(env, request, ctx, name){
   if(name !== 'gdrive' || !pickerReady(env)) throw httpError(404, 'not found');
   cloudOf(env, name);
@@ -449,9 +390,7 @@ export async function cloudPickerPage(env, url, name){
   const policy = "default-src 'none'; script-src 'unsafe-inline' https://apis.google.com https://www.gstatic.com; " +
     "frame-src https://docs.google.com https://drive.google.com https://content.googleapis.com; " +
     "connect-src https://*.googleapis.com https://*.google.com; img-src https: data:; style-src 'unsafe-inline' https:; " +
-    /* Framed by the site and nothing else (the owner's list of 4.12: the
-       Picker opens over the chart, as it does over Google's own pages,
-       not in a window of its own). The ticket names the site's origin. */
+    /* Framed only by the site the ticket names. */
     "font-src https: data:; frame-ancestors " + (/^https:\/\/[^\s;'"]+$/.test(t.origin || '') ? t.origin : "'none'");
   return page(`<style>html,body{height:100%;margin:0}body{font:14px system-ui,sans-serif;color:#333;background:transparent}#say{margin:24px}</style>
 <p id="say">Opening Google Drive…</p>
@@ -493,10 +432,8 @@ export async function cloudPickerPage(env, url, name){
 </script>
 <script src="https://apis.google.com/js/api.js" onload="gapi.load('picker', {callback: openPicker})"
         onerror="say('Google\\'s picker could not be loaded. Close this window and try again.')"></script>`, 200, policy,
-  /* The Picker's key is held to this service's address, and Google knows
-     the address only from the Referer: with none it answers "The API
-     developer key is invalid" (the owner's second try, 04.12.2026). The
-     origin alone, never the path — the ticket in the query stays here. */
+  /* The Picker key is restricted to this address and Google checks the Referer;
+     send the origin only, so the ticket stays here. */
   'strict-origin');
 }
 
@@ -542,10 +479,8 @@ export async function cloudPick(env, request, ctx, name){
   return {src: `${self}/cloud/yadisk/file?key=${encodeURIComponent(f.public_key)}&mark=${await fileMark(env, 'yadisk', f.public_key)}`, name: String(f.name || ''), kind, mime: String(f.mime_type || '')};
 }
 
-/* A Yandex or Dropbox preview, for the owner looking through a folder
-   (cloudList). The page reads it to keep it (the owner's list of 16.12),
-   so it is answered to the chart's own sites, as anything else of this
-   service's is to them alone. */
+/* A Yandex or Dropbox preview while the owner browses (cloudList); answered to
+   the chart's sites only. */
 export async function cloudThumb(env, url, request){
   const no = new Response('not found', {status: 404});
   const origin = request && request.headers.get('Origin');
@@ -569,9 +504,8 @@ export async function cloudThumb(env, url, request){
                                                            'X-Content-Type-Options': 'nosniff', ...readBy}});
   }
   if(!t || !/^https:\/\/[a-z0-9.-]+\.yandex\.(net|ru)\//.test(t.u || '')) return no;
-  /* Yandex may send the preview on to another of its hosts, and a
-     redirect across hosts drops the token; so each hop is followed here,
-     the token going only to Yandex's own. */
+  /* Yandex may redirect to another of its hosts, which drops the token; each
+     hop is followed here, sending the token only to Yandex. */
   let at = t.u, res = null;
   for(let hop = 0; hop < 4; hop++){
     res = await fetch(at, {headers: {Authorization: 'OAuth ' + t.at}, redirect: 'manual'});
@@ -585,9 +519,8 @@ export async function cloudThumb(env, url, request){
   return new Response(res.body, {status: 200, headers: {'Content-Type': type, 'Cache-Control': 'private, max-age=600',
                                                          'X-Content-Type-Options': 'nosniff', ...readBy}});
 }
-/* What a reader's browser asks for. Anyone may: it reaches only files
-   the owner picked, by the mark their address carries (fileMark). The range a video asks for is passed on, and so is
-   what the drive answers it with. */
+/* What readers ask for: anyone may, but only for files carrying the mark
+   (fileMark). Range passes through both ways. */
 export async function cloudFile(env, request, url, name){
   const c = CLOUDS[name];
   if(!c || !c.ready(env)) return new Response('not found', {status: 404});
@@ -622,12 +555,9 @@ export async function cloudFile(env, request, url, name){
   const got = res.ok ? await res.json() : null;
   const meta = info.ok ? await info.json() : null;
   if(!got || typeof got.href !== 'string' || !/^https:\/\//.test(got.href)) return new Response('not found', {status: 404, headers: open});
-  /* The file itself, passed on as Google's is, not a redirect to
-     Yandex's download address (the owner's list of 4.12: every file from
-     Yandex came out broken on the chart). That address answers as a
-     download — application/octet-stream, nosniff — which a browser will
-     not draw as a picture from another site; the type is the file's own,
-     from the published file's description. */
+  /* The Yandex file is passed on, not redirected: Yandex's download address
+     answers octet-stream with nosniff, which a browser will not draw
+     cross-site. The type comes from the file's description. */
   const type = String((meta && meta.mime_type) || '');
   if(!kindOfMime(type)) return new Response('not found', {status: 404, headers: open});
   const headers = {};

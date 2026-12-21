@@ -1,36 +1,13 @@
-/* The chart's core: what a chart IS as a file, written once for the page
-   and the write service both.
-
-   Until 0.31.0 the page wrote the file with chartText and the service
-   with chartText, two copies of one function that the suite held to each
-   other; and the service named a chart's parts and lists in its own words
-   while the page had its own. A save is the page's text read by the
-   service, so any drift between the two was a save refused or rewritten.
-   Now there is one text of each, here.
-
-   It is an ES module, and the service imports it as one (worker/chart.js,
-   worker/merge.js). The page is not modules: build.py and src/index.html
-   put this file first in the program, as the part APP_PARTS calls
-   '../core/chart.js', with the word `export` taken off the front of each
-   declaration and nothing else changed. So two rules hold here that hold
-   nowhere else:
-
-   - no `import`: the page has nothing to import from, and the build refuses
-     a core part that tries;
-   - nothing that needs a page or a service: no DOM, no fetch, no Request,
-     no name from another part. These are functions of their arguments,
-     which is what lets both sides run them and the tests call them bare.
-
-   The migrations are not here: they rewrite the open chart in place
-   (workingNodes, EDGE_STYLES, TAG_CATS), and the service never migrates a
-   chart, it only reads, merges and writes what it was sent. */
+/* The chart's core: what a chart is as a file, shared by the page and the write
+   service so both write the same bytes. The service imports it as an ES module;
+   the build drops `export` and puts it first in the program. Hence: no
+   `import`, no DOM or fetch, no name from another part. Migrations live in the
+   page (02-model.js): the service never migrates. */
 
 /* The parts of a chart, in the order the file is written. */
 export const CHART_KEYS = ['$schema', 'format', 'nodes', 'splits', 'edgeStyles', 'stickers', 'media', 'comments', 'tagCats', 'refs', 'settings'];
-/* The file's text: the parts in their order, a list one record to a line,
-   so a save of an unchanged chart is the same bytes and a save of one edit
-   is a commit of one line. The page writes what it sends with this, and the
-   service writes what it commits with it, whatever the page sent. */
+/* The file's text, one record to a line: an unchanged chart saves the same
+   bytes and one edit is a one-line commit. */
 export function chartText(c){
   const keys = CHART_KEYS.filter(k => c[k] !== undefined);
   return '{\n' + keys.map((k, i) => {
@@ -41,31 +18,13 @@ export function chartText(c){
   }).join('\n') + '\n}\n';
 }
 
-/* An entry, in the file and in the page alike, has its fields named.
-
-   In the file it is a record, {id, label, parent, edgeLabel, note, shape,
-   …}, every option beside them. In the page it was until 0.31.0 the list
-   [id, label, parent, edgeLabel, note, shape, opts], and what the fifth
-   place meant was known only to whoever read it; now it is an Entry, the
-   same fields by name and its options in `opts`, read and written through
-   the functions below (idOf, labelOf, optsOf, setField…), which is how the
-   parts ask.
-
-   A list is still an entry wherever one comes from — a chart written
-   before records, an outbox or a draft kept from before 0.31.0, or a test
-   that writes one — and the functions take either; entryInMemory makes an
-   Entry of anything, which every way into the chart does. An Entry still
-   answers to its places, [0] to [6], for code that asks that way, and
-   written out (JSON.stringify, a snapshot, a save) it is the file's record,
-   so nothing that compares or keeps entries can tell the two apart. */
-/* Two entries joined more than once (the owner's word of 9.12: «one entry
-   may join the second several times», for a kind made with Multi-connecting
-   on). A connector is named everywhere by its two ends — its look in
-   edgeStyles, its drawing, its route — and an entry's parents are a list
-   of names, so a second connector from A into B is A named again: "A~~2",
-   then "A~~3", in B's parents and in that connector's look. Whatever
-   asks for the entry by such a name gets A (`nodes` in the page answers
-   it); what counts names, as a merge's loose ends do, counts A. */
+/* An entry has named fields: a record in the file, an Entry in the page (read
+   through idOf, labelOf, optsOf, setField…). A list is still accepted
+   everywhere, and entryInMemory makes an Entry of anything. An Entry still
+   answers [0]…[6] and serializes as its record, so nothing comparing entries
+   can tell them apart. */
+/* A second connector between the same two entries names the parent again:
+   "A~~2", "A~~3". Asking for such a name gets A. */
 export const AGAIN = '~~';
 export function baseIdOf(p){
   const i = typeof p === 'string' ? p.indexOf(AGAIN) : -1;
@@ -115,9 +74,7 @@ export function ownOpts(e){
   if(!o){ o = {}; setField(e, 'opts', o); }
   return o;
 }
-/* Anything an entry may be, as the Entry the page keeps: a list, a file's
-   record, or an Entry, which is copied — its options shared, as a list's
-   copy shared them. */
+/* Any form of entry as an Entry; an Entry is copied, its options shared. */
 export function entryInMemory(x){
   if(x instanceof Entry || isList(x)) return new Entry(x[0], x[1], x[2], x[3], x[4], x[5], x[6]);
   if(!x || typeof x !== 'object') return x;

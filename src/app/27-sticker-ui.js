@@ -1,16 +1,5 @@
-/* ---------------------------------------------------------------------
-   The sticker library UI.
-
-   Two halves: the full library (a tab of its own, where pictures are
-   uploaded, renamed and removed) and the miniature picker that drops out
-   of the ☺ button beside every text field, which is how a sticker
-   actually gets into a sentence.
-
-   A still picture is redrawn small before it is stored, the same way a
-   portrait is. An animated GIF cannot survive that — a canvas keeps only
-   the first frame — so a GIF is stored byte-for-byte and simply refused
-   if it is too big to belong in a page.
-   ------------------------------------------------------------------ */
+/* The sticker library: the full library (upload, rename, remove) and the mini
+   picker from the ☺ beside every text field. */
 const STICKER_MAX = 128;              // px, for still pictures
 
 const stickerGrid = document.getElementById('stickerGrid');
@@ -70,9 +59,8 @@ function stickerDataFromFile(file, crop, moving){
       const img = new Image();
       img.onerror = ()=> reject(new Error(`"${file.name}" is not an image this browser can read.`));
       img.onload = ()=>{
-        // Drawn into a square, so stickers of different proportions still
-        // line up in a row of text. A crop is already square, so it fills
-        // the cell; without one the whole picture is centred as before.
+        // Drawn into a square cell so stickers line up in text; a crop already
+        // is square.
         const side = STICKER_MAX;
         const canvas = document.createElement('canvas');
         canvas.width = side; canvas.height = side;
@@ -108,10 +96,7 @@ stickerFile.addEventListener('change', async ()=>{
   const added = [], failed = [];
   for(const f of files){
     try{
-      /* A GIF — or an animated WebP or PNG — is stored whole so it keeps
-         moving — a canvas would flatten it to its first frame — so there
-         is nothing to crop and asking
-         would only offer a choice that could not be honoured. */
+      /* An animated picture is stored whole, so there is nothing to crop. */
       let crop = null;
       const moving = await fileMoves(f);
       if(!moving){
@@ -160,10 +145,8 @@ function renderStickerLibrary(){
     const img = document.createElement('img');
     img.src = s.src; img.alt = s.name || s.key;
     { const k = fileFormatBadge(s.src, s.name); if(k) cell.appendChild(k); }
-    /* A sticker is its picture — there is nothing to read in a name, and
-       the box asking for one only made the tile taller. Removing it also
-       lets the tile shrink to the picture, which is why Delete no longer
-       fits as a word: it is a cross in the corner instead. */
+    /* A sticker is its picture: no name box, and a cross in the corner deletes
+       it. */
     const actions = document.createElement('div');
     actions.className = 'sticker-cell-actions';
     const replace = document.createElement('button');
@@ -180,10 +163,8 @@ function renderStickerLibrary(){
       });
     });
     actions.append(replace);
-    /* A sticker that moves can be asked to stand still, or to move only
-       while the pointer is on what it is written in — the three answers
-       the style bar gives a picture an entry wears, pressed round in turn
-       here, since a cell has room for one button. */
+    /* A moving sticker can stand still, move always, or move only under the
+       pointer, pressed round in turn. */
     if(pictureMoves(s.src)){
       const modes = STYLE_BAR_ANIM;
       const now = modes.find(m=> m[0] === (s.anim || 'play'));
@@ -209,15 +190,9 @@ function renderStickerLibrary(){
   });
 }
 
-/* ---- My files (the owner's list of 19.11) ----------------------------
- *
- * The stickers had a button of their own on the bar; it is one section of
- * My files now, and the other is everything else the chart holds that
- * somebody brought in: the pictures entries wear, free-standing pictures,
- * the figures and clips in comments, the legend's own marks. Each once,
- * however many places use it, named by the first of them, and pressed it
- * takes you to the entry it is on. They are changed where they are used —
- * here they are found. */
+/* ---- My files
+   Stickers, and everything else the chart holds that somebody brought in:
+   entries' pictures, free pictures, figures and clips, fonts and shapes. */
 function chartFiles(){
   const files = [], bySrc = new Map();
   const add = (src, kind, name, owner)=>{
@@ -247,9 +222,7 @@ function chartFiles(){
   if(typeof legendIconFiles === 'function') legendIconFiles().forEach(f=> add(f.src, 'image', f.name, null));
   return files;
 }
-/* Which kinds are folded shut. Like the tag panel's categories it is how
-   somebody is looking right now, not something about the chart, so it
-   lives for the session. */
+/* Which kinds are folded: the session's, like tag categories. */
 const filesFolded = new Set();
 document.querySelectorAll('#stickerOverlay .files-section').forEach(sec=>{
   sec.querySelector('.files-head').addEventListener('click', ev=>{
@@ -262,10 +235,7 @@ document.querySelectorAll('#stickerOverlay .files-section').forEach(sec=>{
     });
   });
 });
-/* What kind of file a file is, in the letters its name ends in (the
-   owner's list of 1.12, evening: "у файлов должны отображаться форматы").
-   Read from a data URI's type, or from the end of a path or address; a
-   drive's address says nothing of it, so its name is asked. */
+/* A file's format from its name: a data URI's type or the end of its path. */
 const FILE_FORMAT_NAMES = {jpeg: 'jpg', 'svg+xml': 'svg', quicktime: 'mov', 'x-matroska': 'mkv', 'font-woff': 'woff', 'font-woff2': 'woff2',
                            'x-font-ttf': 'ttf', 'x-font-otf': 'otf', 'vnd.ms-opentype': 'otf', sfnt: 'ttf'};
 function fileFormatOf(src, name){
@@ -286,11 +256,8 @@ function formatOfMime(mime){
   const f = FILE_FORMAT_NAMES[t] || t.replace(/^x-/, '').replace(/\+xml$/, '');
   return /^[a-z0-9]{2,5}$/.test(f) ? f : '';
 }
-/* A drive's file picked before its format went into its address, or
-   whose name never said it, is asked: the service answers its files to
-   anybody (Access-Control-Allow-Origin *), and the first byte of one
-   carries its type. Remembered for the session, never written into the
-   chart — showing a file must not make the chart need a Save. */
+/* A drive file whose format is unknown is asked: the service answers anybody,
+   and the first bytes carry its type. Remembered for the session only. */
 const cloudFormats = new Map();
 function askCloudFormat(src, cell){
   if(typeof fetch !== 'function') return;
@@ -345,10 +312,8 @@ function chartFileCell(f){
   if(!emb){ const k = fileFormatBadge(f.src, f.name) || (f.kind !== 'video' && pictureMoves(f.src) ? fileFormatBadge('x.gif') : null);
     if(k) cell.appendChild(k);
     else if(cloud) askCloudFormat(f.src, cell); }
-  /* …and moves as the stickers' do, or stands still, or moves only under
-     the pointer (the owner's list of 24.11): the same three, pressed round
-     in turn, for every entry that wears it. A cell is itself a button, so
-     this one is a span that answers as one. */
+  /* …and moves, stands still or moves under the pointer, for every entry that
+     wears it. */
   const wearers = f.owners.filter(id=>{ const n = nodes.get(id); return n && n.image === f.src; });
   if(f.kind !== 'video' && wearers.length && pictureMoves(f.src) && !readOnlyView){
     const modes = STYLE_BAR_ANIM;
@@ -380,9 +345,7 @@ function chartFileCell(f){
     anim.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') turn(ev); });
     cell.appendChild(anim);
   }
-  /* …and a ✕ that takes it out of the chart (the owner's list of 5.12:
-     "Видео и изображения невозможно удалить, т.к. нет такой кнопки"). The
-     legend's own marks are changed in the legend, so they have none. */
+  /* …and a ✕ that removes it from the chart; legend marks change in the legend. */
   if(!readOnlyView && chartFileRemovable(f)){
     const del = document.createElement('span');
     del.className = 'sticker-del';
@@ -401,9 +364,7 @@ function chartFileCell(f){
   }
   const where = f.owners.map(id=>{ const n = nodes.get(id); return n ? (stripMarkup(n.label || '').trim() || id) : id; });
   cell.title = (f.name || '') + (where.length ? ' — on ' + where.join(', ') : '');
-  /* One press goes to the entry that wears it; two open it to be looked
-     at (the owner's list of 5.12) — so the one waits to see whether a
-     second is coming, as a press on the chart does. */
+  /* One press goes to the entry wearing it; two open it to be looked at. */
   let pressTimer = null;
   cell.addEventListener('click', ev=>{
     ev.stopPropagation();
@@ -430,9 +391,8 @@ function chartFileRemovable(f){
   return (f.owners.some(id=>{ const n = nodes.get(id); return n && n.image === f.src; })
     || (typeof MEDIA !== 'undefined' && MEDIA.some(m=> m && m.src === f.src)));
 }
-/* Taken out everywhere at once, as one step Ctrl+Z puts back: off every
-   entry that wears it, and, a figure, out of the chart's list and out of
-   every text it stood in — a token left behind would name nothing. */
+/* Removed everywhere at once in one undo step: off every entry, and a figure
+   out of every text. */
 function removeChartFile(f){
   if(readOnlyView) return;
   const keys = (typeof MEDIA !== 'undefined' ? MEDIA : []).filter(m=> m && m.src === f.src).map(m=> m.key);
@@ -485,9 +445,8 @@ function renderChartFiles(){
   });
   renderShapeFiles();
 }
-/* The chart's own shapes: what My shapes in the figure card offers, each
-   drawn, named, marked svg; pressed, it goes to the nearest entry drawn
-   with it, as a picture's cell goes to its entry. */
+/* The chart's own shapes, from My shapes; pressed, it goes to the nearest entry
+   drawn with it. */
 function renderShapeFiles(){
   const g = document.getElementById('shapeGrid');
   if(!g) return;
@@ -523,15 +482,9 @@ function renderShapeFiles(){
     g.appendChild(cell);
   });
 }
-/* ---- The chart's own faces (the owner's word of 20.11) --------------
- *
- * A font brought in by the window's + is the chart's from then on: kept
- * in SETTINGS.fonts, a file in media/ once saved on the site, and offered
- * wherever a face is chosen, after the program's own. Here each is shown
- * set in itself, named, and how many entries are set in it; pressed it
- * takes you to the first of them, as a picture does. It goes only once
- * nothing is set in it — a face taken out from under its words would
- * leave them in some other face nobody chose. */
+/* ---- The chart's own faces
+   A font brought in is the chart's: kept in SETTINGS.fonts, a file in media/
+   once saved, offered after the program's faces. Each is shown set in itself. */
 const OWN_FONT_LIMIT = 4 * 1024 * 1024;
 const fontStatusEl = document.getElementById('fontStatus');
 function setFontStatus(kind, msg){
@@ -747,18 +700,9 @@ function renderStickerPicker(){
     stickerPickerGrid.appendChild(b);
   });
 }
-/* Inserting a chip at the caret. execCommand is used for the same reason
-   the sticker button uses it: it keeps the caret where the user left it,
-   which is what makes "cite here" mean here rather than at the end. The
-   trailing space is not cosmetic — without it the caret lands inside the
-   chip's own boundary on some engines and the next character typed is
-   swallowed into an element marked contenteditable="false". */
-/* execCommand inserts at the SELECTION, and a surface that has never been
-   clicked into has none — focus() alone does not always create one. That
-   is why inserting a sticker or a citation did nothing in a connector's
-   note: the picker was reached from the toolbar without the note ever
-   having been typed in, so there was no caret for the insert to land at.
-   Putting one at the end first makes the insert land somewhere real. */
+/* A chip at the caret via execCommand, which keeps the caret where the user
+   left it. */
+/* A surface never clicked into has no selection; one is made at its end first. */
 function placeCaretIn(surface){
   surface.focus({preventScroll:true});
   const sel = window.getSelection && window.getSelection();
@@ -771,29 +715,15 @@ function placeCaretIn(surface){
   sel.removeAllRanges();
   sel.addRange(r);
 }
-/* Inserted through the Range API rather than execCommand.
- *
- * execCommand('insertHTML') silently declines to place an element marked
- * contenteditable="false" — which is exactly what a citation chip is — and
- * returns success while changing nothing. That is why inserting a citation
- * into a connector's note did nothing at all: the call was made, the
- * surface was right, and the DOM simply never moved.
- *
- * Building the nodes and dropping them at the caret is both reliable and
- * less magical: the caret ends up after what was inserted, where the next
- * keystroke belongs. */
+/* Inserted through the Range API: execCommand('insertHTML') silently refuses
+   contenteditable=false elements like citation chips. */
 function insertIntoSurface(surface, markup){
   if(!surface) return;
   placeCaretIn(surface);
   const sel = window.getSelection && window.getSelection();
   if(!sel || !sel.rangeCount){ return; }
   let range = sel.getRangeAt(0);
-  /* Never INSIDE a reading. A reading is a word with an annotation over
-     it, and its two halves are plain text by definition — a picture
-     dropped between its letters had nowhere to be written down, so it was
-     silently thrown away the next time the text was read back. The caret
-     steps out to just after the reading instead, which is where a sticker
-     put "on that word" belongs. */
+  /* Never inside a reading: the caret steps out first. */
   {
     const host = range.startContainer;
     const e0 = host && (host.nodeType === 1 ? host : host.parentElement);
@@ -812,10 +742,7 @@ function insertIntoSurface(surface, markup){
   holder.innerHTML = inlineToHtml(markup);
   const frag = document.createDocumentFragment();
   while(holder.firstChild) frag.appendChild(holder.firstChild);
-  /* No space of its own. A citation is written flush against the word it
-     cites, and adding one meant every insert had to be un-typed. The caret
-     is placed after the inserted run instead, which is where the next
-     keystroke belongs. */
+  /* No space of its own; the caret goes after the inserted run. */
   const lastNode = frag.lastChild;
   range.insertNode(frag);
   if(lastNode){
@@ -838,9 +765,8 @@ function insertSticker(key){
 document.getElementById('stickerPickerManage').onclick = (ev)=>{
   ev.stopPropagation();
   closeStickerPicker();
-  /* Reached from a text field inside another panel, so this one opens over
-     what is already there instead of replacing it — otherwise managing a
-     sticker would throw away the half-written entry that wanted it. */
+  /* Opened over the panel it was reached from, so a half-written entry is not
+     lost. */
   openStickerLibrary();
 };
 stickerPicker.addEventListener('click', ev=> ev.stopPropagation());
@@ -859,10 +785,7 @@ function addStickerButton(bar){
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'tb-sticker-btn';
-  /* A plain smiling face (the owner's list of 28.11), the one that heads
-     the stickers in My files, so the two read as one thing. It was the
-     peeling sticker the bar's Stickers button wore until that became My
-     files. */
+  /* A plain smiling face, as heads the stickers in My files. */
   btn.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8.5 14a4 4 0 0 0 7 0"/></svg>';
   btn.title = 'Insert a sticker';
   btn.addEventListener('click', ev=>{
@@ -881,11 +804,8 @@ function surfaceForToolbar(bar){
   const rec = richFields.get(id);
   return rec ? rec.surface : null;
 }
-/* The cite button, on every formatting toolbar beside the sticker one.
-   Inserting is a menu rather than free typing because the token carries a
-   key, not a number: nobody should have to know or type "{{r:beast-wars}}",
-   and picking from the list is also what guarantees the mark points at a
-   reference that exists. */
+/* The cite button on every toolbar: a menu of references, since the token
+   carries a key. */
 function addRefButton(bar){
   if(bar.querySelector('.tb-ref-btn')) return;
   const target = bar.querySelector('[data-wrap-target]');
@@ -939,19 +859,11 @@ document.addEventListener('mousedown', ev=>{
   closeRefPicker();
 });
 
-/* A face picker on every text toolbar.
- *
- * Font used to be a property of a whole entry, chosen in a select above the
- * label — so a connector's note, a language tab and a free text field had
- * no way to set one at all, and no text anywhere could mix two faces. It is
- * markup now, like bold and colour, which gives every field the same
- * control and makes it work on a selection rather than on everything. */
+/* A face picker on every text toolbar: faces are markup, per run. */
 /* The sizes the toolbar offers. A hand-typed value is still accepted by
    the command underneath; this is just the list worth pointing at. */
 const TB_SIZES = [7, 8, 9, 10, 11.5, 13, 15, 17, 20, 24, 28, 34];
-/* The faces a toolbar offers are the program's and the chart's own, and
-   the chart's change as fonts are brought in and taken out — so the list
-   is made again whenever it is about to be read and is not what it was. */
+/* The faces offered are remade before each read, as the chart's fonts change. */
 function fillFaceSelect(sel){
   const opts = fontOptions();
   const sig = opts.map(f=> f.key + ':' + f.label).join('|');
@@ -963,17 +875,8 @@ function fillFaceSelect(sel){
   sel.value = was;
   if(sel.value !== was) sel.value = '';
 }
-/* The list a toolbar control drops, one for the page: the faces, the
- * sizes, the kinds of rule.
- *
- * A <select> cannot do what the owner asked of these (the list of 24.11):
- * a face's name written in that face, a rule drawn as the rule it is.
- * A browser draws a select's options in its own way, and on most systems
- * ignores the type given to them. So the selects stay, hidden, as the
- * value each control holds and the change it announces, and this is
- * what is seen and pressed. A press in it never takes the caret out of
- * the text it is for (mousedown is not let through), which is what keeps
- * the words that were chosen chosen. */
+/* One drop-down list for the page's toolbar controls (faces, sizes, rules),
+   each option drawn as itself, which a <select> cannot do. */
 const tbDrop = document.createElement('div');
 tbDrop.className = 'tb-drop';
 tbDrop.hidden = true;
@@ -1020,10 +923,7 @@ document.addEventListener('pointerdown', ev=>{
 }, true);
 document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && !tbDrop.hidden){ ev.stopPropagation(); closeTbDrop(); } }, true);
 window.addEventListener('resize', closeTbDrop);
-/* A face's name as a list says it: what the face is, not what it is for
-   — "(modern)" and "(sci-fi)" were the program describing its choices,
-   and the name written in the face says that better (the owner's list of
-   24.11). */
+/* A face's name as the list shows it: the name only. */
 function faceName(f){ return String(f.label || f.key).replace(/\s*\([^)]*\)\s*$/, ''); }
 const CARET_SVG = '<svg class="tb-caret" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1.4L5 5.4L9 1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /* A control the pointer presses without taking the caret out of the text:
@@ -1087,10 +987,8 @@ function addFontButton(bar){
     syncToolbarFace(bar);
   });
   bar.appendChild(size);
-  /* The size is a number in a box as wide as a number: pressed, it drops
-     the sizes worth pointing at; typed into (a double click, or a tap on a
-     touch screen, where there is no double click), it takes any size; and
-     ⟲ beside it gives the text back the size it is drawn at by default. */
+  /* The size box: pressed, it drops common sizes; typed into (double click, or
+     tap on touch), any size; ⟲ restores the default. */
   const field = document.createElement('input');
   field.type = 'text';
   field.className = 'tb-size-field';
@@ -1157,10 +1055,7 @@ function addFontButton(bar){
   bar.appendChild(reset);
 }
 
-/* With no words chosen, a face or a size is for the whole text — as both
-   pickers' titles say, and as what they SHOW already assumes (see
-   runsOfSelection). The commands work on the selection, and a bare caret
-   gave them nothing to work on: the choice was quietly not made. */
+/* With no words chosen, a face or size applies to the whole text. */
 function selectAllUnlessChosen(surface){
   const sel = window.getSelection && window.getSelection();
   if(!sel) return;
@@ -1174,28 +1069,13 @@ function selectAllUnlessChosen(surface){
   sel.removeAllRanges();
   sel.addRange(all);
 }
-/* What the two pickers SHOW: the face and the size the text is actually
-   set in.
- *
- * They used to be write-only — pick a face, watch it apply, and the picker
- * went straight back to saying "Face…", so nothing on the page ever told
- * you what a run was set in. Now they report: one face across everything
- * looked at shows that face, a mixture shows "custom", and nothing of
- * their own shows the placeholder. With no selection they describe the
- * whole text, which is what the entry-wide dropdown used to be for. */
-/* What the text in this field is set in when nothing overrides it.
- *
- * With the entry-wide face and size controls gone, "the size of this text"
- * is a question the toolbar has to answer for itself — and the honest
- * answer for a run that carries no size of its own is the size it is
- * actually drawn at, not "nothing". Otherwise a plain label reported no
- * size at all, which read as the picker having lost track. */
+/* The pickers show the face and size the text is in: one value, or "custom" for
+   a mixture. */
+/* What the field's text is set in when nothing overrides it. */
 function baseTypeFor(surface){
   const rec = [...richFields.entries()].find(([, v])=> v.surface === surface);
   const id = rec ? rec[0] : null;
-  /* Which entry's own ink the ⟲ falls back to. The field that carries an
-     entry's words is the in-node one now; the drawer's Label box, which
-     used to be the other, is gone. */
+  /* Which entry's ink ⟲ falls back to: the in-node field's entry. */
   const ofNode = (id === 'nodeEditorText') && selectedId ? nodes.get(selectedId) : null;
   const langTab = surface && surface.classList && surface.classList.contains('lang-tab-text')
     && selectedId ? nodes.get(selectedId) : null;
@@ -1223,18 +1103,9 @@ function runsOfSelection(surface){
       }
       if(child.nodeType !== 1) return;
       const f = fontKeyOfEl(child) || face, z = sizeOfEl(child) || size;
-      /* A sticker and a citation are runs in their own right — a picture
-         and a chip, not words. A sticker has no text inside it to find, so
-         it contributed nothing at all and a phrase carrying one set larger
-         reported a single size: the picker said 11.5 where it should have
-         said "custom". A citation's own digits are not text anyone typed
-         either, so it answers as one run rather than as its label. */
+      /* Stickers and citations count as runs for size. */
       if(child.dataset && (child.dataset.sticker || child.dataset.ref)){
-        /* It has a SIZE — that is how either of them is enlarged — but no
-           FACE: a picture is not set in a typeface, and counting one made
-           the face picker report "custom" for a phrase that was all in one
-           face with a sticker in it. Colour is already inert on both for
-           the same reason; this is the same rule for type. */
+        /* …but not for face. */
         if(!range || range.intersectsNode(child)) out.push({face:null, size:z, noFace:true});
         return;
       }
@@ -1279,10 +1150,8 @@ function syncToolbarFace(bar){
     sel.value = [...sel.options].some(o=> o.value === v) ? v : '__mixed__';
     mark(sel);
   };
-  /* Italics on the OPTION never showed: a closed select draws the selected
-     option's label in the select's own type, not the option's, so the rule
-     applied only inside the drop-down list — where "custom" is hidden and
-     therefore never appears. The select itself has to carry it. */
+  /* Italics go on the select itself: a closed select draws its label in its own
+     type. */
   const mark = (sel)=> sel.classList.toggle('is-custom', sel.value === '__mixed__');
   /* An empty field is set in its own face and size, and says so rather
      than nothing — there is no "Face…" left to fall back on. */
@@ -1291,9 +1160,8 @@ function syncToolbarFace(bar){
   put(size, runs.length ? commonValue(runs, r=> r.size) : String(base.size));
   showToolbarFace(bar);
 }
-/* What the face button and the size box say: what the hidden selects
-   hold — a face written in itself, a size as a number, and a mixture
-   as "custom" or a dash, in italics. */
+/* What the face button and size box show: the face in itself, a number, or
+   "custom"/a dash in italics. */
 function showToolbarFace(bar){
   const face = bar.querySelector('.tb-font:not(.tb-size)');
   const size = bar.querySelector('.tb-size');
@@ -1358,15 +1226,8 @@ function restoreToolbarSelection(bar){
   sel.addRange(held);
   return surface;
 }
-/* A rule under the words, and one through them.
- *
- * Each is a button that turns the line on and off, with the KIND of line
- * beside it — the same choice of line a connector offers. A citation is
- * exempt from both: it is a chip, not a word, and a rule drawn across a
- * number that points somewhere reads as a number that has been cancelled.
- * The style picker sits between the two buttons because it belongs to
- * whichever of them is on; changing it restyles whatever is already
- * there. */
+/* A rule under and one through the words, each a toggle with its kind beside
+   it. Citations are exempt. */
 function addLineButtons(bar){
   if(bar.querySelector('.tb-line-btn')) return;
   const target = bar.querySelector('[data-wrap-target]');
@@ -1381,9 +1242,7 @@ function addLineButtons(bar){
     .map(k=> `<option value="${k}">${LINE_STYLES[k].label}</option>`).join('');
   pick.addEventListener('change', ev=>{
     ev.stopPropagation();
-    /* Changing the kind restyles a rule that is already there rather than
-       waiting to be asked again — which is what a picker beside a pressed
-       button is understood to do. */
+    /* Changing the kind restyles a rule already there. */
     const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
     if(!surface) return;
     /* It is the underline's kind: each rule keeps its own (25.11), and
@@ -1393,11 +1252,8 @@ function addLineButtons(bar){
     if(lineStateOf(surface).under) applyRichCommand(surface, 'under', pick.value, true);
     syncToolbarLines(bar);
   });
-  /* Each rule is one control of two halves, as a word processor draws it
-     (the owner's list of 24.11): the letter turns the rule on and off and
-     is drawn with the rule it will lay down, and the ▾ on its right drops
-     the kinds of rule, each drawn — and picking one lays that rule down,
-     or restyles the one already there. */
+  /* Each rule is one control of two halves: the letter toggles it and shows it,
+     the ▾ drops the kinds. */
   const mk = (kind, glyph, title)=>{
     const wrap = document.createElement('span');
     wrap.className = 'tb-split tb-split-' + kind;
@@ -1423,9 +1279,7 @@ function addLineButtons(bar){
     keepsCaret(bar, caret);
     caret.addEventListener('click', ev=>{
       ev.stopPropagation();
-      /* The kinds are the rules themselves, with nothing written on them
-         (the owner's list of 25.11); the letter on the button is what
-         shows the rule on words. */
+      /* The kinds are drawn as the rules themselves. */
       openTbDrop(caret, Object.keys(LINE_STYLES).map(k=>({
         value: k, translate: false, title: k,
         html: ruleSampleSvg(k)
@@ -1477,11 +1331,8 @@ function lineStateOf(surface){
     if(!r0.collapsed && surface.contains(r0.commonAncestorContainer)) range = r0;
   }
   const out = {under:null, strike:null};
-  /* Spaces are passed over while there are words to ask — a space beside
-     a ruled word says nothing about the word — but a selection that IS
-     spaces is asked about its spaces: skipped always, a ruled space read
-     as unruled, and pressing the button again ruled it a second time
-     instead of taking the rule off (the owner's list of 7.11). */
+  /* Spaces are skipped while there are words to ask; a selection of only spaces
+     is asked about its spaces. */
   let words = false;
   const walk = (node, u, k, spaces)=>{
     Array.from(node.childNodes).forEach(child=>{
@@ -1530,9 +1381,7 @@ function syncToolbarLines(bar){
   const capsBtn = bar.querySelector('.tb-caps-btn');
   if(capsBtn) capsBtn.classList.toggle('on', !!surface && capsStateOf(surface));
   k.classList.toggle('on', !!st.strike);
-  /* Each rule's kind is its own: the one under the selection, or the one
-     last chosen for it. They used to share one, so picking a kind of
-     underline restyled the strike as well (the owner's list of 25.11). */
+  /* Each rule keeps its own kind. */
   if(st.under) u.dataset.rule = st.under;
   if(st.strike) k.dataset.rule = st.strike;
   if(pick) pick.value = u.dataset.rule || 'solid';
