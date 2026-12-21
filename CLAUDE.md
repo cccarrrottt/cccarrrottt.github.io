@@ -154,7 +154,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 225 named scenarios, and they do not depend on one another —
+The suite is 226 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -681,11 +681,12 @@ and one scenario is twenty seconds.
 
 ## House style
 
-- Comments explain **why**, in prose, and are expected to be worth reading.
-  Match the existing voice rather than adding `// set x to 1`.
-- **A comment says what is true now.** One that tells how a thing came to
-  be is welcome, but in the past tense, beside what holds today; a change
-  that makes a comment untrue changes the comment in the same commit. A
+- Comments are short: one to three lines saying **why**, never what the
+  code plainly does (the owner, 20.12: minimal). No history, no dates, no
+  "the owner's list of …", no "it used to": that is what CHANGELOG and git
+  are for. The same goes for README and pull request descriptions.
+- **A comment says what is true now.** A change that makes a comment
+  untrue changes the comment in the same commit. A
   name a comment cites — `(drawOrKeep)`, "see refill", `` `CHART_KEYS` `` —
   must be one the code still has: `tools/comments.js`, run by `lint.py`,
   refuses one it does not.

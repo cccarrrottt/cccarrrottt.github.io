@@ -6,21 +6,17 @@ import {dataOf, livePlace} from './place.js';
 
 /* ---- suggestions ----------------------------------------------------- */
 
-/* The marker goes last, as an HTML comment, so GitHub shows the issue as
-   the words the reader wrote and nothing else. What it names is URI-encoded
-   JSON: an entry id comes from the chart's own content and can hold
-   anything, and encoded it cannot close the comment it sits in. */
-/* `titled` says the issue's title is the reader's own, after the kind; the
-   title itself is read from the issue, so one corrected on GitHub reads as
-   corrected here too. */
+/* The marker goes last as an HTML comment, so the issue shows only the reader's
+   words; its JSON is URI-encoded so an entry id cannot close the comment. */
+/* `titled`: the issue's title is the reader's own, read from the issue so an
+   edit on GitHub shows here. */
 export function suggestionBody(text, entry, kind, titled){
   const mark = {entry: entry || null, kind};
   if(titled) mark.titled = true;
   return text + '\n\n<!-- ' + SUGGESTION_MARK + encodeURIComponent(JSON.stringify(mark)) + ' -->';
 }
-/* An issue as the page wants it, or null when it is not a suggestion. The
-   last marker counts: the one this service wrote is at the end, and one a
-   reader typed into their own words could only ever relabel their own. */
+/* An issue as the page wants it, or null if not a suggestion. The last marker
+   counts. */
 export function readSuggestion(issue){
   if(!issue || issue.pull_request || typeof issue.body !== 'string') return null;
   const at = issue.body.lastIndexOf('<!-- ' + SUGGESTION_MARK);
@@ -77,9 +73,8 @@ export async function suggest(env, request, ctx){
   return {suggestion: Object.assign(readSuggestion(issue) || {}, {mine: true})};
 }
 
-/* This reader's newest hundred issues, open and closed, asked of GitHub
-   rather than kept here: the service keeps nothing, and the issues are the
-   record. Only suggestions count — an issue about the code is not one. */
+/* The reader's newest hundred issues, asked of GitHub (nothing is stored). Only
+   suggestions count. */
 export async function withinSuggestionLimits(env, s){
   const mine = await gh(s.gh, `/repos/${dataOf(env).repo}/issues?state=all&creator=${encodeURIComponent(s.login)}&sort=created&direction=desc&per_page=100`,
                         undefined, 'GitHub refused: the sign-in app may not read this repository\'s issues. It needs the Issues permission.');

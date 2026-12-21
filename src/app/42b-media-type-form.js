@@ -1,9 +1,7 @@
 /* The form a kind of medium is set up in: moved from 42-media-types.js
    out of a reader's program (8.12). Lazy on the site. */
-/* The list is made afresh each time: the kinds are the chart's, and the
-   drawer may have changed them since the panel was last filled. A kind
-   the chart no longer has stays in the list, named so, while the card
-   still holds it. */
+/* The list is made fresh each time; a kind the chart no longer has stays, named
+   so, while the card holds it. */
 function paintMediaTypeForm(){
   if(!editMediaTypeSelect || !editMediaFields) return;
   const kinds = mediaTypesOf();
@@ -15,9 +13,7 @@ function paintMediaTypeForm(){
     o.textContent = label;
     editMediaTypeSelect.appendChild(o);
   };
-  /* "None", not "None — typed by hand": the line under the list is
-     there to be typed in, and an option naming it read as a mode of its
-     own (the owner's list of 7.11). */
+  /* "None": the line under the list is not a mode of its own. */
   option('', kinds.length ? 'None' : 'None — add kinds in the Media drawer');
   kinds.forEach(k=> option(k.id, k.name));
   if(editMediaState.type && !kind) option(editMediaState.type, 'Kind taken out');

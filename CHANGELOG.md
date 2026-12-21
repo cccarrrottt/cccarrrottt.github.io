@@ -6,9 +6,24 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
-## 0.34.2 — "Its own name, kept" (2026-12-21)
+## 0.34.4 — "Its own name, kept" (2026-12-21)
 
 - What the chart is called is saved with it. The name, the description, the line under the wordmark and the words in About were shown as soon as they were typed, but none of them was written into the chart a Save sends, so the owner's name for the chart never reached the repository and the next load put the platform's name back.
+
+## 0.34.3 — "Said in fewer words" (2026-12-21)
+
+- The comments in the code, the README and the notes on how the code is worked on are cut down to what each thing is for: a line or three, without the history of how it came to be, which the changelog and the repository keep.
+
+## 0.34.2 — "Light from under the line" (2026-12-21)
+
+- A split's dot, a bead where lines merge and the plate of a note or a sum's sign, picked out, glow from under the connectors: their glow lay over the line they stand on, and the line looked lit for a finger's width either side of the dot.
+- A lever keeps its glow when it is one of several picked, and a switch's pill glows with its box.
+- A connector on a merge set to curve carries its callout and its notes along the curve, and its part of a lit merge is lit along the curve too, not along the corner it was drawn through. Onto the end of the bar it comes down under its port and turns once.
+- The glow of a picked line or border is as strong at any weight: a line three times as heavy lit half as much again round it.
+- A switch turned a quarter turns its pill or its lever with it, and a lever with a wavy border draws no wavy box round itself.
+- A split's dot is its lines' colour through and through; its rim was the entry's own ink, a black ring round a red middle on red lines.
+- On a phone, the entry's sheet stands on the keyboard while a field of it is written in, instead of behind it with a blank strip above.
+- A card cut to its picture and turned on its side is met at its outline: its lines were met in the air beside the picture.
 
 ## 0.34.1 — "A new address" (2026-12-20)
 

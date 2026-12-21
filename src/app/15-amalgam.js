@@ -1,81 +1,53 @@
-/* AMALGAM_PITCH is the least room between two lineages' landings. It was
-   thirty, which is far more than the bar needs — the turn onto the bar is
-   a corner of EDGE_CORNER_R and each lineage owns half the gap either side
-   of it — and it showed as an invisible wall a whole box-width short of a
-   neighbour whenever a parent was slid along the bar. Two radii and a
-   little air is enough for both corners to keep their shape. */
-/* AMALGAM_GAP is the closest the bar may come to the entry it feeds: the
-   merged arrow's head (9.5), the bead it leaves from (3.6) and a little
-   shaft between them, so it still reads as an arrow. It was 24, which
-   gave way a whole step before it had to; see amalgamGeometry. */
+/* AMALGAM_PITCH: the least room between two lineages' landings — two corner
+   radii and a little over, so the turn onto the bar never squares off. */
+/* AMALGAM_GAP: the closest the bar may come to its entry — the merged arrow's
+   head, its bead and a little shaft (amalgamGeometry). */
 const AMALGAM_GAP = 18, AMALGAM_LEAD = 34, AMALGAM_PITCH = 2 * 6 + 3;
-/* Where each merge's bar last ran, along its own axis and in chart
-   coordinates. Filled in by drawAmalgam; read by a drag that offers to
-   centre the entry on its own bar. */
+/* Where each merge's bar last ran, in chart coordinates (drawAmalgam); read by
+   a drag centring the entry on its bar. */
 const amalgamBars = new Map();
-/* The bar a click has taken hold of, by its amalgam's id, and the drag
-   carrying one. Up here rather than with the code that uses them, because
-   the first drawing below already asks. */
+/* The bar a click holds, and the drag carrying one. Declared here because the
+   first drawing already asks. */
 let amalgamBarFocus = null;
 let amalgamBarDrag = null;
-/* How far a lineage runs straight down before it touches the bar. Two
-   corner radii and a little over, so the bend onto the bar always has a
-   full radius of leg to sit in and can never square off. */
+/* How far a lineage runs straight before the bar: two corner radii and a
+   little, so its bend always has room. */
 const AMALGAM_APPROACH = EDGE_CORNER_R * 2 + 4;
-/* …and the least it can be squeezed to while the bar is still giving way
-   in whole steps (see amalgamGeometry): one corner and a little straight.
-   Only closer than that does the bar leave the step and settle between
-   the lineages and the entry. */
+/* …and the least it is squeezed to while the bar gives way in whole steps
+   (amalgamGeometry). Closer, the bar settles between lineages and entry. */
 const AMALGAM_SQUEEZE = EDGE_CORNER_R + 2;
-/* The joint beads between neighbouring stretches of the bar, and the
-   junction the merged arrow leaves from: both the size of a callout's
-   point and a split's dot (the owner's list of 28.10). They were 3.1 and
-   3.6, the junction a shade bigger to read as the principal one — and
-   beside the other points on the chart they read as a different kind of
-   mark. The junction is told apart by the arrow leaving it. */
+/* Joint beads and the junction are the size of a callout's point and a split's
+   dot, so all points on the chart read alike. */
 const AMALGAM_JOINT_R = LEADER_DOT_R;
 const AMALGAM_BEAD_R = LEADER_DOT_R;
-/* Closer than this, a bar held where it was put leaves no room in front of
-   the entry for the merged arrow: its head and the bead it leaves from,
-   and nothing between (see drawAmalgam, where the foot steps aside). */
+/* Closer than this, a held bar leaves no room for the merged arrow's head and
+   bead (drawAmalgam steps the foot aside). */
 const AMALGAM_CROWDED = ARROW_LEN + AMALGAM_BEAD_R + 0.5;
-/* How close two beads may come before they stop reading as two marks.
-   A little more than the pair's own widths: touching is one mark, and a
-   sliver of bar between two dots reads as a mistake rather than as two
-   things worth telling apart. */
+/* How close two beads may come before they stop reading as two marks. */
 const AMALGAM_BEAD_CLEAR = 13;
 
-/* Which connectors are currently drawn as part of a merge. Rebuilt on every
-   redraw and read by the style popover, which greys out the arrowhead
-   toggles for them: a lineage feeding an amalgam has no arrowhead of its
-   own — it runs into the shared bar, and the one arrow into the entry
-   belongs to the merge. Offering a switch that does nothing is worse than
-   offering none. */
+/* Connectors drawn as part of a merge, rebuilt every redraw; the style popover
+   greys their arrowhead toggles, since the merge owns the one arrow. */
 const amalgamMemberKeys = new Set();
 // One place builds the key, so the two ends can never drift apart.
 function edgePairKey(from, to){ return from + '\u0000' + to; }
 function isAmalgamMember(from, to){ return amalgamMemberKeys.has(edgePairKey(from, to)); }
-/* The merged arrow out of a bar into its amalgam. It has no source entry —
-   it belongs to the merge, not to a lineage — so it is named by an empty
-   `from` and the amalgam it feeds, here, in the style it is given and on
-   the page alike. */
+/* The merged arrow out of a bar into its amalgam: named by an empty `from` and
+   the amalgam it feeds. */
 function isMergedArrow(from, to){
   if(from !== '') return false;
   return isMergeNode(nodes.get(to));
 }
-/* Either piece of a merge: the arrow, or a lineage running into it. What
-   both share is that the merge decides where they run and what they end
-   in, so neither has bends of its own or an arrowhead to switch. */
+/* Either piece of a merge, the arrow or a lineage: the merge decides their
+   route and ends, so neither has bends or arrowheads of its own. */
 function isMergePart(from, to){ return isAmalgamMember(from, to) || isMergedArrow(from, to); }
 
 /* The colour of one border ring of an entry — what the port on that ring
    is drawn in, and so what a connector leaving it inherits. */
 function portRingColor(node, ring){
   if(!node) return null;
-  /* A split's port is the colour its line arrives in, worked out on every
-     pass (the owner's list of 15.12): a line out of it left to inherit
-     goes on in the colour of the line it divides, and follows that line,
-     and the entry that line comes from, when either is recoloured. */
+  /* A split's port is the colour its line arrives in, recomputed every pass, so
+     lines out of it follow recolouring upstream. */
   if(isSplitNode(node) && node.parents && node.parents.length){
     const c = splitArriving(node);
     if(c) return c;
@@ -83,18 +55,16 @@ function portRingColor(node, ring){
   if(node.colors && node.colors.length) return node.colors[ring || 0] || node.colors[0];
   return node.color || null;
 }
-/* The colour a connector arrives in and the one it leaves in, as drawn:
-   a gradient's last and first, a colour of its own, or the port it is
-   drawn out of. */
+/* The colour a connector arrives in and leaves in, as drawn: a gradient's last
+   and first, its own colour, or its port's. */
 function edgeEndColor(from, to, end){
   const style = edgeStyleFor(from, to);
   if(style.gradient && style.gradient.length) return end === 'in' ? style.gradient[0] : style.gradient[style.gradient.length - 1];
   if(style.colorFixed && style.color) return style.color;
   return portRingColor(nodes.get(from), style.fromRing) || style.color || null;
 }
-/* The colour a split's line arrives in. A split after a split asks the
-   one before it, so a chain is followed back to the first line; `depth`
-   only guards against a chart that loops. */
+/* The colour a split's line arrives in, following a chain of splits back;
+   `depth` guards against loops. */
 var splitDepth = 0;   // var: the first chart is drawn before this part runs
 function splitArriving(n){
   const depth = splitDepth || 0;
@@ -103,10 +73,8 @@ function splitArriving(n){
   try{ return edgeEndColor(n.parents[0], n.id, 'out'); }
   finally{ splitDepth = depth; }
 }
-/* What a split's dot is painted in: the colour its line arrives in, and
-   the colours its lines go on in, left to right — one colour when they
-   are all the same (the owner's list of 15.12: a split is a thing with
-   a gradient of its own, as a merge is). */
+/* A split's dot paint: the arriving colour and the leaving colours left to
+   right; one colour when all are the same. */
 function splitInks(n){
   const own = (n.colors && n.colors.length) ? n.colors[0] : null;
   const into = (n.parents && n.parents.length) ? splitArriving(n) : null;
@@ -118,9 +86,8 @@ function splitInks(n){
   all.forEach(c=>{ if(out[out.length - 1] !== c) out.push(c); });
   return out.length ? out : [own || 'var(--ink)'];
 }
-/* The colours an amalgam wears: one per lineage feeding it, in the order
-   they lie along its bar. Falls back to whatever the entry itself carries
-   while it has fewer than two lineages and is not yet a merge at all. */
+/* An amalgam's colours, one per lineage in bar order; while not yet a merge,
+   the entry's own. */
 function amalgamInheritedColors(n){
   const parents = mergeMembersOf(n).map(id=> nodes.get(id)).filter(Boolean);
   if(parents.length < 2) return (n.colors && n.colors.length) ? n.colors : [n.color];
@@ -135,24 +102,20 @@ function amalgamMemberColor(e){
      is the end that runs along the bar and into the merge. */
   if(style.gradient && style.gradient.length) return style.gradient[style.gradient.length - 1];
   if(style.colorFixed && style.color) return style.color;
-  // The ring the connector was pulled from is the lineage it represents,
-  // so a two-coloured parent contributes the colour of that ring — the
-  // same rule every other connector follows.
+  // A lineage takes the colour of the ring it was pulled from, as every
+  // connector does.
   return portRingColor(nodes.get(e.from), style.fromRing) || style.color || '#20242b';
 }
 
-/* Where a merge's bar hangs, and which way it runs — worked out from the
-   entry and the lineages alone, so it can be asked BEFORE the ports are
-   assigned as well as while the thing is being drawn. */
+/* Where a merge's bar hangs and which way it runs, from the entry and lineages
+   alone, so it can be asked before ports are assigned. */
 function amalgamGeometry(list, ports){
   const b = nodes.get(list[0].to);
   if(!b) return null;
   const rec0 = ports.get(list[0]);
   if(!rec0) return null;
   const ring = rec0.toRing || 0;
-  /* One side for the whole merge — whichever most of the lineages already
-     chose, so the bar lands where the group naturally wants it and the
-     odd one out is routed round to join it. */
+  /* One side for the whole merge: the one most lineages chose. */
   const sideVotes = new Map();
   list.forEach(e=>{
     const r = ports.get(e);
@@ -165,70 +128,33 @@ function amalgamGeometry(list, ports){
     const v = sideVotes.get(sName) || 0;
     if(v > best){ best = v; side = sName; }
   });
-  /* …unless the entry and its lineages say plainly which way the bar
-   * runs and which side of the entry it is on.
-   *
-     The vote is what the lineages would have done each on its own, and
-     that is the wrong question once the entry is close to them: an entry
-     standing just beside a column of parents got a vote for its bottom
-     edge, and the bar was laid ACROSS the column with every lineage
-     looping round to reach it. And an entry carried across the level the
-     bar hangs at pushed the bar ahead of it, so the entry could never be
-     put on the other side of its own bar.
-   *
-     So the bar is laid along whichever axis the entry stands clear of its
-     lineages on, at its resting place LEAD beyond the lineages on the
-     entry's side — a place that belongs to the lineages and not to the
-     entry — and the merged arrow comes off it into whichever side of the
-     entry faces it. Carry the entry across that line and the arrow simply
-     comes in from the other side. Only where the entry overlaps its
-     lineages on both axes, or a lineage was given a side by hand, does
-     the vote still decide. */
+  /* …unless entry and lineages plainly say which way the bar runs and which
+     side it is on. */
   const pnodes = list.map(e=> nodes.get(e.from)).filter(Boolean);
   const byHand = list.some(e=> SIDES.includes(edgeStyleFor(e.from, e.to).toSide));
-  /* A bar somebody has put somewhere — by carrying it, or by carrying the
-     entry or a lineage, which fixes it where it stood (see fixAmalgamBars).
-     It says the axis and the side itself, and how far beyond the lineages
-     it hangs; nothing about the entry enters into it. */
+  /* A bar put somewhere by hand (fixAmalgamBars) says its own axis, side and
+     distance; the entry has no say. */
   const fixed = b.bar || null;
   let resting = null;
   const span = (k, len)=> ({lo: Math.min(...pnodes.map(p=> p[k])),
                             hi: Math.max(...pnodes.map(p=> p[k] + p[len])),
                             mid: pnodes.reduce((t, p)=> t + p[k] + p[len]/2, 0) / pnodes.length});
   const sx = pnodes.length ? span('x', 'w') : null, sy = pnodes.length ? span('y', 'h') : null;
-  /* A bar somebody has carried is honoured even where a lineage was given
-     its side by hand. The hand-set side decides which way a LINEAGE
-     leaves its own entry; where the bar hangs is a separate answer, and
-     the only one a carry is giving. Read as one question, a merge with a
-     single hand-set side could not be carried at all: there was no
-     resting place to measure from, so the bar had nothing to be moved
-     from and the drag did nothing. */
+  /* A carried bar is honoured even where a lineage's side was set by hand: the
+     side is about leaving the lineage's entry, the bar's place is separate. */
   if(pnodes.length && (!byHand || fixed)){
     const gapX = Math.max(b.x - sx.hi, sx.lo - (b.x + b.w));
     const gapY = Math.max(b.y - sy.hi, sy.lo - (b.y + b.h));
-    /* Clear on one axis only: the bar crosses that one. Clear on both — an
-       entry off on the diagonal — the bar runs the way the lineages are
-       spread, as it would with the entry straight below them. */
+    /* Clear on one axis only, the bar crosses that one; clear on both, it runs
+       the way the lineages are spread. */
     const spreadX = Math.max(...pnodes.map(p=> p.x + p.w/2)) - Math.min(...pnodes.map(p=> p.x + p.w/2));
     const spreadY = Math.max(...pnodes.map(p=> p.y + p.h/2)) - Math.min(...pnodes.map(p=> p.y + p.h/2));
     let k = null;
     if(gapX > 0 && gapY > 0) k = spreadX >= spreadY ? 'y' : 'x';
     else if(gapX > 0) k = 'x';
     else if(gapY > 0) k = 'y';
-    /* …and never a bar the lineages would have to reach THROUGH one
-       another. A bar runs across the axis it is laid on, and each lineage
-       drops onto it straight from its own entry — which only works while
-       the entries stand side by side along the bar. Lined up the other
-       way, one behind another towards it (a row with the amalgam level
-       at its end, a column with it straight below), every lineage but the
-       nearest had to go round the ones in front of it, and they knotted
-       round each other to get there. Laid along the row instead, the bar
-       takes each one straight down, and the merged arrow goes from it to
-       wherever the entry stands.
-       The same question settles an entry standing in among its lineages
-       on both axes, where there is no clear side to go by and the vote
-       used to decide alone: it still does, unless what it chose is a bar
-       the lineages are queued up behind. */
+    /* …and never a bar the lineages would have to reach through one another: it
+       runs across them only while they stand side by side along it. */
     const queued = (kk)=>{
       const lo = kk === 'x' ? 'y' : 'x', len = kk === 'x' ? 'h' : 'w';
       const iv = pnodes.map(p=> [p[lo], p[lo] + p[len]]).sort((u, v)=> u[0] - v[0]);
@@ -245,43 +171,21 @@ function amalgamGeometry(list, ports){
       const after = fixed ? fixed.after : centre >= sp.mid;
       const lead = fixed ? fixed.lead : AMALGAM_LEAD;
       const at = after ? sp.hi + lead : sp.lo - lead;
-      /* Short of its resting place, the entry is across the bar's line
-         from where it normally stands, and the bar is laid beyond it —
-         which is what lets an entry be put on either side of its own bar.
-         But only where the lineages can get past it: a lineage straight
-         behind the entry would have to go round it to reach a bar on the
-         far side, and its landing would be exactly where the merged arrow
-         turns back into the entry. There the bar stays on the lineages'
-         side and gives way to the entry as it would to one carried up
-         under them. */
+      /* Short of its resting place, the entry is across the bar's line and the
+         bar is laid beyond it — but only where no lineage stands straight
+         behind the entry. */
       const o = k === 'x' ? 'y' : 'x', olen = k === 'x' ? 'h' : 'w';
       const behind = pnodes.some(p=> p[o] < b[o] + b[olen] && p[o] + p[olen] > b[o]);
-      /* A bar nobody has put anywhere is not somewhere the entry can be
-         carried across. It rests a LEAD beyond the lineages only while
-         there is room for that, and gives way to an entry nearer than
-         that (below) — so an entry standing clear of its lineages, by
-         however little, is past the bar, and the bar squeezes in between
-         them. Asking about `at` instead turned the merge inside out the
-         moment an entry was closer than the resting place: the bar went
-         round to the far side of it and the arrow pointed back up, where
-         the same two lines unmerged were a short arrow down. Only a bar
-         put somewhere by hand stands still for the entry to cross; and an
-         entry in among its lineages is not clear of them, so it is asked
-         about as before. */
+      /* An unheld bar rests a LEAD beyond the lineages while there is room and
+         gives way to a nearer entry; so an entry clear of its lineages is past
+         the bar. */
       const nearEdge = after ? b[k] : b[k] + b[len];
       const clear = after ? nearEdge > sp.hi : nearEdge < sp.lo;
       const past = (!fixed && clear) || (after ? centre >= at : centre < at);
-      /* A bar put somewhere by hand does not move for anything, so the
-         entry simply faces it from whichever side it is on — a lineage
-         behind the entry included. Turned to the lineages regardless, it
-         came in by a side face while the entry stood above a held bar and
-         beside the lineage at its end (the owner's list of 28.10). */
-      /* …and, held, it faces the way it was set: the entry carried across
-         it keeps the face it had, and the arrow goes round to it (the
-         owner's list of 3.11). It used to turn to the face towards the bar
-         from wherever the entry now stood — a rule from before a face
-         could be set by hand, and the one thing about the arrow that moved
-         by itself. */
+      /* A held bar does not move; the entry faces it from whichever side it is
+         on. */
+      /* …and, held, it keeps the face it was set to: carried across, the arrow
+         goes round to it. */
       const facing = fixed ? (typeof fixed.faces === 'boolean' ? fixed.faces : after) : behind ? after : (past === after);
       side = k === 'x' ? (facing ? 'left' : 'right')
                        : (facing ? 'top' : 'bottom');
@@ -298,10 +202,8 @@ function amalgamGeometry(list, ports){
   let nearest = Infinity;
   let towards = true;
   if(resting){
-    /* The distance to the resting place, and to the lineages beyond it.
-       When the entry has been carried past the bar the lineages are on
-       the far side of the entry rather than in front of it, so a bar
-       giving way moves AWAY from them and there is nothing to squeeze. */
+    /* Distance to the resting place and to the lineages beyond. With the entry
+       carried past the bar, there is nothing to squeeze. */
     nearest = (resting.at - port[resting.k]) * nrm[resting.k] + AMALGAM_LEAD;
     towards = resting.towards;
   } else list.forEach(e=>{
@@ -313,62 +215,22 @@ function amalgamGeometry(list, ports){
         if(d < nearest) nearest = d;
       });
   });
-  /* The bar hangs from the LINEAGES, not from the entry.
-   *
-   * It is the level they arrive at and hand over on, so its distance is
-   * measured from the lowest of them — AMALGAM_LEAD clear of it — and the
-   * entry's own position has nothing to say about it. There used to be a
-   * ceiling on that distance as well, and a ceiling measured from the
-   * ENTRY is the entry deciding where the bar goes after all: past it the
-   * bar simply sat a fixed distance above the amalgam and travelled with
-   * it, so dragging the entry dragged the whole merge — the bar, the
-   * lineages' drops onto it, the sides they left by, and any callout
-   * hanging off one of those connectors. The only floor left is the one
-   * the shape itself imposes: the bar may not be inside the entry it
-   * feeds. */
-  /* …and when the entry comes close enough that the floor takes over, the
-   * bar gives way in whole GRID steps from where it rests, never by the
-   * odd few pixels the floor happens to be short by.
-   *
-   * It used to be put exactly AMALGAM_GAP in front of the entry. An entry
-   * is carried in grid steps and the bar rests a lineage's LEAD below the
-   * parents, which is on no particular step — so the first step that
-   * crossed the floor moved the bar by whatever the remainder was, two
-   * pixels or three, and only then did it start travelling with the entry
-   * in whole steps. That first nudge is the extra shift seen when an
-   * amalgam is carried up under its lineages: the bar moved when the room
-   * left was perfectly good. Stepping from the resting place instead
-   * means the bar either stays exactly where it was or moves exactly as
-   * far as the entry did. The floor itself was lowered to what the merged
-   * arrow actually needs — its head, the bead it leaves from, and a sliver
-   * of shaft — so the bar no longer gives way while there is room. Where
-   * stepping would take the bar closer than a turn's run-up to the
-   * lineages (a merge squeezed tight), it settles between the two as it
-   * always did. */
+  /* The bar hangs from the lineages, AMALGAM_LEAD below the lowest of them; the
+     entry's position does not set it. */
+  /* …and when the entry is close enough that the floor takes over, the bar
+     gives way in whole grid steps from where it rests. */
   const rest = Number.isFinite(nearest) ? nearest - AMALGAM_LEAD : AMALGAM_GAP;
   let barDist = rest;
-  /* A bar that has been put somewhere stays exactly there. Giving way to
-     the entry is the entry deciding where the bar goes, and carried up
-     under its lineages that was a push the reader could watch: the bar
-     stepped ahead of the box a grid square at a time. A fixed bar is
-     where it was left, and if the entry is taken across it the merged
-     arrow simply comes in from the other side (see amalgamStem). */
+  /* A bar that has been put somewhere stays exactly there; if the entry crosses
+     it, the merged arrow comes in from the other side. */
   if(resting && resting.fixed) barDist = (resting.at - port[resting.k]) * nrm[resting.k];
   else if(barDist < AMALGAM_GAP){
     barDist = rest + Math.ceil((AMALGAM_GAP - rest) / GRID - 1e-9) * GRID;
     if(towards && Number.isFinite(nearest) && barDist > nearest - AMALGAM_SQUEEZE){
       barDist = Math.max(AMALGAM_GAP, nearest - AMALGAM_APPROACH);
-      /* Closer still, the merge shrinks to what the two lines unmerged
-         would need, and no further (the owner's list of 24.10, evening:
-         a merge could not be brought back to the length it had before).
-         The floor above was the arrow's comfortable length, and past it
-         the bar went behind the lineages. Now the lineage's drop goes
-         down to one corner (AMALGAM_SQUEEZE) and the arrow to its head
-         and bead (AMALGAM_CROWDED); with less room than both, they share
-         it in that proportion, so the bar never leaves the gap. Only for
-         an entry clear of its lineages by at least the arrow's length: one
-         in among them has no gap, and in less than that there is no merge
-         to draw, as there would be no arrow unmerged. */
+      /* Closer still, the merge shrinks to what the two lines unmerged would
+         need and no further: the drop goes down to one corner
+         (AMALGAM_SQUEEZE). */
       if(resting && resting.clear && nearest >= AMALGAM_CROWDED && barDist > nearest - AMALGAM_SQUEEZE){
         const share = AMALGAM_CROWDED / (AMALGAM_CROWDED + AMALGAM_SQUEEZE);
         barDist = Math.max(Math.min(AMALGAM_CROWDED, nearest * share), nearest - AMALGAM_SQUEEZE);
@@ -379,16 +241,8 @@ function amalgamGeometry(list, ports){
           rest: restingNow(side, port, nrm, barDist, sx, sy),
           cx: port.x + nrm.x * barDist, cy: port.y + nrm.y * barDist};
 }
-/* Where the bar stands NOW, said the way a fixed bar is stored: the axis,
-   the side of the lineages, and how far beyond them — read off where it
-   was actually drawn, so writing it down moves nothing.
- *
-   Answered for every merge that has lineages, not only for the ones with
-   a resting place worked out above. A bar is carried by being moved from
-   where it stands, and a merge whose lineages were given their sides by
-   hand had nothing written down to move from: the carry found no spec
-   and did nothing at all. Where it stands is a question the drawing can
-   always answer. */
+/* Where the bar stands now, said the way a fixed bar is stored (axis, side,
+   distance), read off the drawing so writing it moves nothing. */
 function restingNow(side, port, nrm, barDist, sx, sy){
   if(!sx || !sy) return null;
   const k = sideIsVertical(side) ? 'y' : 'x';
@@ -397,20 +251,9 @@ function restingNow(side, port, nrm, barDist, sx, sy){
   const after = at >= (sp.lo + sp.hi) / 2;
   return {k, after, lead: Math.max(AMALGAM_LEAD_MIN, after ? at - sp.hi : sp.lo - at)};
 }
-/* Which side of its own entry a lineage leaves by.
- *
- * Three cases, not two. An entry BEYOND the bar comes back towards the
- * merge and leaves by the side facing it; one SHORT of the bar goes out to
- * it and leaves by the side facing away. The third is the one that used to
- * be missing: an entry standing LEVEL with the bar — its box spanning the
- * height the bar runs at, which happens the moment one is dragged
- * alongside the merge. Neither of the first two is available there, and
- * picking one anyway sent the line out of the box and straight back over
- * itself: the loop around the outside that the lineages at the ends of a
- * bar kept drawing while the ones in the middle came down cleanly. Level
- * with the bar, a lineage leaves SIDEWAYS, by the side facing the merge,
- * and runs onto the bar end-on. A side set by hand still wins over all
- * three. */
+/* Which side of its entry a lineage leaves by: an entry beyond the bar faces
+   it, one short of it faces away, one level with it leaves by the side towards
+   it. */
 function amalgamFromSide(a, geo, style){
   if(SIDES.includes(style && style.fromSide)) return style.fromSide;
   const {cx, cy, nrm, ux, uy, side} = geo;
@@ -428,28 +271,8 @@ function amalgamFromSide(a, geo, style){
   return normOf(pc.x, pc.y) >= 0 ? OPPOSITE_SIDE[side] : side;
 }
 
-/* Where the lineages land on the bar, given where each one wants to.
- *
- * Each lands straight under its own port; only lineages closer than a
- * pitch to one another are spread, and only among THEMSELVES.
- *
- * This used to be one forward pass over the whole row followed by one
- * shift of the whole row back onto its mean. The pass is right; the shift
- * was not local. The moment any two lineages came within a pitch — which
- * is what happens every time a parent is slid along the bar past another —
- * every landing on the bar moved by the same few pixels, so every OTHER
- * parent's line stepped sideways at the top, and a callout hanging off one
- * of them went with it. Parents that nothing had touched appeared to dodge
- * the one being carried.
- *
- * So the row is broken into clusters — runs of lineages that actually
- * crowd one another — and each cluster is re-centred on its own. And
- * within a cluster, the lineages whose entry is NOT in the hand (`pinned`)
- * decide where it sits: the shift is the one that leaves them, on
- * average, where they wanted to be, so a parent carried into a neighbour
- * is the one that gives way. With nothing in the hand every member counts,
- * which is the old centring, applied only where it is needed. A cluster
- * pushed into its neighbour merges with it and the pair is placed again. */
+/* Where lineages land on the bar: each straight under its port; only those
+   closer than a pitch are spread, among themselves. */
 function spreadLandings(wanted, pinned, pitch){
   const n = wanted.length;
   if(n < 2) return wanted.slice();
@@ -493,27 +316,8 @@ function spreadLandings(wanted, pinned, pitch){
   }
   return [].concat(...placed);
 }
-/* The merged arrow's path, from where it leaves the bar to the port it
- * enters by — square, like every other connector on the chart.
- *
- * It used to be one straight line from the junction to the middle of the
- * entry's facing side, which is right only while the entry stands in
- * front of the bar. Put it anywhere else — off past the end of the bar,
- * or level with its own lineages — and that line ran across the chart at
- * whatever angle the two points made: the one slanted line in a drawing
- * of right angles. The owner's rule is that a merge has none.
- *
- * So, in order:
- *  - the entry stands in front of the junction: straight across, into
- *    the facing side at the junction's own place along it;
- *  - the entry is out past the end of the bar, on the far side of it from
- *    the lineages: straight on from the bar to the entry's level, and one
- *    turn into the side of it that faces back;
- *  - it is on the lineages' own side of the bar: along the bar's line
- *    past its end, and one turn into the side that faces the bar, the
- *    lineages being in the way of anything else;
- *  - and wherever a single turn has no room, two, through the middle of
- *    the gap. */
+/* The merged arrow's path from the bar to its port, square like every
+   connector, wherever the entry stands. */
 function amalgamStem(geo, from, pnodes){
   const {b, side, nrm, ux, uy, ring} = geo;
   const R = EDGE_CORNER_R, M = R + 2;
@@ -524,13 +328,8 @@ function amalgamStem(geo, from, pnodes){
   const pLo = Math.min(...corners.map(perp)), pHi = Math.max(...corners.map(perp));
   const jA = along(from), jP = perp(from);
   const cA = (aLo + aHi)/2, cP = (pLo + pHi)/2;
-  /* How far in from a corner the arrow may meet a side — never more than
-     a quarter of that side. A flat margin of a corner's radius and a bit
-     was MORE than half the height of an ordinary one-line entry, so the
-     window for a straight run in front of it was empty: a merged arrow
-     level with its entry still took two turns, and showed a step of under
-     a unit in the middle — a break in the line, more visible the more
-     colours it carried. */
+  /* How far from a corner the arrow may meet a side: at most a quarter of the
+     side. */
   const mA = Math.min(M, (aHi - aLo) / 4), mP = Math.min(M, (pHi - pLo) / 4);
   // A port at a given place along a given side.
   const portAt = (s, coord)=>{
@@ -539,38 +338,18 @@ function amalgamStem(geo, from, pnodes){
     return portOnSide(b, s, 2*t - 1, 1, ring);
   };
   const toward = (dir)=> ux ? (dir > 0 ? 'left' : 'right') : (dir > 0 ? 'top' : 'bottom');
-  /* Where the crossing between the bar and the entry turns. Halfway was
-     right while the gap was wide; in a narrow one the last leg came out
-     shorter than the arrowhead it carries, and the head sat on the corner
-     with the crossing running into its back (the owner's list of 31.10).
-     The last leg gets the head and a corner first, and the first leg what
-     is left — at least a corner's worth while there is that much. */
-  /* …and where the gap is deep enough, a stub's length out of the bar,
-     where it stays: through the middle, the stretch out of the bar grew
-     and shrank by half of every move the entry made, up and down and
-     with the jitter of a finger carrying it sideways (the owner's list of
-     29.11, with a video). The owner's rule for every connector holds
-     here too: the stretch out of the source does not change as the other
-     end moves; the stretch with the head takes up the difference. */
+  /* Where the crossing turns: the last leg gets the head and a corner first,
+     the first leg the rest. */
+  /* …and where the gap is deep enough, a stub's length out of the bar and fixed
+     there, so the stretch out of the bar does not jitter with the entry. */
   const knee = (j, f)=>{
     const g = f - j, sg = Math.sign(g) || 1, need = ARROW_LEN + R + 2;
     if(Math.abs(g) - STUB >= Math.max(need, ARROW_LEG)) return j + sg * STUB;
     if(Math.abs(g) / 2 >= need) return (j + f) / 2;
     return f - sg * Math.max(Math.abs(g) / 2, Math.min(need, Math.abs(g) - R));
   };
-  /* The entry wholly on one side of the bar: in by the side facing it, at
-     its MIDDLE, wherever the foot is (the owner's list of 24.10, evening).
-   *
-     It used to come in straight at the foot's own place along that side,
-     anywhere in the side's middle half — which is right while the foot
-     stands in front of the entry's middle, as it does until the entry is
-     carried past the end of the bar. Then the foot stays at the end, and
-     the arrow slid along the side under it until a quarter in from the
-     corner, where a knee appeared at last; carried further, it gave the
-     side up for the end face. A step off the middle is a knee at once,
-     and the face is the one towards the bar however far along the entry
-     goes. Carried across the bar, `side` is the face on the other side,
-     so it is that one. */
+  /* The entry wholly on one side of the bar: in by the facing side, at its
+     middle. */
   const facing = portOnSide(b, side, 0, 1, ring);
   if(jP > pHi + 0.5){
     const fA = along(facing), fP = perp(facing);
@@ -582,9 +361,8 @@ function amalgamStem(geo, from, pnodes){
   const lineagesBeyond = pnodes.length &&
     pnodes.reduce((t, p)=> t + perp({x: p.x + p.w/2, y: p.y + p.h/2}), 0) / pnodes.length > jP;
   // Level with the bar: straight along its line into the near side.
-  /* …and so does a bar that runs through the entry nearer its edge than
-     that, which only a bar held where it was put, with the entry carried
-     onto it, can do: two turns there had no room at all. */
+  /* …and so does a bar running through the entry near its edge, where two turns
+     have no room. */
   const level = jP >= pLo + mP && jP <= pHi - mP || (geo.barDist < AMALGAM_CROWDED && jP > pLo + 1 && jP < pHi - 1);
   if(level && (dir > 0 ? jA < aLo : jA > aHi)){
     const port = portAt(toward(dir), ux ? from.y : from.x);
@@ -608,42 +386,18 @@ function amalgamStem(geo, from, pnodes){
   const mid = knee(jP, perp(port));
   return {pts: [from, pt(jA, mid), pt(along(port), mid), {x: port.x, y: port.y}], port};
 }
-/* A merge is drawn in named steps, each a function of its own, handing the
-   next what it worked out in one record (the merge's layout, `m`).
- *
-   It was one function of over eight hundred lines, and every list of fixes
-   to merges went through the middle of it: a T at the bar, the reach into
-   the junction and a straight lineage leaving the bar all lived in one
-   scope, so mending one case meant reading all of them, and breaking
-   another was a matter of which closure a line happened to use. The steps
-   are what that function did, in its order and to the letter — the
-   drawing is the same, markup and pixels (tests/snapshots.js) — so a fix to
-   the beads now reads the beads, and the layout that says where they stand
-   is one call above it.
- *
-     amalgamLayout        who lands where on the bar, which lineages leave
-                          it, the seam and the junction
-     amalgamSeams         each lineage's stretch, the joints between them,
-                          and which lineage runs on into the junction
-     drawBarLineage       one lineage that keeps the bar
-     drawBarReach         that lineage's last few units, into the junction
-     drawDepartedLineage  one lineage that left the bar
-     drawWayThrough       the tracings a lit lineage is seen along
-     drawBarBeads         the grips and the beads, painted last
- */
+/* A merge is drawn in named steps, each handing the next one record (the
+   layout, `m`). */
 var barJointNow = null;
 function drawAmalgam(list, ports){
   const geo = amalgamGeometry(list, ports);
   if(!geo) return;
   const m = amalgamLayout(geo, list, ports);
   amalgamSeams(m);
-  /* Where the bar's lineages meet, for a sum's operator, which stands over
-     that joint and nowhere else (drawEdgeNote; the owner's comment on the
-     placements of 30.11). Only while this merge's lines are drawn. */
-  /* …and where each lineage lands, in the bar's order, so that every
-     operator of a sum of three or more has a joint of its own (the
-     owner's list of 4.12): they all stood over the one joint, one over
-     another. */
+  /* Where the bar's lineages meet, for a sum's operator (drawEdgeNote). Only
+     while this merge's lines are drawn. */
+  /* …and where each lineage lands, in bar order, so every operator of a sum of
+     three or more has its own joint. */
   barJointNow = {to: m.b.id, at: m.dimple, ux: m.ux, uy: m.uy, junction: m.junction,
                  lands: m.allMembers.map((e, i)=> ({from: e.from, off: m.landingsAll[i], at: barPoint(m, m.landingsAll[i])}))};
   try{
@@ -676,72 +430,21 @@ function amalgamLayout(geo, list, ports){
       ? (s1.x + s1.w/2) - (s2.x + s2.w/2)
       : (s1.y + s1.h/2) - (s2.y + s2.h/2);
   });
-  /* A straight lineage keeps its PLACE on the bar and gives up only its
-     elbows: it lands exactly where it would have landed with corners —
-     its own stretch of the bar, between its neighbours' — and simply runs
-     to that landing in one line instead of coming down onto it and
-     turning. Leaving it out of the bar's arithmetic, which is what this
-     did first, moved it onto the nearest handover BEAD instead: a point
-     that belongs to a neighbour's turn, not to this lineage at all.
-   *
-     That holds with EVERY lineage straight as well. Such a merge used to
-     take another form entirely — no bar, every line running to one point
-     — which meant a reader who asked for straight segments lost the
-     super-line they were asking about. The owner's word is that the bar
-     stays and its lineages may be straight on it. */
+  /* A straight lineage keeps its place on the bar and gives up only its elbows:
+     it runs to the same landing in one line. */
   const allMembers = members;
   let n = members.length;
-  /* Where the bar hangs — see amalgamGeometry, which works it out from the
-     entry and its lineages alone so that the answer is available before
-     the ports are assigned as well as here. */
+  /* Where the bar hangs (amalgamGeometry). */
   const {cx, cy} = geo;
-  /* The junction, where the bar hands over to the merged arrow.
-   *
-   * This used to be pulled a little towards the entry, and the innermost
-   * members curved down into it, so the bar sagged where the arrow left
-   * it. The intent was to make the junction read as lineages POURING into
-   * the arrow rather than three lines that happen to touch — but it only
-   * ever worked from one side, and against a straight bar the sag showed
-   * as a hook on the left of the joint and nothing on the right.
-   *
-   * The bead does that job now, and does it symmetrically. So the members
-   * run straight onto the bar, the arrow leaves from the bar's own centre,
-   * and the bead covers the meeting. One decoration instead of two that
-   * disagreed. It is placed once the landings are known: the junction has
-   * to sit ON the bar, and where the bar is depends on where the lineages
-   * come from. */
+  /* The junction lies on the bar, straight; the bar does not sag towards it. */
 
 
-  /* The bar runs from the first parent's line to the last and no further —
-     it is the span the lineages actually cover, not a row of equal tiles
-     with half a tile sticking out at either end. Landing offsets are
-     symmetric about the entry's centre, so the merged arrow leaves from the
-     bar's true middle. Each member owns the stretch from the midpoint with
-     its previous neighbour to the midpoint with the next. */
-  /* Where each lineage lands on the bar: under the PORT it leaves by, not
-     under the middle of the entry it leaves.
-   *
-     These are two different points whenever an entry carries more than one
-     connector on that edge — the ports share the edge out evenly, and only
-     the middle one of an odd fan is at the centre. Landing every lineage
-     under the entry's centre therefore asked it to come down, step
-     sideways by the difference, and turn: a small jog at the top of the
-     line, on the very connectors that should be the tidiest on the chart.
-   *
-     The obvious fix — slide the port to meet the landing — is the wrong
-     one, because the even share along an edge is itself information and
-     must not be spent (a port is fastened to its side: 06-edge-geometry.js). The landing is ours to place and
-     the port is not, so the landing moves. Both properties then hold at
-     once: the fan leaves evenly spaced AND every lineage drops straight
-     onto the bar. */
-  /* A lineage that leaves ALONG the bar — by the bottom of its entry, say,
-     towards a bar that stands upright beside it — cannot land level with
-     its port: it has to run out of the entry first, and only then turn
-     towards the bar. Landing it level with the port asked it to run out,
-     come back, turn, and turn again — the S at the top of the line,
-     wherever a single corner would have done. So its landing is where its
-     run-out ends, and the run-out is pinned to that length, so the router
-     and this arithmetic agree on where the corner is. */
+  /* The bar runs from the first lineage's line to the last; each member owns
+     the stretch to the midpoints with its neighbours. */
+  /* Each lineage lands under the port it leaves by, not under its entry's
+     middle. */
+  /* A lineage leaving along the bar's axis runs out of its entry first and then
+     turns, so it lands a stub beyond its port. */
   const runOutAlong = (p)=>{
     const pn = p && SIDE_NORMAL[p.side];
     if(!pn) return 0;
@@ -758,46 +461,15 @@ function amalgamLayout(geo, list, ports){
     else if(src) c = sideIsVertical(side) ? src.x + src.w/2 : src.y + src.h/2;
     else return 0;
     const base = sideIsVertical(side) ? cx : cy;
-    /* Straight under the lineage, and nothing else.
-     *
-     * There used to be a cap here holding every landing within a fixed
-     * distance of the ENTRY, meant to stop the bar chasing an amalgam
-     * dragged away from its lineages. It could not do that — the bar
-     * spans its landings, and the landings are where the lineages are —
-     * and it did something else instead: because the cap was measured
-     * from the entry, sliding the entry ALONG its own bar moved every
-     * landing that was near the limit, so the parents' connectors
-     * shuffled sideways in step with an entry that has nothing to do with
-     * where they come down. The bar's length is already bounded by the
-     * ground the lineages cover, and how far the entry may be dragged from
-     * them is not this arithmetic's business, and is no longer
-     * anybody's: an entry goes where it is put. */
+    /* Straight under the lineage, with no cap tied to the entry's position. */
     return c - base;
   };
   const wantedAll = members.map(alongOf);
   const landingsAll = spreadLandings(wantedAll,
     members.map(e=> !entryBeingCarried(e.from)), AMALGAM_PITCH);
-  /* Which straight lineages leave the bar (the owner's rule, 22.10).
-   *
-     A lineage routed straight that stays on the bar comes straight DOWN
-     onto its own landing — exactly the line it would have with elbows, so
-     asking for straight changed nothing a reader could see. It now runs
-     on a slant where that says something and crosses nothing:
-   *
-      - at either END of the bar it gives up its stretch, the bar is built
-        from the others, and it runs to the end of that bar on its side.
-        Running on to the junction instead would cross every lineage
-        standing between it and the middle;
-      - in the MIDDLE it runs straight into the junction bead, unless that
-        line would cross another lineage on the way, when it stays on the
-        bar as before. The one standing over the junction already drops
-        into it, and stays as it is;
-      - one lineage always keeps the bar, so there is a bar for the merged
-        arrow to leave from and for the others to land on.
-   *
-     A middle lineage that the edges' leaving made the outermost one on the
-     bar stays, so the bar's ends — and the junction clamped between them —
-     are settled before any middle one is asked about. */
+  /* Which straight lineages leave the bar: one that would come straight down
+     anyway stays; others run on a slant where that crosses nothing — at either
+     end of the bar, or into the junction. */
   const leaves = new Map();
   const straightAt = (i)=> edgeStyleFor(members[i].from, members[i].to).routing === 'straight' &&
                            !!(ports.get(members[i]) && ports.get(members[i]).p1);
@@ -837,78 +509,35 @@ function amalgamLayout(geo, list, ports){
     }
     if(!blocked) leaves.set(i, 'junction');
   }
-  /* The bar itself is laid out from the lineages that stay on it. Their
-     landings are the ones worked out for everybody, so a lineage leaving
-     moves none of the others. */
+  /* The bar is laid out from the lineages that stay on it; their landings are
+     everyone's, so one leaving moves no other. */
   const departed = [];
   leaves.forEach((how, i)=> departed.push({e: members[i], how, start: startOf(i)}));
   const keep = members.map((_, i)=> !leaves.has(i));
   members = members.filter((_, i)=> keep[i]);
   const landings = landingsAll.filter((_, i)=> keep[i]);
   n = members.length;
-  /* The junction, where the bar hands over to the merged arrow: the
-     MIDDLE of the ground the lineages cover.
-   *
-     It used to want to be straight in front of the entry — offset 0,
-     clamped into the span — which reads well and made the stem vertical,
-     but it is one more thing about the merge that the entry decides. The
-     junction is where the colours hand over, so it sets how much bar each
-     lineage owns; sliding the entry sideways therefore lengthened one
-     lineage's stretch and shortened another's, and a callout anchored on
-     one of those stretches was carried along with it. Nothing about a
-     merge should move because the entry it feeds was put somewhere else.
-     The stem leans instead, which is what a connector does. */
-  /* Two points, not one — which is what the last two rounds kept getting
-     wrong by insisting they were the same thing.
-   *
-     The SEAM is where the lineages hand the bar over to one another and
-     where the colours change: it belongs to the merge, so it is the middle
-     of the ground the lineages cover and it does not move when the entry
-     does. That is what keeps a callout anchored on a lineage's stretch of
-     bar exactly where it was put.
-   *
-     The JUNCTION is where the merged arrow leaves the bar. That is the
-     stem of the connector into the entry, and a connector's job is to
-     reach the thing it feeds — so it stands in front of the entry,
-     clamped to the bar it has to leave from, and travels along the bar as
-     the entry is dragged. Nothing else on the merge depends on it. */
-  /* Taken from EVERY lineage, those that left the bar included, and only
-     then held on the bar that is drawn: a straight lineage leaving moves
-     no colour's hand-over and no callout anchored on a stretch. */
+  /* The junction is the middle of the ground the lineages cover, which the
+     entry does not move. */
+  /* Two points: the SEAM, where colours hand over, is the middle of the
+     lineages' ground and fixed; the FOOT, where the arrow leaves, is in front
+     of the entry. */
+  /* Taken from every lineage, departed ones included, then held on the drawn
+     bar. */
   const seam = Math.max(landings[0], Math.min(landings[n-1],
     (landingsAll[0] + landingsAll[landingsAll.length - 1]) / 2));
-  /* Where the merged arrow leaves the bar — in front of the entry, and on
-     a LANDING when it is nearly on one.
-   *
-     What the entry hangs from is the bar in front of it, so the stem
-     leaves from in front of the entry and from nowhere else. An attempt to
-     have it settle onto the nearest lineage's landing — so that the two
-     would share one bead — is reverted: it moved the foot of the merged
-     arrow away from the entry it belongs to, which is a worse thing than
-     the doubled mark it was chasing. */
-  /* …unless the merged arrow has been bent by hand. Then its route is the
-     corners somebody set, and the first of them stands straight out from
-     where it leaves the bar — so that is where it leaves, wherever the
-     entry is put. Travelling with the entry, the foot slid along the bar
-     under corners that stayed where they were, and the route between them
-     folded back on itself (the owner's list of 24.10). */
+  /* The merged arrow leaves the bar in front of the entry, snapping to a
+     landing when nearly on one. */
+  /* …unless the arrow is bent by hand: then it leaves straight under its first
+     corner. */
   const outStyle = edgeStyleFor('', b.id);
   const footBend = outStyle.routing !== 'straight' && outStyle.bends && outStyle.bends.length
     ? outStyle.bends[0] : null;
   let foot = footBend ? (ux ? footBend[0] - cx : footBend[1] - cy) : 0;
-  /* A bar that has been put somewhere stays put however close the entry
-     is carried to it, or onto it — but in front of an entry closer to it
-     than the arrow's own head there is no room to leave from, and the
-     arrow was drawn shorter than its head, pointing back at the bar, and
-     then from inside the box (the owner's video of 24.10). So the foot
-     steps along the bar to just past the entry's end, and the arrow comes
-     in by its side (see amalgamStem). Only where the bar reaches that far;
-     otherwise it stays in front, as it always did. */
-  /* …and only while the bar runs THROUGH the entry. An entry wholly on
-     one side of it, however close, is fed by the face towards the bar
-     (the owner's list of 24.10, evening: the face it had, or the one
-     opposite once it is carried across), with as much arrow as there is
-     room for; the side was the wrong port for it. */
+  /* A held bar stays put however close the entry is carried, but with no room
+     for the arrow's head, the foot steps along the bar to the side. */
+  /* …only while the bar runs through the entry. An entry wholly on one side is
+     fed by the face towards the bar. */
   const across = [[b.x, b.y], [b.x + b.w, b.y + b.h]].map(([x, y])=> (x - cx) * nrm.x + (y - cy) * nrm.y);
   const straddles = Math.min(...across) < 0.5 && Math.max(...across) > -0.5;
   if(!footBend && straddles){
@@ -924,31 +553,19 @@ function amalgamLayout(geo, list, ports){
     axis: ux ? 'x' : 'y',
     lo: (ux ? cx : cy) + landings[0],
     hi: (ux ? cx : cy) + landings[n-1],
-    /* Where the bar lies on the OTHER axis, so the guide can put a mark on
-       the middle of it. The middle is not drawn on the chart at rest — it
-       is not a seam and marking it says nothing — but it is exactly what
-       the hand is aiming at while the entry is being centred, and a line
-       crossing the bar does not say WHICH point on the bar it means. */
+    /* Where the bar lies on the other axis, for the guide's mark at its middle
+       while centring. */
     cross: ux ? cy : cx,
     /* Where the bar stands, in the form a fixed bar is kept in — what a
        drag writes down when it first takes hold of it (fixAmalgamBars). */
     rest: geo.rest,
-    /* Where each lineage lands, and where it would land if nothing were
-       crowding it — its port. The first is what the bar's guides are laid
-       out from; the second is how far a parent's port stands from its
-       own middle, which is what a parent being carried along the bar is
-       really positioning. */
+    /* Where each lineage lands and where its port would put it; guides use the
+       first, a parent carried along the bar the second. */
     landings: allMembers.map((e, i)=> ({from: e.from,
                                         at: (ux ? cx : cy) + landingsAll[i],
                                         port: (ux ? cx : cy) + wantedAll[i]}))
   });
-  /* The bar is STRAIGHT. It was straight before two rounds of trying to
-     give it a shape, and neither shape was ever the point: a bow away from
-     the entry and a sag towards it are both a bend in a line that is meant
-     to be the level the lineages arrive at. The lineages come down, they
-     turn onto it, they run along it, and the merged arrow leaves from the
-     middle. The only thing that has to be right is the TURN — see the
-     corner guarantee in amalgamSeams. */
+  /* The bar is straight: the level the lineages arrive at. */
   return {geo, ports, b, ring, side, nrm, ux, uy, cx, cy, allMembers, members, n,
           landings, landingsAll, departed, seam, junction,
           dimple: {x: cx + ux*junction, y: cy + uy*junction},
@@ -960,30 +577,10 @@ function amalgamLayout(geo, list, ports){
 
 function amalgamSeams(m){
   const {b, members, n, landings, seam, junction} = m;
-  /* Each lineage's stretch of the bar: from the midpoint with its previous
-     neighbour to the midpoint with the next.
-
-     The turn onto the bar is a rounded corner, and a rounded corner needs
-     LEG to hold its radius on both sides of the bend. Both legs are
-     guaranteed: the run-up is a stub of AMALGAM_APPROACH, and the run
-     along the bar is half the gap to the nearest neighbour, which the
-     spacing passes above keep at AMALGAM_PITCH or more however the entry
-     is dragged. Neither can collapse, so the corner cannot square off. */
-  /* Where each lineage's colour runs to.
-   *
-   * A colour travels along the bar from where its lineage lands TOWARDS
-   * the junction, and it keeps the bar until the next lineage joins and
-   * takes over. So a lineage owns the stretch between its own landing and
-   * its neighbour's on the junction side — not the two half-stretches
-   * either side of it, which is what this did first. The difference shows
-   * wherever the lineages are unevenly spaced: the seams sat at the
-   * midpoints, in open bar, instead of at the landings where one lineage
-   * actually hands over to the next.
-   *
-   * The pair straddling the junction hand over AT the junction, since past
-   * it a colour would be travelling away from the arrow it feeds. The
-   * lineage sitting on the junction itself owns no bar at all — it lands
-   * exactly where the merged arrow leaves. */
+  /* Each lineage's stretch: midpoint to midpoint with its neighbours. Both legs
+     of its rounded turn are guaranteed (AMALGAM_APPROACH and half the gap). */
+  /* A lineage's colour runs from its landing towards the junction, until the
+     next lineage takes over. */
   const bounds = landings.map((o, i)=>{
     if(o < seam){
       const nxt = (i+1 < n) ? landings[i+1] : o;
@@ -1001,39 +598,18 @@ function amalgamSeams(m){
   amalgamBars.get(b.id).stretches = members.map((e, i)=> ({from: e.from,
     lo: (m.ux ? m.cx : m.cy) + bounds[i].lo, hi: (m.ux ? m.cx : m.cy) + bounds[i].hi}));
 
-  /* A note on a lineage of a merge is a note like any other.
-   *
-     There used to be a whole apparatus here for placing them: the fan's
-     ground as a box to stay out of, every line of the construction
-     collected so a card could be tested against all of them, a direction
-     worked out per lineage from which end of the bar it sat on, and the
-     notes drawn last so they could be judged against the finished shape.
-     All of it existed to GUESS a good spot, and guessing is no longer what
-     happens — a leader is aimed by hand, and keeps the angle and distance
-     it was given (calloutOffsets, 11-edge-notes.js). The apparatus had become an elaborate
-     way of computing an answer nobody reads. */
+  /* A note on a merge's lineage is a note like any other. */
 
-  /* Where the beads will stand — worked out before anything is drawn,
-     because a lineage's own end at the bar has to stop at the edge of the
-     bead it runs into rather than under it (see barEndOf). The beads
-     themselves are still painted last. */
+  /* Where beads will stand, worked out before drawing so a lineage's end can
+     stop at its bead's edge (barEndOf). Beads are painted last. */
   const joints = [];
   for(let i = 0; i < n - 1; i++){
     const jAt = bounds[i].hi;                       // == bounds[i+1].lo
     if(Math.abs(jAt - junction) < AMALGAM_BEAD_CLEAR) continue;
-    /* Never the same point twice. Evenly spaced lineages hand the bar over
-       at one and the same place — the middle — so every seam between them
-       resolved to that one point and the bar carried two or three beads
-       stacked on the same pixel, each drawn over the last. */
+    /* Never the same point twice: no beads stacked on one pixel. */
     if(joints.some(j=> Math.abs(j.at - jAt) < 0.75)) continue;
     const pairAt = [amalgamMemberColor(members[i]), amalgamMemberColor(members[i+1])];
-    /* And nothing at all at the MIDDLE of the bar unless something really
-       changes there. The middle is where the arithmetic puts every seam of
-       an evenly spaced merge, so a bead there was not marking a hand-over
-       the reader could see — it was a dot in the centre of a plain line.
-       The middle is worth knowing when you are lining the entry up on it,
-       and that is a guide: it is drawn while the entry is carried with
-       Shift held, and at no other time. */
+    /* No bead at the bar's middle unless something changes there. */
     if(Math.abs(jAt - seam) < 0.75 && pairAt[0] === pairAt[1]) continue;
     joints.push({at: jAt, pair: pairAt, i});
   }
@@ -1046,19 +622,8 @@ function amalgamSeams(m){
                       : bounds.findIndex(r=> Math.abs(r.lo - seam) < 1e-6 && r.hi > seam);
 }
 
-/* What a lineage's end at the bar is, given where along the bar its line
-   ends and which way it was going: the tip of its head, which way the
-   head points, and where the line under it stops.
- *
-   The head used to be drawn where the lineage LANDS, pointing down into
-   the bar — at the first bead it passes, while its colour ran on along
-   the bar past the head to where it really hands over (the owner's list
-   of 24.10). A lineage's end is where its line ends: the far end of its
-   stretch, or the junction for the one that runs on into it. The tip
-   stops at the edge of the bead standing there, and the line stops under
-   the head, as everywhere else on the chart — run on under it, a colour
-   with any transparency showed the line through the head, and the head
-   read as washed out. */
+/* A lineage's end at the bar: the tip of its head, its direction, and where the
+   line under it stops. */
 function beadAround(m, off){
   if(m.junctionBead && Math.abs(off - m.junction) < AMALGAM_BEAD_R + 1) return {c: m.junction, r: AMALGAM_BEAD_R};
   const j = m.joints.find(j=> Math.abs(j.at - off) < 0.75);
@@ -1095,97 +660,57 @@ function lastBefore(pts, at){
   return pts[k];
 }
 
-/* One lineage that keeps the bar. What it leaves behind for the steps
-   after it: its end at the bar (barEnds), each piece of the bar as drawn
-   and where along the bar it sets off from (spans, starts — what the way
-   through is laid from), its run along the bar as drawn (stretches — the
-   reach has to lie on exactly the same line where it crosses one), and
-   its part of the bar on its own (barPieces — what a picked bar is lit
-   along, see paintBarFocus). */
+/* One lineage that keeps the bar. Leaves for later steps: its bar end
+   (barEnds), the bar pieces and starts, its stretches, and its hit and glow
+   data. */
 function drawBarLineage(m, e, i){
   const {b, ports, geo, side, nrm, n, landings, seam, junction} = m;
   const a = nodes.get(e.from);
   const recM = ports.get(e);
   if(!a || !recM || !recM.p1) return;
-  /* …and it keeps no hand-set bends.
-   *
-     A bend is a route somebody drew by hand, and a merged lineage has no
-     route of its own to draw: where it leaves, where it comes down and
-     where it turns onto the bar are all decided by the merge, and the
-     bar moves with the parents every time one of them is touched. A
-     point pinned in chart coordinates through that has nothing to hold
-     on to — it dragged the line out of the fan and put a kink in it a
-     stub away from the bar. The bends stay in the file, so breaking the
-     merge brings back the route that was drawn; while the merge stands
-     they are simply not part of it (see drawBendHandles, which offers
-     no handles here either). */
+  /* …and no hand-set bends: the merge decides its whole route. */
   const style = Object.assign({}, edgeStyleFor(e.from, e.to), {bends: undefined});
   const color = amalgamMemberColor(e);
   const dash = DASH_PATTERNS[style.dash];
   const o = landings[i];
   const {lo, hi} = m.bounds[i];
 
-  /* Where this lineage meets the bar, and where its colour runs to.
-
-     It comes STRAIGHT DOWN onto its own landing and turns once, inward
-     along the bar — one 90° bend with a full radius on either side of
-     it, exactly the corner every other connector on the chart turns.
-
-     It used to arrive along the bar instead, from beyond its landing,
-     which meant the router had to bring it to bar level a stub's length
-     PAST the landing and walk it back: down, a jog outward, then a
-     180° reversal into the bar. There is no radius that can round a
-     reversal — which is why the turn onto the bar stayed a hard corner
-     however the bar itself was shaped, and why it broke completely when
-     dragging an entry left the jog nothing to happen in.
-
-     The stretch of bar OUTSIDE the landing — the half it shares with
-     its outer neighbour — is drawn as its own straight run in the same
-     colour, collinear with the turn, so the colours still tile the bar
-     end to end with nothing left uncovered and nothing overlapping. */
-  /* Its whole stretch lies on the junction side of its landing, so the
-     line comes down, turns once, and runs to the end of it. There is no
-     second half on the far side to cover any more — the neighbour out
-     there owns the bar right up to this landing. */
+  /* It comes straight down onto its landing and turns once, inward along the
+     bar. */
+  /* Its whole stretch is on the junction side of its landing, so it turns once
+     and runs to the end. */
   const inward = (o < seam) ? hi : lo;
   const land = barPoint(m, o);
 
-  /* It leaves its entry by the MIDDLE of the side amalgamFromSide chose
-     — see resolvePorts, which seats a merged lineage at the centre of
-     its side and moves the ordinary connectors sharing that side out of
-     its way. The port is therefore already where it belongs, and the
-     landing is placed under it (see alongOf) rather than the other way
-     round: the lineage comes down in one straight run, and nothing of
-     the merge depends on which slot of a fan it happened to be given. */
+  /* It leaves by the middle of the side amalgamFromSide chose (resolvePorts);
+     the landing is placed under the port (alongOf). */
   const p1raw = recM.p1 || portOnSide(a, amalgamFromSide(a, geo, style), 0, 1, style.fromRing || 0);
   const run = Math.abs(m.runOutAlong(p1raw));
   const p1 = run ? Object.assign({}, p1raw, {stub: run}) : p1raw;
   // Approached head-on, from the side the lineages are on.
-  /* …from whichever side of the bar the lineage is on. That is the far
-     side, from the entry, whenever the entry stands clear of its
-     lineages; carried past the bar, the entry has them on its own side,
-     and approaching from beyond the bar there sent the line past it, back
-     round and onto it again — the hooked corner at either end. */
+  /* …from whichever side of the bar the lineage is on, so no hooked corner. */
   const beyond = (p1raw.x - land.x) * nrm.x + (p1raw.y - land.y) * nrm.y >= 0;
   const target = {x: land.x, y: land.y, side: beyond ? side : OPPOSITE_SIDE[side],
                   ring: 0, stub: AMALGAM_APPROACH};
-  const { pts } = pathFromPorts(p1, target, style, new Set([a.id, b.id]), recM.lane || 0);
-  /* Only the two lineages at the ENDS of the bar round their turn onto
-     it. For them the bar starts where they land, and a rounded corner is
-     what any connector turning a corner does. For every lineage between
-     them the bar runs straight THROUGH the landing — its own colour one
-     way, its neighbour's the other — so the join is a T, and rounding a
-     T bends the upright away from the crossbar as though the line went
-     somewhere it does not. */
+  const routed = pathFromPorts(p1, target, style, new Set([a.id, b.id]), recM.lane || 0).pts;
+  /* A curve onto the bar turns once, as onto an entry: it leaves straight at
+     the bar. */
+  const curved = onCurve(style) && (i === 0 || i === n-1);
+  const out = SIDE_OUT[p1raw.side];
+  const square = out && Math.abs(out[0] * nrm.x + out[1] * nrm.y) > 0.99;
+  const pts = curved && square
+    ? [routed[0], (()=>{ const k = (p1.x - land.x) * nrm.x + (p1.y - land.y) * nrm.y;
+                         return {x: p1.x - nrm.x * k, y: p1.y - nrm.y * k}; })()]
+    : routed;
+  /* Only the two end lineages round their turn onto the bar; between them the
+     join is a T and stays square. */
   const onEnd = (i === 0 || i === n-1);
   const bar = Math.abs(inward - o) > 0.5 ? barPoint(m, inward) : null;
-  /* Its own ends, as any connector has (the owner's ask, 23.10): an
-     arrowhead or a T where it leaves its entry, cut back from the line
-     as everywhere else, and one where it meets the bar. */
+  /* Its own ends, as any connector's: head or T at its entry, and one at the
+     bar. */
   const cutIn = mergeMemberCutIn(style, p1, e.from);
-  /* Its end at the bar: along its stretch, at the junction for the one
-     that runs on into it (which is drawn with the reach, below), or at
-     its landing for one that owns no bar. */
+  /* Its end at the bar: along its stretch, at the junction for the one that
+     runs on, or at its landing. */
   const tail = i === m.reachK ? barEndOf(m, style, o, junction)
     : bar ? barEndOf(m, style, o, inward)
     : pointEndOf(m, style, lastBefore(pts, land), land, o);
@@ -1196,39 +721,42 @@ function drawBarLineage(m, e, i){
   const joined = (bar && onEnd) ? ptsD.concat([own && !style.sinusoid ? own.line : bar]) : ptsD;
   let d = style.sinusoid ? wavyPath(joined, cutIn, own && (onEnd || !bar) ? own.cut : 0)
                          : roundedPath(joined, edgeCornerR(style));
-  /* A wavy lineage waves along its stretch of the bar too. The stretch
-     is its own run, started afresh at the landing, so the T stays a T:
-     the upright arrives at the bar and the ripple sets off along it,
-     rather than one wave laid round the corner as though the line turned
-     there. It was always drawn straight, so a lineage set to wavy came
-     down rippling and then ran the whole of its colour along the bar as
-     a plain line. A wave fits whole lengths into its run and so ends on
-     the bar's own line, where the next colour picks up. */
+  /* A wavy lineage waves along its stretch of the bar too, started afresh at
+     the landing so the T stays a T. */
   if(bar && !onEnd){
     const stop = own ? own.line : bar;
     d += style.sinusoid ? ' ' + wavyPath([land, bar], 0, own ? own.cut : 0, true)
                         : ` L${stop.x.toFixed(2)},${stop.y.toFixed(2)}`;
     m.stretches[i] = {land, bar, wavy: !!style.sinusoid};
   }
-  /* What the reader sees, whichever way the corner was drawn. `joined`
-     carries the bar leg only for the two end lineages, so anchoring a
-     note on it put a note on a MIDDLE lineage back on the short routed
-     line — the very bug the anchor was changed to fix, still there for
-     every lineage that was not at one end of the bar. */
-  const notePts = bar ? pts.concat([bar]) : pts;
+  /* `joined` carries the bar leg only for the end lineages; a note anchors on
+     what the reader sees. */
+  /* …and on a curve its notes, callouts and lit bar go along the curve. */
+  const swung = curved && !style.sinusoid;
+  const notePts = swung ? curveThrough(bar ? pts.concat([bar]) : pts, CURVE_STEP)
+    : bar ? pts.concat([bar]) : pts;
+  /* The curve from where it is nearest the corner on: the stretch that
+     is its turn onto the bar and its run along it. */
+  const onBar = (line, end)=>{
+    let k = 0, best = Infinity;
+    line.forEach((q, j)=>{ const dd = Math.hypot(q.x - land.x, q.y - land.y); if(dd < best){ best = dd; k = j; } });
+    const run = line.slice(k);
+    if(end) run.push(end);
+    return polylinePath(run);
+  };
   // A gradient runs the length of the lineage, bar stretch and all.
   const paint = style.gradient ? makeEdgeGradient(style.gradient, notePts) : color;
   if(bar){
     const piece = style.sinusoid ? wavyPath([land, bar], 0, 0, true)
       : `M${land.x.toFixed(2)},${land.y.toFixed(2)} L${bar.x.toFixed(2)},${bar.y.toFixed(2)}`;
-    /* Lit as far as the line goes, not to the bar point: a lineage
-       ending in a T stops its gap short of the next one, and the paper
-       tracing laid on to the point showed there as a white notch in the
-       glow, the grid wiped out under it (the owner's list of 15.11). */
-    const lit = !own ? piece : style.sinusoid ? wavyPath([land, bar], 0, own.cut, true)
+    /* Lit as far as the line goes, not to the bar point, so no white notch
+       shows in the glow. */
+    const lit = swung ? onBar(curveThrough(joined, CURVE_STEP))
+      : !own ? piece : style.sinusoid ? wavyPath([land, bar], 0, own.cut, true)
       : `M${land.x.toFixed(2)},${land.y.toFixed(2)} L${own.line.x.toFixed(2)},${own.line.y.toFixed(2)}`;
     m.barPieces.push({from: e.from, d: lit});
-    m.spans.push({lo: Math.min(o, inward), hi: Math.max(o, inward), d: piece, stroke: paint, style, from: e.from});
+    m.spans.push({lo: Math.min(o, inward), hi: Math.max(o, inward), d: swung ? onBar(notePts) : piece,
+                  stroke: paint, style, from: e.from});
   }
   m.starts.push({from: e.from, at: o});
   const attrs = {class:'edge struct amalgam-member', d, stroke: paint,
@@ -1240,45 +768,19 @@ function drawBarLineage(m, e, i){
   edgePath(attrs, style, edgeLayer);
   drawRingCap(pts[0], paint, dash, e.from, e.to, isDoubleDash(style), d);
   drawMergeMemberEnds(e, style, pts, p1, paint, tail);
-  /* The note is anchored on the line the reader actually sees, bar leg
-     and all. It used to be anchored on the routed part alone, so a point
-     picked halfway along a merged lineage landed halfway along a shorter
-     line — the note appeared somewhere the reader had not pointed at. */
-  /* Asked unconditionally: whether there is anything to draw is one
-     question with one answer, and drawEdgeNote is where it lives — an
-     empty note is still drawn while it is being started. */
-  /* In the line's own paint, a gradient included, as any connector's
-     note and callout are (the owner's list of 1.12: on a merge they took
-     its first colour alone). */
+  /* The note is anchored on the line as seen, bar leg and all. */
+  /* Asked every time: drawEdgeNote decides whether there is anything to draw. */
+  /* In the line's own paint, gradient included. */
   drawEdgeNote(style.note, notePts, style.notePos, e.from, e.to,
                               style.noteAt, paint, style.noteBg);
   drawCalloutLeaders(e.from, e.to, notePts, paint);
   edgeHit(d, e.from, e.to);
 }
 
-/* And the one arrow out of the middle of the bar into the entry, carrying
-   every contributing colour.
-
-   It is deliberately left with no source entry of its own. This stretch
-   belongs to the merge, not to any single lineage: filtering away one
-   parent should take that parent's line and its stretch of the bar and
-   nothing else, leaving the merged arrow to carry whatever is still
-   there. Naming a source here — it used to name the first member — meant
-   hiding one tag could delete the arrow the whole amalgam hangs from. */
-/* The lineage next to the junction runs on INTO it.
- *
- * The colours hand over at the seam, the middle of the ground the
- * lineages cover, and that point stands still whatever the entry does
- * (see the seam in amalgamLayout). The merged arrow leaves from in front
- * of the entry, and the two are rarely the same point. Between them lay a
- * few units of bar that belonged to the lineage on the far side — which no
- * one sees while the merge is all one ink, and which every reader sees
- * the moment one lineage is lit: its line came down, turned, ran a
- * stub's length and stopped just short of the dot it was plainly
- * feeding, the bar between dimmed with the rest. So the lineage on the
- * near side of the junction carries its own line on to it. Its stretch,
- * and so the seam and anything anchored on the stretch, is unchanged;
- * this is only the last few units of line, drawn over its neighbour's. */
+/* The one arrow from the bar into the entry, carrying every colour. It has no
+   source entry: filtering one parent leaves it to the rest. */
+/* The lineage next to the junction runs on into it, covering the bar between
+   the seam and the foot. */
 function drawBarReach(m){
   const {members, bounds, seam, junction} = m;
   if(m.reachK < 0) return;
@@ -1290,18 +792,13 @@ function drawBarReach(m){
      under it. */
   const tail = m.barEnds.get(k);
   const from = barPoint(m, seam), to = tail ? tail.line : barPoint(m, junction);
-  /* Drawn over its neighbour's stretch, so it takes that stretch's
-     shape: where the neighbour ripples, this is the same ripple cut
-     to the few units between the seam and the junction — a straight
-     piece laid over a wave stood out as a flat bar across its crests. */
+  /* Drawn over the neighbour's stretch, it takes that stretch's shape (its
+     ripple). */
   const j = junction > seam ? bounds.findIndex(r=> Math.abs(r.lo - seam) < 1e-6 && r.hi > seam)
                             : bounds.findIndex(r=> Math.abs(r.hi - seam) < 1e-6 && r.lo < seam);
   const under = j >= 0 ? m.stretches[j] : null;
-  /* …unless the lineage carrying it on is wavy itself, when it is its
-     OWN ripple that runs on: the line is that lineage's, and laying it
-     as a straight piece (or as the neighbour's ripple) between the last
-     of its waves and the dot it feeds is the style giving out a few
-     units short of where the line ends. */
+  /* …unless the lineage carrying it on is wavy itself: then its own ripple runs
+     on. */
   const d = style.sinusoid
     ? wavyPath([from, barPoint(m, junction)], 0, tail ? tail.cut : 0, true)
     : (under && under.wavy)
@@ -1318,10 +815,9 @@ function drawBarReach(m){
                 stroke: amalgamMemberColor(e), style, from: e.from});
 }
 
-/* A lineage that left the bar: one straight line, from the port to the end
-   of the bar on its side or into the junction (see `leaves` in
-   amalgamLayout). Everything a lineage carries — the ring cap, its note
-   and callouts, the hit line, its part of a lit bar — goes with it. */
+/* A lineage that left the bar: one straight line from its port to the bar's end
+   or the junction (`leaves` in amalgamLayout), with everything a lineage
+   carries. */
 function drawDepartedLineage(m, {e, how, start}){
   const {ports, allMembers, members, n, landings, junction, dimple} = m;
   const style = Object.assign({}, edgeStyleFor(e.from, e.to), {bends: undefined});
@@ -1333,9 +829,7 @@ function drawDepartedLineage(m, {e, how, start}){
   const pts = [start, end];
   const p1 = ports.get(e).p1;
   const cutIn = mergeMemberCutIn(style, p1, e.from);
-  /* Its end where it meets the bar: off the bead standing there, which
-     for one running to the bar's end is that end's own (drawn below)
-     unless the junction's is already on it. */
+  /* Its end off the bead standing there. */
   const nearJunction = Math.hypot(end.x - dimple.x, end.y - dimple.y) < AMALGAM_BEAD_CLEAR;
   const tail = pointEndOf(m, style, start, end, nearJunction ? junction : null);
   if(tail && how === 'end' && !nearJunction){
@@ -1370,18 +864,8 @@ function drawDepartedLineage(m, {e, how, start}){
     from: e.from, to: (allMembers.indexOf(e) === 0 ? members[0] : members[n - 1]).from});
 }
 
-/* The way through.
- *
-   A lineage's colour runs along the bar only as far as its neighbour's
-   landing; from there to the junction the bar is other lineages'. So
-   picking an outer parent lit its line, its own stretch, the merged
-   arrow — and between them, on the very path it was picked to show,
-   stretches of bar stepped back with the rest of the chart: the lit way
-   broke at the seam (the owner's list of 24.10). Each lineage therefore
-   carries a tracing of every piece of bar between it and the junction,
-   in that piece's own colour and line, unseen unless the lineage is lit
-   — and lit, it is the path. The joints it passes say so too (data-via),
-   so a dimmed bead does not stand in the middle of a lit way. */
+/* The way through: picking a lineage lights the stretches of other lineages
+   between it and the junction too, so the lit path is unbroken. */
 function drawWayThrough(m){
   const {b, junction} = m;
   m.starts.forEach(({from, at})=>{
@@ -1397,58 +881,20 @@ function drawWayThrough(m){
   });
 }
 
-/* The bead over the junction.
- *
- * Where the members' curves, the bar and the merged arrow all meet, three
- * strokes of three different colours end at very nearly the same point.
- * However carefully the tangents are matched, the meeting shows: a nick
- * where two curves part by a fraction of a pixel, a corner of one colour
- * poking past another. Rather than keep chasing the geometry, the joint
- * is covered by something that belongs there — a bead carrying every
- * lineage's colour, which is exactly what the junction MEANS.
- *
- * Its gradient runs across the bead along the bar, not along the arrow,
- * so all the colours appear in it. Painted last, so it covers whatever
- * it is hiding, and given the merged arrow's own from/to so the tag
- * filter treats it as part of the merge. */
-/* A bead at every joint, not only at the middle.
- *
- * Where two lineages' stretches of the bar meet, one colour ends and the
- * next begins — a hard seam in the middle of what reads as one line. The
- * junction has always been covered by a bead carrying every colour;
- * these do the same job at the same scale for the two colours that
- * actually meet there, so the bar reads as a chain of lineages joined at
- * marked points rather than a line that changes colour for no reason.
- * Drawn before the junction's own bead, which stays the one carrying the
- * whole gradient and sits on top wherever the two coincide. */
-/* Every joint except one the junction bead is already standing on.
- *
- * The junction moves along the bar with the entry, so sooner or later it
- * passes a joint — and two beads a few pixels apart, one of them carrying
- * every colour and the other two of them, read as one dot that has been
- * drawn twice. That is the doubled mark on the merged connector. The
- * junction's bead is the larger of the two and carries the whole
- * gradient, so where they land together it is the one that stays. */
-/* The MIDDLE of the bar is not a seam anybody needs marked.
- *
- * It is where the two outermost lineages meet in the arithmetic, so on
- * an evenly spaced merge every hand-over lands on it at once and the bar
- * carries a dot in its centre for no reason a reader could name — and
- * two or three dots stacked on the same pixel, at that. The middle is
- * useful for exactly one thing, which is lining the entry up with it,
- * and that is a GUIDE: it is drawn while the entry is being carried with
- * Shift held, in the guide layer, and at no other time. */
+/* A bead over the junction, where three strokes of three colours meet, so the
+   meeting shows no nicks. */
+/* A bead at every joint, where one lineage's colour hands over to the next. */
+/* Except a joint the junction bead already stands on. */
+/* No bead at the bar's middle: it is where the arithmetic puts every seam of an
+   even merge, not a hand-over. */
 function drawBarBeads(m, colors){
   const {b, ux, uy, members, n, landings, junction, dimple} = m;
   const viaOf = (off)=> m.starts.filter(s=> (s.at - off) * (junction - off) < 0).map(s=> s.from);
   /* The grip on the bar goes in before the beads, which stay the last
      thing painted — they cover the seams — and take no pointer. */
   drawBarGrip(b.id, barPoint(m, landings[0]), barPoint(m, landings[n-1]), ux);
-  /* Where a parent's line meets the bar swells while that parent is
-     carried, as the junction does when the merge is carried by it (the
-     owner's list of 20.11): the bead standing where its lineage lands,
-     or at the end of the bar it runs to. Each bead says whose landing it
-     is, so the carry can find it without drawing anything again. */
+  /* A parent's landing bead swells while that parent is carried; each bead
+     names whose landing it is. */
   const carriedHere = (nodeDragState && nodeDragState.moved && !nodeDragState.alongBar)
     ? new Set(nodeDragState.members.map(c=> c.id)) : null;
   const landsAt = jAt=>{
@@ -1458,15 +904,7 @@ function drawBarBeads(m, colors){
   m.joints.forEach(({at: jAt, pair, i})=>{
     const jp = barPoint(m, jAt);
     const r = AMALGAM_JOINT_R;
-    /* A seam is marked whether or not the colour changes across it.
-     *
-       0.9.17 skipped the ones where the two lineages meeting are the same
-       colour, on the reasoning that a bead there marks nothing. It marks
-       the JOIN — which lineage hands the bar over to which — and on a
-       chart whose entries mostly share the default ink that reasoning took
-       every bead off every bar and left the construction unreadable. The
-       doubled dot was never this; it was the seam the junction bead is
-       already standing on, and the clearance above is what deals with it. */
+    /* A seam is marked whether or not the colour changes: it marks the join. */
     const jointPaint = makeEdgeGradient(pair, [
       {x: jp.x - ux*r, y: jp.y - uy*r},
       {x: jp.x + ux*r, y: jp.y + uy*r}
@@ -1481,9 +919,8 @@ function drawBarBeads(m, colors){
                   'data-via': viaOf(jAt).join('\u0000')}, edgeLayer);
   });
 
-  /* A lineage that runs to the end of the bar joins it there, and the join
-     is marked like every other hand-over on the bar — unless the junction's
-     own bead is already standing on it. */
+  /* A lineage running to the bar's end is marked there too, unless the
+     junction's bead is on it. */
   m.departedEnds.forEach(({at, pair, from, to})=>{
     if(Math.hypot(at.x - dimple.x, at.y - dimple.y) < AMALGAM_BEAD_CLEAR) return;
     const r = AMALGAM_JOINT_R;
@@ -1516,11 +953,8 @@ function mergeMemberCutIn(style, port, fromId){
   if(!style.arrowIn) return 0;
   return endCutFor(style.teeIn, style.openIn, port, fromId);
 }
-/* A lineage's two ends: the one at its entry, which is an ordinary end,
-   and the one at the bar — barEnd, an arrowhead, an open one or a T,
-   pointing the way the line was going where it ends (see barEndOf). A T
-   at the bar stands its gap off the bead, the way a T at an entry stands
-   off the border. */
+/* A lineage's two ends: at its entry, ordinary; at the bar, barEnd (barEndOf).
+   A T at the bar stands its gap off the bead. */
 function drawMergeMemberEnds(e, style, pts, port, paint, tail){
   if(style.arrowIn && pts.length >= 2 && port){
     const tip = portTip(Object.assign({}, port, {x: pts[0].x, y: pts[0].y}));
@@ -1532,73 +966,31 @@ function drawMergeMemberEnds(e, style, pts, port, paint, tail){
   if(tail){
     const g = style.barEnd === 'tout' ? drawTeeHead(arrowLayer, tail.x, tail.y, tail.ang, paint, e.from, e.to, 0)
       : drawArrowHead(arrowLayer, tail.x, tail.y, tail.ang, paint, e.from, e.to, null, 0, style.barEnd === 'oout');
-    /* Marked as the end at the bar, which a picked bar lights with it
-       (see paintBarFocus): the line it ends is lit, and the T or the head
-       on the end of it is part of that line. */
+    /* Marked as the end at the bar, lit with a picked bar (paintBarFocus). */
     g.classList.add('bar-end');
   }
 }
-/* The merged arrow, in whatever look it has been given.
- *
- * It used to be drawn bare: a fixed weight, a fixed corner and nothing to
- * take hold of, so it was the one line on the chart that could not be
- * dashed, waved, given a note or lit when pointed at. It is a connector,
- * and it takes a connector's look from the style stored for it under an
- * empty source (see isMergedArrow) — the pattern, the wave, the corners,
- * and the route: square with turns by default, as the owner asked, or
- * straight or curved where somebody chose that for it. Only its paint is
- * not its own: it carries every lineage's colour, which is what it means. */
-/* Where the merged arrow's two ends are, by the entry it feeds — what a
-   bend dragged on it is laid between (see beginBendDrag), since it is no
-   connector of structEdges for resolvePorts to answer for. */
+/* The merged arrow takes a connector's look from the style stored under an
+   empty source (isMergedArrow): dashes, waves, notes, lighting. */
+/* The merged arrow's two ends by entry, for bend drags (beginBendDrag), since
+   resolvePorts does not answer for it. */
 const mergedArrowPorts = new Map();
 function drawMergedArrow(b, stem, colors, ring, side){
   const os = edgeStyleFor('', b.id);
-  /* It may be bent by hand like any connector (the owner's list of 24.10):
-     its corners are the route, from the bar — leaving it away from the
-     lineages, square, as the stem does — to the port the stem chose. A
-     route the corners cannot make is drawn without them, as anywhere.
-   *
-     …and, like any connector, a route pinned by hand is pinned at both
-     ends: it leaves the bar and arrives at the entry by the sides it had
-     when its corners were set (bendSides; see resolvePorts). Asked of the
-     stem instead, the sides turned over the moment the entry was carried
-     across the bar, the corners could no longer be reached from either
-     end, and the line fell back to the stem — its bends seemingly gone,
-     arriving at a face nobody had chosen. */
-  /* …but only while the entry is on the side of the bar they were set
-     on. Carried across, its face towards the bar is the other one, and
-     the arrow goes to that face like an unbent one (the owner's list of
-     28.10: perpendicular across the bar is the opposite port, along it no
-     change). Pinned to the old faces it wandered from side to side as it
-     went, wherever the corners could still be reached from, or looped
-     back through corners left behind on the other side. The corners are
-     kept, unused, and taken up again on the side they were set on. */
+  /* It may be bent by hand: its corners route it from the bar, leaving square,
+     to the stem's port. A route pinned by hand is pinned at both ends. */
+  /* …only while the entry is on the side of the bar they were set on; carried
+     across, the arrow goes to the other face like an unbent one. */
   const set = os.routing !== 'straight' && os.bends && os.bends.length && os.bendSides ? os.bendSides : null;
-  /* Its end carried onto another port of the entry (drawEndGrips) is a
-     side set by hand, as on any connector, and outranks the face the
-     stem would choose. It used to give way to the faces its corners were
-     pinned to, so on a bent arrow the drag was taken and nothing moved
-     (the owner's list of 31.10); a drag now writes the new face into the
-     pin as well (movePortTo), and a pin that disagrees with the face set
-     by hand is one from before that, which the corners give way to. */
-  /* Set by hand with the grip at its end, the face is kept wherever the
-     entry goes, as on any connector. Unset, it is the face the bar's side
-     names (amalgamGeometry), which a carry does not change either. For a
-     day (0.24.1) it was autoSides', the nearest face: the owner's list of
-     3.11 asked for no face that moves by itself. */
+  /* Its end carried to another port (drawEndGrips) is a hand-set side and
+     outranks the stem's face; the drag also writes it into the pin. */
+  /* A face set by hand is kept wherever the entry goes; unset, it is the face
+     the bar's side names (amalgamGeometry). */
   const handSide = SIDES.includes(os.toSide) ? os.toSide : SIDES.includes(side) ? side : null;
   const pinned = set && set[1] === (handSide || stem.port.side) ? set : null;
-  /* Bent, it arrives at the middle of its side, as any connector does: the
-     stem's own port stands in front of the foot, and with the foot under
-     the first corner that put the head wherever the corner was — a stretch
-     dragged across the entry pulled the head along the border after it,
-     and the drag was refused as a shape it had not asked for. */
+  /* Bent, it arrives at the middle of its side, as any connector does. */
   const hasBends = os.routing !== 'straight' && os.bends && os.bends.length && !(set && !pinned);
-  /* The stem is trusted only where it really ends on that face: with the
-     entry carried in between the lineages and a held bar, its own ways in
-     came up into whichever face looked at the bar, under the name of the
-     one asked for. */
+  /* The stem is trusted only where it really ends on that face. */
   const ask = handSide ? portOnSide(b, handSide, 0, 1, ring) : null;
   const last = stem.pts[stem.pts.length - 1];
   const before = [...stem.pts].reverse().find(q=> Math.hypot(q.x - last.x, q.y - last.y) > 0.5);
@@ -1609,19 +1001,15 @@ function drawMergedArrow(b, stem, colors, ring, side){
     (!before || (before.x - last.x) * nrmH.x + (before.y - last.y) * nrmH.y > 0.5));
   let head = hasBends ? portOnSide(b, pinned ? pinned[1] : (handSide || stem.port.side), 0, 1, ring)
     : !stemFits ? ask : stem.port;
-  /* `slides`: the one end of any connector that is not a fixed point. It
-     stands on the bar, and a bend drag that moves the stretch out of it
-     carries it along the bar instead of stepping off it (see shiftArm). */
+  /* `slides`: the one end that is not fixed; a bend drag carries it along the
+     bar (shiftArm). */
   const start = {x: stem.pts[0].x, y: stem.pts[0].y, side: pinned ? pinned[0] : (OPPOSITE_SIDE[side] || side), ring: 0,
                  stub: AMALGAM_APPROACH, slides: true};
   let route = os.routing === 'straight' ? [stem.pts[0], head === stem.port ? stem.pts[stem.pts.length - 1] : head] : stem.pts;
   if(hasBends || (head !== stem.port && os.routing !== 'straight')){
     let bent = pathFromPorts(start, head, os, new Set([b.id]), 0);
-    /* Corners that cannot reach the face set by hand give way to it, not
-       the face to them: it used to fall back to the stem's own face, so a
-       bent arrow could not be taken to the far face at all — the grip let
-       go there and the arrow stayed where it was (the owner's list of
-       3.11). The corners are kept for when they fit again. */
+    /* Corners that cannot reach the hand-set face give way to it, and are kept
+       for when they fit again. */
     if((bent.ignored || bent.pts.length < 2) && handSide && hasBends){
       const free = Object.assign({}, os, {bends: null, bendSides: null});
       const plain = Object.assign({}, start, {side: OPPOSITE_SIDE[side] || side});
@@ -1637,9 +1025,8 @@ function drawMergedArrow(b, stem, colors, ring, side){
   const paint = os.gradient ? makeEdgeGradient(os.gradient, route)
     : (os.colorFixed && os.color) ? os.color
     : makeEdgeGradient(colors, route);
-  /* Its ends are its own too: an arrowhead into the entry by default, a T,
-     or nothing; and at the bar, where it starts, an arrowhead or a T
-     pointing back at the bar, or nothing as it always was. */
+  /* Its own ends: head, T or nothing into the entry; head, T or nothing at the
+     bar. */
   const headOut = os.arrow !== false, teeOut = headOut && os.teeOut;
   const cutOut = !headOut ? 0 : teeOut ? TEE_CUT + teeBack(head, b.id) : os.openOut ? OPEN_CUT : ARROW_TRIM;
   const cutIn = !os.arrowIn ? 0 : os.teeIn ? TEE_CUT : os.openIn ? OPEN_CUT : ARROW_TRIM;
@@ -1683,33 +1070,18 @@ function drawMergedArrow(b, stem, colors, ring, side){
   drawCalloutLeaders('', b.id, route, paint);
   edgeHit(d, '', b.id);
 }
-/* A disc of paper under a bead, the bead's own size.
- *
- * A bead is drawn ON the bar, and a bead stepped back with the rest of an
- * unrelated merge is drawn at a twentieth of its ink — so the bar and the
- * merged arrow underneath showed straight through it, and a dot read as a
- * ring with lines crossing it. The ground is never dimmed: whatever the
- * bead is doing, nothing beneath it is seen through it. */
-/* …and as big as the bead is drawn: a bead grows while it is carried,
-   and its ground stayed at rest size, so the bar showed through the
-   grown rim (the owner's list of 8.12). The bead is painted in solid ink
-   for the same reason: a colour with alpha let the line under it through. */
+/* A disc of paper under a bead, never dimmed, so a faded bead does not show the
+   bar through it. */
+/* …as big as the bead is drawn, including when it grows while carried. The bead
+   is solid ink. */
 function beadGround(at, r, carried){
   el('circle', {class:'amalgam-bead-ground' + (carried ? ' bead-carried' : ''), cx:at.x.toFixed(2), cy:at.y.toFixed(2), r}, edgeLayer);
 }
 redrawEdges();
 
 
-/* ---------------------------------------------------------------------
-   The places on a merge's bar.
-
-   Held Shift while carrying an amalgam or one of its parents shows where
-   on the bar the thing in the hand can go, the way it does along a
-   connector: the middle of the bar, drawn so it cannot be mistaken, and
-   the places halfway between the lineages already on it. The amalgam can
-   also stand under any lineage. Every parent added to the merge adds its
-   own places.
-   ------------------------------------------------------------------ */
+/* Places on a merge's bar, shown with Shift while carrying an amalgam or a
+   parent: the middle, halfway between lineages, and under any lineage. */
 function amalgamsFedBy(id){
   const out = [];
   nodes.forEach(b=>{
@@ -1718,12 +1090,8 @@ function amalgamsFedBy(id){
   });
   return out;
 }
-/* Two parents swap places.
- *
- * Offered only when exactly two entries are selected and each of them
- * feeds a merge — the same merge or two different ones. Each takes the
- * other's MIDDLE, so two boxes of different sizes still trade the places
- * their lineages came down from. */
+/* Two parents swap places: offered when exactly two selected entries each feed
+   a merge. Each takes the other's middle. */
 function swappableParents(){
   if(readOnlyView || multiSelection.size !== 2) return null;
   const ids = [...multiSelection];
@@ -1764,20 +1132,8 @@ function positionSwapButton(){
 }
 
 
-/* ---------------------------------------------------------------------
-   Taking hold of a merge's bar.
-
-   The bar is the lineages' — it hangs a lead beyond them and travels with
-   them — and the entry it feeds has no say in where it goes. So it has to
-   be possible to put it somewhere by hand, and the owner's gesture for
-   that is a click anywhere on it: the bar is picked out, and carried
-   along the merged arrow's axis, nearer the lineages or further from
-   them. Nothing else moves but the lineages' drops and the arrow.
-
-   A double click on one stretch of the bar (a long press, on glass) is
-   what a click on the lineage itself does everywhere else: that lineage's
-   panel, to style that stretch.
-   ------------------------------------------------------------------ */
+/* Taking hold of a merge's bar: a click picks it, and it is carried along the
+   merged arrow's axis. */
 function drawBarGrip(id, a, z, ux){
   if(Math.hypot(z.x - a.x, z.y - a.y) < 1) return;
   const d = `M${a.x.toFixed(2)},${a.y.toFixed(2)} L${z.x.toFixed(2)},${z.y.toFixed(2)}`;
@@ -1785,10 +1141,8 @@ function drawBarGrip(id, a, z, ux){
   const hit = el('path', {class:'amalgam-bar-hit' + (ux ? ' across-y' : ' across-x'), d,
                           'data-amalgam': id}, edgeLayer);
   hit.addEventListener('mousedown', ev=>{
-    /* Whether the lineage under the press is the one already picked is
-       asked HERE, at the first press: the click that follows lets its
-       panel go, as a click anywhere does, so by the double click there is
-       nothing left to ask. */
+    /* Whether the pressed lineage was already picked is asked at the first
+       press: the following click lets its panel go. */
     const s = barStretchAt(id, ev.clientX, ev.clientY);
     if(s && edgeIsPicked(s.from, id)) barPressedPicked = {id, from: s.from, at: performance.now()};
     beginBarDrag(ev, id);
@@ -1804,11 +1158,8 @@ function drawBarGrip(id, a, z, ux){
   hit.addEventListener('dblclick', ev=>{
     ev.stopPropagation();
     ev.preventDefault();
-    /* On a lineage that is already picked, a double click on its stretch
-       of the bar is what it is on the rest of that line: its note. The
-       stretch is that lineage's as much as the line coming down is, and a
-       double click that meant "note" on one half and "panel" on the other
-       half of a line already lit as one was a line of two minds. */
+    /* On a picked lineage, a double click on its stretch of the bar opens its
+       note, as on the rest of the line. */
     const s = barStretchAt(id, ev.clientX, ev.clientY);
     const was = barPressedPicked;
     barPressedPicked = null;
@@ -1821,14 +1172,8 @@ function drawBarGrip(id, a, z, ux){
     openBarStretch(id, ev);
   });
 }
-/* The junction is taken hold of like a callout's point (the owner's list
-   of 24.10, evening): carried along the bar, and the entry and its arrow
-   go with it. It is the entry that moves — the junction stands in front
-   of it by construction — so this is a carry of the entry held to the
-   bar's own axis (see `alongBar` in beginNodeDrag's mousemove), and an
-   arrow bent by hand has its corners carried the same way, since its
-   first corner is what the foot stands under. The beads take no pointer,
-   so this lies over them; without it a press there took the bar. */
+/* The junction is held like a callout's point: carried along the bar, the entry
+   moving with it (`alongBar` in beginNodeDrag). */
 function drawJunctionGrip(id, at, ux){
   if(readOnlyView) return;
   const hit = el('circle', {class:'amalgam-junction-hit ' + (ux ? 'along-x' : 'along-y'),
@@ -1863,11 +1208,8 @@ function setBarFocus(id){
   if(!next) return;
   paintBarFocus(next);
 }
-/* The place a bar stands, fixed: what it is told to keep from now on. A
-   bar no drag has touched is worked out afresh from where the entry is,
-   which is how it came to give way to the entry and flip across the
-   lineages with it — so the first time anything belonging to a merge is
-   picked up, its bar is written down where it stands and stays there. */
+/* Fix a bar where it stands: the first time anything of a merge is picked up,
+   its bar is written down and stays. */
 function barSpecFor(id){
   const b = nodes.get(id);
   if(b && b.bar) return Object.assign({}, b.bar);
@@ -1885,10 +1227,8 @@ function writeBarSpec(id, spec){
   else delete opts.bar;
   putEntry(found.index, found.entry, opts);
 }
-/* Every merge a carried set touches — its amalgam or any of its lineages
-   — has its bar fixed in the working data, inside the same step of undo
-   as the move. Answers what was fixed, so a drag that comes back to where
-   it started can take it out again. */
+/* Every merge a carried set touches has its bar fixed in the same undo step;
+   answers what was fixed, so a drag back can undo it. */
 function fixAmalgamBars(ids){
   const carried = new Set(ids);
   const fixed = [];
@@ -1928,9 +1268,7 @@ window.addEventListener('mousemove', ev=>{
   const along = st.spec.k === 'y' ? hand.y - st.grab.y : hand.x - st.grab.x;
   const step = dragIsFree(ev) ? Math.round(along) : snapToGrid(along);
   st.lead = Math.max(AMALGAM_LEAD_MIN, st.spec.lead + (st.spec.after ? step : -step));
-  /* Asked for with Shift, as an entry's and a corner's are (see the
-     entry drag in 18-canvas-gestures): offered unasked, they took the bar
-     a few units off where the hand put it whenever anything was near. */
+  /* Places are offered only with Shift. */
   if(dragIsFree(ev) || !ev.shiftKey) clearGuides();
   else {
     /* Measured from where the hand is, not from the grid step it was

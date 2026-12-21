@@ -1,23 +1,5 @@
-/* ---------------------------------------------------------------------
-   Kinds of media (the owner's list of 2.11).
-
-   A card's middle band says what the thing IS — "TV series, 1996" — and
-   was typed out by hand on every card, the same few facts in a different
-   order each time. A kind of medium is a template for that line: a name
-   ("Film"), the facts a film has (studio, director, year…), built by hand
-   in the fourth management drawer, and the order they are written in,
-   "%Studio%, %Director%, %Year%". A card picks its kind from a list in its
-   panel, the way it picks a tag, is given the facts one by one, and its
-   middle band writes them out in that order, in italics.
-
-   The kinds are kept in SETTINGS.mediaTypes; a card keeps the kind's id
-   and its facts by each field's id, so renaming a field or the kind
-   changes how the line reads and not what the card knows. A card whose
-   kind is taken out of the chart keeps its facts, and shows the medium it
-   was typed with until it is given another kind.
-
-   The drawer is the author's, as the legend is: a reader is not shown it.
-   ------------------------------------------------------------------ */
+/* Kinds of media: a template for a card's middle line ("TV series, 1996"), with
+   fields whose facts each card fills in. */
 
 /* Only what reads as a kind: an id the file can name, a name, fields with
    ids and labels, and a line to write them in. */
@@ -38,18 +20,8 @@ function cleanMediaTypes(v){
       fields.push({id: f.id, label: typeof f.label === 'string' ? f.label.trim().slice(0, 40) : ''});
     });
     const kind = {id, name: typeof t.name === 'string' && t.name.trim() ? t.name.trim().slice(0, 60) : id, fields: fields.slice(0, 30)};
-    /* A kind's own line, `format` ("%Studio%, %Year%"), is not kept: the
-       owner had it taken out (the owner's list of 11.11) — the fields are
-       written in the order they stand, top to bottom, and that order is
-       the line. A chart that still has one loses it the next time its
-       kinds are edited, and is drawn without it until then.
-     *
-       What came back (the owner's list of 21.11) is the words BETWEEN the
-       facts, `joins`: one before the first, one after each — so a film
-       can read "Mainframe (1996)" — kept by place, not by field, so a
-       field carried to another place takes its fact there and leaves the
-       punctuation where it stood. Only kept where it says something the
-       commas do not. */
+    /* A kind's old `format` line is not kept: fields are written in their
+       order. A chart that has one loses it at the next edit. */
     const joins = Array.isArray(t.joins) && t.joins.length === kind.fields.length + 1 &&
                   t.joins.every(j=> typeof j === 'string')
       ? t.joins.map(j=> j.replace(/[\r\n]+/g, ' ').slice(0, 24)) : null;
@@ -78,14 +50,8 @@ function cleanMediaData(v){
   });
   return Object.keys(out).length ? out : null;
 }
-/* The line a kind writes for these facts: its fields' facts in the order
-   the fields stand, with the kind's words between them (a comma, unless
-   it was given others). A fact not given is left out with the words
-   before it — or, first in the line, the words after it — so a film with
-   no director reads "Mainframe, 1996", not "Mainframe, , 1996". A field
-   with no name is not written either — it is one nobody has said what
-   goes in yet. The words before the first fact and after the last are
-   written only round a line that has a fact in it. */
+/* The line a kind writes: its facts in field order with the kind's separators
+   (a comma by default); a missing fact drops with the words before it. */
 function mediaLineFor(kind, data){
   if(!kind) return '';
   const facts = data || {};
@@ -104,13 +70,8 @@ function mediaLineOf(n){
   if(!n || !n.mediaType) return '';
   return mediaLineFor(mediaTypeById(n.mediaType), n.mediaData);
 }
-/* What a card's middle band says: its kind's line, in italics.
- *
-   It could also be a line typed by hand, under "None" in the kind list.
-   The owner had that taken out (the owner's list of 7.11, the morning
-   after): a card's middle line is what its kind makes of its facts, and
-   a chart's old typed line (`medium`) is read, kept until the card is
-   next edited, and not drawn. */
+/* A card's middle band: its kind's line, in italics. A hand-typed line is no
+   longer drawn. */
 function cardMediumOf(n){
   const line = mediaLineOf(n);
   return line ? '*' + line.replace(/\*/g, '') + '*' : '';
@@ -148,17 +109,11 @@ function mediaUses(id){
   nodes.forEach(n=>{ if(n.mediaType === id) k++; });
   return k;
 }
-/* Which kinds are unfolded in the drawer. Folded, a kind is one line —
-   its name, its count and its ✕ — since the drawer is a fifth of the
-   edge and three unfolded kinds filled it (the owner's list of 2.11,
-   evening). Kept on the function rather than in a const, which the
-   drawer could be built before. What it is filtered by is a `var` for
-   the same reason. */
+/* Which kinds are unfolded in the drawer; folded, a kind is one line. */
 var mediaFilterText = '';
 function mediaKindsOpen(){ return mediaKindsOpen.set || (mediaKindsOpen.set = new Set()); }
-/* A kind's heading folds it, as a category's does, a moment after the
-   click — the second click of a double is "rename", and folding the kind
-   away under the pointer first is the wrong answer to it. */
+/* A kind's heading folds it a moment after the click, since a double click
+   renames. */
 let mediaHeadTimer = 0;
 function buildMediaTab(){
   /* Looked up here, not once at the top: a drawer opened while the chart
@@ -320,10 +275,8 @@ function buildMediaTab(){
       if(!readOnlyView) row.appendChild(cross('Take this field out of the kind', ()=>
         confirmThen('Take this field out of the kind?', 'The cards of this kind no longer show it.', ()=>
           editMediaTypes(list=>{ const t = list.find(x=> x.id === kind.id); if(t) dropMediaField(t, f.id); }))));
-      /* Picked up by the row, as a reference is, and put where it goes:
-         the line below writes the fields in this order (the owner's list
-         of 21.11). The grip is there for a finger, which cannot pick up
-         a row it would otherwise scroll. */
+      /* Rows are carried into the order the line writes them; the grip is for a
+         finger. */
       const grip = document.createElement('span');
       grip.className = 'media-grip';
       grip.title = 'Drag to another place in the line';
@@ -375,14 +328,8 @@ function dropMediaField(t, fid){
   joins.splice(i < t.fields.length ? i + 1 : i, 1);
   t.joins = joins;
 }
-/* The line a kind writes, as it will be drawn, with the words between
- * the facts there to be typed over (the owner's list of 21.11).
- *
-   Each fact is shown by its field's name, in a chip that can be carried
-   along the line as the rows above can; the words between them are the
-   kind's own and are typed where they stand — a comma, " (" and ")", a
-   " — ". A sample of the line, a card's facts, would read better and
-   say less: what is being written here is where each fact goes. */
+/* The line as it will be drawn: each fact a chip carried along it, the words
+   between typed over. */
 function mediaLinePreview(kind){
   const wrap = document.createElement('div');
   wrap.className = 'media-written';
@@ -448,12 +395,8 @@ function startMediaRename(t){ if(t && t._rename) t._rename(); }
 /* ---- the card's panel ---------------------------------------------- */
 const editMediaTypeSelect = document.getElementById('editMediaTypeSelect');
 const editMediaFields = document.getElementById('editMediaFields');
-/* What the panel holds for the card being edited: its kind and its facts
-   — the facts of every kind it has been, so switching kinds and back
-   loses nothing typed. Kept kind by kind: a fact is filed under its
-   field's id, and every kind numbers its fields from f1, so one shared
-   set handed a film's studio to a book as its author the moment the
-   card was switched (code 1, 2.11). */
+/* What the panel holds for the card: its kind and the facts of every kind it
+   has been, filed by field id, so switching back loses nothing. */
 let editMediaState = {type: '', data: {}, byKind: {}};
 function fillMediaTypeForm(n){
   const type = (n && n.mediaType) || '';

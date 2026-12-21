@@ -1,6 +1,5 @@
-/* The list of faults readers' browsers met, painted for the owner at the
-   top of About, and the words a refused Save is told in: moved from
-   36-site-owner.js out of a reader's program (8.12). Lazy on the site. */
+/* The faults list in About and the words a refused Save is told in: editor
+   only, lazy on the site. */
 function paintFaults(list){
   aboutFaults.hidden = false;
   aboutFaults.textContent = '';

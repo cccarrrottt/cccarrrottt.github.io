@@ -4,10 +4,8 @@ import {dec, list} from './config.js';
 
 export function httpError(status, message){ const e = new Error(message); e.status = status; return e; }
 
-/* A request's body as JSON, read no further than `max` bytes. The header
-   that says how long a body is was all this used to ask, and a client may
-   leave it out or say anything in it — a chunked upload has none — so the
-   bytes are counted as they arrive, and the read stops at the limit. */
+/* A request's body as JSON, counting bytes as they arrive (Content-Length can
+   be absent or wrong) and stopping at `max`. */
 export async function readJson(request, max, what){
   const said = Number(request.headers.get('Content-Length') || 0);
   if(said > max) throw httpError(413, `${what} is too large.`);

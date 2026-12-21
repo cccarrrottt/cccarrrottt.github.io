@@ -1,29 +1,12 @@
 /* =====================================================================
    The chart as text
-
-   Everything the chart says is drawn into an SVG, and a drawing has no
-   reading order: a screen reader met a few hundred scraps of text in the
-   order they happened to be appended, and a search engine that does not
-   run the page met nothing at all. This is the same chart written out as
-   a document — every entry once, under the entry it descends from, with
-   its tags, its note, what its line from each parent says and where its
-   link goes. It is built from the model, so it is never a second copy to
-   keep in step, and every name in it opens the entry on the chart.
-
-   An entry with several parents is listed under the first and names the
-   others, rather than repeated under each: the list is for reading
-   through, and a reader who met the same entry three times would not
-   know whether it was three entries. Arrays, pictures, captions and
-   callouts are left out — they are things drawn on the chart, not
-   entries in its lineage, which is the same line the search draws.
-   ===================================================================== */
+   The SVG has no reading order, so the chart is also written as a nested list
+   of entries in lineage order, for screen readers and the text view. */
 const textViewOverlay = document.getElementById('textViewOverlay');
 const textViewBody = document.getElementById('textViewBody');
 const textViewToggle = document.getElementById('textViewToggle');
-/* Built when it is opened, and once after start-up so the page carries
-   its text for anything that reads the document without opening it. An
-   edit while it is shut only marks it out of date. A var, because
-   rebuildChart marks it and may run before this part has. */
+/* Built when opened, and once after start-up; an edit while shut only marks it
+   stale. var, since rebuildChart may mark it before this part runs. */
 var textViewStale = true;
 
 function textViewListed(n){
@@ -39,10 +22,8 @@ function textViewName(n){
   }
   return own || n.id;
 }
-/* What a screen reader says for an entry drawn on the chart: its name and
-   its tags. The drawing inside it — the text in pieces, the stickers, the
-   grips — says nothing on its own, so the entry is one image with this as
-   its name (renderNodes). */
+/* What a screen reader says for an entry: its name and tags; the entry is one
+   image so named (renderNodes). */
 function spokenNameOf(n){
   const name = textViewName(n);
   const tags = readerTags(n.tags);
@@ -80,10 +61,8 @@ function textViewItem(n, under, drawn){
     p.textContent = 'Also: ' + also.join(' · ');
     li.appendChild(p);
   }
-  /* Each line in, with what it says: the entry's own word for its line and
-     the note written on the connector, which are the two places the chart
-     says how one work came from another. The parent it is listed under
-     comes first and is not linked again; it is the list item it sits in. */
+  /* Each line in, with the entry's word for its line and the connector's note.
+     The parent it is listed under comes first, unlinked. */
   /* A split on the way is looked through: the line from it is the line
      from what went into it (lineageParentsOf). */
   const parents = lineageParentsOf(n);
@@ -146,9 +125,8 @@ function buildTextView(){
   const drawn = new Set();
   const ul = document.createElement('ul');
   ul.className = 'tv-list tv-root';
-  /* The roots are the entries with no parent on the chart; whatever a
-     loop of parents leaves unreached goes after them, so nothing is left
-     out of the text that is on the drawing. */
+  /* Roots are entries with no parent; whatever a loop leaves unreached follows,
+     so nothing is left out. */
   listed.filter(n=> !lineageParentsOf(n).length)
         .forEach(n=> ul.appendChild(textViewItem(n, null, drawn)));
   listed.filter(n=> !drawn.has(n.id))
@@ -184,9 +162,8 @@ textViewToggle.onclick = ()=> textViewOverlay.classList.contains('open') ? close
 document.getElementById('textViewClose').onclick = ()=>{ closeTextView(); document.getElementById('aboutToggle').focus(); };
 textViewOverlay.addEventListener('click', e=>{
   if(e.target === textViewOverlay){ closeTextView(); return; }
-  /* A name opens its entry on the chart, and the reader is taken to the
-     entry's panel, which is where its words now are. The href is there
-     for what reads the page without running it, and for a new tab. */
+  /* A name opens its entry on the chart and its panel. The href serves
+     non-running readers and new tabs. */
   const a = e.target.closest && e.target.closest('a.tv-name');
   if(!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
   e.preventDefault();
@@ -196,9 +173,7 @@ textViewOverlay.addEventListener('click', e=>{
   const title = document.getElementById('detailTitle');
   if(title) title.focus({preventScroll:true});
 });
-/* Escape closes it like the other panels the top bar opens (see
-   TOOLBAR_SURFACES); that path does not know about the button, so the
-   button is told here when the panel goes. */
+/* Escape closes it (TOOLBAR_SURFACES); its button is told here. */
 new MutationObserver(()=>{
   if(!textViewOverlay.classList.contains('open')) textViewToggle.setAttribute('aria-expanded', 'false');
 }).observe(textViewOverlay, {attributes:true, attributeFilter:['class']});
@@ -207,9 +182,8 @@ document.getElementById('skipToText').addEventListener('click', e=>{
   openTextView();
 });
 
-/* The drawing's connectors, their notes and its scenery are all said in
-   the text above, in order; read off the drawing they are noise between
-   the entries. */
+/* Connectors, notes and scenery are said in the text, so they are hidden from
+   readers on the drawing. */
 ['bgLayer', 'edgeLayer', 'leaderHitLayer', 'arrowLayer', 'bendLayer', 'guideLayer', 'leaderPickLayer']
   .forEach(id=>{ const g = document.getElementById(id); if(g) g.setAttribute('aria-hidden', 'true'); });
 setTimeout(()=>{ if(textViewStale) buildTextView(); }, 0);

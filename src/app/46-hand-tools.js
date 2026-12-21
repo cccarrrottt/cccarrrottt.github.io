@@ -1,30 +1,6 @@
 /* ---- The eyedropper, the style brush and what a new entry starts as
- *      (the owner's list of 22.11)
- *
- * Two more tools in the hand, on the bar's second row beside the pencil
- * and the eraser, and taken up and put down as they are: with their key
- * again, or with Escape. While one is held the chart takes no other
- * gesture, so a press on an entry is the tool's and does not pick the
- * entry up.
- *
- * The eyedropper takes the colour of whatever is pressed — what is drawn
- * at that point, the fill where there is one and the line where there is
- * not — and hands it to the system clipboard as a code, so it can be
- * pasted into any colour field; the key keeps it in its corner. One press,
- * and it is put down.
- *
- * The style brush takes the look of what is picked when it is taken up —
- * an entry's borders, ground, corners, face, size and alignment, or a
- * connector's line, ends, path and colour — and gives it to the entry or
- * connector pressed next, or to all of those inside an area drawn with
- * it, in one step of undo, and is put down with that. An entry gives its look to entries and a connector to
- * connectors: the two have no look in common.
- *
- * And the presets: what Default, Character and Link put down, set from
- * the gear beside each in the + menu (SETTINGS.presets). Default's preset
- * is what its figures and templates start as too. Each field of a preset
- * has its own way back to the page's default, and a preset with nothing
- * left in it is not kept. */
+   Two more tools in the hand beside the pencil and eraser, taken up and put
+   down the same way. */
 var handTool = null;              // 'pipette' | 'paint' | null
 var paintLook = null;             // {kind:'node'|'edge', look}
 const NODE_LOOK_KEYS = ['colors', 'bg', 'border', 'decor', 'square', 'font', 'fontSize', 'align', 'hatch'];
@@ -61,9 +37,8 @@ function hexOfPaint(v){
   }
   return HEX_RE.test(v) ? v.toLowerCase() : null;
 }
-/* What is drawn at the point pressed: the fill of the element under the
-   pointer, or its line where it has no fill; a gradient answers with the
-   colour its thing is given in the chart. */
+/* What is drawn at the point pressed: the element's fill, or its line; a
+   gradient answers with its chart colour. */
 function colourAtTarget(t){
   if(!t || !t.closest) return null;
   const cs = getComputedStyle(t);
@@ -78,9 +53,8 @@ function colourAtTarget(t){
   if(from && to){ const st = edgeStyleFor(from, to); if(st && HEX_RE.test(st.color || '')) return st.color.toLowerCase(); }
   return null;
 }
-/* A colour taken: to the clipboard, into the button's corner, and into
-   the pencil, which writes in it until the ↺ beside the dropper gives it
-   back its own ink (the owner's list of 1.12, evening). */
+/* A colour taken goes to the clipboard, the button's corner and the pencil,
+   until ↺ gives the pencil its own ink back. */
 function takeColour(c){
   const sw = document.getElementById('pipetteSwatch');
   if(sw){ sw.hidden = false; sw.style.background = c; }
@@ -98,9 +72,8 @@ function forgetTakenColour(){
   if(back) back.hidden = true;
   flashStatus('The pencil writes in its own ink again');
 }
-/* The colour of the very pixel pressed, anywhere on the screen, where the
-   browser can give it (EyeDropper: Chromium); elsewhere the dropper reads
-   what the chart draws under the press, as it always did. */
+/* The exact screen pixel where the browser allows (EyeDropper, Chromium);
+   elsewhere what the chart draws under the press. */
 function pickScreenColour(){
   if(typeof window.EyeDropper !== 'function') return false;
   let d;
@@ -152,9 +125,8 @@ function paintEdges(pairs){
   return true;
 }
 function paintEdge(from, to){ return paintEdges([[from, to]]); }
-/* What a drawn area holds: the entries wholly inside it, or the
-   connectors whose two ends are both inside it. Arrays and links are
-   their own kinds of thing and keep their look. */
+/* What a drawn area holds: entries wholly inside, or connectors with both ends
+   inside. Arrays and links keep their look. */
 function paintArea(a, b){
   const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
   const inside = n=> n && n.x >= x0 && n.y >= y0 && n.x + n.w <= x1 && n.y + n.h <= y1;
@@ -210,9 +182,8 @@ function handDown(ev){
   }
   const g = t && t.closest && t.closest('.node');
   const hit = t && t.closest && t.closest('[data-from][data-to]');
-  /* One press gives the look once, and the brush is put down with it
-     (the owner's list of 22.11, evening); pressed beside them, the brush
-     draws an area round several, and gives it to all of them at once. */
+  /* One press gives the look once and puts the brush down; pressed beside
+     things, the brush draws an area and gives it to all. */
   const kindHit = paintLook && (paintLook.kind === 'node' ? g && g.dataset.id : hit);
   if(kindHit){
     const done = paintLook.kind === 'node' ? paintNode(g.dataset.id)

@@ -1,52 +1,5 @@
-/* ---------------------------------------------------------------------
-   The style bar: how a thing is outlined, offered where the thing is.
- *
- * The border style and the corners lived in the entry's settings panel,
- * three clicks away from the box they changed and at the far side of the
- * screen from it — so changing a look meant opening a form, finding the
- * row, and looking back at the chart to see what had happened. They are a
- * look, and a look is picked best while looking at it: the bar appears
- * over an entry, a callout or a connector's note as the pointer reaches
- * it, and goes when the pointer leaves both.
- *
- * Two kinds of thing wear it:
- *
- *   an entry    the six border styles and the two corners. A portrait's
- *               circle has no corners of its own; on a portrait the
- *               corners are its card's (see bioCardSquare).
- *   a note      framed or bare, its corners, which side of the line it
- *               rides and what it is written on — a remark on a line
- *               chooses how it is written down, and the line's own
- *               corners are the line's.
- *   a connector its pattern, its elbows and its arrowheads, offered where
- *               the pointer reached the line. They were rows of the
- *               connector's panel; what is left there is the route and
- *               the paint.
- *
- * And an entry has one more button, at the end: a quarter turn clockwise.
- * It used to be a round arrow standing off the entry's corner, a handle
- * among four grips, a link badge and a row of language chips — one more
- * thing to miss on a small box, and on a phone one more thing in the way
- * of the finger. A turn is a look too, and a button is a press with no
- * aim in it.
- *
- * Loose furniture — a caption, a picture — wears a bar of ONE button:
- * where it stands in the stack. It turns by the handle at its corner
- * instead, freely, so it is offered no quarter turn; and its file, its
- * URL and its type are a form's work and stay in its own menu. The stack
- * was two buttons in that form, "Behind" and "In front", which is one
- * yes-or-no asked twice — and asked in a panel, about a thing on the
- * drawing, which is the fault the whole bar exists to fix.
- *
- * Every click is one step of undo, and the bar stays where it is through
- * the redraw, on the thing it was opened for, so several looks can be
- * tried in a row.
-   ------------------------------------------------------------------ */
-/* The bar's symbols, drawn (the owner's list of 14.12): the looks of a
-   line and a border, its ends, the hatchings and the rest were letters of
-   the bar's face — ──, ╌╌, ═, ∿, ◄, ⊢, ▨ — each as heavy as the face made
-   it, and none as heavy as the icons drawn beside them. Drawn, they are
-   stroked at the one weight every control's symbol has (--glyph-stroke). */
+/* The style bar: how a thing is outlined, offered over the thing itself. */
+/* The bar's symbols are drawn as SVG (53-glyphs.js), so all have one weight. */
 const barGlyph = (body, fill)=> '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" ' +
   'stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' + body +
   (fill ? '<path d="' + fill + '" fill="currentColor" stroke="none"/>' : '') + '</svg>';
@@ -70,12 +23,7 @@ const STYLE_BAR_BORDERS = [
 /* ×2.5 between ×2 and ×3 (the owner's list of 8.12). */
 const WEIGHT_TIMES = [0.5, 1, 1.5, 2, 2.5, 3];
 const weightLabel = k=> '×' + k;
-/* Numbers and signs on a menu are drawn too (the owner's list of 15.12,
-   evening): "×1.5" set in the bar's face was a letter of that face, heavier
-   or lighter than the drawn icons in the next menu. Each character is
-   strokes on a cell ten high, stroked like every other symbol on a control
-   (--glyph-stroke), and laid side by side. A character it has no strokes
-   for leaves the text as it was — words are words. */
+/* Numbers and signs on a menu are drawn too: strokes on a cell ten high. */
 const STROKE_CHARS = {
   '0': [5.5, 'M2.75 .5C4.2 .5 5 2.2 5 5S4.2 9.5 2.75 9.5.5 7.8.5 5 1.3.5 2.75.5Z'],
   '1': [4, 'M.8 2.3L2.6.5V9.5'],
@@ -123,11 +71,8 @@ const STYLE_BAR_BORDER_W = WEIGHT_TIMES
 const STYLE_BAR_EDGE_W = WEIGHT_TIMES.map(k=> [String(k), strokeLabel(weightLabel(k)), 'The line ' + weightLabel(k) + ' as heavy']);
 /* One button, not two: lit, the corners are rounded; dark, they are
    square. Two buttons for one yes-or-no was one more thing on the bar. */
-/* Drawn, and drawn both ways (the owner's list of 8.12): a corner turned
-   to the left, sharp while the button is out and rounded while it is in
-   — the button shows what the entry has, not what a press would give.
-   The two pictures are one glyph, and the button's light picks which is
-   seen (.corner-sharp / .corner-round in the stylesheet). */
+/* Drawn both ways: the corner shows what the entry has, sharp when out, round
+   when in. */
 const STYLE_BAR_CORNER_GLYPH = '<svg class="corner-glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" ' +
   'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
   '<path class="corner-sharp" d="M12.5 3.5H3.5V12.5"/><path class="corner-round" d="M12.5 3.5H8.5A5 5 0 0 0 3.5 8.5V12.5"/></svg>';
@@ -143,24 +88,16 @@ const STYLE_BAR_TURN = [['quarter', '<svg viewBox="0 0 16 16" width="15" height=
   '<path d="M3.4 5.6Q8 1.4 12.6 5.6"/><path d="M3.5 3.3L3.4 5.6L5.6 5.8"/><path d="M12.5 3.3L12.6 5.6L10.4 5.8"/>' +
   '<g transform="translate(' + round2(8 - strokeRun('90°').w * 0.4) + ' 8.2) scale(0.8 0.7)">' + strokeRun('90°').d + '</g></svg>',
   'Turn a quarter clockwise']];
-/* One button for the stack, the same bargain the corners make: lit, the
-   thing is behind the chart; dark, it is over it. Furniture has never had
-   a third place to be — "normal", in the middle of the entry layer,
-   looked identical to "in front" in every arrangement that mattered. */
+/* One button for the stack: lit, behind the chart; dark, over it. */
 const STYLE_BAR_STACK = [['behind', barGlyph('<rect x="2.5" y="2.5" width="7.5" height="7.5"/><path d="M10 6h3.5v7.5H6V10"/>'), 'Behind the entries and the arrows — press again to put it in front']];
-/* An entry's SCENERY — a hub's echo, a local multiverse's stack — which
-   is drawn in a look of its own rather than in the box's (see
-   decorStyleOf), and so needs somewhere to choose it. The same six, since
-   the scenery is outlines like any other. */
+/* An entry's scenery has a look of its own (decorStyleOf): the same six styles. */
 const STYLE_BAR_DECOR = [
   ['solid', BAR_LOOK.solid, 'Solid scenery'], ['dashed', BAR_LOOK.dashed, 'Dashed scenery'],
   ['dotted', BAR_LOOK.dotted, 'Dotted scenery'], ['dashdot', BAR_LOOK.dashdot, 'Dash-dotted scenery'],
   ['double', BAR_LOOK.double, 'Double scenery'], ['wavy', BAR_LOOK.wavy, 'Wavy scenery']
 ];
-/* A callout's leader, in the connector's own vocabulary — see
-   drawLeaderLine. The bar opens on the LINE for these, as it opens on a
-   note for a note's: the line is what they change, and asked for on the
-   card at the far end of it they read as a change to the card. */
+/* A callout's leader, in the connector's vocabulary (drawLeaderLine); the bar
+   opens on the line. */
 const STYLE_BAR_LEADER = [
   ['solid', BAR_LOOK.solid, 'Solid leader line'], ['dashed', BAR_LOOK.dashed, 'Dashed leader line'],
   ['dotted', BAR_LOOK.dotted, 'Dotted leader line'], ['dashdot', BAR_LOOK.dashdot, 'Dash-dotted leader line'],
@@ -177,11 +114,9 @@ const STYLE_BAR_EDGE_LINE = [
   ['dotted', BAR_LOOK.dotted, 'Dotted line'], ['dashdot', BAR_LOOK.dashdot, 'Dash-dotted line'],
   ['double', BAR_LOOK.double, 'Double line'], ['sinusoid', BAR_LOOK.wavy, 'Wavy line']
 ];
-/* An end carries an arrow, an open arrow, a T or nothing: answers to one
-   question, so each end is one menu of them, the start's on the left and
-   the end's on the right. The open arrow is drawn, as the line draws it
-   (see drawArrowHead): a font's ">" is a letter, thinner and shorter than
-   the ◄ beside it. */
+/* Each end is one menu: arrow, open arrow, T or nothing; the start's on the
+   left, the end's on the right. The open arrow is drawn as the line draws it
+   (drawArrowHead). */
 const styleBarOpenGlyph = (d)=> '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" ' +
   'stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
 /* Nothing at an end is the line running on bare (the owner's list of
@@ -199,18 +134,13 @@ const STYLE_BAR_END_BAR = {none: 'Nothing where it joins the bar',
                            out: 'Arrowhead where it joins the bar',
                            oout: 'Open arrowhead where it joins the bar',
                            tout: 'T where it joins the bar'};
-/* The rows that are one choice out of several looks — a border, a
-   hatching, a line, an end — are menus: one button showing what is
-   chosen, the rest unfolding under it when pressed (the owner's ask: the
-   bar was a row of every look at once, wider than most entries it stood
-   over). A toggle stays a button, since it has nothing to unfold. */
+/* Rows that are one choice of several looks are menus: a face showing the
+   choice, the rest unfolding under it. */
 const STYLE_BAR_MENUS = {
   align: 'Text alignment', border: 'Border', borderW: 'Border weight', edgeW: 'Line weight', hatch: 'Hatching', decor: 'Scenery', edgeLine: 'Line',
   leader: 'Leader line', endIn: 'The start', endOut: 'The end'
 };
-/* How an entry's lines stand (the owner's list of 11.11): drawn, as the
-   lines of a paragraph are drawn on every alignment button — the long and
-   short strokes flush to the side the words go to. */
+/* How an entry's lines stand, drawn as paragraph alignment buttons. */
 const styleBarAlignGlyph = (xs)=> '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" ' +
   'stroke="currentColor" stroke-width="1.4" stroke-linecap="round">' +
   xs.map(([a, b], i)=> `<path d="M${a} ${3.5 + i*3}H${b}"/>`).join('') + '</svg>';
@@ -219,9 +149,7 @@ const STYLE_BAR_ALIGN = [
   ['center', styleBarAlignGlyph([[2.5, 13.5], [4.5, 11.5], [3.5, 12.5], [5, 11]]), 'Words centred'],
   ['right', styleBarAlignGlyph([[2.5, 13.5], [6.5, 13.5], [4, 13.5], [8, 13.5]]), 'Words to the right']];
 /* Which side of its line a note rides. */
-/* An array's ground may be hatched as well as coloured — see
-   arrayHatchPaint. The glyphs are the hatched squares the font already
-   has, one per direction. */
+/* An array's ground may be hatched (arrayHatchPaint), one direction per glyph. */
 const STYLE_BAR_HATCH = [['none', barGlyph('<rect x="2.5" y="2.5" width="11" height="11"/>'), 'No hatching'],
                          ['diag-r', barGlyph('<rect x="2.5" y="2.5" width="11" height="11"/><path d="M2.5 8.2L8.2 2.5M2.5 13.5L13.5 2.5M7.8 13.5L13.5 7.8"/>'), 'Diagonal hatching, leaning right'],
                          ['diag-l', barGlyph('<rect x="2.5" y="2.5" width="11" height="11"/><path d="M7.8 2.5L13.5 8.2M2.5 2.5L13.5 13.5M2.5 7.8L8.2 13.5"/>'), 'Diagonal hatching, leaning left'],
@@ -233,11 +161,8 @@ const STYLE_BAR_NOTE_SIDE = [
   ['below', barGlyph('<path d="M1.5 4H14.5M8 6.5V13.5M5 10.5L8 13.5L11 10.5"/>'), 'Below the line']
 ];
 /* Level on a plate, or written along the line and bending with it. */
-/* Its face is the owner's sketch: a line arching over and ending in an
-   arrow — drawn, since no character in the bar's font is that shape, and
-   drawn as the font draws its own arrows beside it: a hairline with
-   round ends and an open head, not a heavy stroke with a filled one (the
-   owner's list of 23.10). */
+/* Hops' face: a line arching over, ending in an open arrow, drawn as a
+   hairline. */
 const STYLE_BAR_NOTE_ALONG = [['along',
   '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" ' +
   'stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 11.6C4.8 6.6 9.6 5.6 13.4 8.8"/>' +
@@ -264,9 +189,8 @@ const styleBar = (()=>{
     const row = document.createElement('div');
     row.className = 'style-bar-group';
     row.dataset.group = name;
-    /* A menu keeps its choices in a list of their own, under a face that
-       has no value: everything that lights, greys or presses a choice
-       asks for buttons with one, and finds the same buttons it always did. */
+    /* A menu's choices sit in their own list under a face with no value, so
+       every lookup finds the same buttons. */
     let into = row;
     if(STYLE_BAR_MENUS[name]){
       row.classList.add('style-bar-drop');
@@ -291,11 +215,8 @@ const styleBar = (()=>{
     bar.appendChild(row);
     return row;
   };
-  /* Laid out by what each control is about (the owner's list of 8.12:
-     "компоновать все элементы во всех меню семантически"). An outline —
-     its style, its weight, its corners — is one family, and so is a
-     line's look; a family stands together with no rule between its
-     members (`joins`), and a rule stands only where the subject changes. */
+  /* Laid out by what each control is about: an outline's style, weight and
+     corners together, and so on. */
   group('frame', STYLE_BAR_FRAMES);
   group('border', STYLE_BAR_BORDERS);
   group('borderW', STYLE_BAR_BORDER_W).classList.add('joins');
@@ -311,21 +232,14 @@ const styleBar = (()=>{
   group('align', STYLE_BAR_ALIGN);
   group('turn', STYLE_BAR_TURN);
   group('stack', STYLE_BAR_STACK);
-  /* A switch's own settings, on its bar (the owner's list of 4.12): they
-     were a right click's, where nothing on the switch said they were.
-     And on the bar itself, not behind a button of it (the owner's list of
-     5.12: "избавься от подменю с диапазонами и шагами и вынеси этот
-     функционал в основное всплывающее меню"): the range, the step and
-     the colours are filled in here whenever the bar comes up on one
-     (buildSwitchMenu). */
+  /* A switch's own settings, on its bar directly. */
   group('lever', []).appendChild(Object.assign(document.createElement('div'), {className: 'lever-inline'}));
   group('leader', STYLE_BAR_LEADER);
   group('leaderForm', STYLE_BAR_LEADER_FORM);
   group('noteSide', STYLE_BAR_NOTE_SIDE);
   group('noteAlong', STYLE_BAR_NOTE_ALONG);
-  /* A colour on the bar is a square, as every colour on the page is (see
-     squareForHexInput); pressed, it opens the code to type. Blank is the
-     paper. Typing is one step of undo however long it runs. */
+  /* A colour on the bar is a square (squareForHexInput); typing is one undo
+     step. */
   const hexGroup = (name, title, apply, ink, ground)=>{
     const row = group(name, []);
     row.classList.add('style-bar-hex');
@@ -337,20 +251,15 @@ const styleBar = (()=>{
     input.spellcheck = false;
     input.title = title;
     row.appendChild(input);
-    /* Blank is the paper, so the square shows the paper — as a colour
-       handed down, with the dashed edge — rather than the empty square of
-       "no colour", which is not what a blank ground means here. */
+    /* Blank is the paper, so the square shows the paper as an inherited colour. */
     /* …except where blank is the default INK, which is what the square
        then shows. */
-    /* …or, where the bar can find it, the ground actually drawn under
-       the words (`ground`): the owner's list of 29.10 found a comment's
-       square showing a white it was not drawn on. */
+    /* …or, where the bar can find it, the ground actually drawn under the
+       words (`ground`). */
     const paper = ()=> getComputedStyle(document.body).getPropertyValue('--panel').trim() || '#ffffff';
     squareForHexInput(input, {title, fallback: ink ? ()=> ARRAY_INK
                                              : ()=> (ground && styleBarTarget && ground(styleBarTarget)) || paper()});
-    /* And a way back to it. Clearing the code did the same, but only once
-       the square had been opened and its field emptied by hand — nothing
-       on the bar said that was how. */
+    /* And a way back to it. */
     if(!ink){
       const back = document.createElement('button');
       back.type = 'button';
@@ -375,9 +284,7 @@ const styleBar = (()=>{
       const v = hexFieldValue(input.value);
       if(v && !readHex(input)) return;
       input.classList.remove('bad');
-      /* One step per thing typed into, not per spell of focus: the bar
-         can move to another note while the field keeps the caret, and the
-         second note's colour used to land in the first one's step. */
+      /* One undo step per thing typed into, not per spell of focus. */
       const who = [styleBarTarget.kind, styleBarTarget.id, styleBarTarget.from, styleBarTarget.to].join('\u0001');
       if(input.dataset.pushed !== who){ pushUndo(); input.dataset.pushed = who; }
       apply(styleBarTarget, v);
@@ -418,10 +325,8 @@ const styleBar = (()=>{
     putEntry(found.index, found.entry, opts);
     rebuildChart();
   }, true);
-  /* A link node's whole make-up, on its bar as an array's is (the owner's
-     list of 28.10): it has no words, no notes and no drawer of its own —
-     a colour, and where it goes. The place is a copied link to an entry or
-     the entry's id, written down when the field is left or Enter pressed. */
+  /* A link node's whole make-up is on its bar: a colour and where it goes (a
+     copied link or an id). */
   hexGroup('linkInk', 'The colour of the link — blank is the default ink', (t, v)=>{
     if(t.kind !== 'node') return;
     const found = workingEntry(t.id);
@@ -446,9 +351,8 @@ const styleBar = (()=>{
     if(ev.key === 'Enter'){ ev.preventDefault(); goes.blur(); }
     if(ev.key === 'Escape'){ ev.preventDefault(); goes.dataset.cancel = '1'; goes.blur(); }
   });
-  /* Written to the link the caret went into, whatever the bar is on by
-     the time it leaves: a press elsewhere may have moved or shut the bar
-     before the field hears it has lost the caret. */
+  /* Written to the link the caret went into, whatever the bar is on when it
+     leaves. */
   goes.addEventListener('focus', ()=>{
     goes.dataset.for = styleBarTarget && styleBarTarget.kind === 'node' ? styleBarTarget.id : '';
   });
@@ -536,9 +440,8 @@ const styleBar = (()=>{
       const open = !row.classList.contains('open');
       shutStyleBarMenus();
       row.classList.toggle('open', open);
-      /* An open menu stands over everything the page floats, the
-         connector's own panel included: its choices unfold downward, and
-         that is where the panel usually is (the owner's list of 24.10). */
+      /* An open menu stands over everything the page floats, the connector
+         panel included. */
       bar.classList.toggle('dropping', open);
       if(open) unfoldStyleBarList(row);
       return;
@@ -548,24 +451,13 @@ const styleBar = (()=>{
       if(styleBarTarget.kind === 'node') copyEntryLink(styleBarTarget.id, b, 'Copy a link to this array');
       return;
     }
-    /* The button pressed stays under the hand. A choice can take rows
-       off the bar or put them back — a callout's card taken down to a
-       shelf has no border to choose — and the button slid out from under
-       the pointer, which then left the bar and let it go. */
-    /* A choice out of a menu is held by the menu's face, which is where
-       the hand goes back to: the choice itself was in the list, put away
-       by now, and the bar was moved by the distance from where it had
-       been in the open list to where it stood in the shut one — down by
-       the list's length on every pick (the owner's list of 30.10: the
-       screen jumped on turning anything wavy, and back again). */
+    /* The pressed button stays under the hand when a choice adds or removes
+       rows. */
+    /* A choice is held by the menu's face, where the hand goes back to. */
     const drop = row.classList.contains('style-bar-drop');
     const was = (drop ? row.querySelector('.style-bar-drop-face') : b).getBoundingClientRect();
     const group = row.dataset.group, value = b.dataset.value;
-    /* And the bar stays where it was while the hand is on it. Placed
-       afresh over the entry, it stood a ripple's depth higher over a
-       wavy one, and higher again by its tabs, which a ripple lifts — so
-       it hopped up under the hand on every turn to wavy and down on every
-       turn back. */
+    /* The bar stays put while the hand is on it. */
     const kept = {left: bar.style.left, top: bar.style.top};
     applyStyleBar(group, value);
     if(!bar.hidden){ bar.style.left = kept.left; bar.style.top = kept.top; }
@@ -592,35 +484,27 @@ function askWhereLinkGoes(id){
   return true;
 }
 /* What the bar is open on: {kind:'node', id}, {kind:'note', from, to},
-   {kind:'leader', id} — a callout's leader line, by the callout's id — or
-   {kind:'edge', from, to, x, y}, a connector, with where on the screen the
-   pointer met it, since a line has no corner to stand the bar over. */
+   {kind:'leader', id}, or {kind:'edge', from, to, x, y} with where the pointer
+   met the line. */
 // `var`: the bar's colour squares ask what it stands on as they are
 // first painted, which is while the bar is being built, above this line.
 var styleBarTarget = null;
 let styleBarTimer = null;
 
-/* Whether an entry wears the bar at all. Everything on the chart does: a
-   box wears the outlines and the turn, furniture the one stack button.
-   Furniture has a menu of its own as well (see openFreeMenu), for the
-   things a form is the right place for. */
+/* Whether an entry wears the bar: everything does. Furniture also has its own
+   menu (openFreeMenu). */
 /* …but a split, which is a point on its line and wears the line's
    colour: nothing of an entry's look is its own (the owner's list of 8.12). */
 function styleBarWants(n){
   return !!n && !isSplitNode(n);
 }
-/* The bar follows what it stands on while that is carried, resized or
-   turned (the owner's report, 22.10): it stayed where it had come up, over
-   empty chart, while its entry went elsewhere. Called from the gestures,
-   never while the page is starting. */
+/* The bar follows what it stands on while that is carried, resized or turned.
+   Called from the gestures, never during start-up. */
 function followStyleBar(){
   if(styleBarTarget && !styleBar.hidden) positionStyleBar();
 }
-/* Kept open by hand (the owner's list of 8.12): with the thing it stands
-   on in focus — an entry selected, a line picked — a double click on the
-   bar's own ground pins it, its frame goes orange, and the hand may leave
-   it, the wheel turn and the pointer wander over other things without it
-   going. A second double click lets it go; so does the focus moving on. */
+/* Pinned by a double click on its ground while its thing is in focus: its frame
+   goes orange and it stays while the hand leaves. */
 let styleBarPinned = false;
 function styleBarOnFocus(){
   const t = styleBarTarget;
@@ -669,15 +553,10 @@ function syncStyleBar(){
 }
 /* Over the thing, on its left edge, clear of its outermost border; under
    it instead where there is no room above. */
-/* While the hand is on the bar, the bar stays where it is (the owner's
-   list of 29.10). A choice made on it can change the size of what it
-   stands on — a callout's card taken down to a shelf — and the bar, put
-   again over the new box, moved out from under the pointer, which it
-   then took for the hand leaving, and went. */
+/* While the hand is on the bar, it stays where it is. */
 let styleBarPlacedFor = '';
-/* Everything floating over the chart, placed again clear of the panel
-   once the panel has arrived: it slides in, so where it is when a bar is
-   first placed is where it is coming from, not where it stops. */
+/* Everything floating over the chart is placed again clear of the panel once
+   the panel has slid in. */
 function clearFloatersOfPanel(){
   if(!styleBar.hidden){ styleBarPlacedFor = null; positionStyleBar(); }
   ['freeMenu', 'edgePopover'].forEach(id=>{
@@ -714,16 +593,12 @@ function notesOwnLine(line){
   return !!(line && t && t.kind === 'note' && !styleBar.hidden &&
             line.dataset.from === t.from && line.dataset.to === t.to);
 }
-/* Reached by hovering, so it is wired to the layers rather than to each
-   entry: every redraw replaces the entries, and a listener on the layer is
-   still there afterwards. */
+/* Wired to the layers, which outlive the entries redrawn in them. */
 {
   const over = (ev)=>{
     if(readOnlyView) return;
-    /* Not while the chart is being carried: a fast pan reaches the browser
-       a frame ahead of the drawing, so the pointer is found over whatever
-       the drawing still has under it, and a bar came up over an entry the
-       pointer was never on (the owner's video of 9.11). */
+    /* Not while the chart is carried: the pointer is found over what the
+       drawing still has there. */
     if(chartUnderHand()) return;
     /* Nothing else's bar while one thing has the focus (the owner's list
        of 1.12, evening). */
@@ -747,10 +622,7 @@ function notesOwnLine(line){
       return;
     }
     const line = ev.target.closest && ev.target.closest('.edge-hit');
-    /* The note's bar stays the note's while the hand crosses the note's
-       own line on the way to it (the owner's list of 29.10): a note
-       written along a bend has its line beside it on every side, and the
-       bar was taken by the line before the hand could reach it. */
+    /* The note's bar stays the note's while the hand crosses its own line. */
     if(line && notesOwnLine(line)){ clearTimeout(styleBarTimer); return; }
     if(line && !mine({from: line.dataset.from, to: line.dataset.to})) return;
     if(line){
@@ -785,11 +657,7 @@ function notesOwnLine(line){
   svg.addEventListener('mouseout', out);
   /* Anything that moves the chart under the bar takes it away, rather
      than leaving it standing over a place the thing has left. */
-  /* …except a press on the very thing the bar stands on. A click on a
-     connector opens its panel, and the bar went away to make room for it
-     (the owner's report, 22.10): the two are for different things — the
-     panel for the route and paint, the bar for the line's looks — and
-     both are wanted while the connector is being worked on. */
+  /* …except a press on the thing the bar stands on: panel and bar coexist. */
   svg.addEventListener('mousedown', (ev)=>{
     const t = styleBarTarget;
     const on = ev.target && ev.target.closest && t && !styleBar.hidden && (
@@ -809,17 +677,8 @@ function notesOwnLine(line){
 
 /* =========================================================================
    THE PICTURE'S PLAYER
-   -----------------------------------------------------------------------
-   How a moving picture moves — always, never, or while the pointer is on
-   it — is chosen on the picture itself, by three buttons laid over its
-   foot when the pointer is on it, as a player's are (the owner's list of
-   23.10). They were a row of the style bar, among the borders and the
-   corners, which made a picture's playing look like one more thing about
-   the entry's frame.
-
-   Only for whoever may edit: the choice is written into the chart. A
-   reader's picture still plays on hover where that was chosen.
-   ========================================================================= */
+   How a moving picture moves — always, never, or under the pointer — chosen by
+   three buttons over its foot. */
 const picturePlayer = (()=>{
   const bar = document.createElement('div');
   bar.className = 'picture-player';
@@ -836,11 +695,8 @@ const picturePlayer = (()=>{
   });
   // A press on a button is not a press on the chart beneath it.
   bar.addEventListener('mousedown', ev=> ev.stopPropagation());
-  /* …but two presses on it are two presses on the picture it stands over,
-     which open the picture to be looked at (the owner's list of 5.12). A
-     small portrait is all player, so there is nowhere else to press; its
-     buttons each choose one way to play, so pressing one twice is no
-     different from pressing it once. */
+  /* …but a double press on it opens the picture; on a small portrait each
+     button chooses one way. */
   bar.addEventListener('dblclick', ev=>{
     ev.stopPropagation(); ev.preventDefault();
     const n = picturePlayerFor && nodes.get(picturePlayerFor);
@@ -871,11 +727,8 @@ function placePicturePlayer(){
   if(!img){ closePicturePlayer(); return; }
   const host = document.querySelector('.app > .main').getBoundingClientRect();
   const r = img.getBoundingClientRect();
-  /* Zoomed out, the player kept its size while the picture under it
-     shrank, and stood out past both sides of the entry (the owner's list
-     of 24.10). It shrinks with the chart instead, never growing past its
-     own size; once it would be too small to press it goes, and the
-     pointer brings it back over the picture when the chart is nearer. */
+  /* The player shrinks with the chart, never past its own size; too small to
+     press, it is not shown. */
   const k = Math.min(1, vs);
   if(k < PICTURE_PLAYER_LEAST){ closePicturePlayer(); return; }
   picturePlayer.style.transform = k < 1 ? `scale(${k.toFixed(3)})` : '';
@@ -896,11 +749,8 @@ picturePlayer.addEventListener('click', (ev)=>{
   setPictureAnim(id, b.dataset.value);
   openPicturePlayer(id);
 });
-/* Followed by where the pointer is, not by entering and leaving the
-   picture: a portrait's picture lies under the pad that catches the
-   pointer, so it is the point that is asked, against the picture's box.
-   Leaving waits a moment, as the style bar does, so the buttons can be
-   reached across the edge of the picture. */
+/* Followed by the pointer's position against the picture's box; leaving waits a
+   moment. */
 function pictureAtPoint(ev){
   const g = ev.target && ev.target.closest ? ev.target.closest('g.node') : null;
   const id = g && g.dataset.id;
@@ -914,10 +764,7 @@ document.addEventListener('pointermove', (ev)=>{
     clearTimeout(picturePlayerTimer);
     return;
   }
-  /* While the chart or an entry is being carried the player goes at once
-     rather than lingering: it stood still over the place the picture had
-     left while the picture went on under the pointer (the owner's list of
-     11.11, afternoon — "it still breaks now and then"). */
+  /* While the chart or an entry is carried, the player goes at once. */
   if(chartUnderHand()){
     if(picturePlayerFor) closePicturePlayer();
     return;
@@ -934,12 +781,7 @@ document.addEventListener('pointermove', (ev)=>{
     picturePlayerTimer = setTimeout(closePicturePlayer, STYLE_BAR_LINGER);
   }
 }, {passive: true});
-/* A finger brings no movement before it presses, so on a touch screen the
-   player came up only when a tap happened to wobble — and the next press
-   took it away. A press let go where it began, on a picture, offers the
-   player, whatever the pointer; a press on the picture the player stands
-   over leaves it be, since that press is choosing the entry, not leaving
-   it. */
+/* On touch, a tap on a picture offers the player. */
 let picturePressAt = null;
 document.addEventListener('pointerup', (ev)=>{
   const at = picturePressAt;
@@ -949,16 +791,10 @@ document.addEventListener('pointerup', (ev)=>{
   const id = pictureAtPoint(ev);
   if(id) setTimeout(()=>{ if(!chartUnderHand()) openPicturePlayer(id); }, 0);
 }, true);
-/* …and the moments no pointermove comes to say the pointer has gone,
-   which is where the player used to stay up for good (the owner's list of
-   2.11, evening): the pointer leaving the window — straight off the
-   player, often, since it sits at the picture's foot — the window losing
-   the focus, a press anywhere but on the player or its picture, and the
-   wheel, which moves the picture out from under a player that stays where
-   it was put; the next movement over the picture brings it back. */
-/* A finger "leaves" the page every time it lifts, between the press on a
-   button and the click it makes — which shut the player before any of its
-   buttons could be tapped. Only a mouse leaving the window means leaving. */
+/* …and it goes when no pointermove says the pointer left: leaving the window, a
+   scroll, a blur. */
+/* A finger lifts between press and click; only a mouse leaving the window means
+   leaving. */
 document.documentElement.addEventListener('pointerleave', (ev)=>{
   if(ev.pointerType && ev.pointerType !== 'mouse') return;
   if(picturePlayerFor) closePicturePlayer();
@@ -980,19 +816,8 @@ document.addEventListener('wheel', (ev)=>{
 
 /* =========================================================================
    MENUS MOVED BY HAND
-   -----------------------------------------------------------------------
-   A menu comes up beside what it is for, and sometimes that is exactly
-   where the eye needs to be: the style bar over the line below its entry,
-   the panel over the picture it is choosing (the owner's list of 11.11,
-   afternoon). Each one has a grip — the dots at its start — that carries
-   it elsewhere for as long as it stands for the same thing.
-
-   The hand's shift is the element's `translate`, a property of its own
-   beside the left and top its placing code writes, so the two never fight:
-   the menu still follows its thing when that moves, by the same shift.
-   The shift goes when the menu closes or turns to something else — a menu
-   that reopened for the next entry far from it would be a menu lost.
-   ========================================================================= */
+   A menu can be taken by its grips and moved; it goes back when it closes or
+   turns to something else. */
 const MENU_GRIP_GLYPH = '<svg viewBox="0 0 8 12" width="7" height="11" aria-hidden="true" fill="currentColor">' +
   '<circle cx="2" cy="2" r="1.1"/><circle cx="6" cy="2" r="1.1"/><circle cx="2" cy="6" r="1.1"/>' +
   '<circle cx="6" cy="6" r="1.1"/><circle cx="2" cy="10" r="1.1"/><circle cx="6" cy="10" r="1.1"/></svg>';
@@ -1008,10 +833,9 @@ function resetMenuMove(el){
   el.style.translate = '';
   delete el.dataset.movedFor;
 }
-/* el: what moves. grips: what can be taken hold of. watch: the element
-   whose opening, closing and placing say the menu has turned to something
-   else (the editor's bar moves inside the editor its code places). key:
-   what the menu stands for now. shown: whether it is up. */
+/* el: what moves. grips: what can be held. watch: the element whose opening,
+   closing and placing mean the menu turned to something else. key: what the
+   menu stands for now. */
 function makeMovable({el, grips, watch = el, key, shown}){
   const settle = ()=>{
     if(!el.dataset.movedFor) return;
@@ -1031,9 +855,7 @@ function makeMovable({el, grips, watch = el, key, shown}){
       el.dataset.movedFor = key();
       el.classList.add('menu-moving');
       try{ grip.setPointerCapture(ev.pointerId); }catch(e){}
-      /* The hand is held to the window: a menu let go past its edge took
-         its grip with it, and could not be taken hold of again until it
-         closed (code 1, 19.11). */
+      /* The hand is held to the window, so the grip stays reachable. */
       const move = (e)=>{
         const cx = Math.max(6, Math.min(window.innerWidth - 6, e.clientX));
         const cy = Math.max(6, Math.min(window.innerHeight - 6, e.clientY));

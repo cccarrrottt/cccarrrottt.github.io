@@ -16,10 +16,8 @@ const ticketCame = new Promise(got => {
     got();
   });
 });
-/* Closed, this window is kept, hidden, by the page that framed it (the
-   owner's list of 16.12: previews should go on coming with the window
-   closed), and told so; hidden, no cell is in view to be asked for, so
-   every cell of the folder last shown is asked for at once (`askRest`). */
+/* Closed, the frame is kept hidden so previews keep coming; with no cell in
+   view, the rest of the last folder is asked for at once (`askRest`). */
 let askRest = null;
 window.addEventListener('message', ev => {
   if(ev.origin !== conf.origin || ev.source !== window.parent || !ev.data || ev.data.rizomaticaMegaShown !== false) return;
@@ -33,9 +31,8 @@ let nodes = [], treeSn = null;
 function watch(api){
   const ask = api.request.bind(api);
   api.request = (json, cb, retry) => {
-    /* The whole tree is asked for in so many words (r:1), as MEGA's own
-       client does: asked as megajs asks, MEGA answered the owner's drive
-       with its three roots and nothing under them (5.12). */
+    /* Ask for the whole tree (r:1), as MEGA's own client does; otherwise MEGA
+       answered with the roots alone. */
     if(json && json.a === 'f' && !json.n) json.r = 1;
     return ask(json, (err, res) => {
     if(!err && json && json.a === 'f' && res && Array.isArray(res.f)){
@@ -46,13 +43,9 @@ function watch(api){
   }, retry);
   };
 }
-/* MEGA's answer to 'f' is a picture of the drive as of a moment (sn),
-   and what happened since comes as a stream of changes from there. For
-   the owner's drive (5.12) the picture held the three roots alone, and
-   every one of the 46 files came in the stream — which megajs reads only
-   when it keeps a connection open, and the picker does not. So the
-   stream is read here up to now, and handed to megajs's own reader of
-   it (the 'sc' it listens for), which puts each new node in its folder. */
+/* MEGA's 'f' is a snapshot (sn), and changes since come as a stream that megajs
+   reads only on a kept-open connection. The owner's files all came in that
+   stream, so it is read here up to now and fed to megajs's own 'sc' handler. */
 async function catchUp(){
   const api = storage.api;
   let sn = treeSn;
@@ -61,10 +54,8 @@ async function catchUp(){
     const got = await res.json().catch(() => null);
     if(!got || typeof got !== 'object') return;
     if(Array.isArray(got.a) && got.a.length){
-      /* …and each node's attributes kept as watch keeps them for the
-         tree: a drive whose files all came this way showed no preview
-         at all (the owner's list of 5.12). A change of attributes alone
-         ('fa') is one too. */
+      /* …keeping each node's attributes as megajs's watch does, or such files
+         show no preview. An 'fa' (attributes only) counts too. */
       got.a.forEach(p => {
         if(p && p.a === 't' && p.t && Array.isArray(p.t.f)){
           nodes = nodes.concat(p.t.f);
@@ -96,10 +87,8 @@ async function ensureTree(){
     }catch(e){}
   }
 }
-/* megajs hangs a node under its parent only if the parent came first in
-   MEGA's answer, and MEGA does not promise that order: a drive whose
-   files are listed before their folder opens empty. So once it has
-   loaded, every node is hung where MEGA says it belongs. */
+/* megajs hangs a node only if its parent came first, which MEGA does not
+   promise; so every node is hung after loading. */
 function linkAll(){
   const files = storage.files || {};
   for(const n of nodes){
@@ -108,9 +97,8 @@ function linkAll(){
     if(f.parent !== up) f.parent = up;
     if(!up.children.includes(f)) up.children.push(f);
   }
-  /* What hangs under nothing MEGA sent — a folder someone shared with
-     the owner, whose parent is in their drive, not ours — is shown at the
-     top of the drive rather than nowhere. */
+  /* Nodes whose parent MEGA did not send (folders shared with the owner) go at
+     the top. */
   const root = storage.root;
   if(!root || !root.children) return;
   for(const n of nodes){
@@ -277,28 +265,12 @@ function show(dir){
     tell({rizomaticaPicked: {cloud: 'mega', files}});
   });
 }
-/* A file's preview: MEGA's own small picture where the file has one,
-   and otherwise the picture itself.
- *
-   MEGA keeps a preview only for a file whose uploader made one — its own
-   apps do; megajs, rclone and most tools do not — and the owner's drive
-   showed none in the picker while the same files, once added, showed in
-   My files at once, which draws the file itself (7.12). So a picture with
-   no preview, or one MEGA would not give, is fetched whole as megajs
-   fetches anything, up to PREVIEW_WHOLE, a few at a time. Why a cell
-   stays empty is said in the console, as an empty folder's count is,
-   and on the cell (`noPreview`).
- *
-   Fetched whole, a folder of pages still showed empty cells (15.12),
-   and nothing said whether they were coming. A cell waited behind every
-   picture of every folder opened before it, all of them fetched again
-   each time a folder was opened, and each kept at its full size as a
-   cell's background, which a phone may let go of. Now a cell is asked
-   for only once it is in view and only while its folder is the one
-   shown (`still`); what came is kept, made small (`smaller`), for the
-   rest of the window and in the frame's own storage (`keptPreview`), so
-   a drive opened again draws at once; a fetch that failed is tried twice
-   more; and a ring in the cell shows how much of the file has come. */
+/* A cell's preview: MEGA's thumbnail if the uploader made one (most tools do
+   not), else the picture itself up to PREVIEW_WHOLE, a few at a time. Asked
+   only when in view and its folder is shown (`still`), kept small (`smaller`)
+   in memory and the frame's storage (`keptPreview`), retried twice, with a
+   progress ring. Why a cell stays empty is said on it (`noPreview`) and in the
+   console. */
 const PREVIEW_WHOLE = 64 * 1024 * 1024, PREVIEW_BIG = 16 * 1024 * 1024;
 const PREVIEW_PX = 360;
 const LEFT = Symbol('left');
@@ -317,9 +289,7 @@ function lane(n){
    forty megabytes at once are more than a phone holds while it makes
    them small. */
 const thumbLane = lane(4), wholeLane = lane(3), bigLane = lane(1);
-/* Why a cell has no preview, said on the cell (its tooltip) as well as
-   in the console: six pages of the owner's forty-five stayed empty with
-   nothing to say why (15.12). */
+/* Why a cell has no preview, as its tooltip and in the console. */
 const whyNot = new Map();
 function noPreview(k, why){
   whyNot.set(k.nodeId, why);
@@ -377,9 +347,8 @@ function wholeOf(k, progress){
     const s = k.download({});
     s.on('data', c => { parts.push(c); got += c.length; progress(k.size ? got / k.size : 0); });
     s.on('end', () => done(parts));
-    /* megajs checks the file's MAC once every byte has come, and some
-       uploaders write one it does not agree with; the bytes are the
-       file all the same, and a preview asks no more of them. */
+    /* megajs checks the MAC at the end and some uploaders write one it rejects;
+       the bytes are fine for a preview. */
     s.on('error', e => /MAC/.test(String(e && e.message || e)) && k.size && got === k.size ? done(parts) : fail(e));
   });
 }
@@ -399,9 +368,8 @@ async function smaller(blob){
     return out || blob;
   }catch(e){ return blob; }
 }
-/* What came, kept in this frame's own storage by the file and the
-   moment it was last changed; a page of a browser that keeps nothing
-   still works, fetching again. */
+/* Fetched previews, kept in the frame's storage by file and change time;
+   without storage it simply fetches again. */
 let keepDb = null;
 function keepOpen(){
   if(!keepDb) keepDb = new Promise(done => {

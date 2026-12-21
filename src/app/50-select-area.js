@@ -1,21 +1,6 @@
-/* ---------------------------------------------------------------------
-   The selection's frame, kept and edited by hand (the owner's list of
-   25.11, after Paint.NET's own tool).
-
-   A lasso is gone the moment it is let go of, and what it caught can then
-   only be changed an entry at a time. With this tool in the hand the frame
-   stays: its sides and corners are grips that make it bigger or smaller,
-   a press inside it carries the frame (not the entries), and the selection
-   is worked out again as it goes — what the frame touches is picked, by
-   the same rule a lasso has. A press outside it draws a new frame; with
-   Shift what that frame catches is added to what was picked, with Alt it
-   is taken away, and the frame goes on adding or taking away while it is
-   edited.
-
-   Presses on an entry are left to the entry, so the picked entries can
-   still be carried. On the site it is part of the editor's file
-   (LAZY_PARTS): a reader has nothing to select for.
-   ------------------------------------------------------------------ */
+/* The selection's frame, kept and edited by hand (like Paint.NET's): with this
+   tool, the frame stays after letting go and can be moved, resized, added to or
+   taken from. */
 var areaToolOn = false;
 var selArea = null;        // {x, y, w, h, base: Set, mode: 'set'|'add'|'cut'}
 var areaHand = null;       // the gesture under way
@@ -100,11 +85,8 @@ function areaTakes(ev){
   }
   return !(t && t.closest && t.closest('.node, [data-id]'));
 }
-/* Which part of the frame a press is on, worked out from where it is
-   rather than from what it landed on: a finger is wider than a grip, and
-   a phone gave the press to the frame under it, so a side pulled by hand
-   carried the whole frame instead (the owner's list of 26.11). A grip is
-   met anywhere within a finger's reach of it, the nearest one winning. */
+/* Which part of the frame a press is on, from its position, since a finger is
+   wider than a grip. */
 function areaPartAt(w, pointerType){
   const a = selArea;
   if(!a) return null;
@@ -124,12 +106,8 @@ function areaPartAt(w, pointerType){
   if(w.x > a.x && w.x < a.x + a.w && w.y > a.y && w.y < a.y + a.h) return 'move';
   return null;
 }
-/* Two fingers move the map, whatever the tool is doing (the owner's list
-   of 29.11, evening): a second finger coming down lets go of what the
-   first was drawing or pulling — the frame goes back to how it was — and
-   the two of them pan and pinch as they do anywhere on the chart. The
-   pointers on the glass are counted, as the second's pointerdown comes
-   before its touchstart and before anything else hears it. */
+/* Two fingers move the map: a second finger drops what the first was doing and
+   the frame goes back. */
 var areaTouches = new Set();
 var areaPinch = null;
 function areaLetGo(){
@@ -177,14 +155,8 @@ function areaDown(ev){
   markAreaMoving(areaHand);
   drawArea();
 }
-/* While a finger pulls the frame the glow is out, as it is while one moves
-   the view or carries entries (markViewMoving, markCarryMoving): the
-   selection changes under the frame as it goes, and a phone blurs every
-   lit piece's glow again on each frame anything over it is drawn — which
-   the bench's processor, with no such graphics, does not feel (19.12: the
-   page's own work for a frame pulled over the whole chart was 5 ms at a
-   third of the speed). The glow is back the frame after the hand lets go,
-   on what the frame picked. With #fps the meter counts its frames. */
+/* While a finger pulls the frame the glow is out (markViewMoving,
+   markCarryMoving). */
 function markAreaMoving(h){
   const b = document.body;
   if(!h || !b.classList.contains('touch-input')) return;
@@ -284,11 +256,8 @@ document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && areaToolOn)
   const b = document.getElementById('areaTool');
   if(b) b.addEventListener('click', ev=>{ ev.stopPropagation(); setAreaTool(); });
 }
-/* Shift and Alt without a keyboard (the owner's list of 26.11): while the
-   tool is in the hand, three buttons say what the next frame does — picks
-   what it catches, adds it to what is picked, or takes it away. A key
-   held still has its way for that one frame; the buttons are what a
-   phone has instead, and stay as set until the tool is put down. */
+/* Shift and Alt without a keyboard: three buttons say whether the next frame
+   picks, adds or removes. A held key still wins. */
 const areaModes = document.createElement('div');
 areaModes.className = 'area-modes';
 areaModes.id = 'areaModes';

@@ -1,17 +1,5 @@
-/* ---------------------------------------------------------------------
-   The character-bio card.
-
-   A bio circle holds a portrait and no words, so its text opens in a card
-   beside it. The card is drawn in SVG through the very same code that
-   draws a default node — same width, same border radius, same wrapping,
-   same font handling — so it doesn't merely resemble a node, it is one.
-   That also means it pans and zooms with the chart instead of floating
-   over it at a fixed size.
-
-   A bio's text is its label, so the card is where it is written: a double
-   click opens the in-node field on the card itself (see the dblclick
-   below), and there is one place to change it.
-   ------------------------------------------------------------------ */
+/* The character-bio card: a portrait holds no words, so its text opens in a
+   card beside it, drawn by the same code as a default entry. */
 const bioCardLayer = el('g', {id:'bioCardLayer'}, viewport);
 // Written here, read by the regression suite, which measures the card by it
 // rather than by guessing at the drawing.
@@ -27,23 +15,11 @@ function bioSideOf(n){
   return (v === 'left' || v === 'right') ? v : 'auto';
 }
 
-/* Every card that should be on the drawing right now.
- *
- * There used to be exactly one — whichever portrait the pointer was over —
- * so a portrait asked to keep its card open could not have one at the same
- * time as another was being hovered. The layer holds as many as are
- * wanted: every portrait that carries the choice, plus the transient one. */
+/* Every card that should be on the drawing now: hovered ones and those asked to
+   stay open. */
 function drawBioCard(){
-  /* Which cards were ALREADY up before this redraw.
-   *
-   * A card fades and slides in when it opens, which is right for a card
-   * that has just been asked for and quite wrong for one that was on the
-   * drawing a moment ago: this layer is cleared and rebuilt whenever
-   * anything else on the chart is redrawn — a click, a keystroke, an edit
-   * anywhere — so a portrait keeping its card open replayed the entrance
-   * every time the reader touched the chart. From the outside: a card
-   * blinking at you for no reason. One that was up comes back up, with no
-   * animation at all; only a genuinely new one is introduced. */
+  /* Cards already up before this redraw are put back without their opening
+     animation. */
   const wasShown = new Set();
   bioCardLayer.querySelectorAll('.bio-card-g.shown').forEach(g=>{
     if(g.dataset.id) wasShown.add(g.dataset.id);
@@ -59,15 +35,7 @@ function drawBioCard(){
   want.forEach(n=> drawOneBioCard(n, wasShown.has(n.id)));
   paintBioCardDim();
 }
-/* A card steps back exactly as its portrait does.
- *
- * Selecting an entry fades everything unrelated to it, and the cards are
- * in a layer of their own that the wash never reached — so a portrait
- * asked to keep its card open faded to a ghost with a card at full
- * strength floating beside it, joined by a faded stub. The card is the
- * portrait's text, so it takes whatever the portrait takes: read off the
- * drawn entry rather than worked out a second time, which is also what
- * keeps the two from ever disagreeing. */
+/* A card steps back exactly as its portrait does. */
 function paintBioCardDim(){
   bioCardLayer.querySelectorAll('.bio-card-g').forEach(g=>{
     let node = null;
@@ -79,13 +47,8 @@ function paintBioCardDim(){
     seatCardHalo(g, lit);
   });
 }
-/* Lit as one thing with its line (the owner's list of 13.12): each rail
-   and the line used to glow on its own and a rippled frame not at all,
-   so a picked character read as three lit pieces, the card's glow a
-   plain box whatever its border. A trace of the line and the frame, as
-   drawn, glows behind them by the filter a picked entry's outline glows
-   by (drawSelectionHalo), and they themselves do not. Only while the
-   card is lit, so the card's own drawing is all a card holds otherwise. */
+/* Lit as one thing with its line: a trace of the line and the frame as drawn
+   glows, not each piece. */
 function seatCardHalo(g, on){
   const had = g.querySelector(':scope > .bio-card-halo');
   if(!on){ if(had) had.remove(); return; }
@@ -123,41 +86,23 @@ function drawOneBioCard(n, already){
   const fontSize = (n.fontSize && n.fontSize>=6 && n.fontSize<=28) ? n.fontSize : NODE_FS;
   const fontScale = fontSize / NODE_FS;
   const lineH = LINE_H * fontScale;
-  /* Sized to its words, like every other box on the chart — and then
-     CLOSED ONTO THEM, the way an entry is.
-   *
-     It used to be a fixed BOXW whatever it held, so a two-word name sat in
-     a card wide enough for a paragraph. Wrapping it to the narrowest width
-     that holds the text is only half the answer: that width is where the
-     text was allowed to break, and the widest line it actually made is
-     usually narrower still. A portrait's card stands beside the drawing
-     rather than in the flow of it, so every pixel it does not need is a
-     pixel of chart it is covering. */
+  /* Sized to its words and closed onto them, like an entry. */
   /* The words of the language tab being shown, as on any other entry. */
   const shownText = n.multiLang ? textForActive(n, activeLangTab.get(n.id)) : n.label;
-  /* As wide as its FIRST tab's words make it, whichever tab is shown (the
-     owner's list of 14.12): the card changed its width at every press of
-     a chip, and the chips, standing on it, moved under the finger. The
-     other tabs are written into that width, a line more or less. */
+  /* As wide as its first tab's words, whichever tab shows, so the chips do not
+     move under the finger. */
   const firstText = n.multiLang ? (n.label || '') : shownText;
   let w = autoNodeWidth([firstText || shownText || ''], fontSize, fontFamily, NODE_MAX_LINES, BOXW);
-  /* Wrapped once, at the width the label was found to fit, and the box
-     then closed onto what that wrap made. Folding it a second time at the
-     closed box's own measure could only break a line the first wrap did
-     not, and leave the box too narrow for the line it had broken. */
+  /* Wrapped once, at the width the label fits, and closed onto that wrap. */
   let fit = { maxWidth: w - 16, fontSize, family: fontFamily };
   let maxChars = Math.max(8, Math.round((w - 16) / (fontSize*0.55)));
   let block = measureTextBlock(shownText, maxChars, lineH, fontScale,
                                  {fontSize, family: fontFamily}, fit);
-  /* Closed onto the words — and opened to them where a word is wider
-     than the width it was wrapped to. A word with no space in it cannot be
-     broken, so the line ran out past both sides of a card that had kept
-     to its wrap width (the owner's list of 8.12). */
+  /* …and widened where an unbreakable word is wider than the wrap. */
   const firstBlock = firstText === shownText ? block
     : measureTextBlock(firstText, maxChars, lineH, fontScale, {fontSize, family: fontFamily}, fit);
-  /* The tab shown is written into the width the first tab's words
-     closed on, not the wider one they were wrapped at: only a word too
-     long to break makes it wider. */
+  /* The shown tab is written into the first tab's closed width; only an
+     unbreakable word widens it. */
   if(firstText !== shownText && firstBlock.width > 0){
     fit = { maxWidth: firstBlock.width + 0.5, fontSize, family: fontFamily };
     maxChars = Math.max(1, Math.round(firstBlock.width / (fontSize*0.55)));
@@ -165,9 +110,7 @@ function drawOneBioCard(n, already){
   }
   if(firstBlock.width > 0 || block.width > 0)
     w = round2(Math.max(firstBlock.width, block.width) + BIO_CARD_INSET*2);
-  /* An empty card — a language tab with nothing written in it yet — is a
-     small one, a line high, not a card as wide as a paragraph with
-     nothing in it (the same list). */
+  /* An empty card is one line high. */
   const blank = !(block.width > 0);
   if(blank && !(firstBlock.width > 0)) w = round2(Math.max(NODE_FIT_MINH * 2, BIO_CARD_INSET * 2 + fontSize * 2));
   /* …and never narrower than its row of chips (the owner's list of
@@ -175,28 +118,14 @@ function drawOneBioCard(n, already){
      the paper. */
   if(n.multiLang && Array.isArray(n.langTabs) && n.langTabs.length)
     w = Math.max(w, round2(langChipsSpan(n, n.langTabs) + 4));
-  /* The same arithmetic the width already uses, and the same an ordinary
-     entry uses for both: the ink, plus the entry padding, never below the
-     minimum. It used to carry eight extra pixels of floor and twelve of
-     padding that nothing else on the chart has, so a card closed neatly
-     onto its words across and sat in a band of empty space down — the two
-     dimensions of one box behaving as though they belonged to different
-     objects. */
+  /* Height from the same arithmetic as an entry: ink, padding, minimum. */
   /* …and now the same pixel off the ink every box keeps (see
      textInsetFor), the card's border being a plain one-pixel line. */
   const h = !blank ? round2(block.height + BIO_CARD_INSET*2)
                    : round2(Math.max(NODE_FIT_MINH * 0.6, lineH + BIO_CARD_INSET*2));
 
-  /* Which side the card stands on.
-   *
-   * Right by default, and left when the right is occupied and the left is
-   * not — a card is a reading aid, and one laid over the neighbouring
-   * entry is worse than no card at all. Both sides busy or both clear, it
-   * goes right, because a chart reads left to right and the words belong
-   * after the face. A portrait may also be told which side to use, for the
-   * cases arithmetic cannot know about: a card that must not cover a
-   * particular thing, or a row of portraits whose cards should all hang
-   * the same way whatever happens to be near each one. */
+  /* Which side the card stands on: right, or left when only the right is
+     occupied. */
   const cy = n.y + n.h/2;
   const wantSide = bioSideOf(n);
   const busy = (left)=>{
@@ -211,22 +140,11 @@ function drawOneBioCard(n, already){
   const y = cy - h/2;
   bioCardBox = {x, y, w, h};
 
-  /* Named after the portrait it belongs to. The layer holds as many cards
-     as are wanted, so "the card" is not a thing that can be looked up any
-     more — a caller, or a test, has to be able to say which one. */
-  /* The card's OWN rectangle, written on the group.
-   *
-   * The group also holds the stub that joins the card to the portrait, so
-   * its bounding box starts at the circle's rim and is half as wide again
-   * as the card — which is why a field opened on a card stood well to the
-   * left of it and hung off the end. Anything that wants the card as a box
-   * has to be told where the box is; measuring the group gives it the
-   * whole assembly instead. */
-  /* A turned portrait carries its card round with it: the card is the
-     portrait's own words, standing where the portrait's right-hand side
-     now faces. The turn goes on a group of its own, about the portrait's
-     middle, because the card's group slides in on a CSS transform that
-     would replace one written on it. */
+  /* Named after its portrait, since several cards can be up. */
+  /* The card's own rectangle on the group, whose bounding box also includes the
+     stub. */
+  /* A turned portrait carries its card round with it, on a group of its own
+     turned about the portrait's middle. */
   const turn = quarterTurnOf(n);
   const host = turn
     ? el('g', {class:'bio-card-turn', 'data-turn': turn,
@@ -235,23 +153,14 @@ function drawOneBioCard(n, already){
   const g = el('g', {class:'bio-card-g' + (flip ? ' flip' : ''), 'data-id': n.id,
                      'data-box': [x, y, w, h].map(v=> (+v).toFixed(2)).join(' ')},
                host);
-  /* Reading the card means moving onto it, and moving onto it means
-     leaving the portrait — which is what closed it. So the card holds
-     itself open, and the stub's own width is enough to cross. */
+  /* The card holds itself open while the pointer crosses onto it. */
   g.addEventListener('mouseenter', ()=> clearTimeout(bioHoverTimer));
   g.addEventListener('mouseleave', ()=>{
     if(bioCardPinned) return;
     clearTimeout(bioHoverTimer);
     bioHoverTimer = setTimeout(()=>{ if(!bioCardPinned) closeBioCard(); }, 160);
   });
-  /* Double-click the card to edit the words on it.
-   *
-   * The card IS the portrait's text — the circle holds a picture and
-   * nothing else — so it is the thing a reader points at when they want to
-   * change what it says. Every other piece of text on the chart opens for
-   * editing on a double click, and this one asked you to work out that the
-   * words belonged to the circle beside it and to double-click that
-   * instead. Same gesture, same destination: the field, on the card. */
+  /* Double click the card to edit its words. */
   g.addEventListener('dblclick', (ev)=>{
     ev.stopPropagation(); ev.preventDefault();
     if(document.body.classList.contains('read-only')) return;
@@ -260,36 +169,10 @@ function drawOneBioCard(n, already){
     openEntrySettings(n.id);
   });
   g.addEventListener('click', ev=> ev.stopPropagation());
-  /* The stub joining the portrait to its card.
-   *
-   * Two things were wrong with it. It was painted in --line while the card
-   * it leads to is painted in the entry's own border colour, so a portrait
-   * with a coloured border produced a three-colour assembly out of what is
-   * meant to read as one object; it now takes n.color like the card does.
-   *
-   * And it began at n.x + n.w — the bounding box's edge, which on a circle
-   * is exactly the rightmost point of the rim. Starting there laid the
-   * stub's stroke directly over the portrait's 2px border. It now starts
-   * clear of the rim: half the border's width to get off the stroke, plus
-   * a hair so antialiasing on the two edges does not touch either. */
-  /* Starting ON the rim, not beside it.
-   *
-   * It used to start clear of the border's outer edge so the two strokes
-   * would not overlap — which left a gap of a pixel or two at the one
-   * place the eye is certain to look, and the card read as a thing
-   * floating near the portrait rather than as the portrait's own card.
-   * The overlap is the lesser evil, and at these weights it is invisible:
-   * the stub now starts at the centre of the outermost ring's stroke, so
-   * whatever the border's width the two always touch. */
-  /* …and it is drawn in the portrait's own border STYLE, as the card is.
-     A dashed portrait with a solid stub and a solid card was three
-     different lines for one object.
-   *
-     A DOUBLE border has two rails, and the stub used to start on the line
-     between them — so it crossed the outer rail and ran into the inner
-     one. It now starts at the outer rail's outer edge and stops at the
-     card's, and is drawn as a double line itself: two rails with the
-     paper between, the same as a double connector. */
+  /* The stub joining portrait and card, in the entry's colour. */
+  /* Starting on the rim, with no gap. */
+  /* …in the portrait's border style; a double border's stub starts on the outer
+     rail. */
   const borderKey = borderStyleOf(n);
   const borderDash = (BORDER_STYLES[borderKey] || BORDER_STYLES.solid).dash;
   const dbl = borderKey === 'double';
@@ -306,9 +189,8 @@ function drawOneBioCard(n, already){
                 x2: flip ? x + w + cardRailOut : x - cardRailOut, y2: cy};
   const rippled = isWavyPortrait(n);
   if(rippled){
-    /* A rippled portrait's line ripples as a short wavy connector does,
-       laid from its middle so it leaves the circle and meets the card at
-       the baseline, where both of those are too (see rippleCount). */
+    /* A rippled portrait's stub ripples like a short wavy connector, laid from
+       its middle (rippleCount). */
     el('path', {class:'bio-stub', stroke: n.color, fill:'none', 'stroke-width': +bioRimWOf(n).toFixed(2),
                 d: wavyPath([{x: stub.x1, y: stub.y1}, {x: stub.x2, y: stub.y2}], 0, 0, true)}, g);
   } else if(dbl){
@@ -321,22 +203,14 @@ function drawOneBioCard(n, already){
     if(borderDash) a['stroke-dasharray'] = borderDash;
     el('line', a, g);
   }
-  /* The card wears the entry's whole border, not just its first colour.
-     A portrait with two or three ring colours drew them all around the
-     circle and then a single plain outline around the card it opens, which
-     read as two different entries side by side. Same list, same step, same
-     centre-outward order as everywhere else. */
+  /* The card wears the entry's whole border, every ring colour. */
   const cardRings = (n.colors && n.colors.length) ? n.colors : [n.color];
-  /* And the entry's background, on the same terms as the box: one colour
-     fills the card, more than one make a gradient across it. The card is
-     one of the boxes the background was said to reach in 0.9.16 and was
-     the one that went on being drawn on plain paper. */
+  /* …and its background: one colour fills, several make a gradient. */
   const cardBg = (n.bg && n.bg.length)
     ? (n.bg.length > 1 ? makeGradient(n.bg, false, nodeDefs) : n.bg[0])
     : null;
-  /* In the portrait's border style too — see the stub above. A double
-     ring is two rails, the inner one where the single line would be and
-     the outer one beyond it carrying the fill; see cardRailOut. */
+  /* In the portrait's border style; a double ring's outer rail carries the fill
+     (cardRailOut). */
   cardRings.forEach((c, i)=>{
     const grow = i*RING_STEP + (dbl ? i * 2 * dblOffOf(n) : 0);
     const offs = dbl ? [2 * dblOffOf(n), 0] : [0];
@@ -354,27 +228,14 @@ function drawOneBioCard(n, already){
                  rx: bioCardSquare(n) ? 0 : Math.max(0, BIO_CARD_INSET + gg),   // see inkCornerR
                  stroke:c, style: (i>0 || k>0) ? 'fill:none;'
                                                : `fill:${cardBg || 'var(--panel)'};`};
-      /* The card wears the portrait's weight, as it wears its style (the
-         owner's list of 5.12: the weight is the whole character's) — the
-         very width of the circle's rim, not the same times a thinner one:
-         the card and its line were drawn at 1 and 1.2 beside a rim of 2
-         (the owner's list of 15.12; bioRimWOf). */
+      /* The card and its line wear the portrait rim's weight. */
       if(dbl) a['stroke-width'] = dblLineOf(n);
       else a['stroke-width'] = +bioRimWOf(n).toFixed(2);
       if(borderDash) a['stroke-dasharray'] = borderDash;
       el('rect', a, g);
     });
   });
-  /* The card is written in the ENTRY's ink.
-   *
-   * The card IS the portrait's label — the circle holds a picture and
-   * nothing else — and every other entry on the chart writes its label in
-   * its own colour. This one was set in the plain body ink, so recolouring
-   * a portrait repainted its rim, its stub and its card's border and left
-   * the words inside black. It follows the entry now, live, and steps
-   * aside for whatever colour a run of the text sets for itself; and where
-   * the entry's colour would be lost against its own background it takes
-   * the plain contrasting ink, exactly as a box's label does. */
+  /* The card is written in the entry's ink. */
   const cardInk = readableOn(cardRings[0] || 'var(--ink)',
                              (n.bg && n.bg.length) ? n.bg[0] : null);
   const txt = el('text', {class:'node-label-text', x:x+w/2, y:0, 'font-size':fontSize, fill:cardInk,
@@ -382,10 +243,8 @@ function drawOneBioCard(n, already){
   renderNodeText(txt, shownText, y + h/2 - (block.mid || 0), x + w/2 - (block.midX || 0),
                  maxChars, lineH, fontScale, {fontSize, family:fontFamily}, fit);
 
-  /* A card that was already on the drawing is put back at full strength in
-     this same turn, before the browser has resolved a style for the new
-     element — so there is no earlier value to animate from and no
-     transition runs. A new one still arrives. */
+  /* A card already up is put back at full strength in the same turn, so no
+     transition runs. */
   /* Its language chips stand on the card's top edge, at its left
      corner, as an entry's stand on its own. */
   if(n.multiLang){
@@ -396,29 +255,12 @@ function drawOneBioCard(n, already){
   else requestAnimationFrame(()=> g.classList.add('shown'));
 }
 
-/* Whether hovering this portrait should pop its card open.
- *
- * Two cases where it should not. A portrait asked to KEEP its card open
- * already has one on the drawing — pointing at it then set bioCardNodeId
- * as though a transient card were being opened, which redrew the layer and
- * played the card's entrance animation again under the pointer: a card
- * that is already there flickering because it was looked at.
- *
- * And while the settings of ANOTHER entry are open, the drawer is what the
- * reader is working in; a card popping up over the chart because the
- * pointer crossed a portrait on the way to the panel is a second thing
- * appearing uninvited. A pinned card is unaffected — that one was asked
- * for. */
+/* Whether hovering pops the card open: not when it is already kept open. */
 function bioHoverWanted(id){
   const n = nodes.get(id);
   if(!n) return false;
   if(n.bioCard) return false;
-  /* Whenever ANOTHER entry is the one being looked at. It used to be only
-     while that entry's settings were open, on the grounds that the drawer
-     alone is a lighter state — but a selection is a selection: the chart
-     around it has stepped back, and a card popping up over the faded
-     drawing because the pointer crossed a portrait on the way somewhere is
-     the same interruption whether a form is open under it or not. */
+  /* …nor while another entry is looked at. */
   if(selectedId && selectedId !== id) return false;
   return true;
 }
@@ -432,16 +274,8 @@ function openBioCard(id, pinned){
   drawBioCard();
 }
 function closeBioCard(){
-  /* Not while its words are being written on it.
-   *
-   * The card is a piece of SVG and the field that opens on it is HTML laid
-   * over the top, so moving the pointer from one to the other LEAVES the
-   * card as far as the DOM is concerned — and leaving the card is what
-   * closed it. The field then stood over nothing, on an entry whose text
-   * had gone from the screen mid-sentence. Held open by the fact that the
-   * editor is open on this entry, rather than by a flag somebody has to
-   * remember to set and clear: when the field closes, the ordinary rules
-   * resume on the next movement. */
+  /* Not while its words are being written: the HTML field over it would count
+     as leaving the card. */
   if(nodeEditorTarget && nodeEditorTarget.kind === 'entry' &&
      nodeEditorTarget.id === bioCardNodeId) return;
   clearTimeout(bioHoverTimer);
@@ -452,26 +286,8 @@ function closeBioCard(){
   drawBioCard();
 }
 
-/* ---------------------------------------------------------------------
-   Choosing which part of a picture to use.
- *
- * Both places that take an image want a square: a character bio is a
- * circular portrait, and a sticker is drawn into a square cell so that
- * stickers of different proportions still line up in a line of text.
- * Before this, both simply centred the whole picture, which is the wrong
- * answer for most photographs — a face is rarely in the middle of the
- * frame — and there was no way to say otherwise.
- *
- * The selection is held in the IMAGE's own pixels, never the preview's.
- * The preview is whatever size the layout gives it, and it changes when
- * the window resizes; keeping the rectangle in source pixels means one
- * conversion at each edge (pointer in, crop out) instead of a scale
- * factor threaded through every drag, and it cannot drift.
- *
- * openCropper() resolves with a source rect, or null if the user cancels
- * or asks for the whole image — callers treat null as "no crop", which is
- * exactly the old behaviour, so nothing had to change downstream.
- * ------------------------------------------------------------------ */
+/* Choosing which part of a picture to use, for a portrait, a sticker or a
+   card's picture. */
 const cropOverlay = document.getElementById('cropOverlay');
 const cropStage = document.getElementById('cropStage');
 const cropImage = document.getElementById('cropImage');
@@ -499,10 +315,7 @@ function paintCropFrame(){
   cropFrame.style.width  = (cropSel.s * v.k) + 'px';
   cropFrame.style.height = (cropSel.t * v.k) + 'px';
 }
-/* A square starts as the largest centred one; a rectangle as the whole
-   picture (the owner's list of 11.11: a card's picture came in cut to a
-   square it had not asked for), so pressing the tick at once keeps all
-   of it. */
+/* A square starts as the largest centred one; a rectangle as the whole picture. */
 function resetCropSel(){
   if(cropFree) cropSel = {x:0, y:0, s:cropNat.w, t:cropNat.h};
   else {
@@ -518,10 +331,8 @@ function closeCropper(result){
   if(done) done(result);
 }
 
-/* Dragging. One pointer handler for both gestures: inside the frame moves
-   it, a corner grip resizes it. Corners resize about the OPPOSITE corner,
-   which is what makes a square selection feel like it is being pulled
-   rather than sliding away from the pointer. */
+/* One pointer handler: inside moves the frame, a corner grip resizes about the
+   opposite corner. */
 {
   let mode = null, grip = null, startPt = null, startSel = null;
   const toNatural = ev=>{
@@ -546,9 +357,7 @@ function closeCropper(result){
       cropSel.x = startSel.x + dx;
       cropSel.y = startSel.y + dy;
     } else {
-      // The corner being dragged away from stays put; the square grows
-      // toward the pointer by whichever axis moved further, so the shape
-      // stays square without the pointer having to move diagonally.
+      // The square grows toward the pointer by whichever axis moved further.
       const west = grip === 'nw' || grip === 'sw';
       const north = grip === 'nw' || grip === 'ne';
       const anchorX = west ? startSel.x + startSel.s : startSel.x;
@@ -597,21 +406,8 @@ document.addEventListener('keydown', ev=>{
   }
 }, true);
 
-/* ---------------------------------------------------------------------
-   The picture picker, for a portrait, a picture element and a card.
-
-   A chosen file is embedded as a data: URI rather than linked, so the
-   portrait keeps working for every viewer instead of depending on a host
-   that may disappear — but a full-size photo would bloat the page, so it
-   is drawn onto a canvas at BIO_IMAGE_MAX first. A URL typed by hand is
-   passed through untouched.
- *
-   240 pixels was a portrait's size, and a card's picture or a picture
-   element is far bigger than a portrait: drawn at that, it went soft
-   beside the type the moment the chart was looked at closely (the
-   owner's list of 30.10). A picture leaves the page as a file of its own
-   when it is saved (liftMedia), so its weight is no longer the page's;
-   a round portrait keeps a smaller cap, being small on the chart. */
+/* The picture picker: a chosen file is embedded as a data: URI, scaled down
+   first so the page does not bloat. */
 const BIO_IMAGE_MAX = 480, PICTURE_IMAGE_MAX = 1600;
 const bioImageFile = document.getElementById('bioImageFile');
 let bioImageTargetInput = null;
@@ -622,20 +418,12 @@ bioImageFile.addEventListener('change', async ()=>{
   if(!file || !bioImageTargetInput) return;
   const target = bioImageTargetInput;
   try{
-    /* This picker also feeds the free-standing Image element and a card's
-       picture slot, which are rectangles — only a character bio is round,
-       so the round frame is shown only when the entry actually is one.
-       The select is reached by id at call time rather than captured: it
-       is declared further down the file, and a `const` read before its
-       declaration throws even through `typeof`. */
+    /* The round frame is shown only for a portrait; the select is reached by id
+       at call time. */
     const shapeSel = document.getElementById('editShapeInput');
     const roundTarget = !!shapeSel && shapeSel.value === 'ellipse';
-    /* An animated GIF — or WebP, or PNG — is kept as it came, as a
-       sticker is: a canvas keeps only its first frame, which is why a GIF
-       put in a portrait or a picture stood still (the owner's report,
-       22.10). With nothing to
-       redraw there is nothing to crop either, so the cropper is not
-       offered; the frame shows the middle of it, as it does any picture. */
+    /* An animated GIF, WebP or PNG is kept as it came: a canvas would keep only
+       the first frame, so it is not cropped. */
     if(await fileMoves(file)){
       target.value = await stickerDataFromFile(file, null, true);
       target.dispatchEvent(new Event('input', {bubbles:true}));
@@ -666,25 +454,11 @@ function wireImagePicker(pickBtnId, clearBtnId, inputId){
 wireImagePicker('editImagePick', 'editImageClear', 'editImageInput');
 
 
-/* ---------------------------------------------------------------------
-   What the editing parts keep that a reader's page reads too.
-
-   On the published site the editing parts (LAZY_PARTS in build.py) are a
-   file of their own, fetched once the write service has said the owner is
-   here; a reader never runs them. But the page a reader does run asks
-   after them all the time — Escape asks whether a connector's panel is
-   open, every redraw whether the entry it was writing on is still there —
-   and a name that was never declared is not "nothing open", it is a
-   ReferenceError. So the panels, the state that says what they are open
-   for, and the layers they draw in are declared here, before any of it,
-   and the parts that work them only work them. The layers in particular
-   stay in this place: they are stacked in the order they are made.
-   ------------------------------------------------------------------ */
+/* What the editing parts keep that a reader's page also reads: declared here,
+   since the editing parts are lazy on the site (LAZY_PARTS). */
 var nodeEditorTarget = null;   // what the field on the drawing is writing: an entry, or a connector's note
-/* While words are being written on one thing, nothing else on the chart
-   puts up its hover furniture — bars, grips, corners, cards, players (the
-   owner's list of 30.11, evening). `id` is an entry's; `note` a
-   connector's {from, to}, for a note being written on. */
+/* While words are written on one thing, nothing else shows its hover furniture.
+   `id` is an entry's; `note` a connector's {from, to}. */
 function writingElsewhere(id, note){
   const t = nodeEditorTarget;
   if(!t) return false;
@@ -692,13 +466,9 @@ function writingElsewhere(id, note){
   if(note && t.kind === 'note' && t.from === note.from && t.to === note.to) return false;
   return true;
 }
-/* Whether something other than `what` ({id} or {from, to}) has the
-   focus: an entry or entries picked, a connector picked or its panel
-   open, words being written. While it does, pointing at anything else
-   brings up none of its grips, corner dots, ports or bar (the owner's
-   list of 1.12, evening: "всплывающие меню и точки и прочие элементы
-   других объектов не должны быть видны"); a press on it is still how
-   the focus moves there. */
+/* Whether something other than `what` has the focus (picked entries or
+   connector, an open panel, words being written); while it does, nothing else
+   shows grips, ports or bars. */
 function focusElsewhere(what){
   // A reader holds no grips or bars, and keeps every reading aid.
   if(readOnlyView) return false;
@@ -723,11 +493,9 @@ let leaderJustPlaced = false;
 const bendLayer = el('g', {id:'bendLayer'}, viewport);
 const guideLayer = el('g', {id:'guideLayer', style:'pointer-events:none;'}, viewport);
 const leaderPickLayer = el('g', {id:'leaderPickLayer', style:'pointer-events:none;'}, viewport);
-/* Constants of the editing parts that the gestures (18-canvas-gestures.js)
-   and a merged arrow's drag (15-amalgam.js) read as well. Only ever on an
-   editing path, but a const that is not declared is a ReferenceError
-   whichever path reads it, and tools/lazy.js asks for none to be left in
-   a lazy part. */
+/* Constants of the editing parts read by the gestures (18-canvas-gestures.js)
+   and a merged arrow's drag (15-amalgam.js); declared here, since tools/lazy.js
+   forbids lazy ones. */
 const ROT_SNAP = 45;             // a caption's angle, with Shift: level, upright, the diagonals
 const GUIDE_SNAP_PX = 6;         // how close counts as aligned, on screen
 const GUIDE_OVERHANG = 12;       // how far a guide runs past the boxes it joins
