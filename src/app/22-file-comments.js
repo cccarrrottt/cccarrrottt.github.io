@@ -436,7 +436,7 @@ function chartPictureSvg(){
     /* Anything fetched from elsewhere: a picture may not fetch. One of the
        chart's own files is kept for now, and carried in by chartPictureText. */
     copy.querySelectorAll('image').forEach(im=>{
-      const href = im.getAttribute('href') || im.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '';
+      const href = chartSrcOf(im.getAttribute('href') || im.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '');
       if(!/^data:/i.test(href) && !mediaRefKind(href)) im.remove();
     });
     const vp = copy.querySelector('#viewport');
@@ -531,7 +531,7 @@ async function pictureFontCss(copy){
 async function chartPictureText(){
   const {copy, bounds} = chartPictureSvg();
   for(const im of copy.querySelectorAll('image')){
-    const href = im.getAttribute('href') || im.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '';
+    const href = chartSrcOf(im.getAttribute('href') || im.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '');
     if(!mediaRefKind(href)) continue;
     const uri = await mediaRefData(href);
     if(!uri){ im.remove(); continue; }

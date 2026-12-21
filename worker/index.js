@@ -13,6 +13,7 @@
      POST /report       a reader's fault, logged and counted
      GET  /faults       that count, for the owner
      POST /faults/clear clears one or all, as the owner
+     GET  /media/…      a picture beside the chart, to the site's pages only
      /cloud/…           the owner's drives (CLOUDS, clouds/index.js)
 
    The commit is the publish: CI builds the site from it.
@@ -57,6 +58,7 @@ import {cloudAttach, cloudBack, cloudConnect, cloudFile, cloudForget, cloudList,
 import {megaFile, megaLink, megaOpen, megaPickerPage, megaPickerTicket, megaSeal} from './clouds/mega.js';
 import {missingConfig} from './config.js';
 import {clearFaults, faults, report} from './faults.js';
+import {fromTheSite, mediaFile, NOT_HERE} from './media.js';
 import {cors, json} from './http.js';
 import {place, places} from './place.js';
 import {save} from './save.js';
@@ -87,6 +89,9 @@ export default {
       if(request.method === 'POST' && url.pathname === '/faults/clear') return json(withSession(await clearFaults(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/cloud/restore') return json(withSession(await cloudRestore(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/cloud/mega/link') return json(withSession(await megaLink(env, request, ctx)), 200, h);
+      if(request.method === 'GET' && url.pathname.startsWith('/media/')) return await mediaFile(env, request, url);
+      if(request.method === 'GET' && /^\/cloud\/[a-z]+\/file(?:\/|$)/.test(url.pathname) && !fromTheSite(env, request, url))
+        return new Response(NOT_HERE, {status: 403, headers: {'Cache-Control': 'no-store'}});
       if(request.method === 'GET' && url.pathname === '/cloud/mega/file') return await megaFile(env, request, url);
       if(request.method === 'GET' && url.pathname === '/cloud/mega/picker') return await megaPickerPage(env, url);
       if(request.method === 'POST' && url.pathname === '/cloud/mega/picker-ticket') return json(withSession(await megaPickerTicket(env, request, ctx)), 200, h);
@@ -128,6 +133,7 @@ export * from './save.js';
 export * from './place.js';
 export * from './suggestions.js';
 export * from './faults.js';
+export * from './media.js';
 export * from './clouds/index.js';
 export * from './clouds/dropbox.js';
 export * from './clouds/mega.js';

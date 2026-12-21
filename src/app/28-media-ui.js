@@ -59,14 +59,14 @@ function renderMediaPicker(){
     b.className = 'media-pick';
     if(m.kind === 'video'){
       const v = document.createElement('video');
-      v.src = m.src; v.muted = true; v.preload = 'metadata';
+      v.src = shownSrc(m.src); v.muted = true; v.preload = 'metadata';
       b.appendChild(v);
       const tag = document.createElement('span');
       tag.className = 'media-pick-kind'; tag.textContent = '▶';
       b.appendChild(tag);
     } else {
       const img = document.createElement('img');
-      img.src = m.src; img.alt = m.name || m.key;
+      img.src = shownSrc(m.src); img.alt = m.name || m.key;
       b.appendChild(img);
     }
     b.onclick = (ev)=>{ ev.stopPropagation(); insertMedia(m.key); };
