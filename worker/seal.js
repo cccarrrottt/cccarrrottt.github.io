@@ -43,22 +43,11 @@ export async function unseal(env, purpose, token){
   }catch(e){ return null; }
 }
 
-/* A drive file's address carries this service's mark, so the address
-   answers only for a file the owner picked. Without it any file anyone
-   has shared by link could be fetched through here, on this account's
-   requests and the owner's Google key: a free proxy for whoever finds
-   it. A mark, not a seal, because the address is written into the chart
-   for good — it has no time to run out — and an HMAC of what it names
-   is all a reader's browser needs to bring back.
-
-   Made from FILE_MARK_SECRET when there is one, and from SESSION_SECRET
-   when there is not. They are two because they are kept for different
-   times: SESSION_SECRET is the one to change after a leak, and changing it
-   ends every session — which is what it is for — but a mark made from it
-   is written into the chart for good, and every picture and clip from a
-   drive would go dark with the sessions. To change SESSION_SECRET without
-   that, set FILE_MARK_SECRET to its CURRENT value first: the marks already
-   written go on answering, and the session secret is free to change. */
+/* A drive file's address carries an HMAC mark, so the service only passes on
+   files the owner picked, not anything shared by link. Marks are permanent, so
+   they come from FILE_MARK_SECRET when set: SESSION_SECRET may then be rotated
+   after a leak without darkening every drive picture. Set FILE_MARK_SECRET to
+   the current SESSION_SECRET before rotating it. */
 export function fileMarkSecret(env){
   const own = String(env.FILE_MARK_SECRET || '');
   return own.length >= 32 ? own : String(env.SESSION_SECRET || '');

@@ -1,36 +1,10 @@
-/* ---------------------------------------------------------------------
-   Rich text fields.
-
-   The label and language-tab boxes store their formatting as markup —
-   **bold**, *italic*, [[base|ruby]] — and that's still exactly what gets
-   saved. What changed is that you no longer type or read it: each of those
-   boxes is now a contenteditable surface showing the formatting itself, so
-   pressing Bold makes the selected words bold on the spot instead of
-   dropping asterisks around them.
-
-   The original <textarea> is kept, hidden, as the single source of truth:
-   every keystroke in the editable surface writes markup back into it, so
-   all the save/validate code goes on reading `.value` and never has to
-   know any of this exists. Going the other way — loading a node into the
-   form — goes through setRichValue().
-   ------------------------------------------------------------------ */
+/* Rich text fields: labels, tabs and notes are stored as markup (**bold**,
+   *italic*, [[base|ruby]]) and edited on a contenteditable surface showing the
+   formatting. */
 
 function markupToRichHtml(markup){
-  /* Parsed FIRST, broken into lines afterwards.
-   *
-   * It used to be the other way round: the stored markup was split on its
-   * newlines and each line handed to the reader on its own. That is only
-   * correct while no piece of formatting spans a break — and the moment
-   * one does, which is what happens the instant you press Shift+Enter in
-   * the middle of an underlined phrase, the first line holds an opening
-   * `{{u:solid|` with no end and the second an end with no opening.
-   * Neither parses, so both were printed as the literal characters: the
-   * markup itself appearing in the words, in the editor and on the chart.
-   *
-   * The whole value is read once, which is the only way a wrapper spanning
-   * a break can be understood at all, and the RUNS are then cut at their
-   * newlines — each fragment keeping everything the run carried, so the
-   * underline simply continues onto the next line. */
+  /* Parsed first, broken into lines afterwards, so formatting may span a line
+     break. */
   const runs = tokenizeLabel(String(markup == null ? '' : markup), {media:true, blocks:true});
   const lines = [[]];
   runs.forEach(t=>{
@@ -41,13 +15,9 @@ function markupToRichHtml(markup){
       if(part !== '') lines[lines.length-1].push(Object.assign({}, t, {text:part}));
     });
   });
-  /* A note's lists and dividers are lines of their own (see
-     flattenNoteBlocks): the items of one list on consecutive lines are
-     one <ul> or <ol>, which is what the browser's own Enter and Backspace
-     know how to carry on and leave, and a divider is one element the
-     caret steps over. Anything of the kind in the middle of a line is
-     left as words. A divider at the very end is followed by an empty
-     line, or there would be nowhere after it to put the caret. */
+  /* A note's lists and dividers are lines of their own (flattenNoteBlocks):
+     consecutive items are one <ul>/<ol>, a divider is one element the caret
+     steps over. */
   const lineHtml = ls=> ls.length ? runsToHtml(flattenNoteBlocks(ls)) : '<br>';
   let html = '', list = null;
   const closeList = ()=>{ if(list){ html += `</${list}>`; list = null; } };
@@ -70,10 +40,8 @@ function markupToRichHtml(markup){
   closeList();
   return html;
 }
-/* One divider, as the editor and the note read full size show it: a line
-   in one of the kinds a text can be underlined with, inset from the sides,
-   with its title in a gap in the middle. It is one element the caret steps
-   over, carrying what it is so the writer can read it back. */
+/* One divider as the editor and the full-size note show it: a line in an
+   underline style, inset, its title in a gap. */
 function noteRuleHtml(line, title){
   const kind = LINE_STYLES[line] ? line : 'solid';
   const t = String(title || '');
@@ -81,10 +49,8 @@ function noteRuleHtml(line, title){
          (t ? `<span class="note-rule-title">${escapeHtml(t)}</span>` : '') + `</div>`;
 }
 
-// HTML -> markup. Walks the editable surface and re-emits the stored form.
-// `state` tracks whether we're already inside bold/italic so nesting emits
-// one wrapper rather than an unparseable pile of asterisks — the markup
-// format has no notion of nested emphasis, so the outermost one wins.
+// HTML → markup: `state` tracks open bold/italic so nesting emits one wrapper;
+// the outermost wins.
 function isBoldEl(el){
   if(el.tagName==='B' || el.tagName==='STRONG') return true;
   const w = el.style && el.style.fontWeight;
@@ -101,9 +67,8 @@ function rgbToHex(v){
   if(!m) return null;
   return '#' + [1,2,3].map(i=> Number(m[i]).toString(16).padStart(2,'0')).join('');
 }
-/* Which of the chart's faces an element is set in, if any. The key is read
-   from the data attribute the editor writes; falling back to matching the
-   family string keeps text pasted from an older copy working. */
+/* Which chart face an element is set in: the editor's data attribute, else the
+   family string. */
 function fontKeyOfEl(el){
   const k = el.dataset && el.dataset.font;
   if(k && fontOptions().some(f=> f.key === k)) return k;
@@ -113,9 +78,7 @@ function fontKeyOfEl(el){
   const hit = fontOptions().find(f=> f.family.replace(/["']/g, '').toLowerCase() === norm);
   return hit ? hit.key : null;
 }
-/* The size a run is set at, in px, if it carries one of its own. Read from
-   the data attribute the editor writes, falling back to the inline style so
-   text pasted from elsewhere keeps its sizes. */
+/* A run's own size in px: the data attribute, else the inline style. */
 function sizeOfEl(el){
   const raw = (el.dataset && el.dataset.size) || (el.style && el.style.fontSize) || '';
   const v = parseFloat(raw);
@@ -128,10 +91,8 @@ function colorOfEl(el){
   if(/^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(raw)) return raw;
   return rgbToHex(raw);
 }
-/* A rule under a run or through it, as the editor holds it. The style key
-   is kept on a data attribute rather than read back out of the computed
-   decoration, because a browser normalises those and `wavy` and `double`
-   would come back as something else on the way round. */
+/* A rule under or through a run: its key is on a data attribute, since browsers
+   normalise `wavy` and `double`. */
 function underOfEl(el){
   const k = el.getAttribute && el.getAttribute('data-under');
   return (k && LINE_STYLES[k]) ? k : null;
@@ -143,37 +104,12 @@ function strikeOfEl(el){
   const k = el.getAttribute && el.getAttribute('data-strike');
   return (k && LINE_STYLES[k]) ? k : null;
 }
-/* HTML -> markup.
- *
- * The writer keeps its open wrappers on a stack, and writes an opener
- * lazily: one is only committed once something real follows it, so a
- * wrapper the user left empty disappears instead of closing on nothing.
- *
- * A sticker and a citation are atomic — they are one token, never text to
- * be split — but they are not exempt from the run they sit in. A size
- * wrapper around one is the whole mechanism by which either of them is
- * enlarged, so the wrappers stay open across it. */
-/* `opts.rubyHalf` says this text is going inside a reading, where a bare
-   `|` divides the two halves and a bare `]` ends the unit. Those two
-   characters are escaped in the TEXT rather than stripped out of the
-   finished markup — stripping was the obvious thing and was wrong, because
-   the finished markup contains structural `|`s of its own: an annotation
-   written in red came back as `{{#c23b22anno}}`, the wrapper's own divider
-   gone and the colour with it. */
-/* A newline at the very END of a block is not content.
- *
- * The surface is set in pre-wrap, so a line break inside a block is a real
- * newline character rather than an element — and when the caret is at the
- * end of the block the browser writes TWO of them: one for the break and
- * one to stand where the caret now is, because a block's last newline is
- * not drawn. Read back literally, that second one became a blank line in
- * the value: press Shift+Enter once at the end of a label and everything
- * moved down two lines instead of one.
- *
- * The rule is general, not a patch on that one gesture: whatever ends a
- * block, the block boundary is what separates it from the next, so a
- * newline sitting immediately before that boundary says nothing. Taken
- * off a COPY, so the caret in the live surface is not disturbed. */
+/* HTML → markup with a stack of open wrappers, each opener written only once
+   something real follows. Stickers and citations are atomic tokens. */
+/* `opts.rubyHalf`: text going inside a reading, where `|` and `]` are escaped
+   in the text. */
+/* A newline at the very end of a block is not content: in pre-wrap the browser
+   writes two at the caret. */
 function withoutBlockTailNewlines(root){
   const copy = root.cloneNode(true);
   const blocks = [copy].concat([...copy.querySelectorAll('div,p,li')]);
@@ -190,33 +126,15 @@ function withoutBlockTailNewlines(root){
   return copy;
 }
 
-/* Typing inside a reading goes where the caret is.
- *
- * A reading is a `<ruby>` holding two pieces of text — the word and the
- * annotation over it — and a collapsed caret sitting at the very start of
- * either of them is a position contenteditable cannot tell apart from the
- * position just BEFORE that piece. Left to itself the browser resolves the
- * tie the wrong way every time: a character typed at the head of the word
- * landed in the text in front of the reading, taking whatever formatting
- * that text had rather than the reading's; a character typed at the head
- * of the annotation landed on the END of the word underneath it, so the
- * reading being annotated silently grew a letter and the annotation did
- * not change at all.
- *
- * The caret's own range says exactly which half it is in, so once the
- * caret is anywhere inside a reading the character is placed by hand and
- * the browser is not consulted. Everywhere else it behaves as it always
- * has — this only takes over where the ambiguity exists. */
+/* Typing at the start of a reading's half goes into that half, which
+   contenteditable cannot tell apart from just before it. */
 function insertIntoReading(surface, data){
   const sel = window.getSelection && window.getSelection();
   if(!sel || !sel.rangeCount) return false;
   const r = sel.getRangeAt(0);
   if(!r.collapsed) return false;
   let node = r.startContainer;
-  /* Just AFTER a reading is outside it, and the browser does not think so:
-     a letter typed there went on the end of the annotation. So the
-     letter is given a text of its own after the reading, and the caret
-     follows it (the owner's list of 8.12). */
+  /* Typing just after a reading goes after it, not onto the annotation. */
   if(node.nodeType === 1 && surface.contains(node)){
     const before = node.childNodes[r.startOffset - 1];
     if(before && before.nodeName === 'RUBY'){
@@ -248,13 +166,10 @@ function insertIntoReading(surface, data){
   return true;
 }
 const richFields = new Map();   // textarea id -> {textarea, surface}
-/* What Enter does in a given rich field once its text has been settled and
-   the field has let go of the keyboard. Blurring alone is enough for the
-   fields that commit as you type; the ones with a button of their own name
-   it here so Enter and the button are the same gesture. */
-/* Whether the keys being typed with are drawn on the screen: a finger
-   has been used on this page, and the device's own pointer is one. A
-   laptop with a touch screen that was touched once still has its keys. */
+/* What Enter does once a field has settled; fields with their own button name
+   it here. */
+/* Whether the keyboard is on screen: a finger has been used and the device's
+   pointer is coarse. */
 /* How many empty lines a field's surface ends in, past its last words:
    the editor keeps one break more than it shows, so the last is not one. */
 function openLinesAtEnd(textarea){
@@ -282,15 +197,8 @@ function setRichValue(textarea, markup){
 }
 // Turns one textarea into a rich field. The textarea stays in the DOM
 // (hidden) so nothing that reads or writes `.value` has to change.
-/* A word picked inside a reading is that word, and nothing either side.
- *
- * The browser finds a word by walking the text, and a reading's two halves
- * are text like any other to it: a double click (or a long press) on
- * "Оптимус" in Some[[Optimus|Оптимус]]Prime picked "SomeOptimusОптимусPrime",
- * the base, the annotation and every letter touching them (the owner's
- * list of 11.11). So the word under the pointer is found again within the
- * one piece of text it is in — the annotation's, or the base's — and the
- * selection is put on that alone. */
+/* A word picked inside a reading is that word alone, not merged with the text
+   either side. */
 function readingWordAt(surface, x, y){
   let r = null;
   try{
@@ -351,24 +259,15 @@ function wordInReadingOnly(surface){
     sel.removeAllRanges(); sel.addRange(r);
   });
 }
-/* A field made writable or not, only when that changes.
- *
- * Setting contentEditable makes the browser style the whole page before
- * it returns, even to the value it already has — and selecting an entry
- * set two fields to what they already were, so every tap that added an
- * entry to a selection on a phone paid for a full restyle twice (the
- * owner's report, 22.11). */
+/* contentEditable is set only when it changes: setting it restyles the page
+   even to the same value. */
 function setEditable(el, value){
   if(el && el.getAttribute('contenteditable') !== value) el.contentEditable = value;
 }
 function makeRichField(textarea){
   if(!textarea || richFields.has(textarea.id)) return;
-  /* If a surface is already sitting beside this textarea, that is one this
-     page was SAVED with — an exported copy, or any other route that
-     captured the live DOM rather than the source. Building a second one
-     leaves two editors stacked on the same field, and the toolbar acts on
-     whichever it finds first, which is not the one being typed into. The
-     existing surface is adopted instead; setRichValue below refills it. */
+  /* A surface already beside this textarea came with a saved page; it is
+     reused, not doubled. */
   const prev = textarea.previousElementSibling;
   if(prev && prev.classList && prev.classList.contains('rich-surface')) prev.remove();
   const surface = document.createElement('div');
@@ -410,24 +309,9 @@ function makeRichField(textarea){
     // The surface's own input listener above writes the textarea.
     surface.dispatchEvent(new Event('input', {bubbles:true}));
   });
-  /* Enter finishes; Shift+Enter is the line break.
-   *
-   * A text field on this chart is not a document being composed — it is a
-   * label or a note being SET, and the reader almost always wants to look
-   * at what they typed rather than keep typing. So Enter does what pressing
-   * the field's own button does: it settles the text and hands the keyboard
-   * back to the chart, which is also what makes the arrow keys, Delete and
-   * every other shortcut work again without having to click away first.
-   *
-   * A break is still one keystroke away. Shift+Enter inserts a BREAK rather
-   * than letting the browser start whatever block it fancies — contenteditable
-   * answers a plain Enter with a <div> or a <p> depending on the browser, and
-   * the markup reader then has to guess at line boundaries. */
-  /* …except on a keyboard drawn on the screen (the owner's list of 1.11).
-     A phone's has no Shift+Enter to give, so a field there could hold one
-     line and no more; its Enter is the break, and the field is settled
-     the way everything else on a phone is let go of — a tap anywhere
-     else, or the ✓ on the field's own toolbar. */
+  /* Enter finishes, Shift+Enter breaks the line: a field is set, not composed. */
+  /* …except with an on-screen keyboard, where Enter breaks the line and a tap
+     elsewhere settles the field. */
   surface.addEventListener('keydown', ev=>{
     if(ev.key !== 'Enter' || ev.isComposing) return;
     /* A document's Enter is the browser's own: a new line, an item after
@@ -436,10 +320,8 @@ function makeRichField(textarea){
     ev.preventDefault();
     const settles = (ev.ctrlKey || ev.metaKey) && richEnterBreaks.has(textarea.id);
     if(!settles && (ev.shiftKey || keysAreOnScreen() || richEnterBreaks.has(textarea.id))){ document.execCommand('insertLineBreak'); surface.dispatchEvent(new Event('input', {bubbles:true})); return; }
-    // Whatever is in the surface reaches the textarea BEFORE the field is
-    // asked to settle (the input listener above writes it, first of all the
-    // field's listeners), so a field that settles from `.value` never loses
-    // the last thing typed into it.
+    // The surface reaches the textarea before the field settles, so the last
+    // keystroke is never lost.
     surface.dispatchEvent(new Event('input', {bubbles:true}));
     const done = richEnterActions.get(textarea.id);
     surface.blur();
@@ -457,25 +339,17 @@ function makeRichField(textarea){
 }
 
 
-/* ---------------------------------------------------------------------
-   A field written as a document — the note in the drawer (19.11).
-
-   It is written the way it is read: the same look open as shut, Enter a
-   new line, a list a list. Three dashes alone on a line, and Enter, make
-   a divider. A divider is pressed to choose its kind of line and to give
-   it a title; pressed and then Delete, it is gone; with the caret at the
-   start of the line after it, Backspace or Delete makes it the three
-   dashes it was typed as again.
-   ------------------------------------------------------------------ */
+/* A field written as a document (the drawer's note): same look open as shut,
+   Enter a new line, lists are lists, three dashes and Enter a divider, pressed
+   to choose its line and title. */
 const richDocFields = new Set();
 function noteLineOf(surface, node){
   let n = node;
   while(n && n.parentNode !== surface) n = n.parentNode;
   return n && n.parentNode === surface ? n : null;
 }
-/* Bare words standing straight in the surface, with whatever inline
-   neighbours they share a line with, put into a <div> of their own — the
-   shape every other line of a note already has. */
+/* Bare words in the surface, with their inline neighbours, put into a <div>
+   like every other line. */
 function gatherNoteLine(surface, node){
   const isBreak = n=> n.nodeType === 1 && (/^(DIV|P|UL|OL)$/.test(n.tagName) || n.tagName === 'BR');
   let first = node, last = node;
@@ -552,12 +426,7 @@ function makeRichDocument(textarea){
     const range = sel.getRangeAt(0);
     if(!range.collapsed || !surface.contains(range.startContainer)) return;
     let line = noteLineOf(surface, range.startContainer);
-    /* Three dashes and Enter make a divider — on any line, the first one
-       included (20.11). The first line of a field emptied by hand is not
-       a <div> but bare words straight in the surface, which the browser
-       leaves when everything is selected and deleted; it is gathered into
-       one first, as the line it is. And what stands after the caret is
-       carried down to the line after the divider, as Enter would. */
+    /* Three dashes and Enter make a divider on any line, the first included. */
     if(ev.key === 'Enter' && !ev.shiftKey && line && !(line.classList && line.classList.contains('note-rule')) &&
        !(line.nodeType === 1 && /^(UL|OL)$/.test(line.tagName))){
       if(!(line.nodeType === 1 && /^(DIV|P)$/.test(line.tagName))) line = gatherNoteLine(surface, line);
@@ -612,29 +481,15 @@ function richHtmlToMarkup(root, opts){
   let out = '';
   const pending = [];   // opened, nothing written inside yet
   const active = [];    // opened and committed
-  /* Closed, but the close not yet written.
-   *
-   * The editor gives every run its own wrappers, so a bold sentence is a
-   * row of separate <b> elements — one per run — and writing each close
-   * the moment it was reached produced `**Bold ****[[…]]**** tail**`.
-   * Four asterisks in a row is not two closes and two opens to the
-   * grammar; it is a run of four, and what came back was plain text with
-   * the reading in it destroyed. A whole label could be wrecked by typing
-   * one character into it.
-   *
-   * So a close waits. If the very next thing opened is the same wrapper,
-   * with nothing written between, then it never closed at all and both
-   * marks disappear — which is also what the reader means by one bold
-   * phrase rather than three touching ones. */
+  /* Closed but not yet written: each run has its own wrappers, so closes are
+     deferred and cancelled against a matching re-open. */
   const closing = [];   // in the order the closes must be written
 
   function settle(){
     while(closing.length) out += closing.shift().close;
   }
   function flushPending(){
-    /* A deferred close cancels against a matching re-open. The one that
-       can cancel is the LAST close due — the outermost — because
-       everything closed inside it has to be written first either way. */
+    /* Only the last close due, the outermost, can cancel. */
     while(pending.length && closing.length){
       const open = pending[0], shut = closing[closing.length - 1];
       if(open.open !== shut.open || open.close !== shut.close) break;
@@ -663,27 +518,16 @@ function richHtmlToMarkup(root, opts){
     if(f) closing.push(f);
   }
   function writeAtomic(tok){
-    /* A sticker or a citation now sits INSIDE the wrappers that are open
-       around it, and has to: that `{{z:20|…}}` is the only way either of
-       them is ever made bigger, and stepping out of it — which is what
-       this did — was exactly why the size picker offered a change that
-       never arrived on the chart.
-       It was safe to step out only while the grammar was flat, when a
-       wrapper's body stopped at the first `}` and `{{#c23b22|Word{{r:bw}}}}`
-       fell through as literal text. Bodies are matched by brace depth now,
-       so the nesting reads back the way it was written. */
+    /* A sticker or citation sits inside the wrappers open around it:
+       `{{z:20|…}}` is how either grows. */
     flushPending();
     out += tok;
   }
 
   function walk(node, state){
     node.childNodes.forEach(child=>{
-      /* Typed text is DATA, so anything in it that the markup would read
-         as a mark is escaped on the way out. Without this, typing an
-         ordinary "2 * 3 = 6 and 4 * 5 = 20" stored those asterisks raw and
-         the chart rendered the middle of the sentence in italics with both
-         of them swallowed — formatting the reader never asked for, out of
-         a sentence they simply typed. */
+      /* Typed text is data: anything the markup would read as a mark is
+         escaped. */
       if(child.nodeType === 3){
         let t = escapeMarkup(child.nodeValue);
         if(rubyHalf) t = t.replace(/([|\]])/g, '\\$1');
@@ -693,42 +537,29 @@ function richHtmlToMarkup(root, opts){
       if(child.nodeType !== 1) return;
       const tag = child.tagName;
       if(tag === 'BR'){ writeText('\n'); return; }
-      /* A sticker in the editor is an <img> carrying its key — or, when
-         its picture has been removed from the library, a placeholder
-         carrying the same key. Either way the key is what round-trips. */
+      /* A sticker is an <img> with its key, or a placeholder with the same key;
+         the key round-trips. */
       if(child.dataset && child.dataset.sticker){
         writeAtomic(`{{s:${child.dataset.sticker}}}`);
         return;
       }
       if(tag === 'IMG') return;         // any other picture is not ours
-      /* A citation is one atomic chip carrying its key. Its visible text is
-         the current number, which is exactly why the KEY round-trips —
-         reading the "[3]" back would freeze a position that is only true
-         until the list is reordered. */
+      /* A citation is an atomic chip carrying its key, not its displayed
+         number. */
       if(child.dataset && child.dataset.ref){
         writeAtomic(`{{r:${child.dataset.ref}}}`);
         return;
       }
-      /* A figure — or the placeholder left where one used to be — is one
-         atomic token carrying its key, exactly like a citation, plus the
-         width it has been dragged to if it has been dragged to one. */
+      /* A figure, or its placeholder, is an atomic token with its key and any
+         dragged width. */
       if(child.dataset && child.dataset.media){
         const w = clampFigureWidth(child.dataset.w);
         writeAtomic(`{{m:${child.dataset.media}${w ? '@' + w : ''}}}`);
         return;
       }
       if(tag === 'RUBY'){
-        /* Both halves are markup of their own, so both are serialised by
-           the same writer that produced them — an annotation set in red
-           over a plain word comes back as red over plain, rather than as
-           two bare strings that lost whatever was done to them.
-         *
-           A reading is written as `[[base|annotation]]`, so neither half
-           may hold a bare `|` or `]`: the scanner that finds the divider
-           and the end stops at the first of either, and a base with a
-           bracket in it came back as the literal characters
-           `[[Ark]2|reading]]` printed on the chart, the reading gone. Both
-           are ordinary editable text, so that is one keystroke away. */
+        /* Both halves of a reading are serialised by the same writer:
+           `[[base|annotation]]`, each with its own formatting. */
         const rt = child.querySelector('rt');
         const holder = document.createElement('span');
         Array.from(child.childNodes).forEach(c=>{
@@ -737,12 +568,8 @@ function richHtmlToMarkup(root, opts){
         });
         const base = richHtmlToMarkup(holder, {rubyHalf:true}).trim();
         const anno = rt ? richHtmlToMarkup(rt, {rubyHalf:true}).replace(/[\u200b\ufeff]/g, '').trim() : '';
-        /* A reading just made and still empty is written as one, with
-           nothing in it but a zero-width space, while it is being typed:
-           the entry drawn from the field then makes room over its line
-           at once (the owner's list of 29.11 — the entry did not grow
-           when Ruby was pressed, so there was nowhere to see the reading
-           appear). Left empty, it goes before the field is (dropEmptyReadings). */
+        /* A new empty reading is written with a zero-width space while typed,
+           so the entry makes room at once. */
         const waiting = !anno && rt && rt.dataset && rt.dataset.fresh;
         if(base) writeText(anno ? `[[${base}|${anno}]]` : waiting ? `[[${base}|\u200b]]` : base);
         return;
@@ -801,17 +628,8 @@ function richHtmlToMarkup(root, opts){
   settle();
   // Anything still open never received text.
   for(let i = active.length - 1; i >= 0; i--) out += active[i].close;
-  /* The browser's own bookkeeping blocks — the empty <div><br></div> a
-     contenteditable starts life with, and whatever it leaves at the end —
-     should not become blank lines in the saved value. */
-  /* …and that includes the ones inside a run. A face, a colour or a size
-     put on the whole field wraps everything in it, so the line an Enter
-     opened at the end came out as `{{f:plex|words\n}}`: past the trim
-     above, saved with the chart, and drawn as nothing — the box stayed one
-     line while the field had two and the caret went down under the box
-     (the owner's video of 7.12). The breaks at the end come off however
-     many runs close after them, and so does a run left holding nothing
-     on a last line of its own (a rule's title is not such a run). */
+  /* The browser's bookkeeping blocks are not saved as blank lines. */
+  /* …including those inside a run wrapping the whole field. */
   out = out.replace(/^\n+/, '');
   for(let was = null; was !== out; ){
     was = out;

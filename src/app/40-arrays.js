@@ -1,46 +1,18 @@
-/* ---------------------------------------------------------------------
-   Arrays — a border drawn round several entries at once.
- *
- * An array is an entry of its own (shape 'array') whose box is not placed
- * but worked out: the smallest one that holds every entry it lists in
- * opts.members, their outer borders and the tabs on their top edges
- * included, with two pixels to spare. It is outlined as any entry is —
- * its rings and its border style go through the same drawing as an
- * entry's — but it has no ground: its colour is its frame's and its
- * hatching's. It has ports, so connectors meet it as they meet an entry.
- * What it does not have is words or a position: move its members and it
- * follows them; carry it and its members go along.
- *
- * Its border is its own. An entry inside an array keeps whatever it was
- * wearing, so the array is a frame laid round the drawing rather than a
- * change made to anything in it. An array may hold another array, which
- * is drawn behind it and fitted first.
- *
- * Function declarations only: this part runs late, and the model asks
- * these questions while part 02 is still being run. A constant declared
- * here would not exist yet.
-   ------------------------------------------------------------------ */
+/* Arrays: a border round several entries. An array is an entry (shape 'array')
+   whose box is worked out: the smallest holding every entry in opts.members,
+   with their outer borders and tabs. */
 function isArrayNode(n){ return !!n && (n.shape || '') === 'array'; }
-/* What an array leaves between its members and the inner edge of its own
-   frame: the gap a T at the end of a connector leaves before the border
-   it stops at (TEE_GAP), so the two clearances on the chart are one
-   measure (the owner's, 23.10; it was two pixels, and before that two
-   steps of the grid, which read as a second, empty frame round the
-   first). Written out rather than read: TEE_GAP is a constant of part
-   12, and arrays are fitted while part 02 is still being run. */
+/* The gap between members and the frame is TEE_GAP, one clearance for the whole
+   chart. */
 function arrayPad(a){ return 2.5 + borderHalfOf(a); }
-/* The four ways an array's ground may be hatched, as well as coloured. An
-   entry has none of them: a hatch is for a region, which is what an array
-   is, and inside one entry it would run through the words. */
+/* The four hatchings an array's ground may take; entries have none. */
 function arrayHatches(){ return ['diag-r', 'diag-l', 'vert', 'horiz']; }
 function arrayMembersOf(opts){
   const list = opts && Array.isArray(opts.members) ? opts.members : [];
   return [...new Set(list.filter(id=> typeof id === 'string' && id))];
 }
-/* The members as the model holds them, with anything that cannot be one
-   taken out: an id that names nothing, the array itself, and an array that
-   would end up holding itself through another. Asked once, when the model
-   is built, so everything later may follow members without a guard. */
+/* The members as the model holds them, without ids naming nothing, the array
+   itself, or a cycle. Asked once, when the model is built. */
 function settleArrayMembers(){
   nodes.forEach(n=>{
     if(!isArrayNode(n)) return;
@@ -118,18 +90,14 @@ function withArrayMembers(ids){
   });
   return [...out];
 }
-/* How far past its box an entry's drawing reaches: its outer rings and
-   the ripple or second rail of its border, and above that its tabs. An
-   array fits round THAT, so a member with three borders is not cut
-   through by the frame, nor a language chip stood on by it. */
+/* How far past its box an entry's drawing reaches (outer rings, ripple, second
+   rail, tabs), so the frame clears it. */
 function outerReachOf(m){
   const side = (ringCountOf(m) - 1) * ringStepFor(m) + borderHalfOf(m);
   return {side, top: side + tabReachOf(m)};
 }
-/* Where the array stands, from where its members stand now. Members must
-   have been drawn (an entry's size is decided as it is drawn), and the
-   arrays among them fitted. An array with no member left has no box and
-   is not drawn. */
+/* Where the array stands, from its members as drawn (and nested arrays fitted).
+   With no member left, it is not drawn. */
 function fitArray(a){
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   (a.members || []).forEach(id=>{
@@ -153,9 +121,8 @@ function arrayHidden(a){
   const ms = a.members || [];
   return !ms.length || ms.every(id=>{ const m = nodes.get(id); return !m || nodeHidden(m); });
 }
-/* The hatching, as a pattern over the array's middle, in the array's own
-   colour and half see-through, as its frame is. There is no ground under
-   it: the chart shows between the lines. */
+/* The hatching as a pattern in the array's colour, half see-through; no ground
+   under it. */
 function arrayHatchPaint(a, colour){
   if(!a.hatch) return null;
   const id = defId('hatch-', a.id);
@@ -167,27 +134,8 @@ function arrayHatchPaint(a, colour){
               stroke: colour, 'stroke-width': 1, 'stroke-opacity': 0.5, fill:'none'}, p);
   return `url(#${id})`;
 }
-/* The hatching stops at every entry standing over it.
- *
- * An entry is drawn over its array, so its ground already covers the
- * hatching inside it — but not its border: a border in a colour that lets
- * the paper through, or dashed, or dotted, showed the hatching across it,
- * and between its dots (the owner's list of 19.11: "ни при каком
- * раскладе"). So the hatching is masked out under each entry.
- *
- * Out to its outermost ring was not far enough (the owner's screenshots of
- * 28.11, "раз и навсегда"). Between a member and the frame there is the
- * array's own gap, two and a half pixels, and the hatching ran on in it:
- * cut into slivers and stubs along every member at the edge, which reads
- * as the member's border fraying, and the connectors through the gap with
- * it. And the hole was rounded at a radius of its own, which was not the
- * entry's, so the lines came into its corners. So the hole now takes the
- * gap too — a member at the edge meets the frame with clear paper, one
- * in the middle has the same clear margin round it — at the entry's own
- * corners (`cornerAt`, kept as it is drawn). A figure is left alone: its
- * outline is no box to cut, and a hole the shape of its box would leave
- * paper round it. An entry faded by a hidden tag gives its hole up
- * (applyVisibility), or it would stand on a hole of paper. */
+/* The hatching stops at every entry over it, borders included
+   (arrayHatchHoles). */
 function arrayHatchHoles(a){
   const x0 = a.x - 2, y0 = a.y - 2, x1 = a.x + a.w + 2, y1 = a.y + a.h + 2;
   const over = [];
@@ -200,12 +148,7 @@ function arrayHatchHoles(a){
   const id = defId('hatch-holes-', a.id);
   const mask = el('mask', {id, maskUnits:'userSpaceOnUse', x: x0, y: y0, width: x1 - x0, height: y1 - y0}, nodeDefs);
   el('rect', {x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill:'#fff'}, mask);
-  /* A hair past the outer edge of its outermost ring, for the edge's
-     smoothing. It was the array's whole gap and a half more, and round a
-     small entry the hatching stood off as a white frame wider than the
-     entry's own border (the owner's list of 1.12, evening: "такой
-     сильный отступ"). The mask stays a mask, so what shows through the
-     hole is still the ground, and the layers are as they were. */
+  /* A hair past the outermost ring's outer edge. */
   const clear = 1;
   over.forEach(m=>{
     const out = outerReachOf(m).side + clear;
@@ -213,17 +156,15 @@ function arrayHatchHoles(a){
       el('ellipse', {cx: m.x + m.w/2, cy: m.y + m.h/2, rx: m.w/2 + out, ry: m.h/2 + out, fill:'#000', class:'hatch-hole', 'data-hole': m.id}, mask);
     } else {
       const corner = hasSquareCorners(m) ? 0 : (m.cornerAt == null ? 5 : m.cornerAt) + out;
-      /* …but a side standing at the array's own gap from its frame is cut
-         through to the frame: hatching in that narrow band was the broken
-         stubs of the list of 28.11, and stays gone. */
+      /* …but a side at the array's own gap is cut through to the frame, so no
+         stubs remain in that band. */
       const gap = arrayPad(a) + outerReachOf(m).side + 1;
       const l = m.x - a.x <= gap ? a.x - 2 : m.x - out;
       const t = m.y - a.y <= gap ? a.y - 2 : m.y - out;
       const r = a.x + a.w - (m.x + m.w) <= gap ? a.x + a.w + 2 : m.x + m.w + out;
       const b = a.y + a.h - (m.y + m.h) <= gap ? a.y + a.h + 2 : m.y + m.h + out;
-      /* An entry just under the array is let in for its tabs, which may
-         reach up into it; its own box lies past the frame, and a hole
-         for it would be a rectangle of negative height. */
+      /* An entry just under the array is let in for its tabs only; an empty
+         rect is skipped. */
       if(r > l && b > t) el('rect', {x: l, y: t, width: r - l, height: b - t,
                   rx: corner, fill:'#000', class:'hatch-hole', 'data-hole': m.id}, mask);
     }
@@ -268,9 +209,8 @@ function ungroupSelection(){
   if(!doomed.length) return false;
   return deleteNodes(doomed);
 }
-/* After entries are deleted: they leave every array that held them, and
-   an array left holding nothing goes as well — and so, then, may the one
-   round it. Run inside the deletion's own step of undo. */
+/* After a deletion, members leave their arrays; an emptied array goes, and so
+   may its parent. Within the deletion's undo step. */
 function pruneArrayMembers(doomed){
   const gone = new Set(doomed);
   let changed = true;

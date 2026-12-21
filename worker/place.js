@@ -3,13 +3,9 @@ import {MAX_SMALL_BODY, MEDIA_REF_IN_TEXT} from './config.js';
 import {appReady, appTokenFor, commitData, currentData, gh, readBlob} from './github.js';
 import {httpError, readJson} from './http.js';
 
-/* Where the chart is kept: a repository, the path of chart.json in it, and
-   the branch, said as one string in DATA — `owner/name/path/chart.json@branch`
-   — so a site and its chart need not share a repository. The site's
-   repository is a platform anybody forks; its chart can be a file in that
-   fork or in any other repository the owner's app may write to. Without
-   DATA it is src/chart.json in REPO, on BRANCH, which is where it has always
-   been. The pictures are the media/ folder beside the file. */
+/* Where the chart is kept, one string in DATA:
+   `owner/name/path/chart.json@branch`; src/chart.json in REPO on BRANCH without
+   it. Pictures are the media/ beside the file. */
 export function parseDataPlace(text){
   const m = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/((?:[^@\s/]+\/)*[^@\s/]+\.json)(?:@([^@\s]+))?$/.exec(String(text || '').trim());
   if(!m || m[3].split('/').some(s => s === '.' || s === '..')) return null;
@@ -24,30 +20,14 @@ export function dataOf(env){
 }
 export function placeText(d){ return `${d.repo}/${d.path}@${d.branch}`; }
 
-/* Where the owner keeps the chart NOW. DATA is what the service was
-   deployed with; the owner may have moved the chart since (POST /place),
-   which writes the site repository's variable RIZOMATICA_DATA — the same one
-   CI reads to publish (tools/where.py) — and the next deploy carries it.
-   Until then the variable is asked directly, so a save made a minute
-   after a move goes where the chart now is.
-
-   The owner's request asks with the owner's own token. Anybody else's —
-   an editor's, a reader's suggestion — cannot read the repository's
-   variables, and until the fourth review (14.12) such a request got the
-   place the service was deployed with: an editor saving after a move
-   wrote to the old file, which a move leaves where it was, and was told
-   it had saved. Now it asks with the app's token (`asTheApp`), when the
-   app is set up, which reads the variable as the owner's does; and so as
-   not to spend an app token on every reader, what the app read is kept
-   for PLACE_KEPT_MS. POST /place writes the new place into that keep, so
-   the worker that moved it is never behind; another worker can be, for
-   that minute at most. A token that still may not read it gets the
-   deployed place, as before. */
+/* Where the chart is now: POST /place writes the variable RIZOMATICA_DATA
+   (which CI also reads), so until the next deploy it is read live. The owner
+   reads it with their token; anyone else with the app's (`asTheApp`), kept for
+   PLACE_KEPT_MS, or an editor after a move would save into the old file.
+   Without either, the deployed place. */
 export const PLACE_VARIABLE = 'RIZOMATICA_DATA';
-/* What the variable was called before the rename of 0.34.0. A repository
-   whose owner chose a place then has only this one, and it is still where
-   the chart is: read when the new one is not there. Only the new one is
-   ever written, and CI reads the two the same way (ci.yml). */
+/* The variable's name before 0.34.0, still read when the new one is absent;
+   only the new one is written. */
 export const FORMER_PLACE_VARIABLE = 'RHIZOME_DATA';
 export const PLACE_KEPT_MS = 60e3;
 const placeKept = new Map();
@@ -80,9 +60,8 @@ export async function livePlace(env, token, asTheApp){
   }catch(e){ return env; }
 }
 
-/* A place with no chart in it yet — a fork's, before its first Save — is
-   an empty chart, named by git's id for "nothing" so the page built from
-   no file and the service agree on what the save is made on. */
+/* An empty place (a fork before its first Save) is named by git's all-zero id,
+   so page and service agree on the base. */
 export const NO_CHART = '0'.repeat(40);
 export const EMPTY_CHART_TEXT = '{\n  "nodes": []\n}\n';
 /* ---- where the chart is kept ----------------------------------------- */
@@ -91,11 +70,8 @@ export function sameRepo(a, b){ return String(a || '').toLowerCase() === String(
 const GH_HEADERS = token => ({'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token,
                               'User-Agent': 'rizomatica-edit', 'Content-Type': 'application/json'});
 
-/* The site publishes again: its workflow, run on its branch. A run that
-   changes no code goes straight to publishing (the `changes` job), so it
-   is a minute or two. Asked, never required: a token that may not run
-   workflows saves all the same, and the page says the site follows at its
-   next publish. */
+/* Asks the site to publish again; a token that may not run workflows still
+   saves, and the site follows at its next publish. */
 export async function askToPublish(env, token, service){
   try{
     const res = await fetch(`https://api.github.com/repos/${env.REPO}/actions/workflows/ci.yml/dispatches`, {
@@ -117,9 +93,8 @@ export async function setPlaceVariable(env, token, value){
     'GitHub would not let the app write the site repository\'s variables. Give the GitHub App the Variables permission (Read and write), and accept it on the installation.');
 }
 
-/* GET /places: the repositories the owner's app may write to, which are
-   the places the chart can be kept, and where to let it into another. The
-   owner's alone: where the chart lives is a setting, and settings are. */
+/* GET /places: the repositories the owner's app may write to. The owner's
+   alone. */
 export async function places(env, request, ctx){
   const s = await session(env, request, ctx, 'owner');
   const live = await livePlace(env, s.gh);
@@ -138,25 +113,13 @@ export async function places(env, request, ctx){
   return {data: placeText(dataOf(live)), site: env.REPO, places: out, manage};
 }
 
-/* POST /place {data, mode}: keep the chart somewhere else from now on.
-   `move` takes the chart and the pictures it names there, and is refused
-   where a chart already is — two charts are not merged by moving one onto
-   the other. `use` opens whatever is kept there (nothing, for a new place:
-   an empty chart). Either way the site repository's variable is written
-   and the site asked to publish again.
-
-   A move within one repository names the blobs the pictures already are,
-   and is one commit whatever the chart holds. A move to another
-   repository has to read each picture and write it again — two requests
-   to GitHub a picture, beside the fifteen or so the move makes itself —
-   and a request to this service may make fifty, on ten milliseconds of
-   CPU (the fourth review, 14.12: a chart of twenty pictures could not be
-   moved). So it goes in parts: at most MOVE_PICTURES pictures, and about
-   MOVE_BYTES of them, a request, each part a commit of pictures alone,
-   answered `more` with how many are left; the page asks again, and the
-   request that finds none left commits the chart and writes the place.
-   Until then the new place holds no chart.json, so asking again is
-   the same move, and the pictures already there are not sent twice. */
+/* POST /place {data, mode}: `move` carries the chart and its pictures (refused
+   where a chart already is); `use` opens what is there. Either way the variable
+   is written and the site republished. Within one repository the pictures'
+   blobs are reused in one commit. Across repositories a Worker's fifty
+   subrequests do not cover many pictures, so it goes in parts of MOVE_PICTURES
+   / MOVE_BYTES, answered `more`; the last part commits the chart and writes the
+   place. Repeating a part is harmless. */
 export const MOVE_PICTURES = 8;
 export const MOVE_BYTES = 3 * 1024 * 1024;
 export async function place(env, request, ctx){

@@ -1,61 +1,19 @@
-/* ---------------------------------------------------------------------
-   Smart guides.
-
-   The grid keeps a chart tidy against ITSELF; it says nothing about
-   whether the entry in your hand lines up with the one beside it. Two
-   boxes of different heights have their centres at whatever offset their
-   sizes give them, and no amount of snapped dragging will ever bring those
-   centres together — the offset is not a whole number of grid steps.
-
-   So while an entry is being carried, its edges and its centre are
-   compared against the edges and centres of every other entry on the
-   chart. Come within a few pixels of an alignment and the drag settles
-   onto it, and a thin line is drawn through everything that shares it, so
-   what the entry has lined up WITH is visible rather than inferred.
-
-   Distances are measured in screen pixels and converted, so the pull feels
-   the same however far the chart is zoomed. Ctrl — which already means
-   "off the grid" — turns them off too: one modifier for "place this
-   exactly where I am putting it".
-   ------------------------------------------------------------------ */
+/* Smart guides: while an entry is carried, dashed lines show when its edges or
+   middle line up with another's, and Shift snaps to them. */
 // GUIDE_SNAP_PX and GUIDE_OVERHANG are declared in 26-bio-crop.js:
 // a merged arrow's drag (15-amalgam.js) draws guides with them too.
 const GUIDE_DOT_R = 3.2;      // the mark on a guide that means a PLACE, not a line
-/* The handles that bend a connector by hand. Above the drawing, because
-   they are things to take hold of, and below the guides, which are only
-   ever drawn over the top of whatever they are lining up. */
+/* Bend handles: above the drawing, below the guides. */
 
-/* ---------------------------------------------------------------------
-   Bending a connector by hand.
-
-   The automatic router answers one question very well — how do I get from
-   here to there without crossing anything — and cannot answer the other
-   one at all: go THIS way, because this way says something. A line taken
-   deliberately round the outside of a group, or brought down a corridor
-   two other lines already use, is a statement about the chart; the
-   shortest clear route is not.
-
-   So a connector may be given points it has to pass through. They appear
-   as handles as soon as the pointer is on the line, and stay while its
-   panel is open — a filled mark on each bend it
-   already has, and a hollow one in the middle of every straight run, which
-   becomes a new bend the moment it is dragged. A plain drag steps by the
-   ruled grid, Ctrl comes off it, and Shift lines the point up with what
-   the OTHER connectors are doing: their runs and their own bends, which is
-   the only thing a bend has any business being level with.
-
-   Double-click a bend to take it out; the ✕ in the panel takes them all
-   out at once.
-   ------------------------------------------------------------------ */
+/* Bending a connector by hand, for a route that says something the router
+   cannot know. */
 const BEND_R = 4.2;               // the mark you take hold of
 function bendListOf(from, to){
   const st = edgeStyleFor(from, to);
   return (st && Array.isArray(st.bends)) ? st.bends.map(b=> [b[0], b[1]]) : [];
 }
-/* `sides`, when given, is the pair of sides the route leaves and arrives
-   by, written down with the points (see resolvePorts). A list emptied
-   takes them with it: a connector with no corners of its own goes back to
-   choosing its sides from the geometry, like any other. */
+/* `sides`, when given, are the sides the route leaves and arrives by
+   (resolvePorts); an emptied list takes them too. */
 function setBendList(from, to, list, sides){
   const kept = edgeStyleFor(from, to);
   const has = !!(list && list.length);
@@ -64,9 +22,8 @@ function setBendList(from, to, list, sides){
     bendSides: !has ? undefined : (sides || kept.bendSides || undefined)
   }));
 }
-/* Every straight run of a drawn route, as {a, b} pairs — what the ghost
-   handles sit in the middle of, and what another connector's bend lines
-   itself up against. */
+/* Every straight run of a drawn route as {a, b}: where ghost handles sit and
+   what other bends line up with. */
 function routeRunsOf(pts){
   const runs = [];
   for(let i = 1; i < (pts || []).length; i++){
@@ -76,18 +33,8 @@ function routeRunsOf(pts){
   }
   return runs;
 }
-/* The drawn line of one connector, as a polyline close enough to the
-   stroke to stand a mark on.
- *
- * It was sampled with getPointAtLength, and in Chromium that call walks
- * the path from its start every time — so a few hundred samples of a
- * wavy line, which is hundreds of curve pieces, cost half a second, and
- * the handles are drawn again on every hover and every redraw of a drag.
- * Any rippled connector froze the page while the pointer was on it. The
- * path is read here instead, once, from the `d` this program wrote: its
- * own M, L and C, each cubic cut into a few chords. A path with anything
- * else in it is a path this did not expect, and gets nothing — the
- * caller falls back to the geometry the line was drawn over. */
+/* A connector's drawn line as a polyline, via flattenPathD (getPointAtLength
+   walks the path from its start every call). */
 function flattenPathD(d){
   const tok = String(d || '').match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi);
   if(!tok) return null;
@@ -127,9 +74,8 @@ function drawnLineOf(from, to){
   return best && len >= 1 ? best : null;
 }
 function drawBendHandles(){
-  /* Everything this reaches for is declared further down the file than the
-     first draw, so on the very first pass none of it exists yet — and a
-     chart with no panel open has no handles to draw in any case. */
+  /* What this reaches for is declared later in the file, and nothing needs
+     handles on the first pass. */
   let host = null, target = null, picked = null;
   try{
     host = bendLayer;
@@ -140,54 +86,30 @@ function drawBendHandles(){
   }catch(e){ return; }
   while(host.firstChild) host.removeChild(host.firstChild);
   if(!target) return;
-  /* The ends first, under the marks: an end is its own grip now and
-     cannot step aside, so a corner set right by a port is drawn over it
-     and is what a press on its dot takes (see drawEndGrips). */
+  /* Ends first, under the marks: a corner by a port is drawn over its end's
+     grip (drawEndGrips). */
   if(picked === target) drawEndGrips(host, target);
   drawBendMarks(host, target);
 }
 function drawBendMarks(host, target){
-  /* A straight connector is the one line between its two ends: a point
-     it had to pass through would make it something other than straight,
-     and the router throws such points away for it (see handBends). So it
-     offers none to take hold of. */
+  /* A straight connector offers no bends (handBends). */
   if(edgeStyleFor(target.from, target.to).routing === 'straight') return;
-  /* A lineage feeding a merge is not bent by hand — the merge decides
-     where it runs, so a handle here would offer a point that the next
-     redraw ignores. See the note in drawAmalgam. The merged arrow is: it
-     is the merge's connector into its entry, and is routed as one (see
-     drawMergedArrow). */
+  /* A merge's lineage is not bent by hand; the merged arrow is (drawAmalgam). */
   if(isAmalgamMember(target.from, target.to)) return;
   const rec = drawnRoutes.get(calloutEdgeKey(target.from, target.to));
   if(!rec || !rec.pts || rec.pts.length < 2) return;
   const bends = bendListOf(target.from, target.to);
   const pts = rec.pts;
-  /* No mark over an end's grip (the owner's list of 29.11): on a short
-     stretch out of a port, the middle of the stretch and its corner fell
-     on the grip and took the press meant for it. Only while the grips are
-     up, on the picked connector. */
+  /* No mark over an end's grip, on the picked connector. */
   const gripped = host.querySelector('.bend-end') ? [pts[0], pts[pts.length - 1]] : [];
   const onGrip = (q)=> gripped.some(t=> Math.hypot(q.x - t.x, q.y - t.y) < ARROW_LEN + 1.5 + BEND_R + 3);
 
-  /* A hollow mark in the middle of every ARM — every straight stretch of
-     the route, however many points it happens to be drawn through. Drag
-     it and the stretch moves sideways, whole, with the two stretches
-     either side of it lengthening or shortening to keep up. Drawn first,
-     so a corner sitting on one is the one you get. */
+  /* A hollow mark mid every straight stretch: dragging it moves the stretch
+     sideways, its neighbours stretching to keep up. */
   const arms = routeArms(pts);
-  /* Where a mark is DRAWN. A curve does not pass through the route it is
-     drawn over — the route's corners are what pull it — so a mark put on
-     the route stood off the line by as much as the curve cuts the corner,
-     twenty units on a wide one. It is drawn on the curve, at the point
-     nearest the place it stands for; what it takes hold of is still that
-     place (the `at` handed to beginBendDrag), so dragging it moves the
-     same stretch it always did. */
-  /* And on the line as DRAWN, not on the curve it is drawn over: a wavy
-     line swings to either side of that curve, and a rounded corner cuts
-     inside the route's turn, so a mark put on either geometry stood a few
-     units beside the stroke you can see. The drawn path is sampled for the
-     one connector whose marks are up; the curve is the fallback for a line
-     not drawn yet. */
+  /* On a curve, marks are drawn on the curve, not on the route. */
+  /* …and on the line as drawn: a wavy line swings off its curve and a rounded
+     corner cuts inside. */
   const curve = drawnLineOf(target.from, target.to)
     || (edgeStyleFor(target.from, target.to).routing === 'curve' ? curveThrough(pts, CURVE_STEP) : null);
   const onLine = (q)=>{
@@ -220,23 +142,15 @@ function drawBendMarks(host, target){
     g.addEventListener('click', ev=> ev.stopPropagation());
   }
   /* A corner's mark stands where the line turns, not where the corner was
-     written down. The two part company by design — the corner nearest a
-     port follows the port (levelWithPorts), and one a hair off the run-out
-     is squared onto it (absorbBendOffsets) — and a mark left at the
-     written place floated a few units off the line, as if the line had
-     failed to reach it, and was taken hold of there. */
+     written (levelWithPorts, absorbBendOffsets). */
   const turns = arms.slice(1, -1);
   const drawnAt = (b)=>{
     let best = null, d = GRID + 2;
     turns.forEach(q=>{ const k = Math.hypot(q.x - b[0], q.y - b[1]); if(k <= d){ d = k; best = q; } });
     return best ? [best.x, best.y] : b;
   };
-  /* Corners the router could not honour (see pathFromPorts) are taken out
-     when the edit that broke them settles — but a chart can arrive with
-     some, saved before that was so, and they stay until an edit reaches
-     their connector. Their marks are drawn hollow and dashed, as corners set
-     aside; a solid mark off the line read as a corner the line had failed
-     to reach. */
+  /* Corners the router could not honour (pathFromPorts) are removed when an
+     edit settles; an older chart's stay until then, marked hollow and dashed. */
   const parked = !!(redrawEdges.ignored && redrawEdges.ignored.has(calloutEdgeKey(target.from, target.to)));
   bends.forEach((b0, i)=>{
     const b = parked ? b0 : drawnAt(b0);
@@ -259,27 +173,16 @@ function drawBendMarks(host, target){
     });
   });
 }
-/* The two ends of the picked connector, to be carried onto another port
-   of the same entry (the owner's list of 29.10). Drawn as squares, not
-   rounds: a round mark is a corner to bend, and an end is a different
-   thing to take hold of. Only on a picked line — a line under the pointer
-   on its way somewhere else would put a grip over a small entry's middle
-   — and not on a merge's lines, whose ends the merge decides. */
+/* The picked connector's two ends, squares to carry onto another port of the
+   same entry. */
 function drawEndGrips(host, target){
-  /* A merge's lines have one end each that is their entry's own: a
-     lineage's where it leaves its parent, the merged arrow's where it
-     comes into the entry. The other end is on the bar, and the merge
-     decides it. */
+  /* A merge's lines have one end of their own each; the other is on the bar. */
   const member = isAmalgamMember(target.from, target.to);
   const rec = drawnRoutes.get(calloutEdgeKey(target.from, target.to));
   const line = drawnLineOf(target.from, target.to) || (rec && rec.pts);
   if(!line || line.length < 2) return;
-  /* The end itself is the grip (the owner's list of 28.11): drawn over
-     the line's own end in the shape of its head, grown under the pointer
-     as a corner's dot is, and carried from there. An end with no head is
-     drawn as a dashed one, so there is something to take hold of. It was
-     a square beside the end, stepped along the border clear of any
-     corner's mark (30.10); an arrow is no mark a corner's dot can hide. */
+  /* The end itself is the grip, drawn in the shape of its head over the line's
+     end; an end with no head gets a dashed one. */
   const style = edgeStyleFor(target.from, target.to);
   const ends = rec && rec.pts && rec.pts.length >= 2 ? rec.pts : line;
   // The way the line leaves an end, read a few units out where a rounded corner cannot tilt it.
@@ -288,9 +191,8 @@ function drawEndGrips(host, target){
     while(j + di >= 0 && j + di < pts.length && Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y) < 4) j += di;
     return pts[j];
   };
-  /* …in the shape of the end it is (the owner's list of 29.11): a head,
-     a T, an open head, or for no end at all the dashed head. Each is
-     taken hold of by the same round under it, whatever is drawn. */
+  /* …in the shape of the end: head, T, open head or dashed head, each caught by
+     the same round under it. */
   const kindOf = (end)=> end === 'from'
     ? (!style.arrowIn ? 'none' : style.teeIn ? 'tee' : style.openIn ? 'open' : 'head')
     : (style.arrow === false ? 'none' : style.teeOut ? 'tee' : style.openOut ? 'open' : 'head');
@@ -315,15 +217,11 @@ function drawEndGrips(host, target){
     g.addEventListener('click', ev=> ev.stopPropagation());
   });
 }
-/* Carrying one end of a connector to another port of its entry. The
-   port is where the end is let go, read as a connector being drawn reads
-   it (connectorDropTarget): a ring's handle if it is on one, else the
-   nearest side. Anywhere else, the end stays where it was. */
+/* Carrying an end to another port of its entry, read as connectorDropTarget
+   reads a drop; elsewhere, the end stays. */
 var portMove = null;
-/* An entry with ports of its own (opts.ports) is met at one of them, so
-   a carried end lands on the port nearest the pointer, whichever side it
-   is on (the owner's list of 1.12, evening), and `ownPortAt` reads back
-   which port a drawn end sits on. */
+/* An entry with its own ports (opts.ports): a carried end lands on the nearest;
+   `ownPortAt` reads which one a drawn end sits on. */
 function nearestOwnPort(n, w){
   if(!n || !n.ports) return null;
   let best = null, d = Infinity;
@@ -378,12 +276,8 @@ window.addEventListener('mousemove', ev=>{
   }
   drawPortMovePreview(portMove);
 });
-/* The connector as it would be with this end on the port under the
-   pointer, drawn until the end is let go (the owner's list of 28.11):
-   routed as the chart would route it, with the other end where it is,
-   dashed over the chart and with its head. Routed apart from the chart's
-   own pass, so what it asks of the router leaves no trace on the next
-   drawing of the chart. */
+/* The connector as it would be with this end there, drawn dashed until let go,
+   routed as the chart would. */
 var portPreviewLayer = null;
 function drawPortMovePreview(st){
   if(!portPreviewLayer){
@@ -445,9 +339,7 @@ window.addEventListener('mouseup', ()=>{
     edgeSelection.set(calloutEdgeKey(st.from, st.to), {from: st.from, to: st.to});
     paintEdgePick();
   }
-  /* …and one whose end was carried by its handles alone, with the
-     pointer on it and nothing picked, is picked now: it is what the hand
-     is working on, and its handles stay up for the next end. */
+  /* …and a connector carried by its handles alone is picked now. */
   if(!(edgePopover.classList.contains('open') && currentEdgeStyleTarget &&
        currentEdgeStyleTarget.from === st.from && currentEdgeStyleTarget.to === st.to)){
     openEdgeStylePopover(st.from, st.to);
@@ -455,10 +347,7 @@ window.addEventListener('mouseup', ()=>{
   paintEdgePick();
   showBendsFor(st.from, st.to);
 });
-/* An end carried to another of its entry's own ports takes it; if a
-   connector is already there, the two change places (the owner's list of
-   1.12, evening): the one that was there goes to the port the carried end
-   left. */
+/* An end carried to an occupied own port swaps places with the connector there. */
 function moveToOwnPort(from, to, end, side, port){
   const id = end === 'from' ? from : to;
   const n = nodes.get(id);
@@ -469,9 +358,7 @@ function moveToOwnPort(from, to, end, side, port){
   if(!me) return false;
   const was = endAt(me, end);
   if(was && was.side === side && was.port === port) return false;
-  /* Every other end on the entry stays at the port it is at, said in
-     so many words: shared out in order, they would close up round the
-     gap the carried end left. */
+  /* Every other end stays at its port, said explicitly. */
   let other = null;
   const stay = [];
   structEdges.forEach(e=>{
@@ -516,11 +403,8 @@ function movePortTo(from, to, end, side, ring){
   });
   return true;
 }
-/* The connector the pointer is on, whose handles show without its panel
-   being open. They used to wait for a click, which meant finding out that
-   a line could be bent only after opening its settings; now they come up
-   as the line is reached, and go a moment after the pointer leaves both
-   the line and them — long enough to cross the gap onto a handle. */
+/* The connector under the pointer shows its handles without its panel, and
+   loses them a moment after the pointer leaves. */
 let bendHoverTarget = null;
 let bendHoverTimer = null;
 const BEND_HOVER_LINGER = 300;
@@ -555,11 +439,7 @@ function letBendsGo(){
     if(ev.target.closest && (ev.target.closest('.edge-hit') || ev.target.closest('#bendLayer'))) leaves(ev);
   });
 }
-/* A connector whose panel is open is lit the way a selected entry is —
-   and only it: nothing else on the chart steps back, because opening a
-   line's settings is not a statement that the rest of the chart is beside
-   the point, the way picking an entry is. Repainted with the handles,
-   which are redrawn whenever the connectors are. */
+/* A connector whose panel is open is lit; nothing else steps back. */
 function edgeIsPicked(from, to){
   const t = edgePopover.classList.contains('open') ? currentEdgeStyleTarget : null;
   return !!t && t.from === from && t.to === to;
@@ -576,14 +456,7 @@ function paintEdgePick(){
     lit.forEach(p=> p.classList.add('edge-picked'));
   });
 }
-/* What a dragged bend may line itself up with: the OTHER connectors.
- *
- * Not the entries — a bend has no edge of its own to match against a box's,
- * and lining one up with a node's left side says nothing. What it can
- * usefully be level with is what the other lines are doing: the corridor a
- * vertical run of somebody else's route already occupies, or the height a
- * neighbouring bend sits at. Two lines that nearly agree read as a
- * mistake; the same two exactly level read as a pair. */
+/* A dragged bend lines up with other connectors, not with entries. */
 function bendAlignments(skipKey){
   const xs = [], ys = [];
   drawnRoutes.forEach((rec, key)=>{
@@ -600,31 +473,8 @@ function bendAlignments(skipKey){
   });
   return {xs, ys};
 }
-/* ---------------------------------------------------------------------
-   Moving a route by its stretches and its corners.
- *
- * A bend used to be a POINT the line had to pass through, and the route
- * was built afresh through the points every time one moved: out of the
- * port, an L to the first point, an L to the next, an L into the far
- * port. That reads well for a point placed once, and it is the wrong
- * model for the thing a reader actually takes hold of. Pulling a stretch
- * of the line sideways, they expect THAT stretch to move and the rest to
- * stay; what they got was one new point in the middle of the stretch and
- * a route rebuilt round it — which way round each L went decided again
- * from scratch, the port flipped to another face of the entry the moment
- * the point crossed that entry's diagonal, and the whole line jumped.
- *
- * So the drawn route is the thing that is edited. When a stretch (an ARM)
- * is dragged, it moves sideways, whole, and its two neighbours lengthen or
- * shorten to keep up; a corner dragged is the two arms that meet at it,
- * each moved along its own axis. Every corner of the result is written
- * down, and so are the sides the route leaves and arrives by. The router
- * then draws exactly that, because between consecutive corners that share
- * a line there is nothing for it to decide. Nothing is rebuilt and so
- * nothing can jump — and a shape the router cannot draw as given is not
- * taken: the stretch stops at the last place it could be, rather than the
- * line leaping somewhere else.
-   ------------------------------------------------------------------ */
+/* Moving a route by its stretches and corners: the route is a list of arms,
+   edited in place, not rebuilt through points. */
 // The drawn route with every straight stretch made one arm: repeats and
 // points in the middle of a stretch dropped, the two ends kept.
 function routeArms(pts){
@@ -643,20 +493,15 @@ function routeArms(pts){
   return p;
 }
 function armIsVertical(a, b){ return Math.abs(a.x - b.x) < 0.5; }
-/* The arms with arm k moved sideways to `v`. An end of the arm that is a
-   port cannot move: the line comes out of it, runs out square and steps
-   across to the moved arm (the step's first point is marked `jog`, and is
-   not written down — see bendsFromArms). */
+/* The arms with arm k moved to `v`. A port end cannot move: the line runs out
+   square and steps across (`jog`, not written down; bendsFromArms). */
 function shiftArm(P, k, v, p1, p2){
   const n = P.length;
   const key = armIsVertical(P[k], P[k + 1]) ? 'x' : 'y';
   const Q = P.map(q=> Object.assign({}, q));
   const atStart = k === 0, atEnd = k + 1 === n - 1;
-  /* The merged arrow's start stands on its bar, and the bar is a line, not
-     a point: the stretch out of it moved sideways takes its foot along the
-     bar with it, as the stretch would be drawn (see drawAmalgam, which
-     stands the foot under the first corner). A step out of the foot would
-     be a shape the drawing never makes, and the move was refused. */
+  /* The merged arrow's start slides along its bar with the stretch out of it
+     (drawAmalgam). */
   const slide = atStart && !!(p1 && p1.slides) && armIsVertical(P[0], P[1]) === sideIsVertical(p1.side);
   if(slide) Q[0][key] = v;
   if(!atStart) Q[k][key] = v;
@@ -669,16 +514,8 @@ function shiftArm(P, k, v, p1, p2){
     w[key] = v;
     return [j, w];
   };
-  /* An end's own stretch, moved sideways, steps out of its port: straight
-     out over the run-out, across to where it was taken, and on. But the
-     run-out is usually the WHOLE of that stretch — the next one turns
-     away the moment the run-out ends — so the step had nothing to land
-     on: it came out collinear with the next stretch, was written down as
-     no bend at all, and the stretch near either end could not be moved.
-     There the next stretch is pushed out by one more step of the grid, so
-     the step has a straight piece of its own to land on. Only where that
-     next stretch is free to move: when its far end is the other port,
-     there is nothing to push. */
+  /* An end's own stretch moved sideways steps out at the run-out; if that is
+     the whole stretch, the step is placed on the next. */
   const roomFor = (port, near, far)=>{
     const nrm = SIDE_NORMAL[port.side];
     if(!nrm || far <= 0 || far >= Q.length - 1) return;
@@ -697,16 +534,7 @@ function shiftArm(P, k, v, p1, p2){
   if(atStart && !slide){ const [j, w] = jogAt(p1); Q.splice(1, 0, j, w); }
   return Q;
 }
-/* A stair a pixel or two high, taken out of a set of arms.
- *
- * The step a stretch makes out of its port stands at the run-out (see
- * shiftArm), and a corner dropped a hair to one side of that level left
- * a stretch the width of the difference between the two: a nick, drawn
- * and written down. Where two stretches running the same way are joined
- * by one shorter than a grid step, the one that is free to move — neither
- * end a port nor the start of a step out of one — is put on the other's
- * line, and the nick is gone. A stretch that turns back (out and back
- * again) is a shape, not a nick, and is left alone. */
+/* A stair a pixel or two high is taken out of a set of arms. */
 function squareNicks(Q){
   let P = Q.map(q=> Object.assign({}, q));
   const fixedPt = (i)=> i === 0 || i === P.length - 1 || !!P[i].jog;
@@ -756,10 +584,8 @@ function bendsFromArms(Q){
   }
   return out;
 }
-/* How far apart two routes are as SHAPES — the furthest any point of
-   either lies from the other. Two drawings of one line through different
-   numbers of points come out at nothing; a line that has jumped comes out
-   at however far it jumped. */
+/* How far apart two routes are as shapes: the furthest any point of one lies
+   from the other. */
 function routeApart(p, q){
   const dist = (pt, pts)=>{
     let best = Infinity;
@@ -786,9 +612,8 @@ function routeApart(p, q){
   dense(q).forEach(pt=>{ worst = Math.max(worst, dist(pt, p)); });
   return worst;
 }
-/* How far a drawn route may differ from the arms it was asked to follow
-   and still be that route: the ends of a line are sunk into a rippled
-   border by a pixel or three (see sinkEnds), and nothing else moves. */
+/* How far a drawn route may differ from its arms: ends sink a few pixels into a
+   rippled border (sinkEnds). */
 const ARM_FOLLOW_TOL = 4;
 let bendDrag = null;
 function beginBendDrag(ev, target, at, index, pts){
@@ -805,9 +630,8 @@ function beginBendDrag(ev, target, at, index, pts){
   if(P.length < 2) return;
   P[0] = {x: ports.p1.x, y: ports.p1.y};
   P[P.length - 1] = {x: ports.p2.x, y: ports.p2.y};
-  /* What was taken hold of. A hollow mark is the arm it sits on; a corner
-     is the two arms that meet at it — or, for a point that is not at a
-     corner of the line any more, the arm it lies on. */
+  /* What was taken: a hollow mark is its arm; a corner is the two arms meeting
+     there, or the arm it lies on. */
   const near = (q)=> Math.hypot(q.x - at.x, q.y - at.y);
   let corner = -1;
   if(index >= 0){
@@ -824,10 +648,7 @@ function beginBendDrag(ev, target, at, index, pts){
       if(d < best){ best = d; arm = k; }
     }
   }
-  /* What moves is the corner, or the arm, by however far the hand moves —
-     not to wherever the hand is. A handle left from an older chart can
-     stand off the line it belongs to, and taking hold of it used to throw
-     the stretch straight across to it. */
+  /* The corner or arm moves by the hand's movement, not to the hand. */
   let anchor;
   if(corner > 0) anchor = {x: P[corner].x, y: P[corner].y};
   else {
@@ -860,9 +681,7 @@ window.addEventListener('mousemove', ev=>{
   const p = clientToWorld(ev.clientX, ev.clientY);
   let x = st.anchor.x + (p.x - st.from.x), y = st.anchor.y + (p.y - st.from.y);
   const free = ev.ctrlKey || ev.metaKey;
-  /* Which coordinates the hand is moving: an arm only sideways, a corner
-     both ways. The other is held exactly where it was, so a stretch
-     dragged a little crooked does not drift along itself. */
+  /* An arm moves only sideways, a corner both ways. */
   let movesX = true, movesY = true;
   if(st.corner < 0){
     const vertical = armIsVertical(st.P[st.arm], st.P[st.arm + 1]);
@@ -880,9 +699,7 @@ window.addEventListener('mousemove', ev=>{
       return best;
     };
     const gx = movesX && near(x, xs), gy = movesY && near(y, ys);
-    /* An axis that finds no guide keeps the grid, as an entry's does. Left
-       free it followed every wobble of the hand, and a corner pulled down
-       onto a neighbour's level came a few units sideways with it. */
+    /* An axis with no guide keeps the grid. */
     if(!gx) x = snapToGrid(x);
     if(!gy) y = snapToGrid(y);
     if(gx){
@@ -898,13 +715,8 @@ window.addEventListener('mousemove', ev=>{
   } else if(!free){
     x = snapToGrid(x); y = snapToGrid(y);
   } else { x = Math.round(x); y = Math.round(y); }
-  /* A stretch out of a port, moved less than a grid step off the port's
-     own line, is drawn ON that line — the step would be squared away
-     (absorbBendOffsets). So it is asked for there. Asked for where the hand
-     was, the drawn line could not follow the shape, the whole move was
-     refused as one the router cannot draw, and a corner pulled straight
-     down onto a guide with the hand a few units off to one side stayed
-     where it was, the guide drawn and the line nowhere near it. */
+  /* A stretch out of a port moved less than a grid step off the port's line is
+     asked for on that line (absorbBendOffsets). */
   const lastArm = st.P.length - 2;
   const hug = (k, port)=>{
     if(armIsVertical(st.P[k], st.P[k + 1])){ if(Math.abs(x - port.x) <= BEND_ABSORB) x = port.x; }
@@ -917,13 +729,7 @@ window.addEventListener('mousemove', ev=>{
     if(st.arm === 0) hug(0, st.p1);
     if(st.arm === lastArm) hug(lastArm, st.p2);
   }
-  /* …and the same for a stretch brought within a step of the line of the
-     stretch two along from it, which runs the same way: between them is a
-     stretch a pixel or two long, a nick in the line, and nobody drags a
-     corner that small on purpose. Left as asked, it was written down and
-     kept — a connector pulled down onto the level of its port ended with
-     a two-pixel stair in front of the arrowhead (the bughunt of 24.10).
-     Put ON that line, the two become one and the nick is not made. */
+  /* …and likewise a stretch within a step of the parallel stretch two along. */
   const level = (k)=>{
     if(k < 0 || k > lastArm) return;
     const vertical = armIsVertical(st.P[k], st.P[k + 1]);
@@ -941,9 +747,7 @@ window.addEventListener('mousemove', ev=>{
   if(x === st.at.x && y === st.at.y && st.tried) return;
   st.tried = true;
   st.at = {x, y};
-  /* The arms as they would be. A corner is its two arms: the one after it
-     moved first, so that a step put in at the far end does not shift the
-     place of the one before. */
+  /* The arms as they would be; a corner's later arm moved first. */
   let Q;
   if(st.corner > 0){
     const k = st.corner;
@@ -955,22 +759,15 @@ window.addEventListener('mousemove', ev=>{
     Q = shiftArm(st.P, st.arm, v, st.p1, st.p2);
   }
   Q = squareNicks(Q);
-  /* A shape that folds back on itself a step away from where it came — out
-     along a line and straight back along the next one over, a pixel or
-     two from it — is not taken: it draws as a line laid on itself with a
-     nick at the end, and the route matched it closely enough to be kept
-     (the bughunt of 24.10). The line stays as it last was. */
+  /* A shape folding back on itself a step away is not taken. */
   if(foldsBack(Q)) return;
   const list = bendsFromArms(Q);
   // Live, without a step of undo per frame: the drawn style is set, and
   // the drop below is what writes it down.
   setBendList(st.target.from, st.target.to, list, st.sides);
   redrawEdges();
-  /* …and only if it is what was asked for. A shape the router cannot draw
-     as given — a stretch pulled back past the run-out of its port, into
-     the entry, or onto the line beside it — is not taken; the line stays
-     as it last was, and the next movement of the hand may well be one it
-     can follow. */
+  /* …and only if the router draws what was asked; otherwise the line stays as
+     it was. */
   const rec = drawnRoutes.get(calloutEdgeKey(st.target.from, st.target.to));
   if(!rec || routeApart(rec.pts, Q) > ARM_FOLLOW_TOL){
     setBendList(st.target.from, st.target.to, st.good, st.goodSides);
@@ -999,33 +796,10 @@ window.addEventListener('mouseup', ()=>{
   refreshSaveUI();
   drawBendHandles();
 });
-/* Bends that no longer say anything are taken out.
- *
- * A hand-set bend is a statement that the connector should NOT take the
- * route the router would give it. Once the entries have been moved back to
- * where that route and the bent one are the same line, the statement is
- * empty — but the points stayed in the list, and the next time either
- * entry moved the connector was dragged through them into a shape nobody
- * had asked for. So after anything that can make a bend redundant — a bend
- * let go, an entry let go — each affected connector is routed once without
- * its bends, and if that is the line already drawn, the bends go. Then the
- * ones the drawn route simply passes straight through go as well. */
-/* "The same line", as a reader judges it rather than to the pixel.
- *
- * A bend dragged back to where the connector used to turn lands on the
- * ruled grid, and the corner it came from did not: the two routes have the
- * same shape and every corner within a step of the other, and that was
- * enough for them to count as different — so the bends stayed, and the
- * next move of either entry dragged the line through them. Same number of
- * corners, turning the same ways, each within BEND_SAME_TOL of its
- * counterpart, is the same line. */
-/* …but within HALF a step, not a whole one. A corner put back on the grid
- * lands at most half a step from where it came from, and that is all this
- * has to forgive. A whole step forgave a deliberate one too: a stretch
- * pulled one grid step off the line the router would draw — a small step
- * into the port, a run a notch above the automatic one — counted as that
- * line, every bend was dropped as said already, and the line jumped back
- * the moment the hand let go. */
+/* Bends that no longer change the route are taken out. */
+/* "The same line" as a reader judges it: same shape, every corner within half a
+   step. */
+/* …half a step, not a whole one, so a deliberate one-step offset survives. */
 const BEND_SAME_TOL = GRID / 2 + 0.5;
 function samePolyline(a, b, tol){
   const t = (typeof tol === 'number') ? tol : 0.6;
@@ -1037,16 +811,8 @@ function samePolyline(a, b, tol){
   }
   return true;
 }
-/* What this connector would be drawn as with a DIFFERENT set of bends.
- *
- * Asked by putting the trial list in place and routing normally, and put
- * back before it returns. It has to be done that way round because a bend
- * decides more than a corner: where the automatic sides would send the
- * line away from a bend behind them, the sides follow the bend instead
- * (see resolvePorts). A trial that kept the real list and merely left the
- * bends out of the ROUTE would be answering about a connector that does
- * not exist — and its answer was sometimes the bent line itself, which is
- * the one answer that deletes a corner the moment it is placed. */
+/* What this connector would be with other bends: the trial list put in place,
+   routed normally, put back. */
 function routeWithBends(from, to, bends){
   const e = structEdges.find(x=> x.from === from && x.to === to);
   const a = nodes.get(from), b = nodes.get(to);
@@ -1057,11 +823,7 @@ function routeWithBends(from, to, bends){
   try{
     setBendList(from, to, bends);
     const ports = resolvePorts(structEdges);
-    /* Routed against the OTHER connectors only. The record of what has
-       been drawn still holds this connector's own route, and the router
-       steers away from overlapping what is already there — so the trial
-       dodged its own ghost and came out a different shape from the one it
-       would really take. */
+    /* Routed against the other connectors only, not its own ghost. */
     const key = calloutEdgeKey(from, to);
     resetRoutedSegments();
     drawnRoutes.forEach((r, k)=>{ if(k !== key && r && r.pts) registerRoutedSegments(r.pts); });
@@ -1075,20 +837,7 @@ function routeWithBends(from, to, bends){
   }
   return out;
 }
-/* Bends the line was drawn without are taken out — the owner's call: a
- * corner nobody can see the line take is not a corner worth keeping, and
- * one kept in case a later move made it good again read as a mark the line
- * had simply failed to reach. Done when an edit settles, never in the
- * middle of a drag, where the hand may yet carry the line back through
- * them; and inside that edit's own step of undo.
- *
- * Only on connectors the edit reached. `was` is what ignoredBendRoutes
- * said before it: a connector that was already drawn without its bends,
- * and is drawn along exactly the same line after, was not touched — and an
- * edit to one entry's name must not rewrite a connector across the chart,
- * which a Save would then send as a change nobody made. `only`, instead,
- * names the connectors outright. Answers whether anything was taken out,
- * and redraws if so. */
+/* Bends the line was drawn without are taken out when an edit settles. */
 function ignoredBendRoutes(){
   const out = new Map();
   (redrawEdges.ignored || new Set()).forEach(k=>{
@@ -1142,22 +891,7 @@ function pruneHandBends(pairs){
   // that record again from nothing, so nothing is steered by them.
   return changed;
 }
-/* A bend that bends nothing is taken out when it is let go.
- *
- * Dragging a hollow mark out of a run and dropping it back on that run
- * left a point the route passes STRAIGHT through: nothing drawn changed,
- * but the connector was now pinned there, stopped following its entries
- * the way an unbent one does, and carried a handle to catch on.
- *
- * "Does nothing" used to be read off the drawn line — a point the route
- * turns at is doing something, a point it runs straight through is not —
- * and that reading is wrong wherever a bend is what chose the SIDE the
- * connector leaves by. It is then pinning the route precisely by lying on
- * it: take it out and the line goes somewhere else entirely, while the
- * drawing says it was idle. So the question is asked of the route
- * instead. A bend is idle when the connector drawn WITHOUT it is the line
- * already on the page, and that is true of a mark dropped back on its own
- * run whether it turns anything or not. */
+/* A bend dropped back on a straight run is removed on release. */
 function dropIdleBends(from, to, list){
   if(!list.length) return list;
   const rec = drawnRoutes.get(calloutEdgeKey(from, to));
@@ -1175,25 +909,10 @@ function dropIdleBends(from, to, list){
 function clearGuides(){
   while(guideLayer.firstChild) guideLayer.removeChild(guideLayer.firstChild);
 }
-/* The alignment the dragged group is closest to on one axis, if any.
-   `mine` are the group's three interesting coordinates on that axis — near
-   edge, centre, far edge — and every other entry offers the same three. */
-/* Which of the alignments within reach to offer.
- *
- * `mine` and each `others.at` are three positions in the same order —
- * the near edge, the MIDDLE, the far edge — so index 1 on both sides is a
- * middle-to-middle alignment.
- *
- * Nearest alone is the wrong answer here, and two entries of different
- * heights are why. Their edges are close to each other in several places
- * at once, so an edge-to-edge alignment a pixel nearer than the middles
- * wins, and lining the two up by their middles — the alignment that makes
- * the connector between them run dead straight, and the one the reader is
- * almost always reaching for — is unreachable: it is always beaten by a
- * neighbouring edge. So each pairing gets a small handicap and the winner
- * is judged on the distance PLUS it: middle to middle first, then an edge
- * to the matching edge, then anything else. All three still have to be
- * within the snapping distance to be offered at all. */
+/* The alignment nearest on one axis. `mine` are the group's near edge, middle
+   and far edge; every other entry offers the same. */
+/* Which alignments within reach to offer; index 1 on both sides is
+   middle-to-middle. */
 function nearestAlignment(mine, others, tol){
   const BONUS = [ [0, 2.5, 3.5],
                   [2.5, -3.5, 2.5],
@@ -1217,22 +936,8 @@ function nearestAlignment(mine, others, tol){
   });
   return best;
 }
-/* Lining up the CONNECTORS, not only the boxes.
- *
- * Two entries joined by a line that has to step sideways by four pixels is
- * the commonest untidy thing on a chart, and lining their BOXES up does
- * not fix it: what has to meet is the two ports, and a port sits at its
- * own share of the side it is on. Nor is one connector the whole of it —
- * a drop that lands a few pixels off the drop beside it reads as a
- * mistake, and there is nothing on the chart to line it up against.
- *
- * So two more offers, both measured off the routes as last drawn:
- *   - level the two ends of a connector one of whose entries is being
- *     carried, which is the offset that makes it straight;
- *   - put one of that connector's straight runs on the same line as some
- *     other connector's run of the same orientation, so the two read as
- *     one line rather than as two that nearly agree.
- */
+/* Lining up connectors too: the ports of joined entries, so a line need not
+   step by a few pixels. */
 function routeRuns(pts){
   const out = [];
   for(let i = 0; i < pts.length - 1; i++){
@@ -1245,14 +950,8 @@ function routeRuns(pts){
   return out;
 }
 const RUN_NEIGHBOURHOOD = 120;   // how far apart two runs may be and still read as one line
-/* `shift` is how far the carried entries have moved since the routes in
- * drawnRoutes were drawn. Those routes are a frame old — they are redrawn
- * once per frame and the pointer runs ahead of them — so a carried end
- * read straight off them is where the entry WAS. Measured from there, the
- * offer was applied to where the entry is now: the entry landed somewhere
- * else and the guide was drawn at a level nothing was aligned to. The
- * carried ends and runs are moved on by `shift` before anything is
- * compared. */
+/* `shift`: how far the carried entries moved since drawnRoutes was drawn, a
+   frame ago. */
 function connectorAlignments(moving, shift){
   const sx = (shift && shift.x) || 0, sy = (shift && shift.y) || 0;
   const best = {x:null, y:null};
@@ -1267,9 +966,7 @@ function connectorAlignments(moving, shift){
     const aM = moving.has(rec.from), bM = moving.has(rec.to);
     const runs = routeRuns(pts);
     if(!aM && !bM){ runs.forEach(r=> others.push(r)); return; }
-    /* A run of a connector with one end in the hand is only roughly where
-       the drag has taken it — the far end has not moved — but the run
-       nearest the carried end has, and that is the one worth lining up. */
+    /* Only the run nearest the carried end is worth lining up. */
     runs.forEach(r=> mine.push(r.axis === 'x'
       ? {axis:'x', v:r.v + sx, lo:r.lo + sy, hi:r.hi + sy}
       : {axis:'y', v:r.v + sy, lo:r.lo + sx, hi:r.hi + sx}));
@@ -1292,13 +989,8 @@ function connectorAlignments(moving, shift){
   }));
   return best;
 }
-/* And the places on a merge's bar — see barTargetsFor.
- *
- * The amalgam used to be offered the middle of its own bar and nothing
- * else, and a parent was offered nothing at all. Now whatever single entry
- * is in the hand and belongs to a bar is offered every place on it, and
- * all of them are marked while Shift is held, so the snap is aimed rather
- * than stumbled on. */
+/* And places on a merge's bar (barTargetsFor), for any single carried entry
+   belonging to a bar. */
 function barAlignment(st, offX, offY){
   let best = null;
   barTargetsFor(st).forEach(t=>{
@@ -1323,9 +1015,7 @@ function paintBarPlaces(st){
     });
   });
 }
-/* `only`, when given, is the one axis the thing carried can move along
-   (a merge's entry carried by its junction): the other axis offers
-   nothing, since nothing could be lined up on it. */
+/* `only`: the one axis the thing can move along; the other offers nothing. */
 function alignGuides(st, offX, offY, free, only){
   clearGuides();
   if(free || !st || !st.members || !st.members.length) return {x: offX, y: offY, hitX:false, hitY:false};
@@ -1357,15 +1047,8 @@ function alignGuides(st, offX, offY, free, only){
     if(!cand || Math.abs(cand.d) > tol) return;
     const box = axis === 'x' ? gx : gy;
     const held = axis === 'x' ? px : py;
-    /* Two entries lined up on their MIDDLES is not given up for a
-       connector's offer that happens to be a pixel nearer.
-     *
-       Centring one box on another is the alignment a reader reaches for
-       most, and it is the one the eye checks afterwards — so an offer that
-       quietly replaces it with "the ports of some connector meet here
-       instead" undoes the very thing the hand was doing. The connector
-       offers still win over an edge-to-edge match, which is what they were
-       added for. */
+    /* A middle-to-middle alignment is not replaced by a connector offer a pixel
+       nearer. */
     if(box && box.mid) return;
     if(box && Math.abs(box.d) <= Math.abs(cand.d)) return;
     if(held && Math.abs(held.d) <= Math.abs(cand.d)) return;
@@ -1411,9 +1094,7 @@ function alignGuides(st, offX, offY, free, only){
                 x2: vertical ? c.at.toFixed(2) : (hi + GUIDE_OVERHANG).toFixed(2),
                 y1: vertical ? (lo - GUIDE_OVERHANG).toFixed(2) : c.at.toFixed(2),
                 y2: vertical ? (hi + GUIDE_OVERHANG).toFixed(2) : c.at.toFixed(2)}, guideLayer);
-    /* …and, for a merge, a mark on the point of the bar being aimed at.
-       The line alone says "this coordinate"; the middle of a bar is a
-       PLACE, and the reader is centring the entry on it. */
+    /* …and a mark on the point of the bar aimed at. */
     if(c.bar && typeof c.bar.cross === 'number'){
       const at = typeof c.mark === 'number' ? c.mark : c.at;
       el('circle', {class:'align-guide align-guide-dot bar-place-taken',
@@ -1427,13 +1108,7 @@ function alignGuides(st, offX, offY, free, only){
   return {x: outX, y: outY, hitX: !!(gx || px), hitY: !!(gy || py)};
 }
 
-/* Choosing "on a leader line" IS the request to place it.
- *
- * There used to be a second button in a row below, so the placement was a
- * two-step act: pick the mode, then ask for the point. Nothing else in
- * this popover works that way — every other control takes effect as it is
- * set — and the extra row also had to explain itself. Selecting the
- * placement now starts the picking directly. */
+/* Choosing "on a leader line" is the request to place it. */
 function edgePointsFor(from, to){
   // The routed polyline as last drawn — the hit path carries it, and it is
   // the same geometry the note will be drawn against.

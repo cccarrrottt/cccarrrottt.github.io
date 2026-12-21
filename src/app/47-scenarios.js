@@ -1,25 +1,6 @@
-/* ---- Scenarios: what the chart does as it is read (the owner's list of
- *      22.11, the first step of the studio in To do)
- *
- * A scenario is a trigger and what follows it. The trigger is an entry
- * pressed, coming into sight, finishing an animation, appearing or going
- * (so scenarios set each other off, in chains), or the chart opening; what
- * follows is a list of actions, each about one entry: show it, hide it,
- * fly the view to it, or play one of three animations on it, each after so
- * many seconds if it says so. They live in SETTINGS.scenarios, saved with
- * the chart:
- *
- *   {id, when: {type, node?}, once?, then: [{do, node, anim?, wait?}]}
- *
- * Only a reader sees them happen — on the site, or in the editor's reader
- * mode, which is what the studio's Play is. An entry some scenario shows
- * is held back from a reader until it has been shown: not on the chart,
- * not in the search, not in the text version, because finding it there
- * would give away what pressing is meant to reveal. The editor always
- * sees every entry, so nothing can be lost by a scenario.
- *
- * What has happened is never saved: it is the reader's own reading, and
- * opening the chart again, or Reset in the studio, starts it over. */
+/* ---- Scenarios: what the chart does as it is read
+   A scenario is a trigger and what follows: entries shown, hidden, animated or
+   flown to. */
 var scnShown = null;          // entries a fired 'show' has brought out
 var scnHidden = null;         // entries a fired 'hide' has taken away
 var scnSeen = null;           // scenarios that have fired (for those that fire once)
@@ -31,15 +12,12 @@ var scnPanelKey = '';
    the list right now, so it lives for the session, like My files' kinds. */
 var scnFolded = new Set();
 /* Vars, as applyVisibility reaches the studio at start-up (tools/tdz.js). */
-/* What sets a scenario off (the owner's list of 23.11 added the last four):
-   an entry pressed, coming into sight, finishing an animation, being
-   shown or hidden by another scenario — so one leads to the next — or the
-   chart being opened. */
+/* What sets a scenario off: an entry pressed, coming into sight, finishing an
+   animation, shown or hidden by another scenario, or the chart opened. */
 var SCN_TRIGGERS = ['press', 'inView', 'animEnd', 'shown', 'hidden', 'start', 'switchOn', 'switchOff', 'switchAt', 'mathIs'];
 var SCN_TRIGGER_WORDS = ['is pressed', 'comes into view', 'finishes an animation', 'appears', 'disappears', 'the chart opens', 'is switched on', 'is switched off', 'is switched to position', 'holds the number'];
-/* The two that ask a number as well (the owner's list of 30.11): a lever
-   coming to a position, counted from one as its block shows it, and a
-   number or a sum coming to hold a value. */
+/* The two that also ask a number: a lever at a position (counted from one) and
+   a number or sum at a value. */
 var SCN_VALUED = ['switchAt', 'mathIs'];
 /* What each mathIs scenario's entry was holding when last asked, so it
    fires on coming to the number, not on every pass while it holds it. */
@@ -51,16 +29,13 @@ var SCN_ANIMS = ['pulse', 'glow', 'shake'];
 /* How long each animation runs (style.css, .node.scn-*), so what follows
    it can start when it ends even on an entry that is not drawn. */
 var SCN_ANIM_MS = {pulse: 1800, glow: 1400, shake: 500};
-/* A chain of scenarios that set each other off at once — A shows B, B's
-   appearing hides A, A's going shows B… — is cut here rather than left to
-   run the page out of stack. One with seconds in it is a loop meant to
-   run, and runs. */
+/* A chain of scenarios firing each other at once is cut here; one with seconds
+   in it is a loop meant to run. */
 var SCN_DEPTH = 24;
 var SCN_WAIT_MAX = 3600;
 
-/* One thing a scenario asks: its trigger, and since the owner's list of
-   1.12 (evening) the further ones joined to it by AND or OR, each of which
-   may be turned round by NOT. */
+/* One thing a scenario asks: its trigger and further ones joined by AND or OR,
+   each may be turned by NOT. */
 var SCN_JOINS = ['and', 'or'];
 function cleanPredicate(p){
   const type = SCN_TRIGGERS.includes(p.type) ? p.type : 'press';
@@ -105,18 +80,17 @@ function cleanScenarios(v){
 function scenarioList(){
   return (typeof SETTINGS !== 'undefined' && SETTINGS && Array.isArray(SETTINGS.scenarios)) ? SETTINGS.scenarios : [];
 }
-/* Held back from this reader: shown by some scenario that has not fired,
-   or hidden by one that has. Asked by nodeHidden, the search and the text
-   version; early in start-up, before this part has run, nothing is. */
+/* Held back from this reader: shown by a scenario not yet fired, or hidden by
+   one that has. Asked by nodeHidden, search and the text view; nothing during
+   early start-up. */
 function scenarioHeld(n){
   if(!n || !readOnlyView || !scnShown) return false;
   if(scnHidden.has(n.id)) return true;
   if(scnShown.has(n.id)) return false;
   return scenarioList().some(s=> s.then.some(a=> a.do === 'show' && a.node === n.id));
 }
-/* What the hold looks like: not the faint ghost a hidden tag leaves, but
-   nothing, since a ghost is exactly what would give it away. Run at the
-   end of every applyVisibility. */
+/* Held back means not drawn at all, not a ghost. Run at the end of
+   applyVisibility. */
 function scenarioHoldSync(){
   if(!scnShown) return;
   const held = id=>{ const n = nodes.get(id); return !!n && scenarioHeld(n); };
@@ -135,9 +109,8 @@ function scenariosReset(){
   scnMathWas = new Map();
   if(mathSets.size){ const set = [...mathSets.keys()]; mathSets.clear(); readerTurned(set); }
 }
-/* Every "holds the number" scenario whose entry has just come to its
-   number — at the opening, and after any pass that changed what a sum
-   counts to. Asked at the end of applyVisibility, as the hold is. */
+/* Every "holds the number" scenario whose entry just reached it, at opening and
+   after any pass that changed a sum. */
 function scenariosMathCheck(){
   if(!readOnlyView || !scnShown) return;
   scenarioList().forEach(s=>{
@@ -152,10 +125,8 @@ function scenariosMathCheck(){
 }
 
 /* ---- Playing them ---- */
-/* Whether what a predicate asks holds now, as a state: an entry in sight
-   or on show, a switch on, a lever at a position, a number held. Pressed,
-   finished and opened are moments, not states — true only as the one
-   that has just happened (scenarioHolds). */
+/* Whether a predicate holds now as a state. Pressed, finished and opened are
+   moments, true only as the one just happened. */
 function predicateHolds(p){
   const n = p.node && nodes.get(p.node);
   switch(p.type){
@@ -241,9 +212,8 @@ function playEntryAnim(id, anim, depth){
     g.classList.add(cls);
     g.addEventListener('animationend', ()=> g.classList.remove(cls), {once: true});
   });
-  /* What follows the animation starts when it ends — timed rather than
-     heard, since an entry held back or hidden by its tags has nothing on
-     screen to end, and the chain must not stop there. */
+  /* What follows an animation starts when it would end, timed, so the chain
+     does not stop at a hidden entry. */
   if(!scenarioList().some(s=> s.when.type === 'animEnd' && s.when.node === id)) return;
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const t = setTimeout(()=>{
@@ -256,17 +226,8 @@ function scenariosPressed(id){
   if(!readOnlyView || !scnShown) return;
   scenariosFire('press', id, 0);
 }
-/* In sight: as much as half of the entry on the screen and not under
- * anything — not off the edge, and not under the bar, a drawer, the entry
- * sheet or another entry, which a reader cannot see through either (the
- * owner's list of 23.11). Asked of the page itself, at a grid of points
- * over the entry: what is there is the chart, or this entry, or it is
- * not seen. An entry larger than the screen is in sight once it fills
- * two fifths of the chart's part of it.
- *
- * A scenario on it fires each time it COMES into sight, so it plays
- * again when the entry has been away and comes back — unless it is one
- * that fires once. */
+/* In sight: at least half the entry on screen and not under the bar, a drawer,
+   the sheet or another entry. */
 function entryInSight(n){
   if(!n || scenarioHeld(n) || nodeHidden(n)) return false;
   const r = svg.getBoundingClientRect();
@@ -289,9 +250,7 @@ function entryInSight(n){
     seen++;
   }
   const enough = (k)=>{ const part = k / (K*K); return part >= 0.5 || part * w * h >= 0.4 * r.width * r.height; };
-  /* On the screen but under something: neither in sight nor out of it.
-     An entry a menu passed over and left was never away, and coming out
-     from under it is not coming into view (the owner's list of 24.11). */
+  /* On screen but under something is neither in nor out of sight. */
   return enough(seen) ? true : enough(there) ? 'covered' : false;
 }
 var scnViewAsked = false;
@@ -314,9 +273,8 @@ function scenariosInView(){
     });
   });
 }
-/* Asked on every move of the view (applyTransform), and every little
-   while besides: a drawer opening, the bar coming back or a sheet rising
-   can cover an entry, or uncover it, with the view standing still. */
+/* Asked on every view move (applyTransform) and every 300 ms, since panels can
+   cover an entry with the view still. */
 setInterval(scenariosInView, 300);
 /* The chart opened, or Play pressed: what is set off by opening it. */
 function scenariosStart(){
@@ -338,9 +296,8 @@ svg.addEventListener('pointerdown', ev=>{
   const cb = scnPick;
   scnPick = null;
   document.body.classList.remove('scn-picking');
-  /* The press is the pick and nothing else (the owner's list of 24.11):
-     the click and the double click that follow it would select the
-     entry, fly to it or open its words for writing. */
+  /* The press is the pick only: the click and double click after it are
+     swallowed. */
   scnPickedAt = performance.now();
   if(g && g.dataset.id) cb(g.dataset.id);
   else buildStudio();

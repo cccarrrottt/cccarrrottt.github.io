@@ -1,11 +1,5 @@
-/* ---- The studio of scenarios: where they are written (the owner's
- *      list of 1.12, evening)
- *
- * Out of part 47 so that a reader, who plays scenarios and never writes
- * one, is not sent the panel that writes them: on the site this part is
- * fetched with the rest of the editor. Nothing a reader's page runs asks
- * it for an answer; the one call from part 47, buildStudio after a pick,
- * is only made while the studio is open, which only the editor can do. */
+/* ---- The studio of scenarios: where they are written
+   Editor only, lazy on the site; a reader plays scenarios and never writes one. */
 /* ---- The studio ---- */
 function setStudio(open){
   const p = studioPanelEl(), b = document.getElementById('studioToggle');
@@ -15,10 +9,8 @@ function setStudio(open){
   if(!open){ scnPick = null; document.body.classList.remove('scn-picking'); }
   if(open){ buildStudio(); placeStudio(); }
 }
-/* On a computer the studio opens under its own key, as My files does
-   under its (the owner's list of 4.12): it stood at the far right end of
-   the window, nowhere near what opened it. A phone keeps it across the
-   width, where the stylesheet puts it. */
+/* On a computer the studio opens under its own key; a phone keeps it full
+   width. */
 function placeStudio(){
   const p = studioPanelEl(), b = document.getElementById('studioToggle');
   if(!p || p.hidden) return;
@@ -52,11 +44,8 @@ function scnSelect(values, labels, value, onChange){
   s.addEventListener('change', ()=> onChange(s.value));
   return s;
 }
-/* An entry as the chart draws it, small, with its id in brackets (the
-   owner's list of 1.12, evening: shown, not named). A copy of its drawing
-   on the chart, so it is exactly what the reader sees; its ids are taken
-   off, and what it points at (a gradient, a clip) is still found, in the
-   chart's own defs. */
+/* An entry as the chart draws it, small, with its id: a copy of its drawing
+   with ids removed and references renamed. */
 function scnEntryPicture(id){
   const g = qNode(`.node[data-id="${cssEscape(id)}"]`);
   const n = nodes.get(id);
@@ -75,9 +64,8 @@ function scnEntryPicture(id){
   pic.appendChild(copy);
   return pic;
 }
-/* Pressed when empty, it waits for an entry pressed on the chart; with
-   an entry, a press goes to it and picks it, and a double press lets it
-   go, so another can be chosen. */
+/* Empty, a press waits for an entry pressed on the chart; with one, a press
+   picks it and a double press clears it. */
 function scnChip(id, onPick, onClear){
   const n = id && nodes.get(id);
   const b = scnEl('button', 'scn-chip' + (n ? ' has-entry' : ' empty'));
@@ -155,9 +143,8 @@ function buildStudio(){
   if(!list.length) body.appendChild(scnEl('div', 'scn-empty', 'No scenarios yet. Add one, then Play to see it as a reader does.'));
   list.forEach((s, si)=>{
     const card = scnEl('div', 'scn-card' + (scnFolded.has(s.id) ? ' folded' : ''));
-    /* Each scenario has a name and folds away under it (the owner's list
-       of 29.11, evening). Without a name of its own it is «Scenario» and
-       its place in the list; the name is typed over that, in place. */
+    /* Each scenario has a name and folds under it; unnamed it is «Scenario» and
+       its number, typed over in place. */
     const top = scnEl('div', 'scn-row scn-top');
     const fold = scnEl('button', 'scn-fold', '▸');
     fold.type = 'button';

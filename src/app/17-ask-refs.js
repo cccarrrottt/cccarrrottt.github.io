@@ -1,15 +1,6 @@
-/* ---- asking the user something -------------------------------------
- *
- * window.prompt and window.confirm are unusable in this application. The
- * artifact viewer runs the page in a sandboxed frame without allow-modals,
- * where prompt() returns null and confirm() returns false — silently, with
- * no error to catch. Every dialog built on them therefore looked like a
- * button that did nothing, which is exactly how "Add a reference" failed.
- *
- * askFields() resolves with an object of values, or null if dismissed.
- * askConfirm() resolves true/false. Both are promises so the calling code
- * reads the same way the prompt-based version did.
- */
+/* ---- asking the user something
+   window.prompt and window.confirm fail silently in a sandboxed frame without
+   allow-modals, so dialogs are drawn in the page. */
 const askOverlay = document.getElementById('askOverlay');
 const askFieldsEl = document.getElementById('askFields');
 let askResolve = null;
@@ -43,14 +34,8 @@ function askFields(title, fields, message){
     });
     askOverlay.classList.add('open');
     askResolve = resolve;
-    /* Something inside the dialog has to hold the keyboard.
-     *
-       A confirmation has no fields, so nothing in it was focusable and the
-       focus stayed wherever it had been — on the chart. Escape and Enter
-       never reached the dialog's own handler, and Delete went straight
-       past it to the chart: a question about removing one tag, still on
-       screen, while the entry behind it was being deleted. The OK button
-       is what takes the keys when there is nothing to type in. */
+    /* Something in the dialog holds the keyboard, so Escape, Enter and Delete
+       reach the dialog, not the chart. */
     const first = askFieldsEl.querySelector('input,textarea')
                || document.getElementById('askOk');
     if(first){ first.focus(); first.select && first.select(); }
@@ -59,9 +44,7 @@ function askFields(title, fields, message){
 function askConfirm(title, message){
   return askFields(title, [], message).then(v=> v !== null);
 }
-/* What a manager's ✕ takes away is asked about first, whatever it is
-   (the owner's list of 15.12, evening: every deletion from a management
-   menu goes through a window that confirms it). `act` runs on yes. */
+/* Whatever a manager's ✕ removes is confirmed first; `act` runs on yes. */
 function confirmThen(title, message, act){
   return askConfirm(title, message).then(yes=>{ if(yes) act(); return yes; });
 }
@@ -97,9 +80,7 @@ function openRefsPanel(focusKey){
     const row = refsList.querySelector(`.ref-item[data-key="${cssEscape(focusKey)}"]`);
     if(row){
       row.scrollIntoView({block:'nearest'});
-      // A brief highlight rather than a permanent selection: the reader was
-      // sent here by a mark, and what they need is to be shown WHICH entry,
-      // not to have one selected for some later action.
+      // A brief highlight, not a selection: the reader is shown which entry.
       row.classList.add('flash');
       setTimeout(()=> row.classList.remove('flash'), 1400);
     } else {
@@ -109,10 +90,7 @@ function openRefsPanel(focusKey){
 }
 function buildRefsInto(host){
   if(!REFS.length && !pendingNewRef){
-    /* Set as the Tags tab's own note is. It was a bare paragraph with a
-       class nothing styled, so it came out at the page's body size — the
-       largest type in the drawer — and told a reader, who has no + and no
-       toolbar, how to add one. */
+    /* Set like the Tags tab's note, and says nothing a reader cannot do. */
     const empty = document.createElement('div');
     empty.className = 'legend-loose-hint';
     empty.innerHTML = readOnlyView ? 'No references yet.'
@@ -134,10 +112,7 @@ function buildRefsInto(host){
     row.className = 'ref-item';
     row.dataset.key = r.key;
     const used = refUsageCount(r.key);
-    /* No heading. A reference is identified by its NUMBER — that is what
-       the mark in the text says and what the reader looks for — so a
-       second name above the text said the same thing twice and left every
-       reference written without one reading "(untitled)". */
+    /* No heading: a reference is identified by its number. */
     const body = refBodyText(r);
     row.innerHTML =
       `<div class="ref-head"><span class="ref-num" style="color:${escapeHtml(refColor())};${refFaceCss()}">${refNumberText(i+1)}</span>` +
@@ -158,10 +133,7 @@ function buildRefsInto(host){
       tools.appendChild(mk('✕', 'Delete this reference', ()=> refUsageCount(r.key) ? deleteRef(r.key)
         : confirmThen('Delete this reference?', 'Nothing cites it.', ()=> deleteRef(r.key))));
       row.appendChild(tools);
-      /* The number is not a field: it is where the reference sits in the
-         list, so it is changed by putting the reference somewhere else.
-         The arrows that used to do this are gone — they moved a reference
-         one step per press, which is a poor way to say "third". */
+      /* The number is the reference's place, changed by dragging the row. */
       row.classList.add('draggable-row');
       row.title = 'Drag above or below another reference to renumber';
       row.addEventListener('mousedown', ev=> beginListDrag(ev, 'ref', r.key, refNumberText(i+1)));
@@ -170,16 +142,8 @@ function buildRefsInto(host){
   });
   if(pendingNewRef) host.appendChild(buildNewRefRow(REFS.length + 1));
 }
-/* Making a reference where it will stand — the same gesture as a tag.
- *
- * It used to be made in a dialog, with a field for the text and one for
- * the link and an OK button, while a tag was written straight into an
- * empty shape on its own list. Two lists side by side that are added to
- * in two different ways is one way too many. So the + puts an empty row at
- * the foot of the list, numbered as it will be, with the caret in it: type
- * what it says, then Enter or a click anywhere else to keep it. Nothing
- * typed, or Escape, and no reference was made. A link is added afterwards
- * with the pencil, which is where it is changed too. */
+/* A reference is made where it will stand, like a tag: written into an empty
+   row. */
 let pendingNewRef = false;
 function startNewRefEntry(){
   if(readOnlyView) return;
@@ -199,10 +163,8 @@ function createRef(detail){
   applyEdit(()=> REFS.push({key, title:'', detail, url:''}));
   buildSideTabs(); rebuildChart();
 }
-/* What a reference SAYS. A chart written before references lost their
-   heading may still carry one; it is shown, and folded into the text the
-   next time the reference is edited, so nothing anyone typed is lost and
-   nothing is shown twice. */
+/* What a reference says. An old heading is shown and folded into the text at
+   the next edit. */
 function refBodyText(r){
   if(!r) return '';
   const d = (r.detail || '').trim(), t = (r.title || '').trim();
@@ -218,12 +180,8 @@ async function refPrompt(existing, title){
   if(!got) return null;
   const url = (got.url || '').trim();
   // title:'' on the way out — see refBodyText.
-  /* A link that is not safe to keep is refused — and refused, not
-     emptied: an edit used to write `url:''` over the reference, so typing
-     a bad address into one that had a good link threw the good link away,
-     and the "Added" or nothing that followed hid the refusal itself. The
-     reference keeps whatever link it had, and the refusal is what the
-     panel says. */
+  /* An unsafe link is refused and the reference keeps the link it had; the
+     refusal is shown. */
   if(url && !safeUrl(url)){
     return {title:'', detail:(got.detail||'').trim(),
             url: existing ? (existing.url || '') : '', refused: true};
@@ -243,12 +201,8 @@ async function editRef(key){
   // After the edit, which refreshes the status and would say over it.
   if(got.refused) setRefsStatus('err', REFUSED_LINK);
 }
-/* Put a reference where another one is. A reference's number IS its place
-   in this list, so moving the row is the only way to change it — and every
-   mark after it on the chart has just been renumbered too, which is why
-   the whole chart is redrawn and not only the panel. What a mark stores is
-   the reference's own key, so this renumbers the text rather than breaking
-   the link. */
+/* Moving a row changes its number, so every mark after it is renumbered and the
+   whole chart redrawn. Marks store the key. */
 function reorderRef(key, overKey, where){
   applyEdit(()=>{
     const i = refIndex(key);
@@ -268,9 +222,7 @@ async function deleteRef(key){
   applyEdit(()=>{
     const i = refIndex(key);
     if(i >= 0) REFS.splice(i, 1);
-    /* The marks go too. Leaving them would leave "[?]" scattered through
-       the chart pointing at nothing — a deletion that quietly damages the
-       text is worse than one that cleans up after itself. */
+    /* The marks go too, rather than leave "[?]" behind. */
     workingNodes.forEach(t=>{
       t[1] = stripRefToken(t[1], key);
       t[4] = stripRefToken(t[4], key);
@@ -288,23 +240,10 @@ async function deleteRef(key){
 }
 
 
-/* A click on a reference mark, anywhere on the chart.
- *
- * One delegated listener on the canvas rather than a handler per mark:
- * marks are re-created on every redraw, and there are as many of them as
- * there are citations. The capture phase is used so the entry's own drag
- * and selection handlers never see the event — the mark is a control that
- * happens to sit inside a label, and pressing it must not also press the
- * label. */
-/* …and which marks answer at all.
- *
- * While an entry is open, the rest of the chart has been stepped back to
- * look at it, and everything that belongs to another entry is out of play
- * — its links, its language chips and its citations alike. A citation on a
- * faded box that still opened the reference list was the one control on
- * the chart that ignored what the reader was looking at. Its own entry's
- * citations go on working, and so do the ones on a connector's note, which
- * belong to no entry. */
+/* A click on a reference mark anywhere: one delegated listener on the canvas,
+   in the capture phase so the entry's own handlers never see it. */
+/* …and only marks that are in play: with an entry open, citations on other
+   entries do not answer. */
 function liveRefMark(ev){
   const mark = ev.target && ev.target.closest ? ev.target.closest('.ref-mark') : null;
   if(!mark) return null;
@@ -318,31 +257,15 @@ svg.addEventListener('mousedown', ev=>{
   ev.preventDefault(); ev.stopPropagation();
   openRefsPanel(mark.dataset.ref);
 }, true);
-/* The CLICK that follows has to be stopped as well.
- *
- * Swallowing the press alone left the release to travel on to the entry
- * underneath, which selected it and opened its settings — so pressing a
- * citation on an entry nobody had picked out both opened the reference
- * list AND opened the entry, and the panel that appeared last was the one
- * the reader had not asked for. A citation is a control inside a label;
- * pressing it is not pressing the label. */
+/* The following click is stopped too, or it would select and open the entry
+   underneath. */
 svg.addEventListener('click', ev=>{
   if(!liveRefMark(ev)) return;
   ev.preventDefault(); ev.stopPropagation();
 }, true);
 
-/* Why something asked for in the panel did not happen.
- *
- * The panel has no running commentary — that line was taken out on
- * purpose, and "Added", "Deleted" and the like are what the panel itself
- * now shows by changing. But both of these went on writing into the
- * element that had been taken out, so the REFUSALS went with it: a tag
- * whose name was taken, a link that was not safe to keep, a citation with
- * no reference to cite — the action simply did not happen, and nothing
- * said why. A refusal is the one message that cannot be read off the
- * panel, so it is said where the page says everything else about the
- * state of the work: the status in the top bar. Confirmations stay
- * silent. */
+/* Why a request in the panel did not happen: refusals are shown, since the
+   panel has no running log. */
 function setLegendStatus(kind, msg){
   if(kind !== 'err' || !msg) return;
   setSaveState('err', msg);
@@ -374,9 +297,7 @@ async function deleteTagEverywhere(tag, count){
   setLegendStatus('ok', `Deleted “${tag}”.`);
 }
 buildSideTabs();
-/* Organize mode. The panel's day job is filtering, so the editing controls
-   are folded away until asked for rather than crowding every row with a
-   dropdown and a delete button nobody wanted. */
+/* The citation colour, among the references. */
 /* The chart's one citation colour, in the panel the citations live in. */
 {
   const box = document.getElementById('refColorInput');
@@ -396,9 +317,8 @@ buildSideTabs();
       box.classList.toggle('bad', !ok);
       if(!ok) return;
       box.style.setProperty('--swatch', v);
-      /* The default is the absence of the field, so a colour typed back
-         to it is the default again rather than a choice that happens to
-         match it, and wears the dashed edge that says so. */
+      /* The default is the absence of the field, so typing the default back
+         removes it. */
       applyEdit(()=>{
         if(v.toLowerCase() === DEFAULT_REF_COLOR) delete SETTINGS.refColor; else SETTINGS.refColor = v;
       });
@@ -445,11 +365,7 @@ buildSideTabs();
 
 function nodeHidden(n){
   if(isArrayNode(n)) return arrayHidden(n);
-  /* One hidden tag is enough. Hiding a tag means "take these off the
-     chart", and an entry that carries it IS one of these — waiting until
-     every one of its tags was hidden meant switching off "fan-fiction"
-     left every fan-fiction entry that also carried another tag sitting
-     there, which reads as the switch not working. */
+  /* One hidden tag is enough to hide an entry. */
   if(n.mediaType && hiddenMediaKinds.has(n.mediaType)) return true;
   // Held back from a reader until a scenario shows it (47-scenarios.js).
   if(scenarioHeld(n)) return true;

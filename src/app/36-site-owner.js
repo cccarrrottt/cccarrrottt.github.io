@@ -1,37 +1,8 @@
 /* =========================================================================
    THE OWNER, ON THE PUBLISHED SITE
-   -----------------------------------------------------------------------
-   The site is a static page, and a static page cannot be written to. So
-   the writing goes somewhere else: a small service (worker/ in the
-   repository) that signs the owner in through GitHub, and on Save commits
-   the chart into src/chart.json. The commit is the publish — CI
-   builds the page from it and puts it on the site, exactly as it does for
-   any other change.
-
-   Two consequences are worth keeping in view.
-
-   Nothing here decides who may write. The page asks the service "who is
-   this?", and shows the editor only when the answer is the owner; a page
-   that lied to itself about that would get an editor whose every Save is
-   refused, because the service checks the session on each write and
-   GitHub checks it again. What this code controls is only what a reader
-   is SHOWN.
-
-   And a save is not on the site the moment it is made: the site has to be
-   rebuilt first, which takes minutes. Until then the page on the site is
-   older than the repository, and a page that is behind must not be edited
-   and saved — that would write the older chart over the newer one. The
-   service refuses it (the base has to be the file currently there), and
-   the page says why before anybody starts editing, rather than after.
-
-   And the owner may have no connection at all — a phone on a train, the
-   page opened from the home screen with the site cached on it. The page
-   then trusts the last answer it had: an owner it confirmed before stays
-   the owner, and a Save is kept on this device (the OUTBOX, beside the
-   draft in IndexedDB) and sent when the connection comes back. Trusting
-   it costs nothing, for the reason above — the service still checks the
-   session when the save arrives.
-   ========================================================================= */
+   The site is static, so writing goes through the write service (worker/): it
+   signs the owner in through GitHub and commits the chart on Save; CI then
+   publishes. The page only asks who is here — the service is what refuses. */
 const SITE_SESSION_KEY = 'rizomatica.site.session';
 /* Who the service last said this session was, for opening with no
    connection to ask. Forgotten with the session. */
@@ -39,26 +10,21 @@ const SITE_OWNER_KEY = 'rizomatica.site.owner';
 /* The key of the kept Save in the draft store (22-file-comments). */
 const SITE_OUTBOX_KEY = 'rizomatica.site.outbox';
 const ownerBtn = document.getElementById('ownerBtn');
-/* The chart.json this page's next save replaces. It starts as the one the page
-   was built from and moves with every save, so a second save before the
-   site has caught up is still a save on top of the first. */
+/* The chart.json this page's next save replaces; moves with every save, so a
+   second save before the site catches up still works. */
 let siteBase = DATA_SHA;
-/* The chart.json files a save from this page replaced. The service saying the
-   repository holds one of them is this page's own save not yet published,
-   not a newer chart from somewhere else. */
+/* The chart.json files saves from this page replaced, so the page's own
+   unpublished save is not mistaken for a newer chart. */
 const siteSavedOver = new Set();
-/* Whether the service takes pictures as files beside the chart (see
-   tookMedia). Asked, not assumed: a page published before the service that
-   takes them would otherwise send paths to a service that drops the files,
-   and the chart would name pictures nobody has. */
+/* Whether the service takes pictures as files beside the chart (tookMedia);
+   asked, not assumed. */
 let siteTakesMedia = false;
 /* Whether the owner has said where a chart with no home yet is to be kept
    (36c-place.js). Asked once, at the first Save of a fork's empty chart. */
 let sitePlaceChosen = false;
 let siteOwner = null;
-/* Whether whoever signed in edits as one of EDITORS rather than as the
-   owner (worker/index.js): the chart is theirs to edit, its settings and
-   the suggestions are not. */
+/* Whether the signed-in user is one of EDITORS (worker/): the chart is theirs
+   to edit, its settings and suggestions are not. */
 let siteEditor = false;
 /* A reader signed in to make suggestions (22-file-comments). A reader's
    session opens nothing else; see worker/index.js. */
@@ -95,17 +61,8 @@ function siteApiOrigin(){
   try{ return new URL(SITE_API).origin; }catch(e){ return null; }
 }
 
-/* A session travels in a header, not a cookie. The service lives on a
-   different site from the page, and browsers now refuse third-party cookies
-   by default — a cookie session would work on one browser and silently not
-   on the next.
- *
-   Any answer may carry a renewed session (worker/index.js, renew), and the
-   one it replaces can no longer be renewed: GitHub takes each refresh token
-   once. So requests go one at a time, each reading the session the last
-   one left — two at once, both renewing the same session, would have the
-   second refused and sign the owner out. Resolves to {res, body}; rejects
-   only when the service could not be reached. */
+/* The session travels in a header, not a cookie: third-party cookies are
+   refused by default. Any answer may carry a renewed one. */
 let siteChain = Promise.resolve();
 function siteRequest(path, init){
   const run = siteChain.then(async ()=>{
@@ -132,25 +89,20 @@ function siteError(code, message, body){
   if(body && Array.isArray(body.conflicts)) e.conflicts = body.conflicts;
   return e;
 }
-/* What collided, in words: the entries by their names on the chart where
-   the service named one, the part of the chart otherwise. The service
-   names a part as chart.json does (`nodes`, `edgeStyles`, …). */
+/* What collided, in words: entries by name, otherwise the part (as chart.json
+   names them). */
 const SITE_REGION_WORDS = {nodes: 'entries', edgeStyles: 'connector styles', stickers: 'stickers', media: 'pictures',
                            comments: 'comments', tagCats: 'tag categories', refs: 'references', settings: 'the chart\u2019s settings',
                            format: 'the chart\u2019s form'};
-/* The chart as the service merged it. Through applyEdit, as an import is:
-   one step of undo, and undoing it is an edit like any other. The paths
-   the save lifted its own pictures to are given their bytes back, because
-   the site serves them only once it has been published again. */
+/* The chart as the service merged it, through applyEdit: one undo step.
+   Pictures the save lifted get their bytes back until the site serves them. */
 function takeMergedChart(chart, uris){
   let t = String(chart);
   Object.keys(uris || {}).forEach(ref=>{ t = t.split(ref).join(uris[ref]); });
   importChartFromText(t);
   savedParts = snapshotParts();
 }
-/* A Save kept on this device by a page from before 0.23 holds the chart
-   as regions, which the service no longer takes. It is the same chart,
-   and is sent as the file it now is. */
+/* A kept Save from before 0.23 holds regions; it is sent as the file it now is. */
 function keptChart(kept){
   if(!kept) return null;
   if(typeof kept.chart === 'string') return kept.chart;
@@ -163,12 +115,7 @@ function keptChart(kept){
   return null;
 }
 
-/* The way in is GitHub's own mark, and the way out a door in the
-   accent's red, with the account's picture beside it (the owner's ask,
-   23.10) — a word in capitals on each was the widest thing in the bar on
-   a phone, and took a row of its own. The picture is GitHub's for the
-   login, asked of github.com directly; one that does not come is simply
-   not shown. */
+/* Sign-in is GitHub's mark; sign-out a red door beside the account's picture. */
 const SIGN_OUT_DOOR_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" ' +
   'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
   '<path d="M13 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21H13"/><path d="M13 3l5 1.6v14.8L13 21z" fill="currentColor" fill-opacity="0.18"/>' +
@@ -176,13 +123,9 @@ const SIGN_OUT_DOOR_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-
 const ownerAvatar = document.getElementById('ownerAvatar');
 const ownerFace = document.getElementById('ownerFace');
 if(ownerAvatar) ownerAvatar.addEventListener('error', ()=>{ ownerAvatar.hidden = true; placeOwnerBtn(); });
-/* Signed in with a face to show, the way out is a small square over the
-   face's lower right corner (the owner's list of 28.11) rather than a
-   button of its own under the language; with no face, or signed out, it
-   is back under the language as the way in. */
-/* Signed out, the way in stands where the face will: as big, in the same
-   place, a rounded square where the face is round (the owner's list of
-   1.12, evening). */
+/* With a face, sign-out is a small square on its lower right corner; without,
+   it stands under the language as sign-in. */
+/* Signed out, sign-in stands where the face will, a rounded square. */
 function placeOwnerBtn(){
   if(!ownerFace || !ownerAvatar || !ownerBtn) return;
   const onFace = !ownerAvatar.hidden;
@@ -216,20 +159,14 @@ function updateOwnerBtn(){
     : 'Sign in with GitHub: anyone may suggest a change, and the owner edits.';
 }
 
-/* What the owner is told while the page is still a reader's. The save
-   state is hidden on a read-only page, and these are exactly the moments
-   the page stays one, so they are marked to show through. */
+/* Notices the owner sees while the page is still a reader's. */
 function siteNotice(msg){
   setSaveState('err site-notice', msg);
 }
 
-/* The editing parts, on the site. They are a file of their own there
-   (LAZY_PARTS, build.py), named where the program ends by RIZOMATICA_EDITOR,
-   and fetched here once, the first time the page is to become an editor;
-   a reader's page never asks for them. Anywhere else they are already in
-   the program, and there is nothing to wait for. Resolves to whether the
-   editor is here: with no connection and no copy kept by the service
-   worker, the page stays a reader, which is all it can honestly be. */
+/* The editing parts are a file of their own on the site (LAZY_PARTS), named by
+   RIZOMATICA_EDITOR and fetched once, the first time the page becomes an
+   editor. */
 let editorPartsLoading = null;
 function loadEditorParts(){
   const name = window.RIZOMATICA_EDITOR;
@@ -251,10 +188,8 @@ function loadEditorParts(){
   return editorPartsLoading;
 }
 
-/* Asked once at load, and again whenever a sign-in completes. Anything
-   short of a clear "yes, the owner, and your page is current" leaves the
-   page a reader — an unreachable service included, since the only thing
-   an editor could do without it is lose work at Save. */
+/* Asked at load and after each sign-in. Anything short of "the owner, and your
+   page is current" leaves the page a reader. */
 async function checkSiteOwner(){
   /* A tab looking back at an older version is nobody's editor, and the
      owner's page beside it is the one with the session's business. */
@@ -277,10 +212,8 @@ async function checkSiteOwner(){
     return false;
   }
   if(!res.ok || !me || !(me.owner || me.editor)){
-    /* Signed in, and the service could not say who that is: the owner
-       otherwise sees the button turn and nothing else happen. 0.23.0 was
-       published against a service still reading data.js, and this is all
-       that showed. */
+    /* Signed in, but the service could not say who: said, rather than nothing
+       happening. */
     if(!res.ok) siteNotice(`Signed in, but the write service failed (${res.status}${me && me.error ? ': ' + me.error : ''}). The chart stays read-only.`);
     return false;
   }
@@ -295,10 +228,8 @@ async function checkSiteOwner(){
   if(me.data) setDataPlace(me.data);
   rememberOwner(siteOwner);
   updateOwnerBtn();
-  /* A kept Save made on an older chart is sent before anything is decided
-     about it: if it is what the repository already holds — sent before,
-     with the answer lost on the way back — the service says so rather than
-     calling it a conflict, and this page is current after all. */
+  /* A kept Save made on an older chart is sent first: if the repository already
+     has it, the service says so rather than conflicting. */
   if(sitePending && me.sha && me.sha !== siteBase) await flushOutbox();
   if(me.sha && siteBase && me.sha !== siteBase && !siteSavedOver.has(me.sha)){
     if(!sitePending) siteNotice('The repository has a newer chart than this page. It is still being published — reload in a few minutes to edit.');
@@ -309,9 +240,8 @@ async function checkSiteOwner(){
   return true;
 }
 
-/* With no answer to be had, the last one stands. Only an owner this
-   browser has already seen confirmed is let in, and only while it still
-   holds the session the service will check. */
+/* With no answer to be had, the last one stands, only for an owner this browser
+   has seen confirmed and while the session holds. */
 async function workOffline(){
   const who = rememberedOwner();
   if(!who || !siteSession()) return false;
@@ -323,12 +253,8 @@ async function workOffline(){
   return true;
 }
 
-/* A popup rather than a redirect, so that unsaved work in this tab is still
-   here when the sign-in comes back — a session that expired mid-edit is
-   renewed without losing the edit. A browser that refuses the popup gets
-   the redirect, which returns to this address. Every sign-in on the page
-   asks for a reader's session, which the service makes the owner's when
-   the account is one; asked without `as`, it still refuses anyone else. */
+/* A popup, so unsaved work stays in this tab; a browser refusing it gets the
+   redirect. */
 function siteSignIn(as){
   const base = SITE_API + '/login?origin=' + encodeURIComponent(location.origin) + (as === 'reader' ? '&as=reader' : '');
   const w = window.open(base, 'rizomatica-sign-in', 'width=520,height=720');
@@ -363,9 +289,7 @@ function dropOutbox(){ return draftDo('readwrite', st=> st.delete(SITE_OUTBOX_KE
 function putOutbox(entry){ return draftDo('readwrite', st=> st.put(entry, SITE_OUTBOX_KEY)); }
 
 
-/* Opening with a Save still kept: that IS the chart on this device. Taken
-   once — a later sign-in asks again, and by then the chart may have been
-   edited on top of it. */
+/* A Save still kept is the chart on this device; taken once. */
 let outboxTaken = false;
 function takeOutbox(kept){
   sitePending = true;
@@ -394,16 +318,12 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState === 'visible' && sitePending) siteReconnected();
 });
 
-/* One sign-in for everybody (the owner's ask, 22.10). It is the reader's
-   sign-in, which the service turns into the owner's session when the
-   account is the owner's (see callback in worker/index.js) — so whoever
-   signs in may suggest, and the owner edits as before. It used to be
-   "Owner sign-in", and a reader who pressed it was turned away. */
+/* One sign-in for everybody: the service makes it the owner's session when the
+   account is the owner's (callback, worker/), so anyone may suggest. */
 if(ownerBtn) ownerBtn.onclick = ()=>{ if(siteOwner || siteReader) siteSignOut(); else siteSignIn('reader'); };
 
-/* The redirect path hands the session back in the fragment, which never
-   reaches any server. It is taken out of the address at once, so it is not
-   left in the history or in a link somebody copies. */
+/* The redirect hands the session back in the fragment, which is removed from
+   the address at once. */
 /* Drawn everywhere, hidden off the site: the button is the GitHub mark
    from the start, not an empty box waiting to be told what it is. */
 updateOwnerBtn();
@@ -414,21 +334,13 @@ if(ON_SITE){
     try{ window.history.replaceState(null, '', location.pathname + location.search); }catch(e){}
   }
   updateOwnerBtn();
-  /* The marks of open suggestions are for every reader, signed in or not,
-     so they are asked for as the page opens — through the service once it
-     has said who this is, from GitHub itself when nobody is signed in. */
+  /* Open suggestions' marks are for every reader: through the service once it
+     knows who, from GitHub when nobody is signed in. */
   checkSiteOwner().then(()=> loadSuggestions());
 }
 
-/* The site as something a phone can keep: a manifest, so it can be put on
-   the home screen and opened without the browser around it, and a worker
-   that keeps the page for when there is no signal (src/site/, published
-   beside the page). Only on the site — a copy on a disk has nowhere to
-   fetch them from, and another host has not published them.
- *
-   Added from here rather than written into the page's head, for the same
-   reason: in the head they would be asked for everywhere the page is
-   opened, and fail loudly everywhere but here. */
+/* The site as an installable app: a manifest and a service worker keeping the
+   page offline (src/site/). Only on the site. */
 if(ON_SITE){
   const head = document.head;
   const link = (rel, href, extra)=>{
@@ -453,16 +365,8 @@ if(ON_SITE){
   }
 }
 
-/* What broke in readers' browsers, for the owner, at the top of About.
- *
-   The site reports a fault its readers meet (reportFault, 01-store.js) and
-   the write service counts it (worker/index.js), one line a fault however
-   many readers met it. Reading those counts used to mean the Cloudflare
-   dashboard within three days, which in practice meant never; here they
-   are wherever the owner already is. Asked each time About opens, so the
-   list is as of now; taken off a line at a time, or all at once, once
-   dealt with. A service that keeps no counts, an editor, a reader and a
-   page off the site show nothing at all. */
+/* Faults readers met, for the owner at the top of About: reported by the site
+   (reportFault), counted by the service, one line a fault. */
 const aboutFaults = document.getElementById('aboutFaults');
 async function loadFaults(){
   if(!aboutFaults) return;

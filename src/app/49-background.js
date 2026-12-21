@@ -1,12 +1,7 @@
 /* =========================================================================
    THE FIELD'S GROUND, CHOSEN
-   -------------------------------------------------------------------------
-   A colour for the field, or a picture laid on it (the owner's list of
-   22.11, night). Asked for where the field is: a right click or a held
-   finger on open paper offers Background beside Paste, and this small
-   menu opens there. What it sets is SETTINGS.background, drawn by
-   syncBackdrop (10-decor.js); each change is an edit, undone like one.
-   ========================================================================= */
+   A colour for the field or a picture on it (SETTINGS.background), set from
+   Background in the menu over open paper. */
 const bgMenu = document.createElement('div');
 bgMenu.className = 'bg-menu';
 bgMenu.id = 'bgMenu';
@@ -18,19 +13,14 @@ bgFile.type = 'file';
 bgFile.accept = 'image/png,image/jpeg,image/gif,image/webp';
 bgFile.hidden = true;
 document.body.appendChild(bgFile);
-/* A picture is kept as big as a field needs and no bigger: past
-   BG_IMAGE_MAX on its long side it is drawn down before it is kept, so a
-   photograph from a phone does not become ten megabytes of chart. */
+/* A picture is drawn down to BG_IMAGE_MAX on its long side before it is kept. */
 const BG_IMAGE_MAX = 2400;
 
 function backgroundNow(){
   return cleanBackground(SETTINGS.background) || {};
 }
-/* `typed` is a colour coming from a code box as it is typed. The menu is
-   not built again for it: building it again took the box out from under
-   the hand, so the field closed after the first character that made a
-   colour (the owner's list of 28.11). It is built again for everything
-   that changes what the menu holds. */
+/* `typed` is a colour coming from a code box; the menu is not rebuilt for it,
+   so the box stays under the hand. */
 function setBackground(change, typed){
   if(readOnlyView) return;
   const next = Object.assign({}, backgroundNow(), change);
@@ -97,12 +87,8 @@ function buildBackgroundMenu(){
     b.addEventListener('click', ev=>{ ev.stopPropagation(); fn(); });
     r.appendChild(b);
   };
-  /* The colour as an entry's colours are set (the owner's list of 30.11,
-     evening): a square for each, pressed to change it and emptied to take
-     it out, and a dashed square after them that adds one. One colour is
-     the field's; a second makes it a gradient down the field, and each
-     one after that joins the gradient. There is no Solid or Gradient to
-     choose: how many squares there are says which. */
+  /* The colours as an entry's are set: squares to change or empty, a dashed one
+     to add. Two or more make a gradient. */
   const cr = row('Colour');
   const parts = [bg.color, ...(bg.gradient || [])].filter(Boolean);
   const putParts = list=> setBackground(list.length
