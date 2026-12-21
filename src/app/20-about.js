@@ -3,9 +3,12 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.34.3';
+const APP_VERSION = '0.34.4';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.34.4', date:'2026-12-21', title:'Its own name, kept', notes:[
+'What the chart is called is saved with it. The name, the description, the line under the wordmark and the words in About were shown as soon as they were typed, but none of them was written into the chart a Save sends, so the owner\'s name for the chart never reached the repository and the next load put the platform\'s name back.'
+]},
   {v:'0.34.3', date:'2026-12-21', title:'Said in fewer words', notes:[
 'The comments in the code, the README and the notes on how the code is worked on are cut down to what each thing is for: a line or three, without the history of how it came to be, which the changelog and the repository keep.'
 ]},
