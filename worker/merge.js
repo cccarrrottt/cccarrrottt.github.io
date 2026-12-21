@@ -3,19 +3,10 @@ import {httpError} from './http.js';
 
 /* ---- two saves made on one chart ------------------------------------- */
 
-/* Three charts: the one a save was made on (base), the one the repository
-   has now (theirs), and the save (mine). What only one side changed is
-   taken from that side; what both changed the same way is taken once;
-   what both changed differently is a conflict, and nothing is merged —
-   the save is refused, with the names of what collided.
-
-   A list's unit is its record, named as CHART_LISTS says: two edits to one
-   entry collide even when they touch different fields, because an entry
-   is one thing to whoever edited it. The settings' unit is a field, since
-   the settings are one record holding unrelated choices. It used to be a
-   line of data.js, which came to the same for the lists and made the
-   settings one unit; reading the values rather than the text, a chart
-   written differently (a hand edit, another indentation) merges the same. */
+/* Three-way merge of base, theirs and mine by value: one side's change is
+   taken, equal changes once, different ones refuse the save naming what
+   collided. A list's unit is its record (CHART_LISTS), the settings' unit a
+   field. */
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function mergeList(part, b, t, m, say){
   const named = list => {
@@ -69,12 +60,8 @@ export function mergeRecord(part, b, t, m, say){
   }
   return out;
 }
-/* The notes in the margin (settings.ink) are strokes, and a stroke is
-   only ever drawn or rubbed out whole — never changed — so a stroke is
-   named by what it is. Merged as one value, like the rest of a setting,
-   two devices that each drew one stroke collided; merged by stroke, what
-   one side drew and the other rubbed out is simply both. Counted, not
-   just named: two strokes exactly alike are two strokes. */
+/* Ink strokes are only added or erased whole, so they merge as a multiset keyed
+   by content. */
 export const strokeName = s => JSON.stringify(s);
 export function mergeStrokes(b, t, m){
   const counts = list => (list || []).reduce((c, s) => c.set(strokeName(s), (c.get(strokeName(s)) || 0) + 1), new Map());
@@ -123,9 +110,8 @@ export function mergeCharts(base, theirs, mine){
   return out;
 }
 
-/* What an entry or a connector names: an entry's parents, the members of
-   an array, a leader's two ends, a connector's two ends. A connector with
-   an empty end is a bar's, and names nothing. */
+/* Names an entry or connector refers to. A connector with an empty end is a
+   bar's and names nothing. */
 export function namesIn(chart){
   const ids = new Set(), refs = [];
   // A connector drawn again from one entry names it again ("A~~2"), and is a name of A.
@@ -153,12 +139,8 @@ export function looseEnds(chart){
   const {ids, refs} = namesIn(chart);
   return refs.filter(r => !ids.has(r.to));
 }
-/* A merge puts together two edits that were each whole on their own, and
-   can still leave a name pointing nowhere: one device took an entry out
-   while the other drew a line to it. Neither side's records collide, so
-   the merge passes it. What is refused is only a loose end the MERGE made
-   — one in neither side's chart — so a chart that already had one (a hand
-   edit, an older bug) is not held hostage to it. */
+/* Only a loose end the merge itself made is refused; one already in either
+   side's chart is let through. */
 export function mergeLeftLooseEnds(merged, theirs, mine){
   const key = r => `${r.region}\u0000${r.item}\u0000${r.to}`;
   const had = new Set();

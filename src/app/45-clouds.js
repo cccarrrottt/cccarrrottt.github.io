@@ -1,19 +1,7 @@
-/* ---- The owner's cloud drives (the owner's choice of 20.11) ------------
- *
- * A picture or a clip can stay in the owner's Google Drive or Yandex Disk
- * instead of going into the repository. The write service does the work
- * (CLOUDS, worker/index.js): it connects a drive to the owner's session,
- * looks through a folder, and shares a picked file by link; the chart then
- * names the file by an address on the service, which answers every
- * reader's browser from the drive. To the chart it is a picture at an
- * https address like any other, kept in MEDIA, so everything that shows,
- * lists, exports or inserts a picture does so already. What is new is
- * here: the drives in My files, the window a folder is looked through in,
- * and the drive's mark on what came from one.
- *
- * Only the owner on the site, and only the drives the service is set up
- * for (its /me says which). Anywhere else nothing here shows.
- * --------------------------------------------------------------------- */
+/* ---- The owner's cloud drives
+   A picture or clip can stay in the owner's drive instead of the repository.
+   The write service does the work (CLOUDS, worker/clouds/): it connects a
+   drive, lists and shares files, and passes them on to readers. */
 /* `var`, all of them: the owner's page asks the service who it is as it
    starts (checkSiteOwner, part 36), and the answer is drawn from here. */
 var siteClouds = {known: false, ready: [], connected: [], picker: [], accounts: {}, failed: {}, mega: false};
@@ -32,9 +20,7 @@ var CLOUD_MARKS = {
   mega:   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#d9272e"/>' +
           '<path d="M6.6 16.4V7.8l5.4 5.4 5.4-5.4v8.6" fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/></svg>'
 };
-/* The marks a drive's state is shown by, beside its logo (the owner's
-   list of 4.12): the green round tick and the red square cross the
-   suggestions' Done and Decline already wear. */
+/* A drive's state marks: the green tick and red cross the suggestions use. */
 var CLOUD_TICK_SVG = '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M3.4 8.4l3 3 6.2-6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 var CLOUD_CROSS_SVG = '<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 /* The sealed list of the drives last connected, kept in this browser
@@ -60,12 +46,8 @@ function cloudMarkEl(name){
 }
 
 /* ---- in My files --------------------------------------------------- */
-/* Every drive is shown to the owner, set up or not (the owner's list of
-   1.12, evening). Each is its logo and nothing more (4.12), with a mark
-   joined to it as undo is to redo once it has been connected: a green
-   tick while it is, a red cross when it could not be. A drive never
-   connected has no mark at all; one the service is not set up for is
-   its logo greyed, saying in its tip which Secrets it waits for. */
+/* Every drive is shown to the owner, set up or not: its logo, with a green tick
+   while connected or a red cross when it lapsed. */
 /* A `var`: the row is drawn as the owner is confirmed, which start-up can
    reach before this part has run. */
 var CLOUD_SECRETS = {gdrive: 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_API_KEY',
@@ -155,11 +137,8 @@ function takeCloudAnswer(body){
 }
 var cloudPost = (path, body)=> siteRequest(path, {method: 'POST', headers: {'Content-Type': 'application/json'},
                                                    body: JSON.stringify(body || {})});
-/* Signing in with GitHub is signing in to the drives too (the owner's
-   list of 4.12): the drives last connected in this browser come back
-   into the new session, without a window, from what the service sealed
-   for it (cloudRestore, worker/index.js). Once a page; a drive that will
-   not come back wears the cross until it is connected again. */
+/* Signing in with GitHub restores the drives last connected in this browser
+   (cloudRestore, worker/), with no window. */
 var cloudsRestoreAsked = false;
 function restoreClouds(){
   /* Asked as /me answers, before the page has made the owner an editor:
@@ -177,10 +156,8 @@ function restoreClouds(){
   }).catch(()=>{});
 }
 
-/* Connecting is a popup, as signing in is, opened at once — a popup opened
-   after the ticket comes back would be one no click opened, and refused.
-   Google and Yandex both refuse to ask for an account inside another
-   page's frame, so this one window stays. */
+/* Connecting is a popup opened at once (a later one would be refused): Google
+   and Yandex refuse to sign in inside a frame. */
 function connectCloud(name){
   const w = window.open('', 'rizomatica-cloud', 'width=520,height=720');
   setStickerStatus('', `Connecting ${CLOUD_NAMES[name]}…`);
@@ -238,14 +215,8 @@ function forgetCloud(name, then){
   }).catch(()=> setStickerStatus('err', 'The write service could not be reached.'));
 }
 
-/* ---- over the chart: the window a drive is picked from -------------
-   The owner's list of 4.12: the pickers come up over everything in this
-   page, as Google's own does over Docs and Sheets, not in a window of
-   their own — with the account they are signed in to, its picture, name
-   and address, and the ways to change it or sign out. Google's Picker is
-   the service's page in a frame (/cloud/gdrive/picker, its own policy,
-   so the site never holds the drive's token); Yandex's folders are this
-   page's own (cloudOverlay), moved into the same card. */
+/* ---- over the chart: the window a drive is picked from
+   Pickers come up over the page, with the account they are signed in to. */
 const cloudModal = document.createElement('div');
 cloudModal.className = 'about-overlay cloud-modal';
 cloudModal.id = 'cloudModal';
@@ -263,14 +234,8 @@ document.addEventListener('keydown', ev=>{
   (home ? home.parentNode : document.body).appendChild(cloudModal);
 }
 let cloudModalFor = null;
-/* MEGA's window, kept when it is closed (the owner's list of 16.12): a
-   frame taken out of the page is gone, and every preview it was fetching
-   with it, so it stays in the card, hidden, and goes on fetching them
-   into its own storage — and opened again, it is where it was. A frame
-   moved in the page loads again, so it is never moved: the card's other
-   contents come and go around it. It is let go of when MEGA is, and
-   after MEGA_KEPT_MS, past which its ticket would no longer seal a new
-   sign-in. */
+/* MEGA's frame is kept hidden when closed, so its previews keep loading into
+   its own storage. */
 const MEGA_KEPT_MS = 45 * 60000;
 let megaKept = null;   // {body, frame, since}
 function letMegaGo(){
@@ -359,13 +324,9 @@ function openCloudModal(name){
 }
 function openCloudPick(name){ cloudHasPicker(name) ? openCloudPicker(name) : openCloudBrowser(name); }
 
-/* ---- Google's own Picker (when the service is set up for it) ---------
-   With the Picker, Google Drive is connected for drive.file: the service
-   reaches only the files the owner picks in Google's window, not the whole
-   drive — and so cannot list a folder either, which is why the drive's
-   button opens the Picker instead of the folders. What comes back, by
-   postMessage, is only what was picked, which then goes through /pick
-   exactly as a file chosen in the folders does. */
+/* ---- Google's own Picker (when the service is set up for it)
+   With the Picker, Drive is connected for drive.file: only files the owner
+   picks are reachable. */
 function cloudHasPicker(name){ return (siteClouds.picker || []).indexOf(name) >= 0; }
 function openCloudPicker(name){
   if(megaKept && name === 'mega' && Date.now() - megaKept.since > MEGA_KEPT_MS) letMegaGo();
@@ -400,10 +361,8 @@ function openCloudPicker(name){
     frame.className = 'cloud-frame';
     frame.title = CLOUD_NAMES[name];
     if(name === 'mega'){
-      /* MEGA's ticket carries the owner's MEGA session, so it is never in
-         the frame's address (which the service's logs and the history
-         keep): the frame says it is ready, and is handed the ticket by
-         postMessage, to its own origin alone. */
+      /* MEGA's ticket carries the MEGA session, so it is handed to the frame by
+         postMessage to its own origin, never in its address. */
       frame.src = SITE_API + '/cloud/mega/picker?origin=' + encodeURIComponent(location.origin);
       megaKept = {body, frame, since: Date.now()};
       const hand = ev=>{
@@ -559,11 +518,8 @@ async function listCloudFolder(){
   body.items.forEach(item=> cloudGrid.appendChild(cloudItemCell(item)));
 }
 /* A turning ring, said to be loading, as MEGA's window draws one. */
-/* The ring is MEGA's window's own, drawn and working as it does there
-   (the owner's list of 16.12: the other drives' turned red all the
-   while, as MEGA's does not): grey and turning while a preview waits its
-   turn or its size is not known, and filling in red as it comes.
-   `spin`, `at` and `done` are what MEGA's `ringIn` answers too. */
+/* The ring as MEGA's window draws it: grey and turning while a preview waits,
+   filling as it loads. */
 const CLOUD_RING_LEN = 2 * Math.PI * 10;
 function cloudRing(cls){
   const ring = document.createElement('span');
@@ -594,11 +550,8 @@ function cloudItemCell(item){
   const pic = document.createElement('div');
   pic.className = 'cloud-thumb';
   pic.innerHTML = item.kind === 'folder' ? CLOUD_FOLDER_SVG : item.kind === 'video' ? CLOUD_CLIP_SVG : CLOUD_PICTURE_SVG;
-  /* A drive's preview has an address of its own (Yandex's on the
-     service, which holds the token); where it will not draw, the drawn
-     mark stays. Not loading="lazy": the picture is put in the page only
-     once it has loaded, and a lazy one out of the page is never asked
-     for at all — no preview ever showed (5.12). */
+  /* A preview has its own address; where it does not draw, the drawn mark
+     stays. Not lazy: it is added only once loaded. */
   if(item.thumb && /^https:\/\//.test(item.thumb)){
     /* While it comes, the ring MEGA's window shows turns over the drawn
        mark (the owner's list of 15.12), and goes either way. */
@@ -665,15 +618,9 @@ async function cloudFilesIn(name, files){
   else setStickerStatus('ok', `${put} of ${files.length} files are now in My files, on their way to the chart with the next Save.`);
 }
 
-/* ---- the drives' previews, kept --------------------------------------
-   As MEGA's window keeps its own (the owner's list of 16.12): a folder's
-   previews are all asked for, a few at a time, whether or not the window
-   is still open, and each that came is kept in this browser by the file
-   and the version the drive gave, so the next look shows it at once. A
-   preview address is the service's, good for a while and different on
-   every look, so the browser's own cache would never find one again. A
-   drive whose previews another site serves without letting this page
-   read them (Google's) is drawn from its address and not kept. */
+/* ---- the drives' previews, kept
+   A folder's previews are fetched a few at a time, open or not, and kept in
+   this browser by file. */
 const cloudPreviews = new Map();
 let cloudPreviewRunning = 0;
 const cloudPreviewWaiting = [];
@@ -754,9 +701,8 @@ async function cloudPreviewKeep(key, blob){
   const db = await cloudPreviewStore();
   try{ if(db) db.transaction('p', 'readwrite').objectStore('p').put(blob, key); }catch(e){}
 }
-/* Shares one file by link and puts it in My files: the folders' click and
-   the Picker's answer both come here. Says how it went rather than saying
-   it, as the two show it in different places. */
+/* Shares one file by link and puts it in My files, for the folders and the
+   Picker alike; `say` reports the outcome. */
 async function shareCloudFile(name, item, say){
   if(readOnlyView) return {kind: 'err', msg: ''};
   let answer;
@@ -767,16 +713,12 @@ async function shareCloudFile(name, item, say){
     return {kind: 'err', msg: (body && body.error) || `${CLOUD_NAMES[name]} did not share the file.`};
   return addCloudMedia(body, item, say);
 }
-/* A file a drive has given, into My files. Its format goes in its
-   address (`fmt`), which says nothing of it otherwise, so My files can
-   show it as it shows every other file's (the owner's list of 4.12);
-   the service ignores what it does not ask for. */
+/* A drive file into My files, its format in its address (`fmt`) so My files can
+   show it. */
 async function addCloudMedia(body, item, say){
   const full = String(body.name || item.name || '');
   const shown = full || 'the file';
-  /* A drive's name need not end in its format — Google Drive's often
-     does not (the owner's screenshot of 5.12) — so what the drive says
-     the file is answers then. */
+  /* A name need not end in its format; then the drive's MIME type answers. */
   const ext = (/\.([a-z0-9]{2,5})$/i.exec(full) || [])[1] || formatOfMime(body.mime || (item && item.mime));
   const src = ext && !/[?&]fmt=/.test(body.src) ? body.src + (body.src.indexOf('?') < 0 ? '?' : '&') + 'fmt=' + ext.toLowerCase() : body.src;
   /* Picked twice, it is still one file of the chart. */
@@ -802,21 +744,9 @@ async function addCloudMedia(body, item, say){
     : `${shown} is in My files, and on its way to the chart with the next Save.`};
 }
 
-/* ---- a lighter copy of what a drive gives (the owner's choice of 9.12,
- * "Копия + оригинал").
- *
- * A photograph straight off a phone is several megabytes, which a drive
- * passes on slowly and MEGA not at all past what the service may decrypt
- * in one answer. So a picture is drawn again here, in the owner's browser,
- * no longer than CLOUD_COPY_SIDE on its longer side, and kept in the chart
- * as a file of its own (Save lifts it into media/ like any other); the
- * drive's address stays beside it as `original`, which the window a
- * picture is opened in shows. A picture that moves is left as it is — a
- * canvas keeps one frame — and so is one the copy would not make lighter.
- * A clip is not drawn again: a browser has no way to make a smaller one
- * worth having in reasonable time. It keeps its first frame as `poster`,
- * shown before a byte of the clip has come. Anything that fails leaves
- * the file as it would have been kept before. */
+/* ---- a lighter copy of what a drive gives
+   A phone photo is megabytes, so the picture is re-encoded to 2048/WebP and the
+   original kept beside it (`original`); a video gets a poster. */
 const CLOUD_COPY_SIDE = 2048, CLOUD_POSTER_SIDE = 640, CLOUD_WHOLE_MOST = 4 * 1024 * 1024;
 async function lighterCloudCopy(src, kind){
   try{

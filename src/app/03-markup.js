@@ -1,49 +1,23 @@
-/* ---------------------------------------------------------------------
-   Inline label markup — **bold**, *italic*, [[base|ruby]] — plus the
-   text-wrap helper built on top of it. A "word" here is a wrap unit:
-   plain/bold/italic runs split on whitespace, but a ruby unit never
-   splits (its base+annotation always stay on one line).
-   ------------------------------------------------------------------ */
+/* Inline label markup (**bold**, *italic*, [[base|ruby]], {{…}} wrappers) and
+   the wrapper built on it. A wrap unit is a word; a ruby unit never splits. */
 // {{#hex|text}} colours a run of text. The braces are doubled so a lone
 // brace in ordinary prose is never mistaken for markup.
-/* A reference is {{r:key}}. It is deliberately NOT "[3]".
- *
- * Typing [3] by hand must stay ordinary text — a chart about fiction is
- * full of bracketed numbers that are not citations, and a system that
- * silently claimed them would be worse than none. So a reference is a token
- * like every other piece of markup here, and the [3] a reader sees is
- * RENDERED, never stored: the number is the reference's position in the
- * list at the moment of drawing. Reorder the list and every mark in the
- * chart renumbers itself, which is the whole reason to store a key rather
- * than a number.
- *
- * The new alternative is appended rather than inserted, so the existing
- * capture-group numbers below are untouched. */
-/* `opts.media` keeps embedded figures in the run list.
- *
- * They are dropped by default, and that default is what makes the rest of
- * the chart safe: every other reader of a run list — the box that measures
- * a label, the SVG that draws it, the search index, the plain-text
- * stripper — is drawing TEXT, and a figure is not text. Only the two
- * readers that render a document ask for them. */
+/* A reference is {{r:key}}, never a typed "[3]" (fiction is full of bracketed
+   numbers). The number is rendered from the reference's place in the list, so
+   reordering renumbers every mark. */
+/* `opts.media` keeps embedded figures; by default they are dropped, since every
+   other reader (measure, draw, search, plain text) wants text only. */
 function tokenizeLabel(label, opts){
   const out = [];
   parseMarkupInto(String(label === null || label === undefined ? '' : label), {}, out);
   const runs = (opts && opts.media) ? out : out.filter(t=> t.type !== 'media');
   return (opts && opts.blocks) ? runs : flattenNoteBlocks(runs);
 }
-/* A note's lists and dividers, as words (the owner's list of 19.11).
- *
- * A line of a note may start with `{{ul}}` or `{{ol}}`, an item of a list,
- * or be a `{{hr:style|title}}`, a line across the note. They are lines of
- * a DOCUMENT, and only the editor and the note read full size draw them
- * as one (`opts.blocks`). Everything else that reads a note is setting
- * words — the card on the chart, the search, the text version, a line of
- * plain text — and there an item is its bullet or its number, the way it
- * would be typed, and a divider is a rule of the line it is drawn in, with
- * its title in the middle. Numbered as the editor numbers them: an item
- * counts on from the item on the line before, and any other line starts
- * the count again. */
+/* A note's lists and dividers: a line may start with {{ul}} or {{ol}}, or be
+   {{hr:style|title}}. Only the editor and the full note draw them as blocks
+   (`opts.blocks`); elsewhere an item is its bullet or number as typed and a
+   divider a rule with its title. Items number on from the item above; any other
+   line restarts the count. */
 function flattenNoteBlocks(runs){
   if(!runs.some(t=> t.type === 'li' || t.type === 'rule')) return runs;
   const RULE_TEXT = {solid:'\u2500', dashed:'\u254C', dotted:'\u2508', double:'\u2550', wavy:'\u223F'};
@@ -90,11 +64,8 @@ function matchStarRun(src, from, len){
       if(e < 0) return -1;
       i = e + 1; continue;
     }
-    /* A reading is stepped over whole, the same way a wrapper is. Its two
-       halves carry markup of their own now, so the asterisks inside one of
-       them are not the closing pair of a bold run that began outside it —
-       and reading them as such split `**Bold [[**base**|…]] tail**` at the
-       wrong place and left the whole label as plain text. */
+    /* A reading is stepped over whole: asterisks inside it are not the close of
+       an outer bold run. */
     if(src[i] === '[' && src[i+1] === '['){
       const bar = rubySplit(src, i + 2);
       const end = bar >= 0 ? rubyEnd(src, bar + 1) : -1;
@@ -108,31 +79,13 @@ function matchStarRun(src, from, len){
   }
   return -1;
 }
-/* The markup, parsed as a TREE and flattened into runs that each carry
-   everything true of them at once.
- *
- * It used to be one regular expression producing a flat list where a run
- * was bold OR coloured OR set in a face, never two of them — and the
- * editor could not know that. Pressing Bold and then Italic on the same
- * word wrote `***text***`, which the flat grammar read as a stray asterisk,
- * a bold run and another stray asterisk, and the chart showed the
- * asterisks. Choosing a face and then a size wrote a wrapper inside a
- * wrapper, whose body the flat pattern `[^}]*` cut short at the inner
- * closing brace, and the chart showed the raw `{{z:14|word}}`. Both are
- * two ordinary clicks.
- *
- * A run of asterisks is read by its LENGTH — three means bold and italic
- * together, which is what the editor writes for both — and a wrapper's
- * body is found by matching braces rather than by stopping at the first
- * one. A backslash escapes the character after it, so an entry that says
- * `2 \* 3` is two, an asterisk, three. */
-/* The kinds of line the text engine can draw under a word or through it.
- *
- * The same variety a connector offers, as far as type allows: a browser
- * draws a text decoration in one of five styles and dash-dot is not among
- * them, so the connector's ─· is answered here by a double rule, which is
- * the one classical text line the connector has no use for. Each key is
- * what the markup stores, so these names are part of the saved format. */
+/* The markup parsed as a tree and flattened into runs that carry every style at
+   once, so bold+italic (***x***) and nested wrappers work. A run of asterisks
+   is read by length; a wrapper's body is found by matching braces. A backslash
+   escapes the next character. */
+/* Lines under or through text. Browsers have five decoration styles and no
+   dash-dot, so the connector's ─· maps to a double rule. Keys are part of the
+   saved format. */
 const LINE_STYLES = {
   solid:  {label:'\u2500\u2500', css:'solid'},
   dashed: {label:'\u254C\u254C', css:'dashed'},
@@ -140,11 +93,8 @@ const LINE_STYLES = {
   double: {label:'\u2550\u2550', css:'double'},
   wavy:   {label:'\u223F',        css:'wavy'}
 };
-/* The `|` that divides a reading's two halves, and the `]]` that ends it —
-   found by scanning, so that a half containing a `{{…}}` wrapper (whose
-   body may hold anything) does not end the unit early. Escapes are
-   honoured; neither half may hold a bare `|` or `]` of its own, which is
-   what the writer guarantees. */
+/* Finds a reading's `|` and `]]` by scanning, so a {{…}} wrapper inside a half
+   does not end it early. Escapes are honoured. */
 function rubySplit(src, from){
   for(let i = from; i < src.length; i++){
     if(src[i] === '\\'){ i++; continue; }
@@ -186,12 +136,8 @@ function parseMarkupInto(src, st, out){
     const ch = src[i];
     if(ch === '\\' && i + 1 < src.length){ buf += src[i+1]; i += 2; continue; }
     if(ch === '{' && src[i+1] === '{'){
-      /* A figure may carry a width, as a percentage of the column it
-         stands in: `{{m:key@60}}`. A percentage rather than pixels because
-         the same comment is read in a drawer, in an exported page and in
-         whatever width the reader's window happens to be — a figure set to
-         "half the column" stays half the column everywhere, and a figure
-         set to 380px is right in exactly one of them. */
+      /* A figure's width as a percentage of its column: `{{m:key@60}}`, the
+         same in a drawer, an export or any window. */
       const atomic = /^\{\{([srm]):([A-Za-z0-9_-]+)(?:@(\d{1,3}))?\}\}/.exec(src.slice(i));
       if(atomic){
         flush();
@@ -202,9 +148,8 @@ function parseMarkupInto(src, st, out){
         i += atomic[0].length;
         continue;
       }
-      /* A note's line-level marks — see flattenNoteBlocks. A divider's
-         title is written escaped, as typed text always is, so a brace in
-         it cannot end it early. */
+      /* A note's line marks (see flattenNoteBlocks). A divider's title is
+         written escaped. */
       const item = /^\{\{(ul|ol)\}\}/.exec(src.slice(i));
       if(item){
         flush();
@@ -245,16 +190,8 @@ function parseMarkupInto(src, st, out){
       buf += ch; i++; continue;
     }
     if(ch === '[' && src[i+1] === '['){
-      /* A reading, whose two halves are markup in their own right.
-       *
-       * They used to be plain strings, and the unit took the look of the
-       * run around it whole — so an annotation written over a bold red
-       * word was bold and red because the word was, and there was no way
-       * to say otherwise. Each half is parsed on its own now: the base
-       * still inherits the run it sits in, and the annotation is its own.
-       *
-       * Scanned rather than matched by a pattern, because a half may now
-       * contain `{{…}}` wrappers with braces of their own. */
+      /* Each half of a reading is parsed as markup of its own; scanned because
+         a half may hold wrappers. */
       const bar = rubySplit(src, i + 2);
       if(bar >= 0){
         const end = rubyEnd(src, bar + 1);
@@ -262,12 +199,7 @@ function parseMarkupInto(src, st, out){
           flush();
           const baseRuns = [], annoRuns = [];
           parseMarkupInto(src.slice(i + 2, bar), Object.assign({}, st), baseRuns);
-          /* …and the reading starts from nothing but the size of the run
-             it sits in (the owner's list of 25.11): it is words of its
-             own over the word, not the word's, so a bold, red or
-             underlined word no longer makes its reading bold, red or
-             underlined. The size stays, so a reading over a word set
-             larger is larger with it. */
+          /* The reading starts plain but for the size of the run it sits in. */
           parseMarkupInto(src.slice(bar + 1, end), st.size ? {size: st.size} : {}, annoRuns);
           out.push(Object.assign({type:'ruby',
             base: runsText(baseRuns), anno: runsText(annoRuns),
@@ -296,60 +228,26 @@ function parseMarkupInto(src, st, out){
   }
   flush();
 }
-/* The inverse: text as it would be WRITTEN, with anything that would
-   otherwise be read as markup escaped. Typing "2 * 3 = 6 and 4 * 5 = 20"
-   used to store those asterisks raw, and the chart rendered the middle of
-   the sentence in italics with both of them swallowed. */
+/* The inverse: text escaped so nothing in it reads as markup. */
 function escapeMarkup(text){
-  /* Braces, one at a time.
-   *
-     `}}` closes a wrapper, and it was not escaped at all: colouring `a}}b`
-     wrote `{{#c23b22|a}}b}}`, which reads back as a red `a` followed by a
-     plain `b}}` — the styling stopping halfway through the run with a pair
-     of braces printed on the chart.
-   *
-     Escaping the PAIR is not enough either, because the pairs are matched
-     without overlapping: `}}}` would become `\}}` + `}`, and the scanner
-     that finds where a wrapper's body ends — which reads a backslash as
-     covering exactly one character — would step over the first brace and
-     stop on the next two. One backslash per brace is the only form that
-     survives any number of them in a row. */
+  /* One backslash per brace: escaping `}}` as a pair breaks on runs of three or
+     more. */
   return String(text)
     .replace(/\\/g, '\\\\')
     .replace(/\*/g, '\\*')
     .replace(/([{}])/g, '\\$1')
     .replace(/\[\[/g, '\\[[');
 }
-/* Splitting a text into wrap units, and remembering which of them were
-   written with no space between.
- *
- * Every unit used to start a fresh word, so the layout put an inter-word
- * space in front of each one. For a citation written flush against the
- * word it cites — "Uprising{{r:bw}}", which is how a citation is always
- * written — that produced "Uprising [1]", floating the mark away from the
- * thing it belongs to. Same for a sticker mid-word.
- *
- * `glue` says "no space before this one". It already existed for the
- * character-split fallback; here it is set from the source text, so the
- * rendered spacing matches what was typed. */
+/* Splits text into wrap units, marking with `glue` those written with no space
+   before (a citation flush against its word, a sticker mid-word). */
 function expandForWrap(tokens){
   const words = [];
   let glue = false;   // the next unit continues the previous one
-  /* A break that has not landed on a word yet.
-   *
-   * `br` is carried on the FIRST word after the newline, and until this it
-   * was a per-token local — so a break that fell at the end of a run, or
-   * between two runs, was set on a token that then pushed no more words
-   * and was thrown away with it. `one\ntwo` broke; `one\n**two**` did not,
-   * and neither did a line beginning with a colour, a sticker or a
-   * citation. The editor showed two lines and the chart drew one. */
+  /* A pending line break, carried to the first word after the newline even
+     across runs. */
   let brk = false;
-  /* The run the last space was written in. The space between two words
-     is not a word, so it was nobody's: underlined or struck through with
-     the words either side of it, it was drawn bare, and a rule along
-     "Beast Wars: " stopped at every space and short of the last one (the
-     owner's list of 31.10). The word after it carries the space's look,
-     and the line is drawn across the gap (layoutLine). */
+  /* The run the last space was written in: the next word carries the space's
+     look, so underlines run across the gap (layoutLine). */
   let gapRun = null;
   const push = w=>{
     const gap = glue || !words.length ? null : gapRun;
@@ -361,21 +259,13 @@ function expandForWrap(tokens){
     gapRun = null;
   };
   tokens.forEach(tok=>{
-    /* A ruby unit, a sticker and a reference mark are each one indivisible
-       wrap unit. A reference in particular must never break: "[" at the end
-       of one line and "12]" at the start of the next would read as two
-       different things. */
+    /* A ruby, a sticker and a reference mark are each one unit; a reference
+       must never break. */
     if(tok.type==='ruby' || tok.type==='sticker' || tok.type==='ref'){
       push(Object.assign({}, tok));
       return;
     }
-    /* A newline is a line break, not a character inside a word.
-     *
-     * Pressing Enter in the editor writes one, and the field showed the
-     * break — but the chart did not: the text was split on spaces only, so
-     * "one\ntwo" stayed one wide unbreakable word that the wrapper then
-     * pushed around trying to fit. The break is carried on the first word
-     * after it and honoured where the lines are actually assembled. */
+    /* A newline breaks the line; it is carried on the first word after it. */
     const text = tok.text || '';
     text.split('\n').forEach((chunk, ci)=>{
       if(ci > 0){ brk = true; glue = false; }
@@ -399,36 +289,21 @@ function wordLen(w){
   if(w.type==='ref') return refMarkText(w.key).length;
   return w.type==='ruby' ? w.base.length : w.text.length;
 }
-/* What a reference mark reads as. A key with no reference behind it still
-   draws something — "[?]" — rather than vanishing: a dangling mark is a
-   mistake the author should be able to see and fix, and silently dropping
-   it would hide the very thing that needs attention. */
-/* A citation is a mark, not a word: it should read as a superscript beside
-   the text rather than as a second, slightly smaller word standing in it.
-   At 0.72 of the body it was still large enough to compete with what it
-   cites — on an entry's own label, where the type is already small, a
-   bracketed number took as much room as a syllable. */
+/* A key with no reference draws "[?]" so the author sees it. */
+/* Citations are set as superscripts, smaller than the text they cite. */
 const REF_FS_SCALE = 0.56;   // marks are set smaller than the text they cite
 const REF_RISE = 0.38;       // ...and raised by this much of the body size
 function refIndex(key){
   for(let i=0;i<REFS.length;i++) if(REFS[i].key === key) return i;
   return -1;
 }
-/* One colour for every citation on the chart.
- *
- * It used to be per-reference, which made the marks a rainbow: the number
- * in a sentence is a citation FIRST and a particular source second, and
- * having each one a different colour said the opposite. It is a chart-wide
- * setting now, and lives in SETTINGS with the other chart-wide choices. */
+/* One colour for every citation on the chart (a chart-wide SETTING). */
 const DEFAULT_REF_COLOR = '#c23b22';
 function refColor(){
   return (SETTINGS && isHexColor(SETTINGS.refColor)) ? SETTINGS.refColor : DEFAULT_REF_COLOR;
 }
-/* How a citation's number is written (To do, item 4; the owner's list of
-   22.11): in square brackets, the default and the absence of the field;
-   in round ones; or bare, as a footnote's number. The same everywhere the
-   number is written — the chart, the References list, the editor's chip —
-   so all of them ask refNumberText. */
+/* How a citation's number is written: square brackets (default), round, or
+   bare. Everything asks refNumberText. */
 const REF_STYLES = ['square', 'round', 'bare'];
 function refStyle(){
   return (SETTINGS && REF_STYLES.includes(SETTINGS.refStyle)) ? SETTINGS.refStyle : 'square';
@@ -451,18 +326,12 @@ function refMarkText(key){
 }
 // A sticker draws as a square a little taller than the text it sits in,
 // so it reads as a glyph rather than as an illustration.
-/* A sticker stands in a sentence as a letter does, so it is set to the
-   height of a CAPITAL of the text around it. It used to be one and a half
-   times the type size — taller than any letter in the line, so a sticker
-   dropped into a label pushed the whole line apart to make room for
-   itself. The cap height of the faces used here is about seven tenths of
-   the size; a hair over that keeps a square picture reading as the same
-   weight as a capital rather than slightly lighter. */
+/* A sticker is set to a capital's height of the surrounding text, so it does
+   not push lines apart. */
 const STICKER_CAP = 0.78;
 function stickerBox(fontSize){ return (fontSize || NODE_FS) * STICKER_CAP; }
-// Real rendered width of one wrapped line's word list, including the
-// inter-word spaces (glued fragments sit flush, so they contribute none) —
-// the same arithmetic layoutLine uses to place them.
+// Rendered width of a wrapped line, including inter-word spaces (glued units
+// have none), as layoutLine places them.
 /* How wide a reading's half comes out, set the way it will be drawn: each
    of its runs measured in its own face, weight and size. */
 function runsWidth(runs, fallback, family){
@@ -491,32 +360,16 @@ function lineWidth(words, fontOpts){
   });
   return total;
 }
-// `fit`, when given as {maxWidth, fontSize, family}, adds a second wrap
-// pass measured in real pixels. The primary pass counts characters, which
-// is right for Latin text and is what every label on this chart has always
-// used — but a character count assumes every glyph is about one Latin
-// character wide, and full-width scripts (CJK, Hangul) are roughly double
-// that, so a "24-character" line of Japanese ran well past the node's
-// border. The measured pass only ever splits a line further, so labels
-// that already fit keep byte-for-byte the layout they had before.
+// `fit` ({maxWidth, fontSize, family}) adds a pixel-measured wrap pass for wide
+// scripts (CJK, Hangul). It only splits further, so text that already fits
+// keeps its layout.
 function wrapLabel(label, maxChars, fit){
   let words = expandForWrap(tokenizeLabel(label));
-  /* A label written on ONE line stays on one line.
-   *
-     Wrapping is for text the author laid out as a paragraph; a name typed
-     straight across is a name, and breaking it in half at whatever
-     character the box happened to end on read as a mistake in the chart
-     rather than a fact about the entry. So a single-line text is never
-     broken by the measurer: the box widens to hold it, and past the width
-     a box is allowed to reach the text is simply clipped at the border —
-     the same bargain a spreadsheet cell makes. Breaks the author typed
-     still break, because those ARE the author's layout. */
+  /* Text typed on one line stays on one line: the box widens, then clips at its
+     maximum. Typed breaks still break. */
   const noWrap = !!(fit && fit.noWrap);
-  // A "word" that could never fit on a line by itself (nothing to break on
-  // — CJK/Hangul running text has no spaces, or it's simply one long
-  // unbroken run) gets split into individual characters, glued together
-  // with no inter-character space, so it wraps like everything else
-  // instead of silently overflowing the node's boundary.
+  // A word that cannot fit on a line (no spaces, as in CJK) is split into glued
+  // characters so it wraps.
   words = words.flatMap(w=>{
     if(noWrap) return [w];
     if(w.type==='ruby' || w.type==='sticker' || w.type==='ref' || wordLen(w) <= maxChars) return [w];
@@ -565,10 +418,8 @@ function wrapLabel(label, maxChars, fit){
     hasSticker: words.some(w=>w.type==='sticker')
   }));
 }
-/* Whether a text puts anything on the chart. A figure is not drawn there
-   (see tokenizeLabel), so a card's note that is only a video was a band
-   the depth of a line with nothing in it — a container standing empty
-   while the drawer showed what it held. */
+/* Whether a text puts anything on the chart: figures are not drawn there (see
+   tokenizeLabel). */
 function drawsOnChart(text){
   return tokenizeLabel(text).some(t=> t.type === 'sticker' || t.type === 'ref' ||
     (t.type === 'ruby' ? !!String(t.base || '').trim() : !!String(t.text || '').trim()));
@@ -580,18 +431,10 @@ function stripMarkup(label){
     return t.text;
   }).join('');
 }
-/* A link on an entry becomes a real <a href>, and a chart can now arrive
-   from a file someone else wrote — so the two are no longer independent.
-   "javascript:" and "data:" hrefs both execute on click, which would turn
-   opening a shared chart into running its author's code. Only the schemes
-   that merely navigate are allowed through; anything else renders as no
-   link at all rather than as a link that quietly does something else.
-   Protocol-relative and relative URLs resolve against this page, which is
-   why they are resolved here rather than pattern-matched.
-   The schemes are written inside the function, not as a const beside it:
-   the first chart is built while part 02 runs, an entry's picture from a
-   web address is asked about then, and a const of this part did not exist
-   yet — such a chart did not open (tools/tdz.js). */
+/* Only navigating schemes become links: javascript: and data: would run code
+   from a shared chart. Relative URLs are resolved against the page. The schemes
+   live inside the function because part 02 asks before this part's consts exist
+   (tools/tdz.js). */
 function safeUrl(raw){
   if(typeof raw !== 'string') return null;
   const t = raw.trim();
@@ -601,12 +444,8 @@ function safeUrl(raw){
   catch(e){ return null; }
   return /^(https?|mailto|ftp):$/.test(u.protocol) ? u.href : null;
 }
-/* Text going into HTML — including into an ATTRIBUTE, which is why the
-   quotes are here. Chart data is not all typed by the person looking at
-   it: a file brought in from somewhere else carries whatever it carries,
-   and a reference title or a sticker name holding a `"` would otherwise
-   close the attribute it was written into and let the rest of the value
-   be read as markup. */
+/* Escapes text for HTML, attributes included, since chart data may come from
+   someone else's file. */
 function escapeHtml(s){
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;');

@@ -1,42 +1,20 @@
 
-/* ---------------------------------------------------------------------
-   Per-node quick edit — click the ✎ in the detail drawer to edit that
-   entry's label/note/link/border colors/tags/font in place, without
-   opening the full raw-text editor. Saves straight to the live page by
-   re-parsing the live NODES region, patching just this one item, and
-   publishing.
-   ------------------------------------------------------------------ */
+/* Per-entry quick edit: the entry's settings in the detail drawer, each control
+   committing by itself. */
 const detailEditToggle = document.getElementById('detailEditToggle');
-/* The note belongs to the entry's own panel, not to its settings.
- *
- * It used to sit below the settings form and stay on screen while that form
- * was open, which put a second, differently-shaped editor — its own toolbar,
- * its own Apply button — inside a form where every other control commits by
- * itself. Two editing idioms in one panel, and the note visually captured by
- * a form it was never part of. It is hidden while settings are open and
- * comes back when they close; nothing about the note itself changed. */
+/* The note belongs to the entry's panel, not its settings. */
 const detailNoteBlock = document.getElementById('detailNoteBlock');
 function showNoteBlock(on){ if(detailNoteBlock) detailNoteBlock.style.display = on ? '' : 'none'; }
 const editLinkInput = document.getElementById('editLinkInput');
 const editColorsInput = document.getElementById('editColorsInput');
-/* Back to the default outline. Emptying the field by hand did this
-   already, but only if you knew that an empty field meant "the default"
-   rather than "no border at all" — and the field refills itself with the
-   resolved hex the moment it commits, so the emptying looked as though it
-   had not taken. One button that says what it does. */
+/* Back to the default outline. */
 {
   const reset = document.getElementById('editColorsReset');
-  /* An entry with no colours of its own has nothing to put back, so the
-     button is a control that cannot act rather than one that pretends to.
-     Pressed anyway it wrote the same absence again — an edit that changed
-     nothing, marked the chart unsaved and cost a step of undo to discover
-     that it had done so. */
+  /* An entry with no colours of its own has nothing to reset, so the button is
+     disabled. */
   function syncColorsResetState(){
     if(!reset) return;
-    /* …and that includes an entry whose box is only showing the colour
-       it is drawn in: the field refills itself with that a moment after
-       it is emptied, and the button lit up again as though the reset had
-       not happened. */
+    /* …including one whose field only shows the colour it is drawn in. */
     const v = editColorsInput.value.trim().toLowerCase();
     const n = selectedId && nodes.get(selectedId);
     const inherited = n && !(n.ownColors && n.ownColors.length) &&
@@ -67,23 +45,14 @@ const editBioSide = makeChoiceGroup('editBioSide', ()=>{ queueNodeEditCommit(0);
 /* The border style and the corners are not here: they are on the bar that
    appears over an entry as the pointer reaches it — see 37-style-bar.js. */
 const editTagsInput = document.getElementById('editTagsInput');
-/* An entry's own face and size were four hidden controls: a pair in the
-   Label box's toolbar and a pair mirroring them in the language rows'. None
-   of the four was ever shown, so none was ever reachable — the drawer read
-   its own unreachable values back on every commit, which is how `n.font`
-   survived at all. The values still survive, and now by saying so: see
-   commitNodeEdit, which carries the entry's face and size through
-   untouched instead of asking a control that cannot be used. */
+/* An entry's own face and size are set on the in-node editor's toolbar. */
 const editCardCheck = document.getElementById('editCardCheck');
 const editCardField = document.getElementById('editCardField');
-/* What a card's picture may be told from this panel: whether to fill its
-   band or be fitted whole into it. Its SIZE is not asked here any more —
-   a slider for a height is a poor way to say something the picture itself
-   can be shown saying: double-click it and drag its corners. */
+/* Whether a card's picture fills its band or fits whole; its size is set on the
+   card. */
 const editCardCropCheck = document.getElementById('editCardCropCheck');
-/* …and whether the band round a picture smaller than it is filled, or
-   cut away with the frame going round the picture (the owner's list of
-   2.11, with a sketch: a tall picture standing on a wider card). */
+/* …and whether the band round a smaller picture is cut away, the frame going
+   round the picture. */
 const editCardCutCheck = document.getElementById('editCardCutCheck');
 const editMediumField = document.getElementById('editMediumField');
 function fillCardImageOpts(n){
@@ -100,11 +69,7 @@ function syncMediumFieldVisibility(){
     && CARD_CAPABLE.has((editShapeInput && editShapeInput.value) || 'rect');
   editMediumField.style.display = isCardNow ? '' : 'none';
 }
-/* The two answer one question — what becomes of the band a picture does
-   not fill — and only one answer can stand: cropping makes the picture
-   fill its band, so there is nothing left round it for the frame to be
-   cut back from (the owner's list of 2.11, evening). Turning one on turns
-   the other off; the model refuses both at once as well (cardCut). */
+/* Crop and cut answer one question, so turning one on turns the other off. */
 function exclusiveCardToggle(on, off){
   on.addEventListener('change', ()=>{
     if(on.checked && off && off.checked) off.checked = false;
@@ -113,21 +78,11 @@ function exclusiveCardToggle(on, off){
 }
 if(editCardCropCheck) exclusiveCardToggle(editCardCropCheck, editCardCutCheck);
 if(editCardCutCheck) exclusiveCardToggle(editCardCutCheck, editCardCropCheck);
-/* Card layout only means something for an entry that IS a box. A character
-   bio is a portrait circle and the free-standing elements are a bare
-   picture and a bare line of text — none of them has anything to divide
-   into bands, so the switch is taken away rather than left there to do
-   nothing. */
+/* Card layout only for a box: not for a portrait, a bare picture or a bare
+   text. */
 const CARD_CAPABLE = new Set(['rect']);
-/* Whether the entry was on card layout when the form was opened, kept
-   apart from the checkbox.
- *
- * Some archetypes cannot carry a card, so the field is taken away for
- * them — and clearing the checkbox while it was hidden turned a passing
- * look at another archetype into a decision: choose ellipse, change your
- * mind, choose rect again, and the card layout was gone with nothing on
- * screen to say so. The choice is only lost when the entry is actually
- * left on an archetype that cannot hold it. */
+/* Whether the entry was on card layout when the form opened, kept apart from
+   the checkbox, so a passing look at another archetype does not clear it. */
 let cardWanted = false;
 function syncCardFieldVisibility(){
   const shape = editShapeInput.value || 'rect';
@@ -140,36 +95,19 @@ function setTextColorControls(target, on){
     .forEach(elm=>{ elm.hidden = !on; });
 }
 function syncTextColorVisibility(){
-  /* A merge's entry, in its lineages' colours, paints its own text and
-     offers no say in it: it wears the gradient of the lineages that merged
-     into it, and a hand-set colour there is a second, contradictory answer
-     to a question the merge has already settled. Given a border colour of
-     its own it is an ordinary entry again, words and all.
-   *
-     A mirror reality used to be the other case, since its fill was its
-     border and its ink was picked for contrast against that. It is not an
-     archetype any more, and a background is now something any entry may
-     have — so the colour control stays and readableOn steps in only where
-     the ink would actually be lost. */
+  /* A merge's entry wears its lineages' gradient and offers no text colour of
+     its own. */
   const shape = editShapeInput.value || 'rect';
   const n = selectedId ? nodes.get(selectedId) : null;
   const on = !(n && mergePainted(n) && mergeShapeOk(shape));
-  /* The in-node field is on this list now that it is the only place an
-     entry's words are typed — a merge offers no say in its ink there
-     either. The language rows' own toolbar used to be on it as well, and
-     went with the toolbar. */
+  /* The in-node field is on this list too. */
   ['nodeEditorText', 'detailNoteInput'].forEach(t=> setTextColorControls(t, on));
 }
-/* Every entry has a border colour to set. An amalgam had none — it wore
-   its lineages' colours — and a merge's entry still does until it is given
-   one, which is the one thing the owner asked to change when the merge
-   stopped being a kind of entry (23.10). */
+/* Every entry has a border colour to set, a merge's entry included. */
 function syncColorFieldVisibility(){
   const field = document.getElementById('editColorsField');
   if(field) field.hidden = false;
-  /* A link node's link is where it goes, and says so — an entry of this
-     chart, by a copied link or its id, rather than a page elsewhere. Asked
-     here because this is what every change of the entry's kind asks. */
+  /* A link node's link is an entry of this chart, by link or id. */
   const link = document.getElementById('editLinkInput');
   const shape = document.getElementById('editShapeInput');
   if(link && shape){
@@ -207,21 +145,8 @@ function populateFontOptions(selectEl){
 function parseTagsField(raw){
   return raw.trim() ? raw.split(',').map(s=>s.trim()).filter(Boolean) : [];
 }
-/* ---------------------------------------------------------------------
-   Language-tab chips.
-
-   The same field as Tags, drawn the same way: one chip per tab, an × on
-   each to take it out, and a + to add one. A chip carries the tab's NAME,
-   which is short and is the only thing about a tab that has to be typed
-   in a form; the tab's words are written on the entry itself, with that
-   tab chosen, where they can be seen in the face and size they will be
-   read in.
-
-   The words are not lost while the chip is being renamed: each chip
-   carries the text it belongs to, so rewriting "EN" to "ENG" renames the
-   tab and nothing else. A tab with no words yet is still a tab — that is
-   how one is started.
-   ------------------------------------------------------------------ */
+/* Language-tab chips, like Tags: one per tab with an ×, and a +. A chip carries
+   the tab's name; its words are written on the entry. */
 function langTabChipsHost(){ return editLangTabList; }
 function makeLangTabRow(list, tab){
   const chip = document.createElement('span');
@@ -236,10 +161,8 @@ function makeLangTabRow(list, tab){
   name.value = (tab && tab.tag) || '';
   name.size = 3;
 
-  /* Typing a tab shows on the entry as it is typed, exactly as typing the
-     label does. The debounced commit still does the real write (and owns
-     the undo step); this only paints the live entry so the chips on the
-     box and the switched text keep up with the form. */
+  /* Typing a tab shows on the entry live; the debounced commit does the real
+     write and owns the undo step. */
   const preview = ()=>{
     const n = selectedId && nodes.get(selectedId);
     if(!n) return;
@@ -250,9 +173,8 @@ function makeLangTabRow(list, tab){
     // pointing past the end has to come back to the default.
     const active = activeLangTab.get(n.id);
     if(active != null && (!n.langTabs || active >= n.langTabs.length)) activeLangTab.set(n.id, null);
-    /* renderNodes builds every entry afresh, and what is hidden or stepped
-       back is a class put on afterwards — so a redraw with nothing following
-       it brings the whole chart back. */
+    /* renderNodes draws afresh and visibility is applied after, so it is
+       applied here. */
     renderNodes();
     applyVisibility();
     if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId);
@@ -262,9 +184,7 @@ function makeLangTabRow(list, tab){
     preview();
     queueNodeEditCommit();
   });
-  /* A country's code becomes its flag once the name is finished — on
-     leaving the field, not on every key, so that "DE" can still go on to
-     be "DEU", or "EN" to be "ENG", without turning into a flag half-way. */
+  /* A country code becomes its flag on leaving the field, not on every key. */
   name.addEventListener('change', ()=>{
     const flag = flagForCode(name.value);
     if(!flag || flag === name.value) return;
@@ -295,12 +215,8 @@ function fillLangTabs(list, tabs){
   list.innerHTML = '';
   (tabs || []).forEach(t=> makeLangTabRow(list, t));
 }
-/* A chip with no name is not a tab yet, so it is passed over rather than
-   reported as an error — an empty chip is how a new one starts, and it
-   stays on the form until it is named or taken out. A tab with a name and
-   no words IS a tab: that is exactly the state a new one is in, and
-   dropping it would mean there was no tab to switch to on the entry and
-   therefore nowhere to write the words. */
+/* A chip with no name is skipped, not an error; a named tab with no words is a
+   tab. */
 function collectLangTabs(list){
   const out = [];
   list.querySelectorAll('.lang-tab-chip').forEach(chip=>{
@@ -309,9 +225,8 @@ function collectLangTabs(list){
   });
   return out;
 }
-/* The entry is what the words are typed into, so what it holds is what the
-   chips have to carry back. Called before the form is read, so a rename
-   made after a word was typed on the box does not put the old words back. */
+/* The entry holds the words, so the chips carry them back before the form is
+   read. */
 function syncLangTabTexts(n){
   const host = langTabChipsHost();
   if(!host || !n || !Array.isArray(n.langTabs)) return;
@@ -324,14 +239,7 @@ function syncLangTabTexts(n){
   });
 }
 
-/* Languages switched on with every tab taken away is the switch saying
-   something the entry no longer has. Left on, the settings opened again on
-   an empty list under a switch that claimed otherwise, and the entry kept
-   a flag nothing drew. So the switch goes off as the settings are left —
-   not while they are open, where taking the last tab away on the way to
-   adding another is an ordinary step. Asked of the entry the form was
-   opened on, by its id: the selection may already have moved on by the
-   time the form closes. */
+/* Languages on with no tabs left is switched off as the settings are left. */
 function offWhenNoTabsLeft(){
   const id = detailEditForm.dataset.entry;
   delete detailEditForm.dataset.entry;
@@ -378,16 +286,11 @@ detailEditToggle.onclick = (ev)=>{
   const opening = detailEditForm.style.display === 'none' || !detailEditForm.style.display;
   if(opening){
     editLinkInput.value = n.link || '';
-    /* The field shows the colour the entry actually HAS. It used to be
-       left blank to mean "the default", which asked the reader to know
-       what the default was and gave them nothing to edit — the commonest
-       thing you want to do here is nudge the current colour, and you
-       cannot nudge a blank. */
+    /* The field shows the entry's actual colour, so it can be nudged. */
     editColorsInput.value = drawnColorText(n);
     if(paintEditSwatches) paintEditSwatches();
-    /* Empty means "on the paper", which is a real answer rather than a
-       missing one — so unlike the border field this one is left blank when
-       the entry has no background of its own. */
+    /* Empty means on the paper, so it stays blank without a background of its
+       own. */
     editBgInput.value = (n.bg && n.bg.length) ? n.bg.join(', ') : '';
     if(paintEditBgSwatches) paintEditBgSwatches();
     if(typeof window.syncBgResetState === 'function') window.syncBgResetState();
@@ -401,11 +304,8 @@ detailEditToggle.onclick = (ev)=>{
     if(repaintEditTags) repaintEditTags();
     editCardCheck.checked = !!n.card;
     cardWanted = !!n.card;
-    /* AFTER the card switch has been set from the entry, not before. The
-       picture field is offered to a portrait, to a picture element and to
-       a card — and asking which of those this is, while the card switch
-       still held the last entry's answer, meant opening a card's settings
-       showed no picture field at all. */
+    /* After the card switch is set from the entry, so the picture field matches
+       this entry. */
     fillCardImageOpts(n);
     fillMediaTypeForm(n);
     syncMediumFieldVisibility();
@@ -426,16 +326,13 @@ detailEditToggle.onclick = (ev)=>{
   } else {
     closeEditForm();
   }
-  // Opening an entry's settings is looking at that entry — see
-  // syncTagLiveliness — so its decorations perform for as long as they stay
-  // open, without the reader having to keep the pointer on the box.
+  // Opening settings is looking at the entry: its decorations perform
+  // (syncTagLiveliness).
   syncTagLiveliness();
 };
 
-/* Every control in the entry editor commits by itself. Typed fields wait
-   out a short pause so a word is one edit; the ones you pick rather than
-   type settle immediately, because there is no half-finished state to wait
-   for. */
+/* Every control commits by itself: typed fields after a short pause, picked
+   ones at once. */
 // Reached by id rather than through the module consts: several of those
 // are declared further down the file than this block runs.
 ['editLinkInput','editColorsInput','editBgInput','editTagsInput',
@@ -461,32 +358,17 @@ detailEditToggle.onclick = (ev)=>{
 });
 
 
-/* ---------------------------------------------------------------------
-   Live label preview.
-
-   While the label field is open, what you type is drawn straight onto the
-   entry itself — including the way the box grows and re-wraps around a
-   longer name — so you are editing the chart rather than editing a form
-   about the chart. It touches only the rendered model, never the saved
-   data; the commit that follows a moment later is what makes it real, and
-   the whole session is a single step of undo.
-   ------------------------------------------------------------------ */
+/* Live label preview: typing is drawn onto the entry, box growth and wrapping
+   included, touching only the rendered model. */
 let labelPreview = null;      // {id, original} while a preview is running
 let labelPreviewFrame = 0;
 
-/* Which text the live preview is painting.
- *
- * An entry showing a language tab is showing that tab's words, not its
- * label, so a field opened on it is editing the tab — and the preview has
- * to put the typing back into the same place the field took it from, or
- * what appears under the caret is the label with somebody else's words in
- * it. `tab` is the index into langTabs, or null for the entry's own label. */
+/* Which text the preview paints: a field opened on a language tab edits that
+   tab. */
 function beginLabelPreview(id, input, tab){
   const n = nodes.get(id);
   if(!n) return;
-  /* The field is always named now. It used to default to the drawer's
-     Label box, which was the only other place an entry's words could be
-     typed; there is one place, and the caller knows which field it is. */
+  /* The field is always named by the caller. */
   const field = input;
   if(!field) return;
   const k = (tab === undefined || tab === null) ? null : tab;
@@ -497,15 +379,8 @@ function beginLabelPreview(id, input, tab){
     ? (n.langTabs[k].text || '') : n.label;
   labelPreview = { id, original, input: field, tab: k };
 }
-/* What the entry is drawn with while its words are being typed: the
-   field's value, and what the value cannot say yet.
- *
-   A space typed at the end of a line is not a word, and a line is laid
-   out word by word — so the space went in, the caret moved past it, and
-   the box stood where it was until the next letter came (the owner's
-   list of 8.12). An invisible mark after it makes the space a gap before
-   a word, and the line, and the box, take its width. The same mark holds
-   a line opened at the end. */
+/* What the entry is drawn with while typed: the field's value plus what it
+   cannot say yet, such as a trailing space. */
 function previewedLabel(input){
   const open = typeof openLinesAtEnd === 'function' ? openLinesAtEnd(input) : 0;
   const value = (input.value || '').replace(/[ \u00a0]((?:\}\})*)(?=\n|$)/g, ' $1\u200b');
@@ -516,29 +391,16 @@ function renderLabelPreview(){
   const n = nodes.get(labelPreview.id);
   if(!n) return;
   const k = labelPreview.tab;
-  /* A line just opened at the end, with nothing on it yet, is not in the
-     field's value — a text does not end in a break — so the entry did not
-     grow for it, and the field that sits over the entry did not either:
-     the caret went down into nothing until a letter was typed (the
-     owner's list of 2.11). The preview holds the line open. */
+  /* …and a line just opened at the end, so the box grows before a letter is
+     typed. */
   const shown = previewedLabel(labelPreview.input);
   if(k !== null && k !== undefined && n.langTabs && n.langTabs[k]){
     n.langTabs[k].text = shown;
   } else {
     n.label = shown;
   }
-  /* Only the entry being written in is drawn again (renderNodes({only})),
-     and its connectors only if its box moved — the rest of the chart is
-     as it was, and drawing it all to find that out was most of what a
-     keystroke cost on a phone (the owner's videos of 14.12: a letter
-     arriving a third of a second after the key). While the words grow
-     the box, the connectors are drawn as a carry draws them: the ones
-     joined to it afresh, the rest held on their routes (heldRoute) and
-     kept as drawn (keepCarriedDrawing); the commit that follows a pause
-     in the typing draws everything from nothing, as before. A number in
-     a chart that counts is drawn with everything it adds up to, and an
-     entry that goes to this one is drawn with it, since it is called
-     "Go to" what this one says and faces where it stands (previewDrawn). */
+  /* Only the entry being written in is redrawn (renderNodes({only})), its
+     connectors only if its box moved. */
   const id = labelPreview.id;
   if(previewDrawsOne(n)){
     const box = [n.x, n.y, n.w, n.h].join();
@@ -585,9 +447,8 @@ function queueLabelPreview(){
   if(labelPreviewFrame) cancelAnimationFrame(labelPreviewFrame);
   labelPreviewFrame = requestAnimationFrame(()=>{ labelPreviewFrame = 0; renderLabelPreview(); });
 }
-// commit=false rolls the drawing back to the text the entry had before the
-// form was opened; commit=true just drops the preview, because the real
-// edit is about to redraw everything anyway.
+// commit=false restores the text from before the form opened; commit=true drops
+// the preview, since the edit redraws anyway.
 function endLabelPreview(commit){
   if(!labelPreview) return;
   const prev = labelPreview;
@@ -608,13 +469,8 @@ function endLabelPreview(commit){
   }
 }
 
-/* Select the entry and open its settings — the whole path a double click
-   on something whose words are NOT on it is asking for, in one call.
- *
- * It used to put the cursor in the drawer's Label box as well, and was
- * named for that. The box is gone and the words are typed on the entry
- * itself, so what is left is the half that was always the point: pick the
- * entry out and show everything about it that is not its text. */
+/* Select the entry and open its settings: what a double click on something with
+   no words of its own asks for. */
 function openEntrySettings(id){
   /* A link node has no drawer: everything it is is on its bar (the
      owner's list of 28.10), wherever it is asked to be opened from. */

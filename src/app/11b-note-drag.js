@@ -20,24 +20,9 @@ function beginAnchorDrag(ev, id, pts){
                 gap: Math.abs(across) - halfAcross(n, lx, ly),
                 at: n.leader.at};
 }
-/* A card that has just followed its anchor is drawn where it WAS, because
-   the entries were drawn before the connectors they hang from were routed.
-   The whole of the correction is a translation of one group, so that is
-   what is applied — not another render.
- *
- * This used to re-render: renderNodes, then the edges, then the highlights,
- * on a frame. It looked right in isolation and broke dragging outright.
- * Every connector on the chart is routed around every entry, so moving ANY
- * entry can re-route an edge somewhere else, move that edge's callout, and
- * ask for the re-render — in the middle of a drag, on every frame. Rebuilt
- * groups are new elements: the drag went on writing transforms onto the
- * detached ones it had captured at mousedown, the entry stopped following
- * the pointer, and a chart with a single callout on it could no longer be
- * arranged at all.
- *
- * The translation is remembered on the element itself, so it accumulates
- * across the redraws of a drag and is thrown away, correctly and by
- * itself, the moment a real render replaces the group. */
+/* A card that just followed its anchor was drawn before its connector was
+   routed, so it is corrected by translating its group, not by another render
+   (which re-routes and breaks dragging). */
 function nudgeCalloutCard(id, dx, dy){
   if(!dx && !dy) return;
   let g = null;

@@ -1,14 +1,6 @@
 /* Making tags, categories and references: moved from 17-ask-refs.js out
    of a reader's program (8.12). Lazy on the site. */
-/* Renaming a category happens ON the heading.
- *
- * It used to open a small dialog with one field in it — a modal, a
- * backdrop and two buttons to change one word — which is a great deal of
- * apparatus for the gesture everybody already knows: double-click the
- * name, type over it, press Enter. So the name itself becomes editable
- * where it stands, with the whole of it selected, exactly as renaming a
- * file does. Enter and clicking away keep the new name; Escape puts the
- * old one back. */
+/* A category is renamed on its heading: double click, type, Enter. */
 function startCategoryRename(head, oldName){
   const el0 = head && head.querySelector('.legend-group-name');
   if(!el0 || el0.isContentEditable) return;
@@ -38,9 +30,7 @@ function startCategoryRename(head, oldName){
       return;
     }
     applyEdit(()=>{ const c = TAG_CATS.find(c=> c.name === oldName); if(c) c.name = typed; });
-    /* The folded/unfolded state is remembered by NAME, so a renamed
-       category that was open would have come back folded — and one that
-       was folded would have sprung open. */
+    /* Folding is remembered by name, so it moves with the rename. */
     if(collapsedCats.has(oldName)){ collapsedCats.delete(oldName); collapsedCats.add(typed); }
     buildSideTabs();
   };
@@ -89,20 +79,14 @@ function createTag(raw){
   if(!tag) return;
   if(tag === UNTAGGED){ setLegendStatus('err', 'That name is reserved.'); return; }
   if(tagExists(tag)){ setLegendStatus('err', `“${tag}” already exists.`); return; }
-  /* A new tag belongs to no category yet, and choosing one for it is a
-     second decision — so it is made in the uncategorised bin and carried
-     into a category afterwards, which is a drag rather than a form. It
-     used to be filed into whichever category happened to be first, which
-     was a filing decision the chart made on the reader's behalf and
-     usually the wrong one. */
+  /* A new tag goes into the uncategorised bin, to be carried into a category
+     later. */
   applyEdit(()=>{ looseBin(true).tags.push(tag); });
   buildSideTabs();
   setLegendStatus('ok', `Added “${tag}” — drag it onto a category to file it.`);
 }
 function removeCategory(name){
-  /* Deleting a category must not delete the tags in it, or removing a bit
-     of organisation would silently strip entries of their tags. The tags
-     drop back to Ungrouped; only the grouping goes. */
+  /* Deleting a category keeps its tags; they drop back to Ungrouped. */
   applyEdit(()=>{
     const i = TAG_CATS.findIndex(c=> c.name === name);
     if(i < 0) return;

@@ -1,117 +1,55 @@
-/* The chart's write service.
+/* The chart's write service: the one place a write to the static site
+   can go. It signs people in, saves the chart, and carries suggestions.
 
-   The published site is a static page on GitHub Pages, and a static page
-   cannot be written to. This is the one place a write can go. It does three
-   things and nothing else: it signs people in, it saves the owner's chart,
-   and it carries readers' suggestions to the repository's issues.
-
-     GET  /login        sends the owner (or, with as=reader, a reader) to
-                        GitHub to sign in
-     GET  /callback     where GitHub sends them back; hands the page a session
-     GET  /me           "who is this session, and which chart.json is current?"
-     POST /save         commits the chart into the file DATA names
-                        (src/chart.json in REPO without it), and the new
-                        pictures into the media/ beside it
-     GET  /places       where the chart could be kept: the repositories
-                        the owner's app may write to (place.js)
-     POST /place        keeps it somewhere else from now on, as the owner
-     GET  /suggestions  the open suggestions, read from the issues
-     POST /suggest      opens an issue, as the reader who signed in
+     GET  /login        to GitHub to sign in (as=reader for a reader)
+     GET  /callback     back from GitHub; hands the page a session
+     GET  /me           who this session is, and which chart.json is current
+     POST /save         commits the chart (at DATA) and its new pictures
+     GET  /places       where the chart could be kept (place.js)
+     POST /place        moves it, as the owner
+     GET  /suggestions  open suggestions, read from the issues
+     POST /suggest      opens an issue, as the signed-in reader
      POST /resolve      closes one, as the owner
-     POST /report       a fault a reader's browser met, written to the log
-                        and counted in the list below
-     GET  /faults       that list, for the owner: what broke, how often
-     POST /faults/clear takes one off it, or all of them, as the owner
-     /cloud/…           the owner's cloud drives, Google Drive and Yandex
-                        Disk: connecting one, looking through it, and
-                        showing what was picked from it (see CLOUDS, clouds/index.js)
+     POST /report       a reader's fault, logged and counted
+     GET  /faults       that count, for the owner
+     POST /faults/clear clears one or all, as the owner
+     /cloud/…           the owner's drives (CLOUDS, clouds/index.js)
 
-   The commit is the publish: CI builds the page from it and puts it on the
-   site, the same as for any other change to the repository.
+   The commit is the publish: CI builds the site from it.
 
-   A SUGGESTION is an issue, not part of the chart. Kept in the chart, every
-   one would be a commit — a rebuild of the site, and an owner's open page
-   suddenly behind the repository and unable to save. As an issue it is
-   written under the reader's own GitHub account, GitHub notifies the owner,
-   and blocking somebody who misuses it is GitHub's own button. The issue
-   carries a marker (suggestionBody) naming the entry and the kind of
-   change; it is that marker, not a label, that makes an issue a suggestion
-   — GitHub drops the labels of anyone who cannot push, which is every
-   reader.
+   A suggestion is an issue, not part of the chart, so it costs no rebuild
+   and is written under the reader's own account. A marker in its body
+   (suggestionBody), not a label, makes it one: GitHub drops the labels of
+   anyone who cannot push.
 
-   WHO MAY WRITE is decided twice, and neither time by the page. Here, the
-   GitHub account that signed in has to be one of OWNERS. And the commit is
-   made with that account's own token, issued to the GitHub App this
-   service signs in through — so GitHub itself refuses it unless the account
-   can push to the repository AND the app is installed on it with Contents
-   write. Nothing the page does or says can change either answer.
+   Who may write is decided here (OWNERS, EDITORS, read on every request)
+   and again by GitHub, since the commit is made with the owner's own App
+   token. An editor's save keeps the repository's settings except the ink;
+   with GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY set it is committed by the app
+   (appToken), so an editor needs no push access. A reader's session opens
+   only /me, /suggestions and /suggest.
 
-   An EDITOR is a login in EDITORS: someone the owner writes the chart
-   with. An editor saves the chart as the owner does, but the chart's
-   settings (its legend, tag colours, media templates, figures) stay the
-   owner's: a save of theirs keeps whatever settings the repository holds,
-   and says so — all but the notes in the margin, which are writing on the
-   chart. Closing a suggestion is the owner's too. Like OWNERS, the list is
-   read on every request. With the app's own key set (GITHUB_APP_ID,
-   GITHUB_APP_PRIVATE_KEY) an editor's commit is the app's, and the editor
-   needs no access to the repository; without it, the commit is made with
-   the editor's own token and GitHub refuses it unless they can push —
-   which also lets them change everything else, so set the key before the
-   first editor (see appToken).
+   A session is the GitHub token sealed with SESSION_SECRET (AES-GCM) with
+   the login and an expiry; nothing is stored. It carries the refresh token
+   so it outlives GitHub's eight hours, and runs out after SESSION_DAYS
+   unused.
 
-   A READER who signs in to suggest gets a session too, marked as a
-   reader's. It opens /me, /suggestions and /suggest and nothing else:
-   /save and /resolve ask for an owner on every request, as they always did,
-   and a reader's token could not write the file anyway. A sign-in that
-   does not ask for a reader's session, with an account that is not an
-   owner, still gets none at all — a reader's session is only handed out
-   when it was asked for. The page's one Sign in asks for it.
-
-   A SESSION is the GitHub token, encrypted with SESSION_SECRET (AES-GCM,
-   which also makes it tamper-evident) together with the login and an
-   expiry. There is no store: the service keeps nothing between requests.
-   The token inside is a GitHub App user token, which GitHub expires after
-   eight hours. GitHub hands a refresh token with it, and the session
-   carries that too, so a session outlives the eight hours: when the token
-   inside has run out, the service trades the refresh token for a new pair
-   and hands the page a new session alongside its answer. That is what lets
-   the owner edit on a phone with no signal for days and still have the
-   Save go through when the signal comes back. A session that is not used
-   for SESSION_DAYS runs out all the same, and changing SESSION_SECRET
-   still ends every session at once.
-
-   Configuration, set in the Cloudflare dashboard or wrangler.toml:
+   Configuration (Cloudflare dashboard or wrangler.toml):
      GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET   the GitHub App's, secret
      SESSION_SECRET                           any long random string, secret
      REPO                                     owner/name, the site's repository
      BRANCH                                   the branch the site is built from
-     DATA                                     optional: where the chart is kept,
-                                              owner/name/path/chart.json@branch
-                                              (dataOf); src/chart.json in REPO
-                                              without it. The site repository's
-                                              variable RIZOMATICA_DATA wins, read
-                                              live with the owner's token
-     OWNERS                                   GitHub logins, comma-separated
-     EDITORS                                  GitHub logins, comma-separated;
-                                              may be empty
-     ALLOWED_ORIGINS                          the site's origin(s), comma-separated
-     GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY    optional, secret: editors' saves
-                                              committed by the app (appToken)
-     FILE_MARK_SECRET                         optional, secret: what drive files'
-                                              marks are made from (fileMark)
+     DATA                                     optional: owner/name/path@branch
+                                              of the chart (dataOf); the
+                                              variable RIZOMATICA_DATA wins
+     OWNERS, EDITORS                          GitHub logins, comma-separated
+     ALLOWED_ORIGINS                          the site's origin(s)
+     GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY    optional, secret (appToken)
+     FILE_MARK_SECRET                         optional, secret (fileMark)
 
-   WHERE EACH PART LIVES. This file is the router and nothing else; what
-   it routes to is in files of their own, each importing only what it uses:
-   config.js (the limits, and what a deployment must set), seal.js (the
-   session's sealing and the marks), http.js (answers and CORS), chart.js
-   (the file's lists, bytes and checks), merge.js (three charts into one),
-   github.js (the API and the app's token), auth.js (sign-in and /me),
-   save.js, suggestions.js, faults.js, and clouds/ — index.js for Google
-   and Yandex, dropbox.js, mega.js, and MEGA's picker as two text files
-   (mega-picker.frame.js and .css), which wrangler's Text rule and, under
-   Node, node-text-hook.mjs hand over as strings: a page's script kept as
-   a script, linted as one, rather than written inside a template.
-   Everything is exported again from here, which is what the tests read.
+   This file only routes; everything is re-exported from here for the
+   tests. MEGA's picker is two text files (mega-picker.frame.js and .css)
+   that wrangler's Text rule and node-text-hook.mjs hand over as strings.
 */
 import {callback, login, me} from './auth.js';
 import {dropboxFile} from './clouds/dropbox.js';

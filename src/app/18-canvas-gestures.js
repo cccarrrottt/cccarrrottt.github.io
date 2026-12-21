@@ -1,65 +1,17 @@
-/* ---------------------------------------------------------------------
-   Which entry's decorations are performing.
-
-   A tag with an effect draws something around its entry — a weave, an
-   echo, a stack of sheets — and until now those were still pictures. Still
-   is right for the chart at rest: a page where a dozen things are moving
-   at once is a page nobody can read, and the movement would be saying
-   nothing that the picture does not already say.
-
-   It is worth something at exactly two moments: when the pointer is on the
-   entry, and while the entry is open in the panel. Both are the reader
-   asking "what is this one?", and the answer each decoration gives is the
-   thing it means — the echo goes out, the light crosses the weave, the
-   stack streams away and dissolves.
-
-   Driven from here rather than from the stylesheet because the decorations
-   do not live inside the entry: they are in layers of their own, under the
-   connectors, and no selector reaches a sibling three parents away.
-   ------------------------------------------------------------------ */
+/* Which entry's decorations are performing. At rest they are still; under the
+   pointer, or while picked, they move. */
 let hoverLivelyId = null;
 function syncTagLiveliness(){
   /* The entry whose settings are open counts as being looked at for as
      long as they are open — that is the whole of "sitting in its menu". */
-  /* Selected counts, not only "settings open".
-   *
-     The rule was meant to be "while the reader is looking at this one",
-     and the panel was taken as the sign of that — but clicking an entry
-     already fades the rest of the chart around it, which is the same
-     statement made louder, and the settings form is a second click past
-     it. An entry that has been picked out is the one being looked at,
-     whether or not its form has been opened on top. */
-  /* One entry at a time, and once one has been PICKED OUT it is the one.
-   *
-     Hover and selection are the same gesture in two speeds, so either
-     wakes an entry's decorations — but not both at once. With an entry
-     open, the rest of the chart has been stepped back to look at it, and
-     an echo going out of a faded box the pointer happened to cross is the
-     one thing on that quiet page still moving. Whatever is being looked
-     at is what performs; while something is open, that is it. */
+  /* Selected counts, not only an open panel. */
+  /* One entry at a time; once one is picked it is the one, and hover on faded
+     entries does nothing. */
   const live = new Set(selectedId ? [selectedId] : [hoverLivelyId].filter(Boolean));
-  /* When each entry's performance began.
-   *
-   * The decorations live in layers that are cleared and rebuilt whenever
-   * anything on the chart is redrawn — and typing in an entry's settings
-   * redraws it on every keystroke. A CSS animation on a brand-new element
-   * starts at its first frame, so every keystroke put every performing
-   * decoration back to the beginning: an echo half-way out jumped back to
-   * the box, a sheet half-way across vanished and set off again. From the
-   * outside, decorations blinking while you type.
-   *
-   * So the START is remembered per entry, and a decoration rebuilt part-way
-   * through is given a negative delay of exactly how far through it was.
-   * The animation then carries on from where the old element left off and
-   * nothing on screen registers that anything was replaced. */
-  /* …and forgotten only after a moment of NOT being looked at.
-   *
-   * Letting go of a carried entry rebuilds it, and the pointer leaves the
-   * old element and enters the new one within the same instant — to this
-   * code, the entry stopped being looked at and started again, and every
-   * performance on it went back to its first frame on every drop. A
-   * performance that resumes within LIVELY_GRACE carries on from where it
-   * was; one that has really been left starts afresh next time. */
+  /* When each performance began, so a decoration rebuilt on a redraw resumes
+     where its predecessor was instead of restarting. */
+  /* …and forgotten only after a moment of not being looked at, since a rebuild
+     leaves and re-enters within one instant. */
   const now = performance.now();
   livelyStart.forEach((_, id)=>{
     if(live.has(id)){ livelyLeft.delete(id); return; }
@@ -77,31 +29,16 @@ function syncTagLiveliness(){
     const already = e.classList.contains('tag-lively');
     e.classList.toggle('tag-lively', on);
     if(!on){ resumeAnimation(e, null, 0); return; }
-    /* A performance already running is left alone.
-     *
-     * The delay below is the right answer for an element that is STARTING
-     * — it puts a rebuilt decoration where its predecessor had got to. Set
-     * again on one that is already running, it is a seek: the browser
-     * re-reads the delay against the moment that animation began, and the
-     * picture jumps forward by however long it had been playing. This runs
-     * on every selection change and on every frame of a drag, so pressing
-     * the mouse on an entry skipped its glint ahead, and carrying one made
-     * the light stutter across the weave the whole way. */
+    /* A running performance is left alone: setting its delay again would seek
+       it. */
     if(already) return;
     const since = performance.now() - (livelyStart.get(e.dataset.id) || performance.now());
     if(e.classList.contains('fanfic-glint') || e.classList.contains('unreleased-glint'))
       resumeAnimation(e, LIVELY_CYCLE.glint, since);
     else {
-      /* The rings and the sheets each carry their own place in the turn
-         in the stylesheet (--echo-phase, --sheet-phase, set as they are
-         drawn), and an inline delay replaces it — so it is re-applied
-         here rather than lost. Each piece's own, read off it: counting
-         them here, by a number of rings of its own and a turn of its own,
-         gave a stream that never once stood as the picture does, with the
-         ring that only shows while moving set off on the stylesheet's
-         count and running over the others (the owner's list of 2.11). A
-         double border's two rails carry the same phase, so they travel as
-         one sheet. */
+      /* Rings and sheets carry their own phase (--echo-phase, --sheet-phase);
+         an inline delay replaces it, so it is re-applied here, read off each
+         piece. */
       const phaseOf = (r, name)=> parseFloat(r.style.getPropertyValue(name)) || 0;
       e.querySelectorAll('.hub-echo, .hub-echo-more').forEach(r=>
         resumeAnimation(r, LIVELY_CYCLE.echo, since, -phaseOf(r, '--echo-phase') * LIVELY_CYCLE.echo));
@@ -116,40 +53,20 @@ const LIVELY_CYCLE = {echo: 2400, sheet: 1800, glint: 3400};
 const livelyStart = new Map();     // entry id -> when its decorations woke
 const livelyLeft = new Map();      // entry id -> when it stopped being looked at
 const LIVELY_GRACE = 400;          // ms a performance waits to be resumed
-/* `stagger` is in milliseconds, like everything else here.
- *
- * It used to be added straight to a figure in SECONDS, so a sheet that
- * should have been half a turn behind its neighbour — 850 ms — was 850
- * seconds behind it, which is exactly five hundred turns of a 1.7 s cycle:
- * no offset at all. The two sheets of a local multiverse travelled on top
- * of each other and read as one tab at a time. (The echo's rings came out
- * right only because 900 s happens not to be a whole number of 2.7 s
- * turns.) */
+/* `stagger` is in milliseconds. */
 function resumeAnimation(elm, period, since, stagger){
   if(!elm) return;
   if(!period){ elm.style.removeProperty('animation-delay'); return; }
   const into = ((since % period) + period) % period;
   elm.style.animationDelay = (((stagger || 0) - into) / 1000).toFixed(3) + 's';
 }
-/* `opts.edgesOnly` is the frame of a drag.
- *
-   Nothing is hidden or shown by carrying an entry: the tags are what
-   decide that, and they are not touched. What the frame does change is
-   the connectors, which are rebuilt from nothing and so are born
-   showing. So a drag asks only about them, and leaves the entries, the
-   scenery, the ground and the far-away patches alone — all of which were
-   being swept, and the patches redrawn, on every frame of every carry
-   for an answer that could not have changed. */
-/* What a hidden tag does to the drawing: the entries carrying it, their
-   ground and scenery, and every piece of a connector that touches them
-   are left barely there and out of the pointer's way (.tag-hidden), not
-   taken off the chart (the owner's list of 2.11, evening): gone, they
-   left holes nobody could account for, and the lines round them went
-   nowhere. */
-/* Whether an entry is faded by a hidden tag: its own, or — for a callout
-   pinned to a connector — one of the two entries the connector joins. A
-   remark about a line that has faded is about nothing on the chart, and
-   it stood there at full strength (the owner's list of 8.11). */
+/* `opts.edgesOnly` is a drag frame: only the connectors, born showing, are
+   asked about. */
+/* A hidden tag leaves its entries, their ground and scenery and every touching
+   connector piece barely there and out of the pointer's way (.tag-hidden), not
+   removed. */
+/* Whether an entry is faded by a hidden tag: its own, or for a callout pinned
+   to a connector, either joined entry's. */
 function fadedOnChart(n){
   if(!n) return false;
   if(nodeHidden(n)) return true;
@@ -181,25 +98,21 @@ function applyVisibility(opts){
       const n = nodes.get(r.dataset.id);
       fadeForTags(r, fadedOnChart(n));
     });
-    /* An entry faded over an array gives the hatching back: a hole of
-       paper under an entry barely there would be the only thing left of
-       it (see arrayHatchHoles). */
+    /* An entry faded over an array gives its hatching back (arrayHatchHoles). */
     nodeDefs.querySelectorAll('mask .hatch-hole').forEach(h=>{
       const want = fadedOnChart(nodes.get(h.dataset.hole)) ? 'none' : '';
       if(h.style.display !== want) h.style.display = want;
     });
   }
-  // Every piece of a connector, not only its line: the arrowheads, the ring
-  // caps and the notes live in the layer above the entries, and hiding a
-  // tag used to leave them behind as orphans floating over an empty chart.
+  // Every piece of a connector: heads, ring caps and notes live in the layer
+  // above the entries.
   qEdges('.edge, .edge-hit, .edge-arrow, .edge-note').forEach(p=>{
     const a = nodes.get(p.dataset.from), b = nodes.get(p.dataset.to);
     const hide = (a && nodeHidden(a)) || (b && nodeHidden(b));
     fadeForTags(p, !!hide);
   });
-  /* A callout's leader answers to THREE entries: the two its connector
-     joins, and the callout itself — hide any of them and a line pointing
-     at nothing from nothing is what would be left. */
+  /* A callout's leader answers to three entries: the two its connector joins
+     and the callout itself. */
   edgeLayer.querySelectorAll('.callout-leader').forEach(g=>{
     const a = nodes.get(g.dataset.from), b = nodes.get(g.dataset.to);
     const c = nodes.get(g.dataset.id);
@@ -224,19 +137,10 @@ function computeBounds(){
   });
   return {minX,minY,maxX,maxY};
 }
-/* Deliberately NOT cached.
- *
- * This used to be `const bounds = computeBounds()`, evaluated once while
- * the file loaded, and fitToView() read it forever after. So "zoom to fit"
- * fitted the chart as it was when the page opened: every entry added,
- * deleted or dragged since was outside the frame it computed, and on a
- * chart that had been worked on for a while the button simply pointed the
- * camera at empty space. Bounds are cheap — one pass over the entries —
- * and the only caller runs on a click, so there is nothing to cache. */
+/* Not cached: fit uses the chart as it is now. */
 
-/* A lifted veil lasts while its entry is in sight (see NSFW_TAG): an
-   entry no part of which is in the view any more is veiled again. Asked
-   on every move of the view, and only of the few entries lifted. */
+/* A lifted veil lasts while its entry is in sight (NSFW_TAG). Asked on every
+   move, only of lifted entries. */
 function nsfwPiecesOf(id){
   return [...qNodes('.node.nsfw').filter(g=> g.dataset.id === id),
           ...viewport.querySelectorAll(`.nsfw-scenery[data-nsfw="${CSS.escape(id)}"]`)];
@@ -254,9 +158,7 @@ function veilWhatLeftView(){
     const seen = n && n.x < x1 && n.x + n.w > x0 && n.y < y1 && n.y + n.h > y0;
     if(seen) return;
     nsfwOpen.delete(id);
-    /* Veiled again, it is not left open in the panel either — after this
-       frame of the move rather than inside it, so a view moved at start-up
-       never reaches the panels before they exist. */
+    /* Veiled again, it is closed in the panel too, after this frame. */
     if(selectedId === id) setTimeout(()=>{ if(selectedId === id && !nsfwOpen.has(id)) deselect(); });
     nsfwPiecesOf(id).forEach(p=> p.classList.remove('nsfw-open'));
   });
@@ -270,9 +172,8 @@ function applyTransform(){
   positionSwapButton();
   // Far enough out, the entries give way to patches; see syncLod.
   syncLod();
-  /* The in-node field stands on its entry, so it moves with the drawing.
-     Its type is scaled by the zoom as well, which is what keeps what is
-     being typed the same size as what it will be. */
+  /* The in-node field moves and scales with the drawing, so typed text matches
+     its final size. */
   if(typeof nodeEditorTarget !== 'undefined' && nodeEditorTarget){
     syncNodeEditorLook();
     positionNodeEditor();
@@ -280,9 +181,8 @@ function applyTransform(){
   /* And a moving picture's player stands on its picture: left where it
      was, a zoom carried the picture away from under it. */
   if(typeof picturePlayerFor !== 'undefined' && picturePlayerFor) placePicturePlayer();
-  /* Where the middle of the view stands on the chart — the same point the
-     ⌖ beside it goes back to. The zoom is not shown: it is a number nobody
-     works with, and the chart says how near it is by itself. */
+  /* Where the middle of the view stands on the chart, the point ⌖ returns to.
+     The zoom is not shown. */
   const mid = viewCentre();
   showCoord(`x${Math.round(mid.x)} · y${Math.round(mid.y)}`);
   rememberView();
@@ -291,17 +191,8 @@ function applyTransform(){
   // A zoom makes what glows its own size again, so its pictures too.
   glowViewScaled();
 }
-/* The coordinates in the corner, rewritten on every frame of a pan.
-
-   That one line of text was most of what a pan cost. A change to it is a
-   change to the page's layout, and laying the page out again took the
-   chart's drawing with it — every element of it, whether on screen or not:
-   at 600 entries, ~40 ms of a ~56 ms frame (tools/bench-pan.js), where
-   moving the drawing itself is one attribute and nearly free. So the box
-   is sized from the text's length rather than by it (it is in a monospace
-   face, so the length is the width), and contained (.coord in style.css):
-   new digits of the same count stay inside it, and only a count that
-   changes — the view crossing x 1000, say — lays anything else out. */
+/* The coordinates are written once a pan rests: rewriting them every frame
+   relaid the whole drawing (~40 of 56 ms at 600 entries). */
 function showCoord(text){
   const t = document.getElementById('coord');
   if(t.textContent === text) return;
@@ -309,9 +200,7 @@ function showCoord(text){
   t.textContent = text;
 }
 /* The chart point at the middle of the view, and the view put back on one. */
-/* The chart's size on the screen, kept rather than asked for: asked for
-   on every movement of the view, it made the browser lay the page out
-   again on every wheel notch just to write the coordinates. */
+/* The chart's size on screen, kept rather than measured on every movement. */
 function svgSize(){
   if(!svgSize.memo){
     const r = svg.getBoundingClientRect();
@@ -334,15 +223,8 @@ function centreViewOn(x, y, s){
   vy = r.height/2 - y * vs;
   applyTransform();
 }
-/* The view is kept between visits, as its middle and its zoom — not as
-   the offsets, which mean a different place in a window of another size.
-   A reload used to fit the whole chart to the window, and whoever was
-   working on one corner of it had to find that corner again. The first
-   visit opens on the origin, in the middle of the screen.
-   Kept per chart, under the same document address the chart itself is
-   (STORE_KEY): two charts opened in one browser used to share one view,
-   so the second opened wherever the first was left. The key everyone had
-   before is read once, for a chart that has none of its own yet. */
+/* The view is kept between visits as middle and zoom, not offsets. The first
+   visit opens on the origin. */
 const VIEW_KEY = 'rizomatica.view:' + STORE_KEY.slice(STORE_PREFIX.length);
 const OLD_VIEW_KEY = 'rizomatica.view';
 function rememberView(){
@@ -365,21 +247,9 @@ document.getElementById('coordHome').addEventListener('click', ev=>{
   centreViewOn(0, 0, vs);
 });
 
-/* While the view moves under a finger, nothing on the chart glows.
- *
- * The glow of a picked entry is two drop shadows, and a moved view is a
- * chart painted again from scratch — an SVG cannot hand its contents to
- * the compositor to slide about, so every frame of a pan repaints every
- * shadow. On a desktop that is nothing; on a phone each shadow is a pass
- * of its own on the graphics chip, and a picked set of thirty entries with
- * their connectors was sixty or more of them a frame, which is where the
- * frame rate went. The glow comes back a moment after the view stops.
- * The timer lives on the function because applyTransform runs during boot,
- * before a `let` in this part would exist. */
-/* Measured again on a desktop, with a hundred and fifty entries picked on
- * a chart of four hundred: there, taking the glow off costs more than it
- * saves — the class that takes it off restyles every element on the chart
- * as it comes and goes — so the desktop keeps its glow. */
+/* While the view moves under a finger, nothing glows: a phone repaints every
+   drop shadow every frame. */
+/* On a desktop removing the glow costs more than it saves, so it stays. */
 function markViewMoving(){
   const b = document.body;
   if(!b.classList.contains('touch-input')) return;
@@ -387,15 +257,8 @@ function markViewMoving(){
   clearTimeout(markViewMoving.timer);
   markViewMoving.timer = setTimeout(()=> b.classList.remove('view-moving'), 160);
 }
-/* The same for a finger carrying entries, for as long as the hand is down.
- * Measured on the owner's phone (18.12, #fps&trial=noglow): carrying a big
- * group with its glow went at 10 frames a second, without it at 120 —
- * the phone's graphics blur every picked entry's halo again on every
- * frame it moves, which no bench without those graphics can see. What
- * the carry moves whole keeps its glow as a picture drawn once
- * (carryGlowPictures); the rest is unlit until the hand lets go. The glow
- * is back the frame after the drop (or the carry is called off), however
- * it ends, since the class goes when the carry does. */
+/* The same while a finger carries entries: on a phone a big glowing group went
+   at 10 fps, without glow at 120. */
 function markCarryMoving(st){
   const b = document.body;
   if(!st || st.glowOff || !b.classList.contains('touch-input')) return;
@@ -410,19 +273,8 @@ function markCarryMoving(st){
   };
   requestAnimationFrame(watch);
 }
-/* On a phone the top bar gives the chart a row back while the chart is
- * being read, the way the sheet tabs of a spreadsheet app on a phone do:
- * a finger carrying the chart up, to see what is below, puts the row of
- * buttons away, and carrying it down again brings it back (the owner's
- * ask, 24.10; the wordmark and the search stay, the owner's list of the
- * same evening). Only a pan does it — a pinch is looking closer, not
- * onward.
- *
- * The row fades first and only then folds its place away, and the chart
- * is moved down by exactly what that gave in each frame, so what is under
- * the finger stays under it: the drawing's origin is the top of the
- * canvas, and the canvas grows upward. The state lives on the function,
- * since applyTransform runs during boot. */
+/* On a phone the top bar hides as the chart is carried up and returns as it is
+   carried down; the wordmark and search stay. */
 function followWithPhoneBar(){
   const f = followWithPhoneBar;
   const same = f.vs === vs && f.vy != null;
@@ -431,24 +283,19 @@ function followWithPhoneBar(){
   if(!moved || !dragging || !document.body.classList.contains('touch-input')) return;
   if(!f.narrow) f.narrow = window.matchMedia('(max-width: 720px)');
   if(!f.narrow.matches) return;
-  /* Only a carry that is mostly up or down says anything about the bar
-     (the owner's list of 28.10, to be tried): one along a diagonal is
-     reading across the chart, and neither brings the bar back nor puts it
-     away. It does not count towards a run either way. */
+  /* Only a mostly vertical carry counts. */
   if(Math.abs(moved) < 2 * Math.abs(across)) return;
   // A run of moves the same way, so a finger that wavers does not flicker it.
   f.run = (Math.sign(f.run || 0) === Math.sign(moved) ? f.run : 0) + moved;
-  /* In two steps (the owner's list of 22.11, evening): the upper part of
-     the bar goes first, and the toolbar under it only once the chart has
-     been carried on further the same way. Carried down, both come back. */
+  /* In two steps: the upper bar first, the toolbar after further carrying.
+     Carried down, both return. */
   if(f.run < -PHONE_BAR_SECOND) setPhoneBarHidden(2);
   else if(f.run < -28) setPhoneBarHidden(Math.max(1, setPhoneBarHidden.level || 0));
   else if(f.run > 28) setPhoneBarHidden(0);
 }
 var PHONE_BAR_SECOND = 160;
-/* How much of the bar is put away: 0 none, 1 the upper part (its keys
-   and the account; the wordmark and the search stay), 2 the toolbar
-   under it too. true and false are 2 and 0. */
+/* How much of the bar is put away: 0 none, 1 the upper part, 2 the toolbar too.
+   true and false are 2 and 0. */
 function setPhoneBarHidden(hide){
   const f = setPhoneBarHidden;
   const bar = document.querySelector('.topbar');
@@ -459,11 +306,8 @@ function setPhoneBarHidden(hide){
   f.hidden = level > 0;
   clearTimeout(f.timer);
   cancelAnimationFrame(f.frame);
-  /* What the bar gives up or takes back is put into the view as it goes,
-     frame by frame, the pan under way included, so nothing on the chart
-     moves under the finger. Measured as the canvas moves rather than as
-     the bar's height: the bar may have changed while it was away (a
-     reader's bar is a row shorter than an editor's). */
+  /* What the bar gives up or takes back goes into the view frame by frame, so
+     nothing moves under the finger. Measured from the canvas, not the bar. */
   let top = svg.getBoundingClientRect().top;
   const settle = ()=>{
     const now = svg.getBoundingClientRect().top;
@@ -475,13 +319,8 @@ function setPhoneBarHidden(hide){
     followWithPhoneBar.vy = vy;
     applyTransform();
   };
-  /* The row folds away and unfolds, rather than giving its height up or
-     taking it back in one frame (the owner's list of 28.10): put away,
-     the buttons fade and then the bar closes over them; brought back, it
-     opens and then they fade in, the same thing run backwards. What is
-     below the bar — the drawers down the side among it — follows the
-     bar's edge as it goes, so a drawer grows with the room it is given
-     instead of jumping to its new place. */
+  /* The row folds and unfolds: hiding, buttons fade then the bar closes;
+     showing, the reverse. */
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FADE = reduced ? 0 : 150, FOLD = reduced ? 0 : 200;
   /* The classes each step wears: slid fades, gone gives the height up. */
@@ -555,11 +394,8 @@ function flyToNode(id){
   applyTransform();
 }
 
-/* Dragging the empty canvas either pans it or draws a selection box. Held
-   plainly it pans, as it always has; held with Shift (or started on the
-   canvas with Ctrl/Cmd down) it rubber-bands a rectangle and selects every
-   node that ends up inside it. Keeping pan as the unmodified gesture
-   matters — panning is what you do constantly, selecting is occasional. */
+/* Dragging empty canvas pans; with Shift (or starting with Ctrl/Cmd) it draws a
+   selection box. */
 let marqueeState = null;
 let suppressCanvasClick = false;
 const marqueeRect = el('rect', {class:'marquee', style:'display:none;'}, viewport);
@@ -579,9 +415,7 @@ svg.addEventListener('mousedown', e=>{
     return;
   }
   dragging = true; dragStart = {x:e.clientX,y:e.clientY,vx,vy};
-  /* A pan is a pan, not the start of a text selection. Without this the
-     browser began selecting the moment the pointer moved, and a pan that
-     wandered over a panel painted its words in selection blue. */
+  /* A pan is not a text selection. */
   e.preventDefault();
   svg.classList.add('grabbing');
 });
@@ -610,10 +444,7 @@ window.addEventListener('mouseup', ()=>{
   suppressCanvasClick = true;
   setTimeout(()=>{ suppressCanvasClick = false; }, 0);
   const hits = [];
-  /* An entry a hidden tag carries is taken too. It is faded, not gone,
-     and still stands where it stands among the rest: left out, a lasso's
-     worth of entries was carried off and the faded ones stayed behind
-     (the owner's list of 7.11). */
+  /* Entries faded by a hidden tag are taken too. */
   nodes.forEach(n=>{
     // Anything the box touches counts, not only what it fully contains —
     // matching how a lasso reads to the hand.
@@ -633,14 +464,8 @@ window.addEventListener('mousemove', e=>{
   keepFieldInView(wasX, wasY);
   applyTransform();
 });
-/* A pan is not a click on empty canvas.
- *
-   The press and the release of a pan both land on the canvas, so the
-   browser follows them with a click there — and a click on empty canvas
-   lets go of the selection. So moving the map to look round an open entry
-   closed it the moment the finger or the button came up: the entry stayed
-   lit for exactly as long as the press lasted, and went out on release.
-   Only a press that stayed put is the click that means "nothing". */
+/* The click after a pan is not a click on empty canvas, so a pan does not
+   deselect. */
 const PAN_CLICK_SLOP = 4;
 window.addEventListener('mouseup', e=>{
   if(dragging && dragStart &&
@@ -651,22 +476,8 @@ window.addEventListener('mouseup', e=>{
   dragging=false; dragStart=null; svg.classList.remove('grabbing');
 });
 
-/* A press on the chart settles whatever field was being typed in.
- *
-   The chart takes its presses for itself — a pan, a lasso, a carry — and
-   keeps the browser's default off them, which is also what moves the
-   focus: so a press on the paper left a half-typed name, a colour code in
-   its box, a note in the panel all still open, and a later keystroke went
-   on into them (the owner's report, 22.10). Taking the focus away is what
-   every one of those fields already treats as "done". The fields laid
-   over the chart (the in-entry field) settle themselves; see
-   30-node-editor.
- *
-   Only on the paper, as asked. A press on a THING is left alone: settling
-   the field redraws the chart, the thing pressed is replaced between the
-   press and the release, and the click it was the start of then lands on
-   the canvas and lets go of everything (see keyboardOnChart, which is how
-   the keys already find their way back to the drawing). */
+/* A press on the chart settles whatever field was being typed in, since the
+   chart keeps the browser's default (focus) off its presses. */
 svg.addEventListener('pointerdown', ev=>{
   const t = ev.target;
   if(t && t.closest && t.closest('[data-id], [data-from], [data-to]')) return;
@@ -676,20 +487,15 @@ svg.addEventListener('pointerdown', ev=>{
   if(a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.blur();
 }, true);
 
-/* When the hand last carried the chart: by a pan, or by the wheel. Hover
-   that comes in the moment after is the chart sliding under a still or
-   racing pointer, not the pointer arriving on anything (the owner's video
-   of 9.11) — see chartUnderHand. */
+/* When the hand last carried the chart (pan or wheel); hover right after is the
+   chart sliding, not the pointer arriving (chartUnderHand). */
 let chartCarriedAt = -1e9;
 function chartUnderHand(){
   return dragging || !!marqueeState || performance.now() - chartCarriedAt < 180;
 }
 svg.addEventListener('wheel', e=>{ chartCarriedAt = performance.now(); chartWheel(e); }, {passive:false});
-/* The wheel zooms the chart over its menus too (the owner's list of
-   29.10). A menu stands over the chart and is part of working on it; the
-   wheel turned over one did nothing at all, so a zoom stopped dead
-   whenever the pointer crossed a panel on its way. What in a menu scrolls
-   still scrolls, as far as it goes. */
+/* The wheel zooms the chart over its menus too; what scrolls in a menu still
+   scrolls as far as it goes. */
 const WHEEL_OVER_MENUS = '#styleBar, #edgePopover, #freeMenu, #touchMenu, #nodeEditor, .sticker-picker, #editTagsMenu, #picturePlayer, .tb-drop';
 document.addEventListener('wheel', e=>{
   const t = e.target;
@@ -714,44 +520,28 @@ function chartWheel(e){
   vx = mx - wx*newScale; vy = my - wy*newScale;
   vs = newScale;
   if(onField) keepFieldInView();
-  /* A pan in progress holds the view it began from, and its next move
-     put that view back — undoing the zoom about the pointer and throwing
-     the chart sideways. Its origin moves with the zoom instead; where the
-     press began (the click test on release) stays where it was. */
+  /* A pan's origin moves with the zoom, so zooming mid-pan does not throw the
+     chart sideways. */
   if(dragging && dragStart){
     dragStart.vx = vx - (e.clientX - dragStart.x);
     dragStart.vy = vy - (e.clientY - dragStart.y);
   }
   applyTransform();
-  /* A wheel turned while something is being carried.
-   *
-     Every carry places what it holds from the point of the chart under the
-     pointer, and zooming moves the chart under a pointer that has not
-     moved — so the carry is asked again, as if the pointer had moved, and
-     the entry, corner or bar stays under the hand at the new scale. It used
-     to wait for the next mousemove, and that one measured its distance in
-     screen pixels divided by the NEW scale: whatever had been carried
-     jumped by the difference the moment the hand moved again. */
+  /* A wheel turned while carrying asks the carry again, so what is held stays
+     under the hand at the new scale. */
   if(e.buttons & 1){
     window.dispatchEvent(new MouseEvent('mousemove', {bubbles:true, clientX:e.clientX, clientY:e.clientY,
       buttons:e.buttons, shiftKey:e.shiftKey, ctrlKey:e.ctrlKey, metaKey:e.metaKey, altKey:e.altKey}));
   }
 }
 
-/* Touch — one finger as the mouse, two as pan and zoom — is in
-   38-touch.js. It used to be here as a pan on one finger and a pinch on
-   two, and the one finger panned wherever it landed, an entry included,
-   so nothing on a phone could be carried. */
+/* Touch is in 38-touch.js. */
 
-// The alignment grid is a way of looking at the chart, not a change to it:
-// it belongs to this reader, is remembered for them alone, and is offered
-// to everyone including read-only viewers.
+// The alignment grid is this reader's view setting, offered to everyone.
 document.getElementById('gridToggle').onclick = ()=> setAlignGrid(!alignGridOn);
 setAlignGrid(alignGridOn);
 
-/* Light or dark ground, the reader's choice, remembered in this browser.
-   Only a convenience: a page that cannot store it opens light, which is
-   how every copy of this chart opened before the button existed. */
+/* Light or dark, the reader's choice, remembered in this browser if it can be. */
 const THEME_KEY = 'rizomatica.theme';
 function setTheme(dark){
   const root = document.documentElement;
@@ -776,21 +566,8 @@ function themeIsDark(){ return document.documentElement.getAttribute('data-theme
 }
 
 
-/* ---------------------------------------------------------------------
-   Dragging nodes.
-
-   Every node's shapes and text are drawn at absolute world coordinates, so
-   moving one during a drag is a translate() on its <g> rather than a
-   re-render — cheap enough to redraw all the edges on every mousemove, so
-   the connectors follow the node live. n.x/n.y are kept in step with the
-   translate the whole time, which is what lets routeEdge() see the new
-   position without knowing a drag is happening at all.
-
-   Position snaps to the GRID set up next to the layout engine. The ruled
-   grid is shown only when the reader has switched it on; a drag does not
-   put it up by itself. On release the new spot is written to the
-   node's saved entry as opts.pos, which this page re-reads on reload.
-   ------------------------------------------------------------------ */
+/* Dragging nodes: a translate() on the node's <g>, edges redrawn live. n.x/n.y
+   track the translate; positions are written once on release. */
 // `var`: the merge's arithmetic asks which entries are in the hand (see
 // entryBeingCarried), and it runs on the first draw, before this line has.
 var nodeDragState = null;
@@ -799,52 +576,27 @@ function entryBeingCarried(id){
   return !!(st && st.moved && st.members.some(m=> m.id === id));
 }
 let suppressNodeClick = false;
-/* How long a single click waits to see whether it is really half of a
-   double one. Comfortably under the ~500ms a system double-click allows,
-   and short enough that a genuine single click still feels immediate. */
+/* How long a click waits for a second one: under the system's ~500 ms, short
+   enough to feel immediate. */
 const DOUBLE_CLICK_GRACE = 220;
 let nodeClickTimer = null;
-// Declared up here, not with the rest of the bio-card code far below,
-// because applyTransform() re-anchors the card on every viewport change —
-// including the initial fitToView(), which runs before that code does.
+// Declared here because applyTransform() re-anchors the bio card from the first
+// fitToView().
 let bioCardNodeId = null;
 // A clicked card stays put; a hovered one comes and goes with the pointer.
 let bioCardPinned = false;
 let bioHoverTimer = null;
 const DRAG_THRESHOLD = 4; // px of pointer travel before a click becomes a drag
 
-/* The ruling that appears while you drag is the alignment grid itself,
-   simply switched on for the duration. It used to be a second, hand-drawn
-   grid with its own spacing and weight, so the lines you lined an entry up
-   against while dragging were not the lines you saw when the grid was on —
-   two different rulings for one snap. Sharing the real one removes the
-   discrepancy by construction: there is only ever one grid. */
-/* Ctrl (or Cmd) is the off-grid modifier. Shift used to be, and was moved
-   because Shift is now "put it back on the grid" — the two are opposites
-   and wanted to be different keys. */
+/* The ruling shown while dragging is the alignment grid itself, switched on for
+   the drag. */
+/* Ctrl/Cmd places off the grid; Shift puts back on it. */
 function dragIsFree(e){ return !!(e.ctrlKey || e.metaKey); }
-/* How far a NEW merge is placed from its lineages — see bringAmalgamToItsLineages.
- *
- * It used to be a leash as well, and a leash of two kinds. One held the
- * entry within a fixed DISTANCE of its furthest lineage, by pulling it
- * back along the line between them — so pushing further actually dragged
- * the entry closer, shortening the very stem it was meant to protect. That
- * one is gone: the bar hangs from the lineages and stays where they are,
- * and the merged arrow simply reaches further.
- *
- * The other held the entry between the bar's own ENDS, so the merged
- * arrow could not become a long diagonal. It went in 0.12.0: the arrow
- * turns corners instead (amalgamStem), and the owner asked that the entry
- * and its bar never move each other. */
+/* How far a new merge is placed from its lineages (bringAmalgamToItsLineages). */
 const AMALGAM_LEASH = 520;
 
-/* Where a carried callout's leader is pinned, in chart coordinates.
- *
- * Only for a callout carried ALONE: a group drag is a group drag, and one
- * member swinging about a point of its own while the rest translate would
- * pull the set apart. Read from the leader as it is currently drawn, so
- * the card swings about the dot the reader can see rather than about a
- * fraction recomputed from a route that is being redrawn under them. */
+/* Where a callout carried alone has its leader pinned, read from the leader as
+   drawn, so the card swings about the visible dot. */
 function calloutDragAnchor(st){
   if(!st || !st.node || st.members.length !== 1) return null;
   const n = st.node;
@@ -856,25 +608,11 @@ function calloutDragAnchor(st){
 }
 function beginNodeDrag(ev, n, g){
   if(ev.button !== 0 || readOnlyView) return;
-  /* A drawing whose entry is no longer in the model is nothing to carry.
-     Readers' browsers met exactly that (the fault list of 1.12 and 8.12:
-     "reading 'x'" in dragPiece): a press on an entry's drawing that
-     outlived the entry, whose handler still held it, picked up a name the
-     model had no entry for. */
+  /* A drawing whose entry is no longer in the model is not carried. */
   if(!n || !nodes.has(n.id)) return;
   // The chips and link badge riding on the node are their own controls.
   if(ev.target.closest('.lang-chip, a, .node-handle, .node-resize')) return;
-  /* While one entry is open, another entry cannot be carried.
-   *
-     Everything an entry wears has already stepped back — its link, its
-     citations, its chips, its grips and its arm — for one reason: with a
-     reader looking at a particular entry, the rest of the chart is the
-     picture around it, not a page of controls. The BOX itself was the
-     exception, and it is the most consequential one: a press that missed
-     by a few pixels picked a neighbour up and moved it, rearranging the
-     chart behind the thing being read. A press on another entry means
-     what it has always meant — look at that one instead — and the click
-     that follows this does exactly that. */
+  /* While one entry is open, another cannot be carried. */
   if(document.body.classList.contains('entry-open') &&
      !(selectedId === n.id || multiSelection.has(n.id))) return;
   ev.stopPropagation();   // don't let the canvas start a pan underneath
@@ -900,16 +638,8 @@ function beginNodeDrag(ev, n, g){
     grabDY: (n.y + n.h/2) - grabAt.y,
     originX: n.x, originY: n.y,
     members: group.map(dragPiece),
-    /* The hand-set bends of every connector the group carries whole.
-     *
-     * A bend is stored in chart coordinates, not relative to anything, so
-     * when a lasso's worth of entries was moved the connectors between them
-     * were re-drawn out of their new ports and back through the OLD points —
-     * the one part of the arrangement that stayed behind, pulling each line
-     * into a new shape. A connector with both ends in the group belongs to
-     * the group and travels with it; one with a single end in it keeps its
-     * bends, because they are what the reader fixed and the other end has
-     * not moved. */
+    /* Hand-set bends of connectors the group carries whole move with it: bends
+       are in chart coordinates. */
     /* A parent carried alone keeps to its own stretch of its bar; see
        barLeashFor. */
     barLeash: group.length === 1 ? barLeashFor(n.id, {x: n.x + n.w/2, y: n.y + n.h/2}) : [],
@@ -925,12 +655,8 @@ function beginNodeDrag(ev, n, g){
     moved: false
   };
 }
-/* A merge's arrow starts on its bar, and the bar stands where its
-   lineages are: with the merged entry and every one of them in the group,
-   the arrow is carried whole like any connector between two members, and
-   its bends go with it. Left out of that, a group carry dragged the arrow
-   back through corners that stayed where they were (the owner's video of
-   29.10). */
+/* A merge's arrow with its entry and all lineages in the group is carried
+   whole, bends included. */
 /* The point of a split's track nearest to (x, y), within its ends. */
 function nearestOnTrack(track, x, y){
   const L = track.line;
@@ -977,17 +703,11 @@ window.addEventListener('mousemove', e=>{
   if(!st.moved){
     st.moved = true;
     st.g.classList.add('dragging');
-    /* Before anything is touched: see applyEdit's `before`. The carried
-       bends change the data live, and so does every callout and note
-       re-anchored as the connectors re-route under the drag — a snapshot
-       taken at the drop already held all of that, and undoing the move
-       left it behind. */
+    /* Snapshot before anything changes (applyEdit's `before`): the drag edits
+       data live. */
     st.before = takeSnapshot();
-    /* And every merge this carry touches has its bar written down where
-       it stands, so from here on it stays there: the amalgam carried
-       about lengthens its arrow and nothing else, and the bar no longer
-       gives way to it or jumps across the lineages when the entry passes
-       their middle. See fixAmalgamBars. */
+    /* Every merge this carry touches has its bar fixed where it stands
+       (fixAmalgamBars). */
     st.barsFixed = fixAmalgamBars(st.members.map(m=> m.id));
     /* Carried by its junction, the junction's bead swells in the hand;
        every redraw of the drag draws it so (see drawAmalgam). */
@@ -996,39 +716,11 @@ window.addEventListener('mousemove', e=>{
        swells the same way (20.11). */
     else st.members.forEach(m=> qEdges(`.amalgam-joint[data-lands="${CSS.escape(m.id)}"]`).forEach(c=> c.classList.add('bead-carried')));
   }
-  /* Screen pixels -> world units: undo the viewport scale (translation
-     cancels out in a delta). The snap is applied to the DRAGGED node and
-     the same whole-number offset given to the rest, so a group keeps its
-     internal spacing exactly instead of each member snapping separately.
-
-     Three ways to place an entry:
-
-     Ctrl lifts it off the grid entirely. The grid keeps a hand-arranged
-     chart tidy, but it makes some things impossible: two connected entries
-     of different heights have their ports at whatever offset their sizes
-     give them, and if that offset is not a whole number of grid steps no
-     amount of snapped dragging will ever line them up. Ctrl is the way out.
-
-     Plain dragging snaps the MOVEMENT, not the position. This is the fix
-     for the thing that made Ctrl nearly useless: lining two entries up and
-     then nudging one anywhere else used to re-snap it to absolute grid
-     coordinates, throwing the alignment away. Snapping the delta instead
-     moves in tidy grid steps while carrying whatever fine offset the entry
-     already has, so an alignment survives every later move.
-
-     Shift is how you deliberately give that offset up — it snaps the
-     position itself, putting the entry back on the grid proper. */
-  /* A callout is carried about its ANCHOR, not about the ruled grid.
-   *
-     What a reader adjusts on a callout is which way it stands off the
-     place it points at and how far — that is the whole of its position,
-     and it is the pair the placing gesture asked for in the first place.
-     So the same two keys mean here what they meant there: Shift snaps the
-     ANGLE to eighths of a turn and draws the eight rays it is snapping to,
-     Ctrl comes off the grid, and a plain carry snaps the distance. The
-     entry-to-entry alignment guides are not offered at all: lining a
-     comment card up with the edge of some unrelated box says nothing, and
-     it was taking the card off the ray it had been aimed along. */
+  /* Screen pixels to world units. The snap is applied to the dragged node and
+     the same offset to the rest, so a group keeps its spacing. Ctrl lifts off
+     the grid, Shift snaps. */
+  /* A callout is carried about its anchor, not the grid: Shift snaps its angle
+     and distance. */
   const anchor = calloutDragAnchor(st);
   if(anchor){
     const p = clientToWorld(e.clientX, e.clientY);
@@ -1040,16 +732,8 @@ window.addEventListener('mousemove', e=>{
     len = Math.max(LEADER_AIM_MIN, len);
     const a = dir * Math.PI / 180;
     const cx = anchor.x + Math.cos(a) * len, cy = anchor.y + Math.sin(a) * len;
-    /* To the hundredth, not to the whole pixel.
-     *
-       A card swung about its anchor is placed by arithmetic — an angle and
-       a distance — and a port rarely lands on a whole pixel, so rounding
-       the card's corner to one moved its CENTRE up to half a pixel
-       sideways. The leader is drawn to that centre, so an angle the reader
-       had just snapped to exactly ninety degrees came out at 89.9, every
-       time; on a merge, where the bar's ports sit on halves, it came out
-       wrong at every snap. The same reasoning as the release of an anchor
-       drag, which already keeps two decimals for exactly this. */
+    /* To the hundredth: rounding the card's corner moved its centre and broke a
+       snapped angle. */
     const px2 = (v)=> Math.round(v * 100) / 100;
     const dOffX = px2(cx - half.x) - st.originX;
     const dOffY = px2(cy - half.y) - st.originY;
@@ -1070,10 +754,7 @@ window.addEventListener('mousemove', e=>{
     return;
   }
   const free = dragIsFree(e);
-  /* Measured on the chart, not on the screen: the point under the hand
-     now, against the point taken hold of. A screen distance divided by
-     the scale is the same thing only while the scale and the view stay
-     as they were, and a wheel turned mid-carry changes both. */
+  /* Measured on the chart, so a wheel turned mid-carry does not throw it off. */
   const hand = clientToWorld(e.clientX, e.clientY);
   const rawX = st.originX + (hand.x - st.grabX), rawY = st.originY + (hand.y - st.grabY);
   const placedX = free ? Math.round(rawX)
@@ -1103,57 +784,31 @@ window.addEventListener('mousemove', e=>{
     queueDragRedraw(st);
     return;
   }
-  /* An amalgam cannot be dragged off the end of its own bar.
-   *
-   * The bar stands a bounded distance in front of the entry, so past that
-   * distance the entry stops taking its lineages with it and the merged
-   * arrow just gets longer and longer across the chart. Rather than draw
-   * that, the drag stops: the entry may go as far as the bar can follow
-   * and no further, which is a limit the shape itself imposes. */
+  /* An amalgam cannot be dragged past the end of its own bar. */
   /* Guides first, then the leash. An alignment is an offer; the leash is a
      limit the shape imposes, and a limit outranks an offer. */
-  /* And the guides are asked for, not volunteered.
-   *
-     A guide that appears by itself takes the entry a few pixels off where
-     the hand put it, which is right when lining things up and wrong the
-     rest of the time — and there is no way to tell which from the drag
-     alone. Held Shift says "line this up", the same key that already means
-     "put this back on the ruled grid": both are the reader asking for a
-     tidy position rather than the exact one under the pointer, and the
-     guide is the more specific of the two, so it wins where it applies. */
-  /* Judged from where the HAND is, not from the grid.
-   *
-     Shift also puts the entry back on the ruled grid, and the guides used
-     to be offered from that snapped position — so the entry could only
-     ever stand on a multiple of ten when the alignments were weighed. Two
-     boxes of different heights have their middles on a half-step between
-     those, which the grid can never reach, while an edge-to-edge match sat
-     right on a grid line: centring one entry on another was simply not on
-     offer, and the guide that did appear was for the tops or the bottoms.
-     The alignments are weighed at the pointer; an axis that finds one
-     takes it, and an axis that finds none keeps the grid. */
+  /* Guides only with Shift: unasked they pull the entry off where the hand put
+     it. */
+  /* Judged from the hand, not the snapped position, so half-step alignments are
+     reachable. */
   if(e.shiftKey && !free){
     const g = alignGuides(st, rawX - st.originX, rawY - st.originY, free);
     if(g.hitX) offX = g.x;
     if(g.hitY) offY = g.y;
   } else clearGuides();
-  /* A merge's entry stays between its bar's ends — see amalgamBarClamp.
-     Guides are an offer; this is a limit the shape imposes, and a limit
-     outranks an offer. */
+  /* A merge's entry stays between its bar's ends (amalgamBarClamp): a limit
+     outranks a guide. */
   const barHeld = amalgamBarClamp(st, offX, offY);
   if(barHeld){ offX = barHeld.x; offY = barHeld.y; clearGuides(); }
   const leashed = applyBarLeash(st, offX, offY);
   if(leashed){ offX = leashed.x; offY = leashed.y; }
-  /* Carried by its junction, an entry goes along its bar and only along
-     it, and no further than the bar reaches: past its end the junction
-     would stay behind at the end while the entry went on. */
+  /* Carried by its junction, an entry moves only along its bar, within its
+     reach. */
   if(st.alongBar){
     const bar = amalgamBars.get(st.node.id);
     const k = st.alongBar, len = k === 'x' ? st.node.w : st.node.h;
     if(k === 'x') offY = 0; else offX = 0;
-    /* Lined up along the bar as an entry is lined up anywhere (the
-       owner's list of 29.10): with Shift, the guides of the one axis the
-       junction can go along, weighed at the hand. */
+    /* With Shift, guides along the one axis the junction moves on. */
     let lined = false;
     if(e.shiftKey && !free){
       const g = alignGuides(st, k === 'x' ? rawX - st.originX : 0, k === 'y' ? rawY - st.originY : 0, free, k);
@@ -1185,22 +840,12 @@ window.addEventListener('mousemove', e=>{
     (m.fan || []).forEach(f=> f.setAttribute('transform',
       `translate(${offX},${offY}) ${f.dataset.rotTransform || ''}`.trim()));
   });
-  /* The entries themselves move on every pointer event — that is a
-     transform on a handful of groups and costs nothing. The CONNECTORS are
-     rebuilt from nothing, every one of them re-routed around every other,
-     and that is by far the most expensive thing this application does: at
-     a few hundred entries a pointer stream at 120Hz asks for it twice per
-     frame and the drag turns to treacle. Once per frame is all a drag can
-     show, so that is how often it is done. */
+  /* Entries move on every pointer event; connectors, the expensive part, are
+     redrawn at most once a frame. */
   queueDragRedraw(st);
 });
-/* …and no more often than the chart can afford. A redraw that takes
-   longer than a frame, done every frame, holds the page up for as long as
-   it takes, and the carried entries — which cost nothing to move — stood
-   still with the lines: a large chart dragged at four frames a second.
-   So a redraw that took long is followed by a pause as long as it took,
-   and in that pause the entries go on following the hand at the screen's
-   own rate while the lines catch up a few times a second. */
+/* …and no more often than the chart can afford: a slow redraw is followed by a
+   pause, so carried entries keep moving. */
 let dragRedrawFrame = 0, dragRedrawTimer = 0;
 const DRAG_REDRAW_BUDGET = 24;
 
@@ -1214,14 +859,8 @@ window.addEventListener('mouseup', ()=>{
   qEdges('.bead-carried').forEach(c=> c.classList.remove('bead-carried'));
   // A frame still owing from the drag would draw over what settling the
   // drag is about to draw, from a state that no longer exists.
-  /* But the drawing it owed is what tells the callouts on these
-     connectors where their anchors ended up, and that has to be written
-     down before the chart is rebuilt from the entries — a rebuild starts
-     the anchors again from what the entries say. So the frame is not
-     dropped: a drop that moved anything draws the connectors afresh
-     below, before the rebuild, and that is the frame; only a carry that
-     came back to where it started takes it here. Taken in both, it was
-     the same drawing twice in a row — a sixth of a drop on a phone. */
+  /* The owed drawing tells callouts where their anchors ended, so a drop that
+     moved anything draws the connectors before the rebuild. */
   const owed = !!(dragRedrawFrame || dragRedrawTimer);
   if(owed){
     cancelAnimationFrame(dragRedrawFrame); dragRedrawFrame = 0;
@@ -1233,11 +872,8 @@ window.addEventListener('mouseup', ()=>{
   document.body.classList.remove('leader-snapping');
   while(leaderPickLayer.firstChild) leaderPickLayer.removeChild(leaderPickLayer.firstChild);
   if(!st.moved) return;
-  // The browser fires a click right after this mouseup, which would
-  // otherwise re-select the node you just dropped. The flag is cleared on
-  // the next tick rather than by that click, because a drag doesn't always
-  // produce one — and a flag left standing would silently swallow the next
-  // real click on any node.
+  // Swallow the click after this mouseup; cleared on the next tick, since a
+  // drag does not always produce one.
   suppressNodeClick = true;
   setTimeout(()=>{ suppressNodeClick = false; }, 0);
   if(st.node.x===st.originX && st.node.y===st.originY){
@@ -1248,9 +884,8 @@ window.addEventListener('mouseup', ()=>{
     unfixAmalgamBars(st.barsFixed);
     return;
   }
-  /* Any bend these entries' connectors no longer need goes with the drop;
-     see pruneHandBends. Settled against the drawing just made, and inside
-     the same step of undo as the move itself. */
+  /* Bends no longer needed go with the drop (pruneHandBends), in the same undo
+     step. */
   const ids = new Set(st.members.map(m=> m.id));
   // A line carried whole keeps the shape it was carried in; see pinCarriedShapes.
   pinCarriedShapes(st);
@@ -1258,9 +893,7 @@ window.addEventListener('mouseup', ()=>{
   const touched = structEdges.filter(e=> ids.has(e.from) || ids.has(e.to))
                              .map(e=> ({from: e.from, to: e.to}));
   dropIgnoredBends(new Set(touched.map(e=> calloutEdgeKey(e.from, e.to))));
-  /* Not a line with both ends carried: its corners went with it as they
-     were, and taking out those the router would come near enough to
-     moved the line by up to half a step at every drop (16.12). */
+  /* Not a line with both ends carried: its corners moved with it. */
   pruneHandBends(touched.filter(e=> !(ids.has(e.from) && ids.has(e.to))));
   // One step of undo for the whole gesture.
   // An array's place is its members'; it has none of its own to write.
@@ -1269,25 +902,12 @@ window.addEventListener('mouseup', ()=>{
 });
 
 
-/* ---------------------------------------------------------------------
-   Drawing a connector by dragging between side handles.
-
-   Grab the handle on the side a connector should leave from, drag to the
-   side of another node it should arrive at, let go. Both chosen sides are
-   saved with the edge, so the connector keeps entering and leaving where
-   you put it instead of being re-guessed from the geometry — and because
-   ports are spaced by fraction of the side, any number of connectors can
-   share the one you pick.
-
-   The click-two-nodes connect mode in the toolbar still exists and still
-   leaves both sides on Auto; this is the precise version of the same act.
-   ------------------------------------------------------------------ */
+/* Drawing a connector by dragging between side handles; both sides are saved
+   with the edge. */
 let connectorDragState = null;
 const rubberBand = el('path', {class:'connector-rubber', style:'display:none;'}, viewport);
-/* A cross at the pointer over an entry the connector may not end on — so
-   the refusal is seen while aiming rather than learned from a release that
-   did nothing (the owner's list of 23.10). Sized against the zoom, so it
-   is the same few pixels however far out the chart is. */
+/* A cross at the pointer over an entry the connector may not end on, sized
+   against the zoom. */
 const connectorRefusedMark = (()=>{
   const g = el('g', {class:'connector-refused', style:'display:none;'}, viewport);
   el('circle', {cx:0, cy:0, r:7}, g);
@@ -1312,9 +932,8 @@ function nearestSide(n, wx, wy){
   return SIDES.reduce((best,s)=> d[s] < d[best] ? s : best, 'top');
 }
 
-/* Resizing a box. Like dragging, this updates the live record and redraws
-   as you go, then writes opts.size once on release — so the connectors
-   re-route around the new shape while you're still holding the mouse. */
+/* Resizing a box: the live record updates as you go and opts.size is written
+   once on release. */
 let nodeResizeState = null;
 window.addEventListener('mousemove', e=>{
   if(!nodeResizeState) return;
@@ -1328,22 +947,11 @@ window.addEventListener('mousemove', e=>{
   }
   st.moved = true;
   const c = st.corner;
-  /* The floor is the smallest box an entry ever settles to by itself:
-     one grid step, which is what an entry with nothing written in it is.
-   *
-     Any larger floor makes the first pixel of a corner drag on such an
-     entry jump it up to that floor — pulling the corner INWARD made the
-     box suddenly bigger, which is the opposite of what the hand just did. */
+  /* The floor is one grid step, an empty entry's size, so a corner drag never
+     jumps the box bigger. */
   let w = Math.max(GRID, snapToGrid(st.originW + dx*c.sx));
   let h = Math.max(GRID, snapToGrid(st.originH + dy*c.sy));
-  /* A portrait is a circle, and a circle has one measurement.
-   *
-     Left to the ordinary two, dragging a corner sideways widened a box
-     that is drawn as a circle inscribed in its shorter side — so the
-     circle did not move at all and the grip appeared to do nothing. The
-     larger of the two movements is taken as the size, which is what the
-     hand means by pulling a corner outward, and both sides are set to it
-     so the shape stays what it is. */
+  /* A portrait is a circle: the larger of the two movements is the size. */
   if((st.node.shape || '') === 'ellipse'){
     const side = Math.max(BIO_MIN_SIZE,
       snapToGrid(st.originW + Math.max(dx*c.sx, dy*c.sy)));
@@ -1362,18 +970,12 @@ window.addEventListener('mousemove', e=>{
   if(st.node.lever) w = h = Math.max(w, h);
   const place = (w, h)=>{
     st.node.size = {w, h};
-    /* Pulling a top or left corner holds the opposite one still, which
-       means the entry's own origin travels as the box grows. An entry
-       whose origin moves has to be written down as placed by hand —
-       otherwise the next redraw reads it back out of the layout and puts
-       it where the layout wants it, which is not where the reader just
-       dragged its corner to. */
+    /* Pulling a top or left corner moves the origin, so the entry is marked as
+       placed by hand. */
     if(c.sx < 0 || c.sy < 0){
       const nx = c.sx < 0 ? st.originX + (st.originW - w) : st.originX;
       const ny = c.sy < 0 ? st.originY + (st.originH - h) : st.originY;
-      // Both: `pos` is what the next full rebuild reads, `x`/`y` are what
-      // this redraw draws — a redraw does not go back to `pos` for a box
-      // that already has one.
+      // Both: `pos` for the next rebuild, `x`/`y` for this redraw.
       st.node.pos = {x: nx, y: ny};
       st.node.x = nx; st.node.y = ny;
     }
@@ -1391,11 +993,7 @@ window.addEventListener('mousemove', e=>{
   if(selectedId && nodes.has(selectedId)) paintSelectionHighlight(selectedId);
   paintMultiSelection();
   followStyleBar();
-  /* A portrait's card is anchored beside its circle and sized in step with
-     it, so it has to be redrawn as the circle is dragged bigger. Without
-     this it sat at the old radius until the mouse came up and then jumped
-     — the one gesture where the card and the entry it belongs to were
-     visibly two different objects. */
+  /* A portrait's card is redrawn as its circle grows. */
   drawBioCard();
 });
 window.addEventListener('mouseup', ()=>{
@@ -1421,21 +1019,7 @@ window.addEventListener('mouseup', ()=>{
   });
 });
 
-/* ---------------------------------------------------------------------
-   Turning a caption by hand.
- *
- * The angle used to be a slider in the caption's own card: a control in a
- * panel for a property of a thing on the drawing, which meant aiming by
- * eye at one end of the screen while the number changed at the other. A
- * caption is turned the way everything else on this chart is sized — by
- * taking hold of the thing itself. The handle stands off the top-left
- * corner, exactly where the corner grips stand off their corners, and
- * carries the same round arrow every drawing program puts there.
- *
- * Shift steps in eighths of a turn and rounds to the nearest one, the same
- * modifier and the same set the slider used to offer; a double-click puts
- * the caption back level.
-   ------------------------------------------------------------------ */
+/* Turning a caption by its handle. */
 let nodeRotateState = null;
 function applyNodeRotation(n, g, deg){
   const a = ((Math.round(deg) % 360) + 360) % 360;
@@ -1488,9 +1072,7 @@ window.addEventListener('mousemove', e=>{
   const hit = connectorDropTarget(e.clientX, e.clientY);
   qNodes('.node.connect-target').forEach(g=>g.classList.remove('connect-target'));
   qNodes('.node-handle.drop-target').forEach(h=>h.classList.remove('drop-target'));
-  /* Back on the entry it came from, it is refused too — but only once it
-     has been away: at the start the pointer is on that entry's own port,
-     and a cross there would answer a question nobody had asked yet. */
+  /* Back on the entry it came from it is refused too, once it has been away. */
   if(!hit || hit.node.id !== st.from.id) st.away = true;
   const refused = !hit ? null
     : hit.node.id === st.from.id ? (st.away ? 'itself' : null)
@@ -1530,24 +1112,9 @@ window.addEventListener('mouseup', e=>{
 });
 
 
-/* ---------------------------------------------------------------------
-   The arrow keys.
-
-   With entries picked, an arrow carries them one step of the grid, and
-   Shift+arrow five; Alt+arrow walks from the entry that is open along its
-   lines instead — up to where it came from, down to what came of it, and
-   left or right to the entry beside it that came of the same one. The
-   walk is a reader's as much as the owner's: it moves the view, not the
-   chart.
-
-   A step is a carry, not a write of its own. Everything a carry does to
-   what it moves — the bends it brings along, a parent kept to its stretch
-   of a bar, a split kept to its line, an array refitted round what is in
-   it, the one step of undo — lives in the gesture, so a key that wrote
-   positions itself would do part of it and differ from a hand in the
-   rest. The key takes the entry by its middle, moves the hand the step's
-   width on screen and lets go.
-   ------------------------------------------------------------------ */
+/* Arrow keys: with entries picked, move one grid step (Shift: five); Alt+arrow
+   walks along the open entry's lines — up to its source, down to what came of
+   it, sideways to siblings. */
 const NUDGE_STEPS = 1, NUDGE_STEPS_SHIFT = 5;
 function walkLineage(way){
   if(!selectedId) return false;
@@ -1565,13 +1132,8 @@ document.addEventListener('keydown', e=>{
   const done = e.altKey ? walkLineage(way[0]) : nudgePicked(way[1] * steps, way[2] * steps);
   if(done) e.preventDefault();
 });
-/* The line a split stands on, as routed when it is taken hold of: the
-   stretch into it and the stretch out that carries straight on — the one
-   whose first step goes the way the stretch in arrived. A line branched
-   off it is not the line it splits (the owner's list of 30.10: the dot
-   could only be carried off the line, never along it). Its two ends are
-   left out by a dot's width and a head's length, so it cannot be put
-   into an entry. */
+/* The line a split stands on, as routed when it is taken: the stretch in and
+   the stretch out that carries straight on. */
 function splitTrackOf(n){
   // The routes, not the strokes: a wavy line's stroke swings off its route.
   const routeOf = (f, t)=>{ const r = drawnRoutes.get(calloutEdgeKey(f, t)); return r && r.pts; };
@@ -1597,9 +1159,8 @@ function splitTrackOf(n){
   const keep = SPLIT_SIZE + ARROW_LEN;
   return total > 2 * keep ? {line, lo: keep, hi: total - keep} : null;
 }
-/* The next entry along the open one's lines, one way. A split and the
-   frame of an array are steps of a line, not places to stop, so the walk
-   goes through a split to the far side and never into a frame. */
+/* The next entry along the open one's lines, one way: through splits, never
+   into a frame. */
 function lineageStep(id, way){
   const n = nodes.get(id);
   if(!n) return null;

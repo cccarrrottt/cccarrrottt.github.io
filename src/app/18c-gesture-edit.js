@@ -1,31 +1,12 @@
-/* Gestures only an editor makes on the canvas — a connector dropped on an
-   entry, a picked entry nudged, a piece carried, a split slid along its
-   track: moved from 18-canvas-gestures.js out of a reader's program
-   (8.12). Lazy on the site. */
+/* Gestures only an editor makes on the canvas: a connector dropped on an entry,
+   a nudge, a carry, a split slid along its line. Lazy on the site. */
 function amalgamBarClamp(st, offX, offY){
   let out = null;
   if(!st || !st.members) return null;
-  /* The amalgam itself used to be held between its bar's two ends, so the
-     merged arrow always left the bar straight ahead. The arrow turns
-     corners now (see amalgamStem), and the owner's rule is that the entry
-     and its bar do not move each other in any way — so the entry goes
-     where it is put, and only the arrow follows it. */
-  /* And a LINEAGE stays on its own side of the bar.
-   *
-   * The bar hangs a fixed clearance short of the nearest parent, and may not
-   * be pushed inside the entry it feeds — so once a parent is dragged close
-   * enough, the bar stops retreating and the parent walks straight through
-   * it and out the other side. What that leaves is a lineage that has to
-   * come back the way it went: out of the box on the far side, round, and
-   * onto a bar now standing between it and its own entry. On the chart it
-   * reads as a connector that has lost its mind, and there is no position
-   * past the bar that is ever the one somebody wanted.
-   *
-   * So the parent stops where the bar would: the same two clearances the
-   * geometry already uses, measured between the entry's facing edge and the
-   * parent's. Which side the parents are on is taken from where the drag
-   * STARTED, so a hand that keeps pushing cannot flip the whole merge
-   * inside out by crossing the line in one frame. */
+  /* Entry and bar do not move each other: the entry goes where it is put, and
+     the arrow follows. */
+  /* A lineage stays on its own side of the bar, so a parent cannot walk through
+     it. */
   st.members.forEach(m=>{
     const p = m.node;
     if(!p || isMergeNode(p)) return;
@@ -39,41 +20,22 @@ function amalgamBarClamp(st, offX, offY){
       const pc0 = vertical ? m.originY + p.h/2 : m.originX + p.w/2;
       const bc  = vertical ? b.y + b.h/2 : b.x + b.w/2;
       const dir = pc0 >= bc ? 1 : -1;         // which side the lineage is on
-      /* How close a lineage may come, and why it is this close.
-       *
-       * The wall used to stand a whole AMALGAM_LEAD further out, which is
-       * the distance the bar likes to keep from its nearest parent — but
-       * that distance is what the bar GIVES UP first: it stops retreating
-       * at AMALGAM_GAP from the entry, and from there on the room between
-       * a parent and the bar is the parent's own run-up. So the limit is
-       * the one the shape really imposes: the bar at its innermost, plus
-       * the shortest run-up a turn onto it can be drawn with. Anything
-       * further out was an invisible wall a parent could not pass for no
-       * reason it could see. */
-      /* …and the bar's innermost is now the squeezed merge, the arrow's
-         head and bead with one corner of lineage above it — the length
-         the same lines unmerged would need (amalgamGeometry). */
+      /* How close a lineage may come: to the squeezed merge, not AMALGAM_LEAD,
+         which the bar gives up first. */
+      /* …the squeezed merge: the arrow's head and bead with one corner of
+         lineage above (amalgamGeometry). */
       const clear = AMALGAM_CROWDED + AMALGAM_SQUEEZE;
       const entryEdge = vertical ? (dir > 0 ? b.y + b.h : b.y)
                                  : (dir > 0 ? b.x + b.w : b.x);
       const origin = vertical ? m.originY : m.originX;
       const size   = vertical ? p.h : p.w;
-      /* Measured against the offset already held by the clamps above, not
-         against the raw one: with two merges to answer to, a shift worked
-         out from the untouched offset and then added to a held one moved
-         the entry twice as far as either limit asked for — which is the
-         jump a lineage made when it was pushed against the wall. */
+      /* Measured against the offset already held by the clamps above, so two
+         merges do not double the shift. */
       const base   = out || {x: offX, y: offY};
       const want   = origin + (vertical ? base.y : base.x);
       const facing = dir > 0 ? want : want + size;      // the edge facing the entry
-      /* And the wall never pushes a lineage further out than it already
-         stood. A chart drawn before this limit existed — or one whose
-         merge was made after the parents were placed — can perfectly well
-         have a parent inside it, and a limit applied to that position
-         meant the first pixel of any drag threw the entry out to the wall:
-         pick it up to nudge it DOWN and it jumped up instead, which is not
-         a limit, it is a rearrangement nobody asked for. Where it stands
-         is allowed; the wall only stops it going further in. */
+      /* The wall never pushes a lineage further out than it already stood, so
+         an old chart's parent inside it does not jump. */
       const facing0 = dir > 0 ? origin : origin + size;
       const wall    = entryEdge + dir * clear;
       const limit   = dir > 0 ? Math.min(wall, facing0) : Math.max(wall, facing0);
@@ -86,19 +48,13 @@ function amalgamBarClamp(st, offX, offY){
   return out;
 }
 function connectorDropTarget(clientX, clientY){
-  // The rubber band and the handles' own hit circles sit under the cursor;
-  // the band is pointer-events:none, and a handle resolves to its node
-  // anyway, so closest('.node') gives the right answer either way.
+  // The rubber band is pointer-events:none and a handle resolves to its node,
+  // so closest('.node') is right either way.
   let el0 = document.elementFromPoint(clientX, clientY);
   const nodeG = el0 && el0.closest && el0.closest('.node');
   if(!nodeG) return null;
-  /* An entry whose strips were never built is one the pointer had not
-     reached before (see nodeControlsWanted). Arriving on its pad — which
-     spans its outer rings — builds them by itself for a mouse. A finger
-     is different: its pointer events stay with the element it went down
-     on, so nothing arrives as it travels, and the entry it is over is
-     built here. Built, the point is asked
-     again, so the ring it lands on is told as it always was. */
+  /* A finger's pointer events stay where it went down, so an entry it travels
+     to never builds its strips by itself; they are built here. */
   if(nodeControlsWanted.has(nodeG.dataset.id)){
     nodeControlsOn(nodeG.dataset.id);
     el0 = document.elementFromPoint(clientX, clientY) || el0;
@@ -126,9 +82,7 @@ function nudgePicked(dx, dy){
     {bubbles: true, cancelable: true, button: 0, buttons: type === 'mouseup' ? 0 : 1, clientX: cx, clientY: cy}));
   mouse('mousedown', x, y, g);
   if(!nodeDragState) return false;
-  /* The carry snaps the distance the hand went to the grid, so the hand
-     goes exactly the step. A step that is shorter on screen than a press
-     is allowed to wander first goes out further and comes back to it. */
+  /* The step is snapped to the grid, so the hand goes exactly one step. */
   const sx = dx * GRID * vs, sy = dy * GRID * vs;
   if(Math.hypot(sx, sy) < DRAG_THRESHOLD + 1) mouse('mousemove', x + Math.sign(sx) * 40, y + Math.sign(sy) * 40, window);
   mouse('mousemove', x + sx, y + sy, window);
@@ -138,25 +92,19 @@ function nudgePicked(dx, dy){
 /* Everything that has to travel when one entry moves, gathered once. */
 function dragPiece(id){
   const m = nodes.get(id);
-  /* An array is not slid along with the rest: it is fitted again round
-     its members as they go (see refitArraysForDrag), which also covers a
-     drag that takes only some of them. */
+  /* An array is refitted round its members, not slid (refitArraysForDrag). */
   return { id, node: m, g: isArrayNode(m) ? null : qNode(`.node[data-id="${CSS.escape(id)}"]`),
            // The scenery behind an entry — a hub's echo, a stack's back
            // sheets — lives in its own layer and has to travel too.
            aura: auraLayer.querySelector(`.node-aura[data-id="${CSS.escape(id)}"]`),
-           /* …and so does the fan-fiction weave, which is in a layer
-              below even that one. It was left behind for the whole of
-              every drag and only caught up when the entry was dropped:
-              the entry slid out of its own patch. */
+           /* …and so does the fan-fiction weave, in a layer below. */
            fan: [...fanLayer.querySelectorAll(
                    GROUND_PARTS.split(', ')
                      .map(sel=> `${sel}[data-id="${CSS.escape(id)}"]`).join(', '))],
            originX: m.x, originY: m.y };
 }
-/* Which connectors have one end carried, and what their bends slide
-   from: see slideBends (18b-carry.js). Here rather than there because a
-   carry begins here, and asks for the answer. */
+/* Connectors with one end carried, and what their bends slide from
+   (slideBends); asked here, where a carry begins. */
 function bendSlides(group){
   const out = [];
   EDGE_STYLES.forEach(o=>{
@@ -172,16 +120,8 @@ function bendSlides(group){
   });
   return out;
 }
-/* Where a carried split goes: to the nearest point of its line, but never
- * further along the line than the hand has moved.
- *
-   The nearest point alone jumped (the owner's list of 15.11). Where the
-   line turns, a hand inside the corner is as far from one leg as from the
-   other, and as it crossed that middle the dot leapt from one leg to the
-   other, skipping the corner and every part of the line between. A dot
-   that may go only as far along as the hand went cannot skip anything:
-   it runs round the corner after the hand instead, and on a straight
-   stretch, where the nearest point never jumps, nothing changes. */
+/* A carried split goes to the nearest point of its line, but no further along
+   than the hand moved, so it does not leap across a corner. */
 function carrySplitAlong(track, x, y){
   const want = nearestOnTrack(track, x, y);
   if(want.s == null) return want;
@@ -196,12 +136,8 @@ function carrySplitAlong(track, x, y){
   track.at = Math.max(track.lo, Math.min(track.hi, track.at + Math.sign(step) * reach));
   return pointOnTrack(track, track.at);
 }
-/* Why a connector from one entry may not end on another, or null when it
-   may. An entry in an array may not be joined to the array — the frame is
-   drawn round it, and a line from inside the frame to the frame says
-   nothing the frame does not — nor an array to what it holds; and two
-   entries already joined are not joined twice, unless one of them is of
-   a kind made with Multi-connecting on (joinsAgain). */
+/* Why a connector may not end on an entry, or null. Not between an array and
+   what it holds; not twice between two entries, unless joinsAgain. */
 function connectRefusal(fromId, toId){
   const from = nodes.get(fromId), to = nodes.get(toId);
   if(!from || !to) return 'That entry could not be found.';
@@ -214,10 +150,8 @@ function connectRefusal(fromId, toId){
   if(isArrayNode(from) && arrayMembersDeep(from).has(toId)) return 'An array is not connected to what it holds.';
   return null;
 }
-/* Whether one entry may be joined to another that it is joined to
-   already (the owner's word of 9.12: Multi-connecting lets «one entry
-   join the second several times»). Either end of a kind made with it on
-   will do; a sum's numbers and a merge's lineages are joined once. */
+/* Whether two entries already joined may be joined again (Multi-connecting). A
+   sum's numbers and a merge's lineages are joined once. */
 function joinsAgain(fromId, toId){
   const a = workingEntry(fromId), b = workingEntry(toId);
   if(!a || !b) return false;
@@ -225,10 +159,8 @@ function joinsAgain(fromId, toId){
   if(oa.math || ob.math || ob.merge === true) return false;
   return oa.multi === true || ob.multi === true;
 }
-/* The name the next connector from `fromId` into an entry with these
-   parents goes by: the entry's own the first time, then "A~~2", "A~~3"…
-   — the first free one, so a connector taken away leaves its name to be
-   used again (AGAIN, the chart's core). */
+/* The name of the next connector into an entry: its own first, then "A~~2",
+   "A~~3"…, the first free one (AGAIN). */
 function nextJoinName(fromId, parents){
   if(!parents.includes(fromId)) return fromId;
   for(let k = 2; ; k++){
@@ -236,17 +168,8 @@ function nextJoinName(fromId, parents){
     if(!parents.includes(name)) return name;
   }
 }
-/* …and a connector with BOTH its entries carried is carried with them.
- *
- * Its two ends move by the same step, so the route it had is still its
- * route, moved by that step — and routing it again, against every other
- * line on the chart, is by far the dearest thing a drag does: with a
- * hundred and fifty entries picked up together the drag was re-routing a
- * hundred and fifty connectors per frame, at a quarter of a second a
- * frame. It is moved instead, as long as both ports moved by one and the
- * same step and nothing about its look but its carried bends has changed;
- * otherwise it is routed afresh. The drop redraws everything from nothing,
- * so whatever a moved route steps over is settled there. */
+/* A connector with both ends carried moves with them, its route moved by the
+   step rather than routed again. */
 function carriedRoute(e, a, b, style, rec, hold){
   const key = edgePairKey(e.from, e.to) + '|carried';
   const look = JSON.stringify(Object.assign({}, style, {bends: undefined}));
@@ -269,10 +192,8 @@ function carriedRoute(e, a, b, style, rec, hold){
                       result, pts: result.pts.map(q=> ({x: q.x, y: q.y})), registered: routedSegments.length > before});
   return result;
 }
-/* A split goes only along its line, so the pointer over it is the
-   two-headed arrow of that line's way at the dot, as a merge's junction
-   is (the owner's list of 19.11). Asked when the pointer arrives, since
-   the line is routed after the dot is drawn. */
+/* Over a split, the pointer is the two-headed arrow of its line at the dot.
+   Asked on arrival, since the line is routed after the dot is drawn. */
 function aimSplitCursor(g){
   const hit = g.querySelector('.split-hit'), n = nodes.get(g.dataset.id);
   if(!hit || !n || readOnlyView) return;

@@ -1,21 +1,5 @@
-/* ---------------------------------------------------------------------
-   The page's symbols, drawn (the owner's list of 14.12).
-
-   A button's cross, its way back, its pencil and a fold's arrow were
-   letters of whatever face the button was set in, and every one of them
-   drew its strokes at its own weight: a ✕ was heavier than the ⟲ beside
-   it, and both than the drawn icons on the bars, each of which had been
-   given a stroke of its own on a grid of its own. The owner asked for
-   one weight on every button and in every menu, each symbol still
-   telling itself from the rest.
-
-   So the letters are drawn: a button (or a fold, a template's corner)
-   whose whole text is one of these symbols is given the symbol as a
-   drawing, and remembers the letter in data-glyph. The drawings, and
-   every icon on a control, are stroked at one width in screen pixels
-   (--glyph-stroke, the stylesheet), whatever grid or size they were
-   drawn on. The chart and anything a person typed are never touched.
-   ------------------------------------------------------------------ */
+/* The page's symbols, drawn as SVG strokes of one weight rather than letters of
+   whatever face a button is set in. */
 const UI_GLYPHS = {
   '✕': '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
   '⟲': '<path d="M4.1 5.6A4.6 4.6 0 1 1 3.4 9.4"/><path d="M3.6 2.6l.5 3 3-.4"/>',
@@ -43,9 +27,8 @@ function drawGlyph(host){
   if(host.closest('#canvas, [contenteditable="true"]')) return;
   host.dataset.glyph = ch;
   if(!host.getAttribute('aria-label') && !host.title) host.setAttribute('aria-label', UI_GLYPH_NAMES[ch]);
-  /* The character stays, unseen, beside its drawing: what reads the
-     control's text (a copy of the page, a test, a screen reader with no
-     label to go by) reads what it always did. */
+  /* The character stays, unseen, beside its drawing, for whatever reads the
+     control's text. */
   host.innerHTML = glyphSvg(ch) + '<span class="ui-glyph-text">' + ch + '</span>';
 }
 function drawGlyphsIn(root){
@@ -54,9 +37,8 @@ function drawGlyphsIn(root){
   drawGlyph(root);
   root.querySelectorAll(GLYPH_HOSTS).forEach(drawGlyph);
 }
-/* What the page makes later is drawn as it lands: a menu built when it
-   opens, a row of a list, a button whose text is set again. Kept off the
-   chart, whose every rebuild would otherwise be walked for nothing. */
+/* What the page makes later is drawn as it lands, by a MutationObserver kept
+   off the chart. */
 const glyphWatch = new MutationObserver(list=>{
   list.forEach(m=>{
     if(m.type === 'characterData'){ const p = m.target.parentElement; if(p) drawGlyph(p); return; }

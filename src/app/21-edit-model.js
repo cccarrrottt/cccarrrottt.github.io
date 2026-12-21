@@ -1,70 +1,18 @@
-/* ---------------------------------------------------------------------
-   Editing model: local edits, one explicit Save.
-
-   Why this shape rather than continuous autosave: saving here means
-   publishing a new version of this very page, and the host then reloads
-   the view. That reload is inherent to publishing — it is not something a
-   nicer implementation could hide. So Google-Docs-style "save silently as
-   you type" would mean reloading the page every few seconds, which is
-   strictly worse than saving by hand. Batching instead gives the best of
-   both: every edit is instant and local with no reload at all, and the
-   single unavoidable reload happens once, when you ask for it.
-
-   Everything on screen is therefore built from workingNodes + EDGE_STYLES
-   in memory. An edit mutates those, rebuilds the view, and marks the page
-   dirty. Save is the only thing that touches the published document.
-   ------------------------------------------------------------------ */
+/* Editing model: local edits, one explicit Save, with undo and a draft kept in
+   between, rather than continuous autosave. */
 const saveBtn = document.getElementById('saveBtn');
 
 // Undo is now a plain in-memory stack of snapshots — there is no reload to
 // survive any more, so it needs no persistence and can be far deeper.
 const LOCAL_UNDO_LIMIT = 60;
 const undoStack = [];
-/* Redo holds the changes undo has walked back past. It is filled only by
-   undo and emptied by any fresh edit, which is the rule people already
-   expect: step back, step forward again, but the moment you change
-   something new the forward branch is gone. */
+/* Redo holds what undo walked back past; any fresh edit empties it. */
 const redoStack = [];
 let savedParts = null;
 
-/* The saved state, kept as one entry per region rather than one blob.
- *
- * "Is this chart dirty?" is asked after every single edit — every keystroke
- * in a text field included — and it used to be answered by serializing the
- * whole chart into one string and comparing it. That is exact, and it stays
- * exact through an undo back to the saved state, which a mutation flag never
- * would; the derived answer is the right design and is kept.
- *
- * What it cost was hidden in the stickers. A sticker is a base64 data URI, so
- * a modest library of forty small images serializes to about a megabyte —
- * measured at 1.24 ms of the 1.39 ms each check took, and a megabyte of
- * garbage per keystroke — to re-confirm bytes that had not changed since the
- * page loaded.
- *
- * Two changes, each exact, neither a heuristic. Comparison goes region by
- * region and stops at the first difference, so an edit to an entry settles
- * the question in 0.02 ms without looking further. And the two regions that
- * hold the bytes are snapshotted by structure instead of by text, so they
- * are compared by reference and stored once rather than once per undo step;
- * that part is explained where it is implemented, below the list.
- *
- * The alternative to both — an epoch counter bumped wherever STICKERS is
- * written — would be faster still and would quietly start lying the day
- * someone adds a write site and forgets to bump it. Nothing here has an
- * invariant a future edit can break. */
-/* EVERY region the save writes, and nothing else.
- *
- * This list and writeChart's must agree, and for three regions they did
- * not: references, tag categories and the chart's own settings were saved
- * but never snapshotted. Nothing that touched them counted as a change, so
- * the Save button stayed greyed out reading "Saved", Ctrl+S returned
- * without doing anything, the beforeunload guard stayed quiet, and the
- * work was gone on the next reload. Undo had the mirror of the same hole:
- * deleting a cited reference strips its marks from the labels, and undoing
- * put the marks back while leaving the reference deleted.
- *
- * One list, used by the snapshot, the comparison and the restore, so the
- * three cannot drift apart again. */
+/* The saved state, one entry per region, so isDirty after every keystroke
+   compares only regions that may have changed. */
+/* Every region the save writes, and nothing else; must match writeChart's list. */
 const SAVED_REGIONS = [
   {k:'n', get: ()=> workingNodes,  set: v=>{ workingNodes = v.map(entryInMemory); }},
   {k:'e', get: ()=> EDGE_STYLES,   set: v=> refill(EDGE_STYLES, v)},
@@ -77,49 +25,11 @@ const SAVED_REGIONS = [
   {k:'m', get: ()=> MEDIA,    set: v=>{ refill(MEDIA, v); rebuildMediaMap(); }}
 ];
 
-/* -------------------------------------------------------------------------
-   Snapshotting, when some of what is in there is base64.
-
-   takeSnapshot runs on EVERY edit and isDirty on every keystroke, and both
-   used to serialize whatever they were given. That is exact and, for text,
-   free. For the things this chart embeds it was neither: a sticker library
-   is about a megabyte of base64, an embedded clip is larger still, and a
-   portrait hangs off an entry.
-
-   Two of those three were dealt with by snapshotting stickers and media as
-   flat records, so the base64 was held by REFERENCE and compared with ===.
-   It worked, and it left the third alone. Entries kept going through
-   JSON.stringify whole, portraits and all — measured on a synthetic chart:
-
-       60 entries, no portraits    isDirty 0.01 ms    undo stack  0.2 MB
-       60 entries with portraits   isDirty 2.05 ms    undo stack 62.1 MB
-
-   a megabyte of garbage per keystroke, and sixty copies of the same
-   pictures, which is precisely the fault the flat-record snapshot was
-   written to cure. It was cured for two REGIONS when what it is about is
-   the CONTENT: bytes are heavy wherever they sit, and an entry is not a
-   flat record, so the old mechanism could not have been pointed at it.
-
-   So there is one mechanism now and it asks about content. A region is
-   serialized with every long string lifted out and replaced by its index,
-   and the strings are kept beside the text. What that buys is what the flat
-   record bought, for anything of any shape: the base64 is stored once and
-   compared by identity, and the text that remains is small enough that
-   comparing it is free.
-
-   Nothing here assumes a shape, so nothing falls back to a slower form it
-   might have got wrong, and there is no counter for a future write site to
-   forget. A restore parses fresh objects every time, so the history cannot
-   be rewritten by a later edit reaching into it — the reason the flat form
-   copied its records on the way out.
-   ------------------------------------------------------------------------- */
-/* Long enough that it is a payload rather than prose. An entry's label, a
-   note, a reference title are all far below it; a 240px portrait is about
-   eighteen thousand characters. */
+/* Snapshots lift long strings (base64 pictures) out into a side table
+   (HEAVY_STRING), so undo and isDirty do not serialize megabytes on every edit. */
+/* Long enough to be a payload, not prose. */
 const HEAVY_STRING = 512;
-/* A marker no text can be. It opens with a NUL, which cannot be typed, and
-   the value it stands in for is looked up by index — so a string that
-   somehow read like one would still have to name a slot that exists. */
+/* A marker no text can be: it opens with a NUL and names a slot by index. */
 const BLOB_MARK = '\u0000blob:';
 function snapRegion(value){
   const blobs = [];
@@ -177,19 +87,14 @@ function restoreSnapshot(s){
 // Dirty is derived, never a flag that can drift: undoing back to exactly
 // what was last published correctly leaves nothing to save.
 function isDirty(){ return savedParts !== null && partsDiffer(savedParts); }
-/* The draft's state — see the draft, at the foot of 22-file-comments.
-   Declared here because refreshSaveUI asks after it, and the first
-   refresh happens before that part has finished running.
- *
-   Until the page has looked for a draft and the reader has answered, no
-   copy is written or removed: the first refresh after loading is always
-   clean, and would otherwise delete the very draft about to be offered. */
+/* The draft's state (22-file-comments), declared here because refreshSaveUI
+   asks before that part runs. Until the page has looked for a draft and the
+   reader answered, no copy is written or removed. */
 let draftLooked = false, draftTimer = 0;
 /* What the saved chart was the last time the page was clean. */
 let draftBase = null;
-/* A Save made on the site with no connection, kept on this device until it
-   can be sent — see the outbox in 36-site-owner. Declared here for the same
-   reason as the draft's state: the first refresh comes before that part. */
+/* A Save made offline on the site, waiting to be sent (the outbox,
+   36-site-owner); declared here for the same reason. */
 let sitePending = false;
 function refreshSaveUI(){
   const d = isDirty();
@@ -204,11 +109,8 @@ function refreshSaveUI(){
   scheduleDraft();
   syncUndoButtons();
 }
-/* Undo and redo on the toolbar, greyed when there is nothing to step to.
-   Asked after every edit, undo and save, by whatever made it — the keys
-   included, now that the buttons stand where a mouse sees them too. Found
-   by id each time: this runs from the first edit of start-up, before the
-   part that wires the buttons has. */
+/* Undo and redo buttons, greyed when there is nothing to step to; found by id
+   each time, since this runs before their part. */
 function syncUndoButtons(){
   const tools = document.getElementById('touchTools');
   if(!tools) return;
@@ -222,12 +124,8 @@ function syncUndoButtons(){
 
 // The single wrapper every edit goes through: snapshot for undo, mutate,
 // redraw, update the Save button.
-/* `before`, when given, is the state the edit started from, taken by the
-   caller. A drag that shows itself live — a bend, a note sliding along its
-   line, the bends a group carries — has already changed the data by the
-   time it is dropped, so a snapshot taken at the drop is a snapshot of the
-   result, and undoing to it undid nothing. Those gestures take their
-   snapshot on the first frame that moves and hand it in here. */
+/* `before`, when given, is the state the edit started from: a live drag has
+   already changed the data by the drop. */
 function applyEdit(mutate, before, how){
   if(readOnlyView) return;
   pushUndo(before);
@@ -238,13 +136,7 @@ function applyEdit(mutate, before, how){
   refreshSaveUI();
 }
 // Every edit records where it started, and abandons any forward history.
-/* A step that would put back exactly what is already there is not a step.
- *
- * Several edits say "one undo for this session" with a pushUndo of their
- * own and then go through applyEdit, which pushes again — two identical
- * snapshots, so the first Ctrl+Z restored the state the chart was already
- * in and looked like it had done nothing. Rather than chase every caller,
- * the stack refuses a duplicate of its own top. */
+/* A step identical to the current state is not pushed. */
 function pushUndo(before){
   const snap = before || takeSnapshot();
   const top = undoStack[undoStack.length - 1];
@@ -269,11 +161,8 @@ function flashStatus(msg){
   setSaveState('ok', msg);
   setTimeout(refreshSaveUI, 1600);
 }
-/* An undo restores the DATA; anything showing that data has to be told.
-   rebuildChart redraws the chart and the side tabs, but the sticker
-   library is its own overlay — so undoing a sticker's deletion put the
-   sticker back in the chart while the library it was deleted from went on
-   showing an empty grid until it was closed and opened again. */
+/* An undo restores data; the sticker library, an overlay of its own, is told
+   too. */
 function repaintOpenPanels(){
   if(stickerOverlay && stickerOverlay.classList.contains('open')){
     renderStickerLibrary();
@@ -281,9 +170,8 @@ function repaintOpenPanels(){
 }
 
 function workingIndex(id){ return workingNodes.findIndex(it=>idOf(it)===id); }
-/* An entry and where it stands, as a copy to change and put back
-   (putEntry): changed in place, an edit would be in the chart before
-   applyEdit has taken its snapshot. */
+/* A copy of an entry to change and put back (putEntry), so nothing changes
+   before applyEdit's snapshot. */
 function workingEntry(id){
   const i = workingIndex(id);
   if(i === -1) return null;
@@ -300,25 +188,13 @@ function putEntry(index, entry, opts){
 
 
 
-/* Called through, not handed over: on the site saveNow is in the
-   editor's file, and until it comes the name is an empty stand-in that
-   the file then replaces — a handler holding the stand-in would keep it. */
+/* Called through, not handed over: on the site saveNow arrives later and
+   replaces a stand-in. */
 saveBtn.onclick = ()=> saveNow();
 
 
-/* ---------------------------------------------------------------------
-   Clipboard (Ctrl+C / Ctrl+X / Ctrl+V).
-
-   Also localStorage-backed, for the same reason as the undo stack: a cut
-   publishes (and so reloads) before the paste ever happens, so an
-   in-memory clipboard would always be empty by the time it was needed.
-
-   A copied node carries its own look and content but not its connections —
-   the same as duplicating a shape in any drawing tool. It's pasted as a
-   free-standing entry with a fresh id, hand-placed a step down-right of
-   the original so it lands visibly beside what it was copied from rather
-   than wherever the auto-layout would have put a new orphan.
-   ------------------------------------------------------------------ */
+/* Clipboard (Ctrl+C/X/V), in localStorage so it survives a reload. A copied
+   node carries its look and content, not its place in the lineage. */
 const CLIP_KEY = carryOverKey('axiomNexus.clipboard', 'rizomatica.clipboard');
 function writeClipboard(payload){
   try{ localStorage.setItem(CLIP_KEY, JSON.stringify(payload)); }catch(e){}
@@ -335,16 +211,7 @@ function validateNodes(val){
       throw new Error(`node #${j+1} needs at least [id, label] (both strings).`);
     }
     if(ids.has(idOf(it))) throw new Error(`duplicate node id "${idOf(it)}".`);
-    /* An id may be written in any script anybody writes in. What it may not
-       contain is a control character or a line break: those survive neither
-       an attribute nor the serialized form the chart is saved as, and they
-       are invisible in every place a reader would look for the mistake.
-       Refusing anything more than that — insisting on ASCII, say — would
-       turn a chart whose entries are named in Russian into a file this
-       program cannot open, which is a worse failure than the one it would
-       be guarding against. Everything that makes an id awkward to put in a
-       selector or an SVG id is handled where it is put there: see cssEscape
-       and defId. */
+    /* An id may use any script but no control character or line break. */
     if(/[\u0000-\u001f\u007f]/.test(idOf(it))){
       throw new Error(`node #${j+1}: the id contains a control character.`);
     }
@@ -381,16 +248,9 @@ function validateNodes(val){
     }
   });
 }
-/* A file's connector styles, before any of them replaces the open chart's.
-   Every field a style can hold is read through edgeStyleFor, which drops
-   what it cannot use, so what is refused here is only what would make a
-   style nobody's: a style that is not a record, or whose ends are not
-   named. Left in, such a style is written back out with every save, and
-   matches no connector, ever. A merge's merged arrow is the one connector
-   with no entry at its start — it leaves the bar — and its style is
-   written with an empty source (see isMergedArrow); refusing that refused
-   every chart whose merged arrow had been given a look or a bend, the
-   owner's own among them, at Import and wherever a chart is read in. */
+/* A file's connector styles, checked before they replace the open chart's; only
+   a style that is not a record or has unnamed ends is refused (edgeStyleFor
+   drops the rest). */
 function validateEdgeStyles(val){
   if(!Array.isArray(val)) throw new Error('the connector styles must be a list.');
   val.forEach((st, j)=>{
@@ -409,43 +269,22 @@ function validateEdgeStyles(val){
 /* What an entry's border is drawn in, as the colours field writes it:
    its own colours, its tags', or the default ink. */
 function drawnColorText(n){
-  /* A merge's entry with no colours of its own wears its lineages' — and
-     shows them here, as any entry shows the colour it is drawn in (the
-     owner's list of 24.10). The box said the default ink, which is the one
-     colour the entry is not drawn in. */
+  /* A merge's entry without colours shows its lineages' here. */
   if(mergePainted(n)){
     const cs = amalgamInheritedColors(n);
     if(cs && cs.length) return cs.join(', ');
   }
   return (n.colors && n.colors.length) ? n.colors.join(', ') : (n.color || DEFAULT_NODE_COLOR);
 }
-// Newlines have to be escaped, not emitted raw: a JavaScript string
-// literal cannot span lines, and both labels and suggestions can contain
-// them. U+2028/2029 are line terminators to a JS parser too.
-/* A string, as JavaScript source, safe to sit inside this page's own
-   script element.
- *
- * The chart is saved by rewriting regions of the document it is running
- * in, and those regions live inside a script element. An HTML parser ends
- * that element at the first closing script tag it sees, wherever it
- * appears — including in the middle of a string literal. So an entry
- * whose label happened to contain one published a page whose script
- * stopped halfway through the data: not a corrupted chart but an
- * unopenable one, with no way back in to fix it.
- *
- * Escaping "<" as \x3c costs nothing — the parsed string is identical —
- * and no sequence of characters a reader can type can close the element
- * any more. (This comment cannot contain the tag it is about, for exactly
- * the reason it describes.) */
+// Newlines and U+2028/2029 are escaped: a JS string literal cannot span lines.
+/* A string as JavaScript source, safe inside this page's own script element: no
+   closing script tag survives. */
 function jsStr(s){
   return "'" + String(s)
     .replace(/\\/g,'\\\\')
     .replace(/'/g,"\\'")
     .replace(/</g,'\\x3c')
-    /* Two at-signs side by side are where a region's markers begin. A note
-       that quotes one — "@@EDIT:NODES:END@@" — would otherwise end the
-       region in the middle of itself on the next read, and the write
-       service refuses such a save outright. Escaped, it reads back the same. */
+    /* "@@" is escaped so a note quoting a region marker cannot end the region. */
     .replace(/@@/g,'@\\x40')
     .replace(/\n/g,'\\n')
     .replace(/\r/g,'\\r')
@@ -472,11 +311,8 @@ function serializeNodes(nodesVal){
   return out;
 }
 
-/* A record that never had its line, its routing or its arrow set — a note
-   started on a plain connector is one (startEdgeNote) — has the defaults,
-   and is written with them: jsStr(undefined) is the string 'undefined',
-   and an arrow left out came back as null, which draws none. A note added
-   to a connector used to take its arrow away at the next opening. */
+/* A record missing line, routing or arrow is written with the defaults, not
+   'undefined' or null. */
 function serializeEdgeStyles(list){
   if(!list.length) return 'const EDGE_STYLES = [];';
   return 'const EDGE_STYLES = [\n' + list.map(s=>
@@ -491,9 +327,7 @@ function serializeComments(list){
   ).join('\n') + '\n];';
 }
 function serializeSettings(o){
-  /* What the legend's marks mean, where the chart's author has said. Left
-     out entirely when nothing has been said, so a chart that never opened
-     the legend writes exactly the line it always wrote. */
+  /* The legend's meanings, written only when the author said something. */
   const legend = cleanLegend(o.legend);
   const keys = Object.keys(legend);
   const legendPart = keys.length
@@ -565,9 +399,8 @@ function cleanBackground(v){
   }
   return Object.keys(out).length ? out : null;
 }
-/* A template is the look of an entry kept under a name (the owner's list
-   of 25.11): what it is drawn in and how big, and its fixed ports — never
-   its words, its place, its tags or where it goes. */
+/* A template is an entry's look under a name: colours, size, fixed ports —
+   never words, place, tags or link. */
 const TEMPLATE_KEYS = ['colors', 'bg', 'border', 'decor', 'square', 'font', 'fontSize', 'align', 'size', 'card', 'figure', 'ports', 'switch', 'math', 'multi'];
 const NODE_TEMPLATES_MAX = 60;
 function templateLookOf(opts){
@@ -662,9 +495,8 @@ function serializeStickers(list){
   ).join('\n') + '\n];';
 }
 
-/* ---- Presets: what the + menu puts down (46-hand-tools.js sets them).
-   Here, not there, because every page writes and reads them with the
-   chart, and there is in the editor's file on the site. ---- */
+/* ---- Presets: what the + menu puts down (set in 46-hand-tools.js)
+   Kept here because every page reads and writes them with the chart. */
 const PRESET_KINDS = {
   rect:    ['colors', 'bg', 'border', 'square', 'font', 'fontSize', 'align'],
   ellipse: ['colors', 'border', 'font', 'fontSize'],

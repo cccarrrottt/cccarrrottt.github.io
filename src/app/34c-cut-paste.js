@@ -2,24 +2,15 @@
    reader's program (8.12). Lazy on the site. */
 function pasteClipboardNode(){
   const clip = readClipboard();
-  /* A picture element legitimately has no label, so testing for one
-     refused a perfectly good clipboard: copy an image, paste, and the page
-     said there was nothing to paste while holding it. */
+  /* A picture element has no label and is still something to paste. */
   const hasSomething = clip && (clip.label || clip.id ||
     (Array.isArray(clip.items) && clip.items.length));
   if(!hasSomething){ setSaveState('ok', 'Nothing on the clipboard'); setTimeout(refreshSaveUI, 1400); return; }
   const items = (Array.isArray(clip.items) && clip.items.length) ? clip.items : [clip];
   const links = Array.isArray(clip.links) ? clip.links : [];
   const existingIds = new Set(workingNodes.map(it=>idOf(it)));
-  /* A copy lands under the mouse when it is on the chart, else in the
-     middle of what is on screen — always, wherever the
-     entries it was copied from happen to be. Pasting beside the originals
-     is only ever right while you are still looking at them, and the reader
-     who pans across the chart and pastes is not: they are looking at where
-     they want the copy. A group keeps its own arrangement: the spot places
-     the group's top-left corner, and everything else keeps its offset from
-     it. viewCentreSpot steps aside from anything already sitting there, so
-     a run of pastes cascades rather than stacking. */
+  /* A copy lands under the mouse when it is on the chart, else in the middle of
+     the view. */
   const home = viewCentreSpot(items[0].shape || 'rect');
   const originX = Math.min(...items.map(it=> typeof it.x === 'number' ? it.x : 0));
   const originY = Math.min(...items.map(it=> typeof it.y === 'number' ? it.y : 0));
@@ -78,10 +69,7 @@ function pasteClipboardNode(){
   else if(made.length) selectNode(made[0]);
 }
 function cutSelectedNode(){
-  /* Copy takes the whole selection, so cut has to remove the whole
-     selection. It removed the primary entry only, which meant a lasso of
-     twelve followed by Ctrl+X put twelve on the clipboard, took one off the
-     chart, and left the reader believing eleven had been cut. */
+  /* Cut removes the whole selection, as copy takes it. */
   const ids = withArrayMembers((multiSelection.size > 1)
     ? Array.from(multiSelection).filter(id=> nodes.has(id))
     : (selectedId && nodes.has(selectedId) ? [selectedId] : []));
@@ -92,14 +80,7 @@ function cutSelectedNode(){
 }
 /* Where something made or pasted lands, which only the one editing
    asks (moved from 34-add-node.js in the fourth review, 14.12). */
-/* Where a brand-new entry should land: the middle of whatever the reader is
-   currently looking at. The chart's origin is often far off screen after any
-   amount of panning, so dropping a new box there means it appears to have
-   gone nowhere. This reads the visible rectangle of the canvas, converts its
-   centre back into chart coordinates, offsets by half the box so the box —
-   not its corner — is centred, and snaps to the grid like a drag would. If
-   something is already sitting there, it steps down and right until it finds
-   clear ground, so two entries made in a row don't stack. */
+/* Where a new entry lands: the middle of what the reader sees. */
 // Where a paste lands: under the mouse on the chart, or else the middle of
 // what is on show, clear of what is there.
 function viewCentreSpot(shapeVal){
@@ -116,17 +97,12 @@ function viewCentreSpot(shapeVal){
   for(let i=0; i<40 && clash(x,y); i++){ x += GRID; y += GRID; }
   return {x, y};
 }
-/* The part of the canvas a reader can actually see. The panels are drawn
-   OVER the canvas rather than beside it, so the canvas's own rectangle
-   runs on underneath them — and an entry placed at the middle of that
-   rectangle lands half-hidden behind whichever panel is open. */
+/* The visible part of the canvas, less the panels drawn over it. */
 function visibleCanvasRect(){
   const rect = svg.getBoundingClientRect();
   let left = rect.left, right = rect.right;
-  /* A panel counts as covering its side of the canvas if it sits anywhere
-     in the outer part of it — not only when it is flush against the edge.
-     Both of these are inset by a margin, so testing for flushness found
-     neither of them and the entry went on landing underneath them. */
+  /* A panel covers its side if it sits anywhere in the outer part of it, not
+     only flush. */
   const edgeBand = rect.width * 0.4;
   const panel = document.getElementById('detail');
   if(panel && getComputedStyle(panel).display !== 'none'){

@@ -1,12 +1,8 @@
-/* ---------------------------------------------------------------------
-   Adding an entry: the round button's styles, the figure menu with its
-   pages and templates, the presets. Taken out of 34-add-node.js (0.27.2),
-   which keeps how a figure is DRAWN, since every reader draws them; on the
-   site this is in the editor's file (LAZY_PARTS).
-   ------------------------------------------------------------------ */
-/* Which of the special kinds and templates stand in the column: picked in
-   the "..." card, and kept in this browser, as how the menu is laid out
-   is the one editing's and not the chart's. */
+/* Adding an entry: the + button's styles, the figure menu with its pages and
+   templates, the presets. Editor only, lazy on the site; how a figure is drawn
+   stays in 34-add-node.js. */
+/* Which special kinds and templates stand in the column, kept in this browser:
+   the menu's layout is the editor's, not the chart's. */
 const ADD_KINDS_KEY = 'rizomatica.addKinds';
 function addKindsShown(){
   try {
@@ -19,11 +15,8 @@ function setAddKindShown(key, on){
   if(on) s.add(key); else s.delete(key);
   try { localStorage.setItem(ADD_KINDS_KEY, JSON.stringify([...s])); } catch(e){}
 }
-/* A special kind stands in the column once it is picked; the four
-   ordinary ones (Default, Character, Text, Image) stand there until they
-   are taken out, which the node manager lets them be too (the owner's
-   list of 1.12, evening). So what is kept of those is the taking out,
-   as "-<kind>", and a browser that never touched them shows them all. */
+/* A special kind stands in the column once picked; the four ordinary ones until
+   taken out. So what is kept of those is which were removed. */
 function kindKey(p){ return p.special ? p.value : '-' + p.value; }
 function kindShown(shown, p){ return p.special ? shown.has(p.value) : !shown.has('-' + p.value); }
 function syncSpecialPicks(){
@@ -50,9 +43,7 @@ addFabMore.addEventListener('click', ev=>{ ev.stopPropagation(); openFigureMenu(
 const addFabSpecials = document.createElement('div');
 addFabSpecials.className = 'add-fab-specials';
 addFabSpecials.id = 'addFabSpecials';
-/* …in a window of its own over the whole chart, as About is (the owner's
-   list of 30.11): it was a card beside the column, which the pointer
-   leaving the column took away with it. */
+/* …in a window of its own over the chart, as About is. */
 const specialsOverlay = document.createElement('div');
 specialsOverlay.className = 'about-overlay specials-overlay';
 specialsOverlay.id = 'specialsOverlay';
@@ -95,15 +86,8 @@ function openAddFab(){
   fitAddFabColumn();
   addFabBtn.setAttribute('aria-expanded', 'true');
 }
-/* The column fits the room above the + (the owner's list of 14.12): with
-   many kinds and templates picked it ran off the top of the screen, and on
-   a phone under the toolbars. So it is made smaller a step at a time, only
-   as far as it has to be — first its captions go, the pictures standing
-   closer, and then, if it still does not fit, it breaks into columns that
-   grow to the left. They are filled from the + upwards, so the column by
-   the corner is the column's own foot as it always was, the "..." last,
-   and what does not fit goes on to the left. The room is the chart's own
-   box, which the toolbars stand outside. */
+/* The column shrinks step by step to fit the room above the +: captions first,
+   then sizes. */
 function fitAddFabColumn(){
   const col = addFabStyles;
   col.classList.remove('compact', 'columns');
@@ -128,15 +112,12 @@ function fitAddFabColumn(){
   });
 }
 window.addEventListener('resize', ()=>{ if(addFab.classList.contains('open')) fitAddFabColumn(); });
-/* One new entry of the given style, empty, on the clear ground nearest the
-   middle of what is on show. An entry with nothing in it is a perfectly
-   good entry — a placeholder, a spacer, a box that will hold a picture —
-   and it is one grid step square until something is written in it. */
+/* One new empty entry of the given style on the clear ground nearest the middle
+   of the view, a grid step square. */
 function addEntryOfStyle(style, at){
   if(readOnlyView) return null;
-  /* A switch is a lever now (the owner's list of 29.11, evening): a box
-     of its own size with no words, and a number is a Default entry that
-     holds one (opts.math). */
+  /* A switch is a lever: a box of its own size with no words; a number is a
+     Default entry holding one (opts.math). */
   const isSwitch = style === 'switch', isMath = style === 'math';
   if(isSwitch || isMath) style = 'rect';
   const shapeVal = style === 'rect' ? undefined : style;
@@ -149,31 +130,16 @@ function addEntryOfStyle(style, at){
                                                   isMath ? {math: 'number'} : {}))));
   selectNode(id);
   if(isSwitch) return id;
-  /* Words go in where they will stand. A portrait and a picture have a
-     picture to choose before anything else, which their settings ask for;
-     a link has where it goes, which its bar asks for. */
+  /* Words go in where they will stand; a portrait or picture first asks for its
+     picture, a link for where it goes. */
   if(style === 'link') askWhereLinkGoes(id);
   else if(style !== 'ellipse' && style !== 'image') openNodeEditor(id);
   return id;
 }
-/* Where a new, empty entry of this style goes: of the grid points round
-   the middle of what is on show, the nearest one where its box touches
-   nothing already drawn. Nearest by straight distance, so it is the free
-   ground closest to the middle in every direction rather than the first
-   gap down one diagonal.
- *
-   Answered for the box as it will be DRAWN and handed back as the
-   position that draws it there: a box that closes on its words stores
-   the middle of a one-line entry, and an empty one is shorter than that,
-   so the two differ by half the difference. */
-/* Carrying a new entry to where it goes (the owner's list of 24.11).
- *
-   Picked from the + menu with a mouse, an entry is not dropped in the
-   middle of the screen: an outline of it rides under the pointer, and a
-   press on the chart puts it down there, on the grid; Escape, the right
-   button or a press anywhere but the chart lets it go. Picked with a
-   finger, which has no pointer to ride under, it goes where it always
-   went. The + menu shuts as the outline is taken up, unless pinned. */
+/* Where a new empty entry goes: the grid point nearest the view's middle where
+   its box touches nothing drawn. */
+/* With a mouse, an outline of the new entry rides under the pointer and a press
+   puts it down on the grid. */
 var placing = null;
 const placeGhost = document.createElement('div');
 placeGhost.className = 'place-ghost';
@@ -203,9 +169,8 @@ function endPlacing(){
   placeGhost.hidden = true;
   document.body.classList.remove('placing');
 }
-/* The spot an entry of this kind stands at when its middle is put at
-   this point of the screen — snapped as every entry is, and with the
-   same allowance emptySpotNearCentre makes for an empty box. */
+/* The spot an entry of this kind takes with its middle at this screen point,
+   snapped, with emptySpotNearCentre's allowance. */
 function spotAtClient(shapeVal, cx, cy){
   const {w, h} = placeSize(shapeVal);
   const dy = (shapeVal==='ellipse' || shapeVal==='link' || shapeVal==='image') ? 0 : round2((h - NODE_GROW_REF) / 2);
@@ -252,11 +217,8 @@ function emptySpotNearCentre(shapeVal){
   const taken = [...nodes.values()].filter(n=> !isArrayNode(n))
     .map(n=>({x:n.x - pad, y:n.y - pad, r:n.x + n.w + pad, b:n.y + n.h + pad}));
   const free = (x, y)=> !taken.some(t=> x < t.r && x + w > t.x && y < t.b && y + h > t.y);
-  /* Ring by ring outwards, and on past the first ring with room only as
-     far as a point could still be nearer — a square ring's corners lie
-     further out than the middle of the next ring's sides. Ties go to the
-     point higher up, then further left: a fixed order, so the same chart
-     always answers the same. */
+  /* Ring by ring outwards, only as far as a nearer point could still be found;
+     ties go higher, then further left. */
   let best = null;
   for(let ring = 0; ring <= 80; ring++){
     if(best && ring * ring > best.d) break;
@@ -273,17 +235,10 @@ function emptySpotNearCentre(shapeVal){
   if(best) return {x: best.x, y: round2(best.y + dy)};
   return {x: ox, y: round2(oy + dy)};
 }
-/* What an entry's `figure` says it is: a figure's name, or a template
-   ({name, d}) with its outline read once here. Only an ordinary box takes
-   one — a portrait, a picture, a caption, a callout or an array has a shape
-   of its own. */
-/* The templates the menu offers (the owner's list of 19.11): the ones the
-   chart keeps, and every one an entry is drawn with, whether it was kept
-   or not — an entry's own copy is a template as good as the file it came
-   from, and a chart brought in, or one whose template was taken out of
-   the menu, used to have entries in shapes nobody could put down again.
-   Told apart by their outlines. `worn` counts the entries drawn with one:
-   while any is, it cannot be taken out. */
+/* What an entry's `figure` is: a figure name, or a template ({name, d}) read
+   once. Only an ordinary box takes one. */
+/* Templates offered: those the chart keeps and every one an entry is drawn
+   with. */
 function figureTemplatesOffered(){
   const out = cleanFigureTemplates(SETTINGS.figures);
   const byD = new Map(out.map(t=> [t.d, t]));
@@ -299,10 +254,8 @@ function figureTemplatesOffered(){
   });
   return out;
 }
-/* The menu of figures: the flowchart's own, then the chart's templates,
-   then a way to bring one in. Opened from the button beside Default and
-   standing beside the column it came from, inside the same widget, so
-   the pointer travelling to it does not shut the menu. */
+/* The figure menu: flowchart figures, the chart's templates, and a way to bring
+   one in, beside the column inside the same widget. */
 function figureIcon(fig){
   const SVG = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(SVG, 'svg');
@@ -339,11 +292,8 @@ function figureButton(label, icon, onPick){
   b.addEventListener('click', ev=>{ ev.stopPropagation(); onPick(ev); });
   return b;
 }
-/* A heading of the figure card folds what is under it away over a moment,
-   and unfolds it the same way (the owner's list of 15.12), as the
-   drawers' categories do (foldWithMotion): the height runs down to
-   nothing before the card is drawn shut, and up from nothing once it is
-   drawn open. */
+/* A heading of the figure card folds with motion, as the drawers' categories do
+   (foldWithMotion). */
 function foldFigureSection(key){
   const body = ()=> addFabFigures.querySelector(`[data-fold-body="${key}"]`);
   const shutting = !figureFolds[key];
@@ -369,15 +319,12 @@ function foldFigureSection(key){
                         {duration: FOLD_MS, easing: 'ease-out'});
   a.onfinish = a.oncancel = ()=>{ now.style.overflow = ''; };
 }
-/* Which of the figure card's two headings are folded shut (the owner's
-   list of 1.12, evening: "сворачиваемыми, как все другие категории"),
-   for this session, as the drawers' folds are. */
+/* Which of the figure card's headings are folded, for the session. */
 const figureFolds = {flow: false, mine: false};
 function buildFigureMenu(){
   addFabFigures.textContent = '';
-  /* A card inside a clear band: the band is the pointer's way across from
-     the column to the card, and is still the widget, so crossing it does
-     not shut the menu. */
+  /* A card inside a clear band, the pointer's way across, still part of the
+     widget. */
   const card = document.createElement('div');
   card.className = 'add-fab-figures-card';
   addFabFigures.appendChild(card);
@@ -408,11 +355,8 @@ function buildFigureMenu(){
     b.dataset.value = p.value;
     g1.appendChild(b);
   });
-  /* The author's own templates go in pages of FIGURE_PAGE, turned by the
-     arrows over them (the owner's list of 22.11, evening): a chart with
-     forty templates made the card taller than the screen. The pages stand
-     side by side on one track and the track slides, so turning one is a
-     movement and not a cut. */
+  /* The author's templates in pages of FIGURE_PAGE, on a track that slides
+     between them. */
   const tiles = figureTemplatesOffered().map((t, i)=>{
     const b = figureButton(t.name, figureIcon(t), (ev)=> putDown(ev, at=> addEntryOfFigure(Object.assign({name: t.name, d: t.d}, t.ar ? {ar: t.ar} : {}), at)));
     b.classList.add('figure-template');
@@ -425,9 +369,8 @@ function buildFigureMenu(){
       : 'Take this template out of the menu';
     x.addEventListener('click', ev=>{
       ev.stopPropagation();
-      /* Worn, it still answers (the owner's list of 20.11): it says why it
-         cannot go, and takes the author to the nearest entry drawn with
-         it, lit for a moment, so what is holding it is in plain sight. */
+      /* Worn, it says why it cannot go and flies to the nearest entry drawn
+         with it. */
       if(t.worn){ showTemplateWearer(t); return; }
       /* Not worn, it goes only once the author has said so (the owner's
          list of 1.12, evening — "защита от дурака"). */
@@ -443,9 +386,7 @@ function buildFigureMenu(){
     b.appendChild(x);
     return b;
   });
-  /* The + that brings one in is the + every list on the page adds with,
-     at the right end of the heading (the owner's list of 1.12, evening),
-     not a tile of its own among the shapes. */
+  /* The + that brings one in is the standard + at the heading's right end. */
   const up = makePlusButton('Bring in a shape from an SVG file: its outline becomes a figure');
   up.classList.add('figure-upload');
   up.addEventListener('click', ev=>{ ev.stopPropagation(); figureFileInput.click(); });
@@ -493,10 +434,8 @@ function buildFigureMenu(){
   if(count > 1) swipeFigurePages(view, track);
   showFigurePage(false);
 }
-/* The pages follow a finger or a pressed mouse sideways and settle on
-   the nearest when let go, and a sideways wheel turns them too — the
-   arrows are not the only way across, and every way slides (the owner's
-   list of 24.11). A drag that moved is not also a press on a figure. */
+/* The pages follow a drag and settle on the nearest; a sideways wheel turns
+   them too. A drag that moved is not a press. */
 function swipeFigurePages(view, track){
   let from = null, moved = false;
   view.addEventListener('pointerdown', ev=>{
@@ -545,9 +484,8 @@ function swipeFigurePages(view, track){
     turnFigurePage(d > 0 ? 1 : -1);
   }, {passive: false});
 }
-/* Where the track stands, and which of the arrows can still be pressed.
-   `moving` false places it at once — a menu that opens on page three
-   does not slide there from page one. */
+/* Where the track stands and which arrows are live; `moving` false places it at
+   once. */
 function showFigurePage(moving){
   const track = addFabFigures.querySelector('.figure-track');
   if(!track) return;
@@ -605,15 +543,11 @@ function openFigureMenu(on){
   const btn = document.getElementById('addFabCustomize');
   if(btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
-/* The "..." card (the owner's list of 29.11, evening): the special kinds,
-   and the templates saved from entries, under Custom. Pressing one stands
-   it in the column, or takes it out again; a template's name is changed
-   by a double press on it, and its × lets it go. */
+/* The "..." card: special kinds, and saved templates under Custom. Pressing one
+   adds it to the column or removes it; double press renames, × deletes. */
 function openSpecialsMenu(on){
   const open = on === undefined ? !specialsOverlay.classList.contains('open') : on;
-  /* The + menu stays up behind it (the owner's list of 1.12, evening),
-     held as a card opened from it holds it, so what is picked here is
-     seen arriving in the column and the menu is there when it shuts. */
+  /* The + menu stays up behind it, so additions are seen arriving. */
   if(open){ buildSpecialsMenu(); closeToolbarMenus(); if(addFab.classList.contains('open')) addFab.classList.add('specials'); }
   else addFab.classList.remove('specials');
   specialsOverlay.classList.toggle('open', open);
@@ -669,9 +603,8 @@ function buildSpecialsMenu(){
     grid.appendChild(b);
   });
   if(SHELVED.template) return;
-  /* The maker of an entry of one's own (52-templates.js) is the + at the
-     right end of Custom's heading (the owner's list of 1.12, evening),
-     not a big tile of its own. */
+  /* The maker of an entry of one's own (52-templates.js) is the + on Custom's
+     heading. */
   const customHead = head('Custom');
   const make = makePlusButton('Make an entry of your own: its figure, colours, size and ports');
   make.classList.add('maker-open');
@@ -750,12 +683,8 @@ function openPresetMenu(kind){
   addFabStyles.querySelectorAll('.add-fab-preset').forEach(g=> g.classList.toggle('on', g.dataset.kind === kind));
   if(kind) buildPresetMenu();
 }
-/* A kind's preset, laid out as the owner's sketch of 30.11 has it and
-   made of what the drawer and the style bar already are: the border's
-   colours and the ground as the drawer's rows of squares, each with its
-   way back, and under them one bar — the border, the corners and the
-   words' side as the style bar shows them, the face, the size, and one
-   way back for all of it. A row a kind has no say in is not drawn. */
+/* A kind's preset, built from the drawer's colour rows and the style bar's
+   controls. */
 function buildPresetMenu(){
   const kind = presetKind;
   addFabPresets.textContent = '';
@@ -884,12 +813,7 @@ function buildPresetMenu(){
     bar.appendChild(row);
   }
   if(keys.includes('align')) drop('align', STYLE_BAR_ALIGN, p.align || 'center', v=> v === 'center' ? undefined : v, 'Text alignment');
-  /* The face and the size as the text's own toolbar has them (the
-     owner's word on the card, 30.11): the face's name with its caret,
-     the size in a box as wide as a number, the same list dropping from
-     each — and ⟲ beside the size. The colours have one each; the face,
-     border, corners and alignment are put back by picking the default
-     in their own lists. */
+  /* Face and size as the text toolbar has them, with ⟲ beside the size. */
   if(keys.includes('font') || keys.includes('fontSize')){
     const row = document.createElement('div');
     row.className = 'style-bar-group preset-row preset-face mini-toolbar';
@@ -948,9 +872,7 @@ function buildPresetMenu(){
       size.addEventListener('blur', ()=>{ if(!size.readOnly){ size.readOnly = true; take(size.value); } });
       row.appendChild(size);
     }
-    /* ⟲ beside the size gives the size back, as it does in the text's
-       own toolbar (the owner's word, 30.11 evening); the face is put back
-       by picking the default in its list. */
+    /* ⟲ restores the size; the face is restored by picking the default. */
     const back = document.createElement('button');
     back.type = 'button';
     back.className = 'hex-reset tb-size-reset preset-reset';
@@ -984,12 +906,7 @@ function buildPresetMenu(){
   card.addEventListener('mousedown', ev=> ev.stopPropagation());
   seatPresetCard();
 }
-/* The card stands level with the button whose gear opened it, its middle
-   on that button's middle, and only as far from that as the screen's
-   edges make it (the owner's list of 22.11, night). It stood at the foot
-   of the column for every kind, so the card for the top button opened a
-   whole column away from it. It is to the left of the column, so it
-   covers none of the column's buttons whatever its height. */
+/* The card stands level with the button whose gear opened it, kept on screen. */
 function seatPresetCard(){
   const gear = presetKind && addFabStyles.querySelector('.add-fab-preset.on');
   if(!gear) return;
@@ -1082,9 +999,8 @@ function figureTemplateOfSvg(text, name){
   runs.sort((a, b)=> area(b) - area(a));
   if(area(runs[0]) <= 0) return null;
   const num = v=> String(Math.round(v * 10) / 10);
-  /* Points closer together than a tenth of a unit say nothing more, and
-     nor does a point on the straight line between its neighbours: a
-     rectangle sampled every two pixels is four corners. */
+  /* Points under a tenth of a unit apart, or on the line between their
+     neighbours, are dropped. */
   const d = runs.map((r, k)=>{
     const out = [];
     simplifyRun(r.map(p=> ({x: (p.x - x0) / (x1 - x0) * 100, y: (p.y - y0) / (y1 - y0) * 100})), 0.15).forEach(p=>{

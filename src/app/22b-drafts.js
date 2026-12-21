@@ -1,6 +1,4 @@
-/* The bar that offers the editor's draft back, and the owner's view of
-   the page as a reader sees it: moved from 22-file-comments.js so a
-   reader's program does not carry them (8.12). Lazy on the site. */
+/* The draft bar and the owner's reader view: editor only, lazy on the site. */
 function showDraftBar(draft, stale){
   hideDraftBar();
   draftOffer = draft;
@@ -53,9 +51,7 @@ function setReaderPreview(on){
   const b = document.getElementById('readerToggle');
   if(b){
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    /* Lit as every other toolbar button is while it is on (.icon-btn.active):
-       it was the one drawn with only its outline and glyph in the accent
-       (the owner's list of 7.11). */
+    /* Lit like every toolbar button that is on (.icon-btn.active). */
     b.classList.toggle('active', !!on);
     b.title = on ? 'Back to editing' : 'See the chart as a reader sees it';
   }

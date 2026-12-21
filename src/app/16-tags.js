@@ -1,55 +1,30 @@
-/* ---------------------------------------------------------------------
-   Legend — tag-based filtering. Every user-assigned tag (opts.tags) gets
-   a row; nodes with no tags at all fall into an implicit "Untagged"
-   bucket so they're still filterable. A node is visible as long as at
-   least one of its effective tags (its own tags, or the Untagged
-   pseudo-tag if it has none) isn't hidden.
-   ------------------------------------------------------------------ */
+/* Legend: filtering by tag. Every tag (opts.tags) gets a row; untagged entries
+   fall into an implicit Untagged bucket. An entry shows while any of its
+   effective tags is not hidden. */
 const UNTAGGED = '__untagged__';
 function effectiveTags(n){
   return (n.tags && n.tags.length) ? n.tags : [UNTAGGED];
 }
 const tagCounts = new Map(); // tag -> count
-// Which tags the user has switched off. Survives a rebuild — a filter is a
-// view preference, not part of the data, so adding a node shouldn't quietly
-// un-hide everything.
+// Tags switched off. Survives a rebuild: a view preference, not data.
 const hiddenTags = new Set();
-/* Kinds of medium hidden from the drawer's eyes (the owner's list of
-   9.11): a reading choice like a hidden tag, kept for the session and
-   faded the same way — see nodeHidden. */
+/* Media kinds hidden from the drawer's eyes, for the session, faded like hidden
+   tags (nodeHidden). */
 const hiddenMediaKinds = new Set();
 let allTags = [];
 const legendList = document.getElementById('tagsList');
 const refsList = document.getElementById('refsList');
 const keyList = document.getElementById('keyList');
 
-/* ---- tags and their categories -------------------------------------
- *
- * Two things had to change here. A tag used to exist only because some
- * entry carried it: the list was derived from the chart every rebuild, so
- * there was no way to make a tag before the entry that would wear it, and
- * no place to record how tags relate to each other.
- *
- * TAG_CATS is that place. A category names a set of tags, and a tag it
- * names counts as existing whether or not any entry carries it yet — which
- * is what lets you set up a vocabulary first and apply it afterwards. A tag
- * belongs to at most one category; the rest gather under "Ungrouped".
- *
- * Categories are chart data, not a view setting, so they live in their own
- * @@EDIT@@ region and travel with an export. What stays a view setting is
- * which tags are hidden — that is still `hiddenTags`, still per-browser,
- * and still nothing to do with this. */
+/* ---- tags and their categories
+   TAG_CATS records tags and their categories, so a tag can exist before any
+   entry wears it. */
 const UNGROUPED = '__ungrouped__';
 function sanitizeTagCats(list){
-  /* Imported data decides the shape of the tag panel, so it is normalized
-     once here rather than guarded at each of the places that read it: a
-     category needs a name, its tags must be strings, and a tag may not sit
-     in two categories at once (the first claim wins, so the result can
-     never render one tag twice). */
-  /* The one entry allowed to bear the reserved name is the loose bin —
-     see looseBin below. It is not a category and is never shown as one,
-     but it is a real entry of this list because it is the only thing that
-     persists a tag no entry carries and no category claims. */
+  /* Imported data is normalized once: a category needs a name, tags are
+     strings, a tag sits in one category (first claim wins). */
+  /* The one entry allowed the reserved name is the loose bin (looseBin): it
+     persists tags nobody carries and no category claims. */
   const seenCat = new Set(), claimed = new Set(), out = [];
   (Array.isArray(list) ? list : []).forEach(c=>{
     if(!c || typeof c !== 'object') return;
@@ -67,26 +42,17 @@ function sanitizeTagCats(list){
   });
   return out;
 }
-/* The loose bin, and the real categories.
- *
- * A tag that belongs to no category still has to be kept somewhere, or it
- * would not survive the next rebuild: TAG_CATS is the only thing that
- * remembers a tag nobody carries. So the uncategorised ones are kept in an
- * entry of TAG_CATS under the reserved name, and everything that asks
- * "what categories are there" asks realCategories instead. The bin is
- * never listed, renamed, removed or offered as a place to file into. */
+/* The loose bin and the real categories. Uncategorised tags are kept in
+   TAG_CATS under the reserved name, which everything listing categories skips. */
 function looseBin(make){
   let bin = TAG_CATS.find(c=> c.name === UNGROUPED);
   if(!bin && make){ bin = {name: UNGROUPED, tags: []}; TAG_CATS.push(bin); }
   return bin;
 }
 function realCategories(){ return TAG_CATS.filter(c=> c.name !== UNGROUPED); }
-/* Whether a reader is shown a tag (the owner's list of 19.11). A tag no
-   category claims is one its author has not decided about yet — the field
-   it waits in is the author's desk, not the chart — so a reader is not
-   shown it anywhere: not in the Tags tab, not on an entry, not in a
-   search's results, not in the text version. A tag that acts and the
-   Untagged bucket are not waiting for anybody. */
+/* Whether a reader is shown a tag. An uncategorised tag is the author's
+   undecided one, so a reader sees it nowhere: not in Tags, on entries, in
+   search or in the text view. */
 function tagForReader(tag){
   if(!readOnlyView || tag === UNTAGGED || tagIsSpecial(tag)) return true;
   return realCategories().some(c=> c.tags.indexOf(tag) >= 0);
@@ -105,29 +71,17 @@ function knownTags(){
   const set = new Set(tagCounts.keys());
   set.delete(UNTAGGED);
   TAG_CATS.forEach(c=> c.tags.forEach(t=> set.add(t)));
-  /* NSFW is in the author's Special group from the start, carried by
-     nothing yet (the owner's list of 22.11): it is a tag one reaches for
-     the moment a picture calls for it, not one to be typed from memory. */
+  /* NSFW is in Special from the start, carried by nothing yet. */
   if(!readOnlyView) set.add(NSFW_TAG);
   return Array.from(set).sort((a,b)=> a.localeCompare(b));
 }
 function tagExists(tag){ return tagCounts.has(tag) || TAG_CATS.some(c=> c.tags.indexOf(tag) >= 0); }
-/* There is no longer a mode. "Organize" existed to fold the editing
-   controls away and leave a panel that only filtered — but every row now
-   carries its own eye and its own cross, so the panel is an editor either
-   way and a switch that revealed two more controls was one more thing to
-   find. What it used to hide is simply always there. */
+/* No mode: every row carries its own eye and cross, so the panel is always an
+   editor. */
 
-/* ---- references -----------------------------------------------------
- *
- * A reference is {key, title, detail, url}. The key is what a text stores;
- * the number the reader sees is the position in this list, computed at
- * draw time by refIndex(). Nothing anywhere stores a number, which is what
- * makes reordering safe.
- *
- * The panel sits beside the tag panel and shares its shape deliberately:
- * both are lists of things the chart refers to, and both are opened from
- * the same corner of the toolbar. */
+/* ---- references
+   A reference is {key, title, detail, url}. Texts store the key; the number
+   shown is its position (refIndex), so reordering is safe. */
 function sanitizeRefs(list){
   const seen = new Set(), out = [];
   (Array.isArray(list) ? list : []).forEach(r=>{
@@ -173,15 +127,9 @@ function stripRefToken(text, key){
   return typeof text === 'string' ? text.split('{{r:' + key + '}}').join('') : text;
 }
 
-/* One panel, two lists. Rebuilt together because they share a container
-   and because a change to either can affect what the other shows — a tag
-   deleted here, a reference renumbered there. */
-/* A section heading, and the controls that belong to that section.
-   Both lists used to be worked from one row of buttons at the top of the
-   panel, which meant a single + that had to ask which of three things you
-   meant and one eye that could only ever mean "tags". Each heading now
-   carries what acts on the list under it, so the button says what it does
-   by where it is. */
+/* One panel, two lists, rebuilt together: a change to either can affect the
+   other. */
+/* A section heading carries the controls for the list under it. */
 function sectionHead(title, count){
   const head = document.createElement('div');
   head.className = 'legend-group-head legend-section-head';
@@ -189,12 +137,8 @@ function sectionHead(title, count){
                    `<span class="legend-group-count">${count}</span>`;
   return head;
 }
-/* The one + every add button on the page wears (the owner's list of
-   21.11): drawn, not typed. A "+" in a face sits where that face puts it
-   — on the baseline, a little left or right of the middle, a different
-   weight in every face — so the pluses on the page were four sizes and
-   none of them in the middle of its square. Two strokes of equal length
-   crossing at the middle of the box are in the middle whatever the face. */
+/* The one + every add button wears, drawn rather than typed, so every plus is
+   the same size and centred. */
 const PLUS_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="butt" aria-hidden="true">' +
                  '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
 /* The buttons the page is written with, rather than made by a script,
@@ -208,19 +152,15 @@ const TAG_ADD_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const CAT_ADD_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">' +
   '<path d="M2.5 6.5A1.5 1.5 0 0 1 4 5h5l2 2.2h9A1.5 1.5 0 0 1 21.5 8.7V13M2.5 6.5V18a1.5 1.5 0 0 0 1.5 1.5h9"/>' +
   '<line x1="19" y1="16" x2="19" y2="23" stroke-width="2.2"/><line x1="15.5" y1="19.5" x2="22.5" y2="19.5" stroke-width="2.2"/></svg>';
-/* A citation as it is drawn — a number in brackets — as the mark of
-   everything to do with references: the button that cites one from a
-   text, the References tab, and (with the same + as a tag and a category)
-   the button that adds one. */
+/* A citation as drawn — a number in brackets — marks everything to do with
+   references. */
 const REF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M8 3.5H4.5v17H8M16 3.5h3.5v17H16"/><path d="M9.6 8.2 12.6 6v12"/></svg>';
 const REF_ADD_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
   '<path d="M6.4 2.8H3v17.4h3.4M16.8 2.8h3.4v10"/><path d="M9.2 7.4 12.4 5v15.2"/>' +
   '<line x1="19" y1="16" x2="19" y2="23" stroke-width="2.2" stroke-linecap="butt"/><line x1="15.5" y1="19.5" x2="22.5" y2="19.5" stroke-width="2.2" stroke-linecap="butt"/></svg>';
-/* The Media tab's film frame with the same + — what adds a kind of
-   medium, as the tag and the folder add theirs (the owner's list of
-   15.11). The frame is drawn smaller and to the upper left, so the +
-   has its corner to itself. */
+/* The Media tab's film frame with the same +, the frame smaller and to the
+   upper left. */
 const MEDIA_ADD_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">' +
   '<path d="M14 16.5H3.5A1.5 1.5 0 0 1 2 15V4.5A1.5 1.5 0 0 1 3.5 3h13A1.5 1.5 0 0 1 18 4.5V13"/><path d="M5.5 3v13.5M14.5 3v9M2 7h3.5M2 11.5h3.5M14.5 7H18"/>' +
   '<line x1="19" y1="16" x2="19" y2="23" stroke-width="2.2"/><line x1="15.5" y1="19.5" x2="22.5" y2="19.5" stroke-width="2.2"/></svg>';
@@ -230,11 +170,8 @@ function makePlusButton(title, svg){
   b.innerHTML = svg || PLUS_SVG;
   return b;
 }
-/* The two tabs, rebuilt together because a rebuild of the chart can change
-   both — but each into its own list, under its own heading, with its own
-   search and its own +. They used to be two halves of one panel, and two
-   lists in one panel read as one list with a subtitle in the middle of it
-   however they were ruled apart. */
+/* The two tabs, rebuilt together, each into its own list, heading, search and
+   +. */
 function buildSideTabs(){
   buildLegend();
   const scroll = refsList.scrollTop;
@@ -251,9 +188,7 @@ function buildSideTabs(){
   }
   refsList.appendChild(head);
   refsList.appendChild(buildRefFilterRow());
-  /* The citation colour is a setting OF the references, so it sits with
-     them — and above the list rather than below it, where a long list of
-     references would otherwise push it out of sight. */
+  /* The citation colour sits with the references, above the list. */
   if(colorRow && !readOnlyView){
     colorRow.hidden = false; refsList.appendChild(colorRow);
     const st = document.getElementById('refStyleSelect');
@@ -269,20 +204,8 @@ function buildSideTabs(){
   if(document.getElementById('keyPanel').classList.contains('open')) buildKeyTab();
   if(document.getElementById('mediaPanel').classList.contains('open')) buildMediaTab();
 }
-/* ---------------------------------------------------------------------
-   The legend: what the marks on this chart mean.
-
-   Built from the chart rather than written out once, so it lists the marks
-   that are actually ON it — a reader looking up what a dotted border means
-   is not helped by a catalogue of eleven things, nine of which this chart
-   never uses. Each row is a small drawing of the mark, its name, and what
-   it means HERE. The program knows what some marks mean because it gives
-   them that meaning (a remark, a merge, a citation, the four tags that
-   change how an entry is drawn); what a dashed connector or a double
-   border means is the chart author's decision, so the row says it only
-   once the author has, and in their words. Those words are kept with the
-   chart, in SETTINGS.legend, keyed by the mark.
-   ------------------------------------------------------------------ */
+/* The legend: what the marks on this chart mean, built from the marks actually
+   on it. Each row is a small drawing of the mark, its name and its meaning. */
 const KEY_SVG_W = 40, KEY_SVG_H = 20;
 function keySvg(inner){
   return `<svg class="key-sample" viewBox="0 0 ${KEY_SVG_W} ${KEY_SVG_H}" width="${KEY_SVG_W}" height="${KEY_SVG_H}" aria-hidden="true">${inner}</svg>`;
@@ -394,18 +317,9 @@ function keyMeaningOf(mark){
   const own = SETTINGS.legend && typeof SETTINGS.legend[mark.key] === 'string' ? SETTINGS.legend[mark.key] : null;
   return own !== null ? own : (mark.meaning || '');
 }
-/* The legend is the author's, whole: every row's name and meaning, which
-   rows stand in it, and rows of their own that are no mark the program
-   draws. What the program supplies is a starting point — the marks the
-   chart is using — and everything the author changes is kept with the
-   chart, in SETTINGS:
-     legend        {key: meaning}  what a mark means here
-     legendNames   {key: name}     what the row is called
-     legendHidden  [key]           marks in use that the author took out
-     legendAdded   [key]           marks NOT in use that the author put in
-     legendOwn     [{id, name, meaning, color}]  rows of the author's own
-   It is a tool for the author while the chart is being built, so a reader
-   is not shown it (the owner's call, 2026-10-14); see body.read-only. */
+/* The legend is the author's: names, meanings, which rows stand and rows of
+   their own, kept in SETTINGS. The program supplies the marks in use as a
+   starting point. */
 function legendSetting(name, fallback){
   const v = SETTINGS[name];
   return v === undefined ? fallback : v;
@@ -446,11 +360,9 @@ function deleteOwnKeyRow(id){
   editLegend(o=>{ o.legendOwn = o.legendOwn.filter(r=> r.id !== id); });
   setKeyIcon(id, null);
 }
-/* A row's mark can be a picture of the author's own (the owner's list of
-   19.11): one brought in from a file, or one of the chart's stickers. It
-   is kept in SETTINGS.legendIcons, keyed by the mark's key or by the own
-   row's id, and drawn where the program's drawing would be, in the same
-   40 by 20 room. Taken off, the program's drawing is back. */
+/* A row's mark can be the author's own picture, from a file or a sticker, in
+   SETTINGS.legendIcons, drawn in the same 40×20 room. Removed, the program's
+   drawing returns. */
 const KEY_ICON_W = 120, KEY_ICON_H = 60;   // stored at three times the room
 function keyIconOf(key){
   const icons = legendSetting('legendIcons', {});
@@ -594,10 +506,8 @@ function buildLegend(){
   });
   allTags = knownTags();
   if(tagCounts.has(UNTAGGED)) allTags.push(UNTAGGED);
-  /* A tag can now outlive the last entry carrying it, so long as a category
-     still declares it — dropping it from hiddenTags on that basis would
-     silently un-hide it. Only a tag that has stopped existing altogether is
-     forgotten. */
+  /* A tag declared by a category outlives its last entry, so it stays hidden;
+     only a tag that no longer exists is forgotten. */
   Array.from(hiddenTags).forEach(t=>{
     if(t !== UNTAGGED && !tagExists(t)) hiddenTags.delete(t);
     if(t === UNTAGGED && !tagCounts.has(UNTAGGED)) hiddenTags.delete(t);
@@ -605,12 +515,8 @@ function buildLegend(){
 
   // Group the tags for display: declared categories in their own order,
   // then whatever is left.
-  /* The last bucket is SPECIAL, and it is not merely "whatever is left".
-     The tags that DO something — the ones that put a weave under an entry
-     or an echo around it — belong together and belong nowhere else: filing
-     one under "Eras" would say it is a kind of era, which it is not. They
-     are collected here whatever else claims them, along with the Untagged
-     bucket and any tag nobody has filed yet. */
+  /* The last bucket is SPECIAL: the tags that do something (a weave, an echo)
+     are collected here whatever else claims them, with the Untagged bin. */
   const reserved = new Set(allTags.filter(t=> t === UNTAGGED || tagIsSpecial(t)));
   const groups = realCategories().map(c=> ({
     name: c.name,
@@ -619,26 +525,16 @@ function buildLegend(){
   }));
   const grouped = new Set();
   groups.forEach(g=> g.tags.forEach(t=> grouped.add(t)));
-  /* Two different kinds of "not in a category", which used to share one
-     bucket at the foot of the panel. SPECIAL is a real group — the tags
-     that DO something, collected together whatever else claims them, and
-     the Untagged bin. UNCATEGORISED is not a group at all: it is where a
-     tag sits before anybody has decided where it goes, which is where
-     every tag starts and where a tag dragged out of a category lands. It
-     belongs at the TOP, under the search box, because it is a staging area
-     and not an archive. */
+  /* Two kinds of "not in a category": SPECIAL is a real group; UNCATEGORISED is
+     where a tag waits before it is filed. */
   const uncategorised = allTags.filter(t=> !grouped.has(t) && !reserved.has(t));
   const special = allTags.filter(t=> reserved.has(t));
   if(special.length) groups.push({name: UNGROUPED, tags: special});
 
   legendList.innerHTML = '';
   const tagHead = sectionHead('Tags', allTags.length - (readOnlyView ? uncategorised.length : 0));
-  /* Two buttons, one for each thing that can be made here. The single +
-     opened a two-item menu, which is a click spent asking which of two
-     things was meant when there could have been one button for each. And
-     there is no eye on the heading: hiding every tag at once hid the whole
-     chart, which is one click from an empty page and never what anybody
-     reaching for that corner wanted. */
+  /* One button for each thing that can be made here. No eye on the heading:
+     hiding every tag hides the whole chart. */
   if(!readOnlyView){
     const addTag = makePlusButton('Add a tag', TAG_ADD_SVG);
     addTag.classList.add('add-tag');
@@ -655,10 +551,7 @@ function buildLegend(){
      not theirs (9.11) — and nor are the tags in it (19.11): see
      tagForReader. */
   if(!readOnlyView) legendList.appendChild(buildLooseBlock(uncategorised.filter(tagMatchesFilter)));
-  /* A category being named stands at the top, under the field of tags
-     with none, and is made there (createCategory puts it first): reaching
-     for the button at the head of the panel and finding the new heading at
-     the foot of a long list was the owner's complaint (22.10). */
+  /* A category being named stands at the top, where createCategory puts it. */
   if(pendingNewCat) legendList.appendChild(buildNewCategoryBlock());
   const shown = groups.map(g=> ({name:g.name, tags:g.tags.filter(tagMatchesFilter)}));
   let any = false;
@@ -678,13 +571,10 @@ function buildLegend(){
   }
 }
 
-/* ---- where a tag lives before it is filed ---------------------------
- *
- * A headless block, directly under the search box, holding every tag no
- * category claims — and the place a brand-new tag is made and named. It is
- * also a drop target, which is the gesture for taking a tag back OUT of a
- * category: there was none before, and a filing decision you cannot undo
- * by hand is not a filing decision. */
+/* ---- where a tag lives before it is filed
+   A headless block under the search box holding every unclaimed tag, where a
+   new tag is made and named; also a drop target to take a tag out of a
+   category. */
 function buildLooseBlock(tags){
   const wrap = document.createElement('div');
   wrap.id = 'legendLoose';
@@ -693,9 +583,7 @@ function buildLooseBlock(tags){
   tags.forEach(tag=> wrap.appendChild(buildTagRow(tag, UNGROUPED)));
   if(pendingNewTag) wrap.appendChild(buildNewTagRow());
   else if(!tags.length){
-    /* A mark rather than a sentence (the owner's ask, 22.10): an empty
-       tray, in the middle of the dashed field, for a place tags only pass
-       through. What it means is on its title. */
+    /* An empty tray in the dashed field; its title says what it means. */
     const hint = document.createElement('div');
     hint.className = 'legend-loose-hint';
     hint.title = readOnlyView
@@ -719,28 +607,17 @@ function focusNaming(box){
     sel.removeAllRanges(); sel.addRange(r);
   }catch(e){}
 }
-/* Making a tag where it will live.
- *
- * A tag used to be made in a dialog — a window, a field, an OK button —
- * and then appeared somewhere else on the panel, under whichever category
- * happened to be first. It is written into an empty tag shape in the
- * uncategorised block instead, exactly as a category is renamed on its own
- * heading, and carried into a category afterwards if it wants one. Enter or
- * a click anywhere else keeps it; nothing typed, or Escape, and no tag was
- * ever made. */
+/* A tag is made in place: typed into an empty tag shape in the uncategorised
+   block, like a category is renamed on its heading. */
 let pendingNewTag = false, pendingNewCat = false;
-/* The references' search, the same box over the other list. A reference
-   is found by what it says, by its link, or by its number — "[3]" or a
-   bare 3 — since the number is what the mark in the text shows; a number
-   is looked for in the words as well. */
+/* The references' search: by words, link or number ("[3]" or 3); a number is
+   looked for in the words too. */
 let refFilterText = '';
 function refMatchesFilter(r, i){
   if(!refFilterText) return true;
   const q = refFilterText.replace(/^\[|\]$/g, '');
-  /* A number finds the reference with that number AND any whose words
-     have it in them: "1914" is far more often a year somebody is looking
-     for than the thousand-and-fourteenth reference, and a search that
-     answered only the second question found nothing at all. */
+  /* A number finds both the reference with that number and any mentioning it
+     ("1914" is usually a year). */
   if(/^\d+$/.test(q) && String(i + 1) === q) return true;
   return (refBodyText(r) + ' ' + (r.url || '')).toLowerCase().indexOf(refFilterText) >= 0;
 }
@@ -767,12 +644,8 @@ function buildRefFilterRow(){
   row.appendChild(input);
   return row;
 }
-/* The search. A chart of any age has more tags than fit on the panel, and
-   scrolling a list to find a name you already know is the one thing a list
-   is worst at. Typing narrows it; clearing it puts everything back, folded
-   categories and all — and while anything is typed the categories are held
-   open, since a match hidden inside a folded category is a search that
-   answers "nothing found" while holding the answer. */
+/* Typing narrows the tags; clearing restores everything. While anything is
+   typed, categories are held open. */
 function buildTagFilterRow(){
   const row = document.createElement('div');
   row.className = 'legend-filter';
@@ -797,10 +670,7 @@ function buildTagFilterRow(){
   return row;
 }
 
-/* The eye, at every scale. One shape for "this is showing / this is
-   hidden" — the whole panel's eye, a category's, a single tag's — so the
-   control reads the same wherever it appears instead of the top button
-   being an eye and the rows being dots. */
+/* One eye shape for showing and hiding, at every scale. */
 const EYE_OPEN_SVG = '<svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 const EYE_SHUT_SVG = '<svg class="eye-shut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12s3.8-6.5 10-6.5c2 0 3.7.7 5.1 1.5M22 12s-3.8 6.5-10 6.5c-2 0-3.7-.7-5.1-1.5"/><circle cx="12" cy="12" r="2.8"/><line x1="3.5" y1="20.5" x2="20.5" y2="3.5"/></svg>';
 function makeEyeButton(shut, title){
@@ -812,24 +682,12 @@ function makeEyeButton(shut, title){
   return b;
 }
 
-/* A fold in a drawer opens and shuts as a movement, not a jump (the
- * owner's list of 24.11): what is under a heading grows out of it and goes
- * back into it.
- *
- * The drawers build their sections afresh on every change, so the motion
- * is put on the section as it stands either side of the change. Shutting,
- * the section closes over its rows down to its heading first and the
- * change comes after, so the rows are seen going; opening, the change
- * comes first and the new section grows from its heading's height to its
- * own. `again` finds the section the change left behind. */
+/* A fold opens and shuts as a movement: what is under a heading grows out of it
+   and goes back. Sections are rebuilt on every change, so the motion is put on
+   the section either side of it. */
 const FOLD_MS = 180;
-/* A second press while a fold is still moving (the owner's video of 1.12,
- * evening): the press that shut a section had not yet changed anything —
- * the change comes when the closing is over — so the second press read
- * the section as still open and shut it again, and the rows flashed in
- * and out. Now a press during a closing takes the closing back (its
- * change never happens), and a press during an opening stops the opening
- * where it is and closes from there. */
+/* A press during a closing reverses it, rather than reading the section as
+   still open. */
 function foldWithMotion(section, shutting, change, again){
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const run = section && section.foldRun;
@@ -873,12 +731,7 @@ function foldWithMotion(section, shutting, change, again){
     if(!me.dropped) s.style.overflow = '';
   };
 }
-/* Which categories are folded shut, and what the reader is looking for.
- *
- * Both belong to the session rather than to the chart: they are how
- * somebody is reading the list right now, not something about the list. A
- * chart opened tomorrow shows every category, which is the right default
- * for a panel whose job is to say what tags exist. */
+/* Folded categories and the search belong to the session, not the chart. */
 const collapsedCats = new Set();
 let tagFilterText = '';
 function tagMatchesFilter(tag){
@@ -897,21 +750,13 @@ function buildCategoryBlock(group){
 
   const head = document.createElement('div');
   head.className = 'legend-group-head';
-  /* What the eye acts on is every tag the category DECLARES, not only the
-     ones some entry happens to carry. A category whose tags are all unused
-     shows as empty, and judging the eye by what is on the panel left it
-     pointing at nothing: it drew as open, and clicking it did nothing at
-     all. A category is a filing decision, and it keeps that decision
-     whether or not anything is filed under it today. */
+  /* The eye acts on every tag the category declares, not only those in use. */
   const owned = isLoose ? group.tags
     : (TAG_CATS.find(c=> c.name === group.name) || {tags: group.tags}).tags;
   const allOff = owned.length > 0 && owned.every(t=> hiddenTags.has(t));
   if(isLoose) head.classList.add('legend-group-special');
-  /* Folded shut, a category is one line instead of twenty. A chart can
-     carry more tags than a panel has room for, and the reader is almost
-     always working inside one of them at a time. The chevron says which
-     way it will go; the whole heading is the target, because a heading is
-     what anybody would click. */
+  /* Folded, a category is one line. The whole heading is the target; the
+     chevron says which way it goes. */
   const shut = collapsedCats.has(group.name) && !tagFilterText;
   wrap.classList.toggle('collapsed', shut);
   head.innerHTML =
@@ -926,9 +771,7 @@ function buildCategoryBlock(group){
   head.addEventListener('click', ev=>{
     if(ev.target.closest('button')) return;
     if(headDblTimer){ clearTimeout(headDblTimer); headDblTimer = 0; return; }
-    /* A moment's wait, because the second click of a double means
-       "rename", and folding the category away underneath the cursor
-       first is the wrong answer to it. */
+    /* A moment's wait: a second click means rename. */
     headDblTimer = setTimeout(()=>{
       headDblTimer = 0;
       const shutting = !collapsedCats.has(group.name);
@@ -938,10 +781,7 @@ function buildCategoryBlock(group){
       }, ()=> [...document.querySelectorAll('#tagsList .legend-group')].find(g=> g.dataset.cat === group.name));
     }, DOUBLE_CLICK_GRACE);
   });
-  /* Renaming is a double click on the name, like every other name on this
-     page. It used to have a pencil of its own in the heading, next to the
-     ✕ that removes the category — two buttons a few pixels apart, one of
-     which edits and one of which deletes. */
+  /* Renaming is a double click on the name, as for every name on the page. */
   if(!isLoose && !readOnlyView){
     head.addEventListener('dblclick', ev=>{
       if(ev.target.closest('button')) return;
@@ -997,17 +837,11 @@ function buildTagRow(tag, catName){
   const count = tagCounts.get(tag) || 0;
   const displayName = tag === UNTAGGED ? 'Untagged' : tag;
   const hidden = hiddenTags.has(tag);
-  /* A star on the ones that act. It is a mark on the NAME, not a column of
-     its own, so the rows still line up and a chart with no special tags in
-     it looks exactly as it did. */
-  /* The square is the tag's colour — the one its entries are drawn in when
-     they have none of their own. A tag that acts, and the Untagged bucket,
-     give no colour, so they have no square: a square there promised a
-     colour that could never be set. Pressed, it opens the colour to type
-     in; a tag with no colour yet shows the default ink, dashed. */
-  /* A reader sees the squares too (19.11) — the colour is part of what a
-     tag says — but cannot press them, and nothing about them offers to:
-     no pointer, no dashed edge marking a colour nobody has chosen yet. */
+  /* A star on the tags that act, on the name, so rows stay aligned. */
+  /* The square is the tag's colour, given to entries without their own. Tags
+     that act and Untagged have none. Pressed, it opens the colour to type;
+     unset shows the default ink, dashed. */
+  /* A reader sees the squares but cannot press them. */
   const colorable = tag !== UNTAGGED && !tagIsSpecial(tag);
   const own = colorable ? tagColorOf(tag) : null;
   row.innerHTML =
@@ -1019,9 +853,7 @@ function buildTagRow(tag, catName){
                                                     reserved: tag === UNTAGGED,
                                                     why: SPECIAL_TAGS[tag]})}</div>` +
     `<div class="count">${count}</div>`;
-  /* Showing and hiding is the eye, here as everywhere else. It used to be
-     the whole row, which meant the row could not also carry a delete
-     button without every attempt to remove a tag hiding it first. */
+  /* Showing and hiding is the eye, so the row can also carry a delete button. */
   const eye = makeEyeButton(hidden, (hidden ? 'Show' : 'Hide') + ' this tag');
   eye.addEventListener('click', ev=>{
     ev.stopPropagation();
@@ -1039,16 +871,8 @@ function buildTagRow(tag, catName){
     sw.addEventListener('mousedown', ev=> ev.stopPropagation());
     sw.addEventListener('click', ev=>{ ev.stopPropagation(); openTagColorBox(row, tag); });
   }
-  /* A ground has no colour to give its entries, but it is drawn in two of
-     its own — the ruling and the light that crosses it — and those are the
-     author's to choose. Two squares where the tag's one would be, in front
-     of the name as every tag's square is, and after the name, before the
-     count, a button that puts both back. Every row keeps room for both
-     — two squares' width in front, a button's width at the end — so the
-     names, the counts and the ✕ each stand in one column whether a row
-     has a ground's controls or not. The button stays when there is
-     nothing to put back, greyed, so the row does not change shape under
-     the pointer. */
+  /* A ground has two colours of its own (ruling and light): two squares in
+     front of the name and a reset button after it. */
   const groundKey = groundKeyOf(tag);
   if(groundKey && readOnlyView){
     const box = document.createElement('span');
@@ -1097,11 +921,7 @@ function buildTagRow(tag, catName){
     room.className = 'ground-reset-room';
     row.insertBefore(room, row.querySelector('.count'));
   }
-  /* The Untagged bucket is not a tag anyone wrote — it is where entries
-     with no tags at all show up — so it cannot be filed or deleted. Nor
-     can anything by a reader: the ✕ on a category was already kept from
-     them, and the one on a tag was left offering to delete a tag from
-     every entry on a chart they cannot change. */
+  /* Untagged cannot be filed or deleted; nor can anything by a reader. */
   if(tag !== UNTAGGED && !readOnlyView){
     const del = document.createElement('button');
     del.type = 'button'; del.className = 'legend-tag-del';
@@ -1110,9 +930,8 @@ function buildTagRow(tag, catName){
     del.addEventListener('click', ev=>{ ev.stopPropagation(); deleteTagEverywhere(tag, count); });
     row.appendChild(del);
   } else if(!readOnlyView){
-    /* A button like the ✕ it stands in for, not a span: a button takes
-       its own font, and a span the row's, and the two ✕ were a fraction
-       of a pixel apart — enough to put the count out of its column. */
+    /* A button, like the ✕ it stands for, so both take the same font and the
+       count stays in its column. */
     const room = document.createElement('button');
     room.type = 'button';
     room.disabled = true;
@@ -1123,17 +942,12 @@ function buildTagRow(tag, catName){
     row.appendChild(room);
   }
   if(tag !== UNTAGGED && !readOnlyView){
-    /* Filing a tag is carrying it: pick the row up and drop it on the
-       category it belongs to. The dropdown that used to sit here said the
-       same thing in the abstract — a list of names, none of which was the
-       category you were looking at — and every tag on the panel carried a
-       copy of the whole list. */
+    /* Filing a tag is carrying it: drag the row onto its category. */
     row.classList.add('draggable-row');
     row.title = `${displayName} — drag onto a category to file this tag there`;
     row.addEventListener('mousedown', ev=> beginListDrag(ev, 'tag', tag, displayName));
-    /* The six dots the fields of a kind of media are carried by, here too
-       (the owner's list of 22.11): they say the row can be picked up, and
-       a finger, which would scroll the list by the row, takes them. */
+    /* The six dots say the row can be picked up; a finger takes them instead of
+       scrolling. */
     const grip = document.createElement('span');
     grip.className = 'media-grip tag-grip';
     grip.title = 'Drag onto a category to file this tag there';
@@ -1141,11 +955,8 @@ function buildTagRow(tag, catName){
     grip.addEventListener('pointerdown', ev=>{ if(ev.pointerType !== 'mouse') beginListDrag(ev, 'tag', tag, displayName); });
     row.insertBefore(grip, row.firstChild);
   }
-  /* A tag anybody wrote is renamed by pressing its name (the owner's list
-     of 11.11): the words take the caret where they stand, and every entry
-     carrying the tag, its category and its colour follow. Not a tag that
-     acts — its name is what makes it act — nor the Untagged bucket. A
-     press that ended a drag is the drag's. */
+  /* A tag is renamed by pressing its name; entries, category and colour follow.
+     Not a tag that acts, nor Untagged. A press ending a drag is the drag's. */
   const words = row.querySelector('.tag-text');
   if(colorable && !readOnlyView && words){
     words.classList.add('tag-renamable');
@@ -1159,23 +970,9 @@ function buildTagRow(tag, catName){
   return row;
 }
 /* Renaming a tag (renameTag) is in part 18b, with the editor. */
-/* ---- dragging a row out of one list and into another ----------------
- *
- * Two lists on the side tabs are arrangements rather than
- * collections: which category a tag belongs to, and what order the
- * references are in. Both were operated by proxy — a dropdown beside the
- * tag, a pair of arrows beside the reference — and in both cases the thing
- * being changed is a POSITION, which a control that is not the row itself
- * can only describe. So the row is the control: pick it up and put it
- * where it goes.
- *
- * Pointer events rather than the HTML drag-and-drop API. This page is
- * rendered inside a sandboxed frame, and the drag API's behaviour there
- * depends on the host: the drag image, the cursor and whether a drop fires
- * at all vary in ways the rest of the chart's dragging — nodes, connector
- * ends, leader points — does not. One mechanism for every drag on the
- * page is worth more than the API's free drag image.
- */
+/* ---- dragging a row from one list to another
+   Categories of tags and the order of references are arrangements, so rows are
+   carried to where they belong. */
 let listDrag = null;
 /* When the last drag that moved ended: the click that follows its mouseup
    belongs to the drag, not to whatever the pointer was let go over. */
