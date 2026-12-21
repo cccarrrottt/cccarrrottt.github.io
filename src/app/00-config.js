@@ -9,8 +9,8 @@
    tests/build_guard.py keeps them equal. One plain string per line: build.py
    and the suite read it as text. */
 const SITE_CONFIG = {
-  site: 'https://cccarrrottt.github.io',
+  site: 'https://encyclopediarizomatica.github.io',
   api: 'https://rizomatica-api.wowwodptr2.workers.dev',
-  repo: 'cccarrrottt/cccarrrottt.github.io',
-  data: 'cccarrrottt/cccarrrottt.github.io/src/chart.json@main',
+  repo: 'encyclopediarizomatica/encyclopediarizomatica.github.io',
+  data: 'encyclopediarizomatica/encyclopediarizomatica.github.io/src/chart.json@main',
 };

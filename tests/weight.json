@@ -141,18 +141,18 @@
     },
     {
       "date": "2026-12-20",
-      "version": "0.34.1",
+      "version": "0.34.2",
       "reader": 217428,
       "page": 21099,
-      "why": "0.34.1, the owner's list of 19.12: the light of what stands on a line drawn under the lines (seatUnderGlows, underGlowLayer), a glow kept the same whatever the line's weight (--gw), a switch drawn upright and turned with its entry, a curved merge member's notes and light on its curve, a turned card's outline, the phone's sheet above the keyboard",
+      "why": "0.34.2, the owner's list of 19.12: the light of what stands on a line drawn under the lines (seatUnderGlows, underGlowLayer), a glow kept the same whatever the line's weight (--gw), a switch drawn upright and turned with its entry, a curved merge member's notes and light on its curve, a turned card's outline, the phone's sheet above the keyboard",
       "notLazy": "the under-glow is seated for every reader who picks an entry or a line, the turned switch and the curved merge member are drawn for every reader, and the sheet is the reader's own panel on a phone"
     },
     {
       "date": "2026-12-20",
-      "version": "0.34.2",
+      "version": "0.34.3",
       "reader": 217421,
       "page": 20410,
-      "why": "0.34.2: comments, README and CLAUDE.md cut down; the minified program carries no comments, so only the page's own markup and the version log moved"
+      "why": "0.34.3: comments, README and CLAUDE.md cut down; the minified program carries no comments, so only the page's own markup and the version log moved"
     }
   ]
 }

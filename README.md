@@ -1,11 +1,11 @@
 # Rizomatica API
 
-**Version 0.34.2** — see `CHANGELOG.md` (generated, like the history in the
+**Version 0.34.3** — see `CHANGELOG.md` (generated, like the history in the
 chart's About panel, from `VERSION_LOG` in `src/app/20-about.js`).
 
 Rizomatica API is a platform that draws, edits and publishes an interactive
 chart. *Encyclopedia Rizomatica*, a continuity map of the Transformers G1
-"OG World", is the chart it publishes at <https://cccarrrottt.github.io>.
+"OG World", is the chart it publishes at <https://encyclopediarizomatica.github.io>.
 The repository is the only place the chart lives.
 
 Formerly *Rhizome Project*, before that *Axiom Nexus*. Older names are still
