@@ -91,10 +91,8 @@ async function mediaRefData(ref){
   if(uri) refData.set(ref, uri);
   return uri;
 }
-/* A copy a reader takes from the site (0.35.0) names the chart's files at the
-   site rather than carrying them: it opens as the chart, and its pictures are
-   the site's to show, not the copy's to hand on. The owner's, an editor's and
-   a copy's own holder's export carry them inside as ever. */
+/* A reader's copy names the files at the site rather than carrying them:
+   they are the site's to show, not the copy's to hand on. */
 function mediaForCopy(text){
   return ON_SITE && readOnlyView
     ? Promise.resolve(String(text).replace(MEDIA_REF_IN_TEXT, r=> SITE_BASE + '/' + r))
@@ -161,7 +159,6 @@ function sanitizeMedia(list){
     if(kept.kind === 'image' && original && mediaSrcOk(original) && /^https:/i.test(original)) kept.original = original;
     const poster = typeof m.poster === 'string' ? m.poster.trim() : '';
     if(kept.kind === 'video' && poster && pictureSrcOk(poster)) kept.poster = poster;
-    // Whose it is and on what ground (0.35.0): text, shown as text.
     ['holder', 'basis'].forEach(k=>{ const v = typeof m[k] === 'string' ? m[k].trim().slice(0, 2000) : ''; if(v) kept[k] = v; });
     out.push(kept);
   });
