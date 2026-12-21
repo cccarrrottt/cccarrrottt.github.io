@@ -362,6 +362,20 @@ function chartFileCell(f){
     del.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') go(ev); });
     cell.appendChild(del);
   }
+  /* …and a © that says whose it is and on what ground it is shown (0.35.0). */
+  if(!readOnlyView){
+    const own = document.createElement('span');
+    own.className = 'file-rights' + (rightsOf(f.src) ? ' given' : '');
+    own.setAttribute('role', 'button');
+    own.tabIndex = 0;
+    own.textContent = '\u00a9';
+    own.title = 'Whose it is';
+    own.setAttribute('aria-label', 'Whose it is');
+    const go = ev=>{ ev.stopPropagation(); ev.preventDefault(); askFileRights(f); };
+    own.addEventListener('click', go);
+    own.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') go(ev); });
+    cell.appendChild(own);
+  }
   const where = f.owners.map(id=>{ const n = nodes.get(id); return n ? (stripMarkup(n.label || '').trim() || id) : id; });
   cell.title = (f.name || '') + (where.length ? ' — on ' + where.join(', ') : '');
   /* One press goes to the entry wearing it; two open it to be looked at. */
@@ -384,6 +398,34 @@ function chartFileCell(f){
                      original: f.original, poster: f.poster});
   });
   return cell;
+}
+/* The holder and the basis, asked and written on every record of the file in
+   MEDIA; an entry's picture with none is given one, which a text may then
+   show as a figure like any other. Emptied, the fields go; the record stays. */
+async function askFileRights(f){
+  const now = rightsOf(f.src) || {holder: '', basis: ''};
+  const known = Object.prototype.hasOwnProperty.call(RIGHTS_BASES, now.basis);
+  const got = await askFields('Whose it is', [
+    {name: 'holder', label: 'Rights holder', value: now.holder, placeholder: 'Ocean Software, Hasbro'},
+    {name: 'basis', label: 'Shown on the ground of', value: known ? now.basis : '',
+     options: [['', 'Nothing chosen']].concat(Object.keys(RIGHTS_BASES).map(k=> [k, RIGHTS_BASES[k][0]]))},
+    {name: 'own', label: 'Or in your own words', value: known ? '' : now.basis, multiline: true}
+  ], 'Shown under the file when it is opened.');
+  if(!got) return;
+  const holder = got.holder.trim(), basis = got.own.trim() || got.basis;
+  applyMediaEdit(()=>{
+    let recs = MEDIA.filter(m=> m && m.src === f.src);
+    if(!recs.length && (holder || basis)){
+      const rec = {key: uniqueMediaKey(f.name), name: f.name || '', kind: f.kind === 'video' || f.kind === 'embed' ? f.kind : 'image', src: f.src};
+      MEDIA.push(rec);
+      recs = [rec];
+    }
+    recs.forEach(m=>{
+      if(holder) m.holder = holder; else delete m.holder;
+      if(basis) m.basis = basis; else delete m.basis;
+    });
+  });
+  renderChartFiles();
 }
 /* A file is the chart's to take out when an entry wears it or it is one
    of the figures texts are written with. */

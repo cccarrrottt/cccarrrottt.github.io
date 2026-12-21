@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 217421,
-  "page": 20410,
+  "reader": 218489,
+  "page": 20407,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -153,6 +153,14 @@
       "reader": 217421,
       "page": 20410,
       "why": "0.34.3: comments, README and CLAUDE.md cut down; the minified program carries no comments, so only the page's own markup and the version log moved"
+    },
+    {
+      "date": "2026-12-21",
+      "version": "0.35.0",
+      "reader": 218489,
+      "page": 20407,
+      "why": "0.35.0, the owner's plan of 20–21.12 for the chart's media: whose a file is said under it in the viewer (RIGHTS_BASES, paintRights), a reader on the site keeps no file (keepMediaHere, the menu stopped on a picture), a reader's Export names the files at the site (mediaForCopy), and the ask dialog's choice field for the © in My files",
+      "notLazy": "the rights under a file and the quoted grounds are what every reader sees on opening a picture, and stopping a reader's Save or download only runs on a reader's page; the © itself is in the lazy 27-sticker-ui.js"
     }
   ]
 }

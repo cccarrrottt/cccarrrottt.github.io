@@ -154,7 +154,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 226 named scenarios, and they do not depend on one another —
+The suite is 227 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -381,7 +381,11 @@ site") and `build_guard`:
   the build copies them to `dist/media/`. The service refuses a file whose
   bytes are not its name and a chart naming a path nobody sent. Anything
   that leaves the site (Export, Export the contents, the PNG/SVG picture) inlines
-  them again with `inlineMediaRefs`.
+  them again with `inlineMediaRefs` — but for a reader on the site, whose
+  Export names them at the site instead (`mediaForCopy`, 0.35.0): the
+  owner's plan is that a visitor studies the chart's media there and takes
+  none away. A file's `holder` and `basis` (MEDIA) are said under it in
+  the viewer (`RIGHTS_BASES`).
 - **A push that changes only `src/chart.json` and `src/media/` skips CI's checks** and is
   published at once — that is what a Save on the site is, and the owner
   asked not to wait for the suite. The `changes` job decides from the

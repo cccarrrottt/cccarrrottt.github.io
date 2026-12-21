@@ -39,7 +39,7 @@ async function exportChartData(){
   try{
     /* A file is opened where the site's media folder is not, so the
        pictures it names go inside it. */
-    out = await inlineMediaRefs(chartFileText());
+    out = await mediaForCopy(chartFileText());
     name = chartFileName().replace(/\.html?$/i, '') + '.json';
   }catch(e){
     setFileStatus('err', 'Export failed: ' + (e && e.message ? e.message : 'unknown error'));
@@ -56,7 +56,7 @@ async function exportChart(){
     /* The copy is one file; opened from a disk it is its holder's own chart. */
     out = ensureFullDocument(writeChart(await readOwnSource()));
     // The copy is one file, whatever the page it came from kept beside it.
-    out = await inlineMediaRefs(out);
+    out = await mediaForCopy(out);
     name = chartFileName();
   }catch(e){
     setFileStatus('err', 'Export failed: ' + (e && e.message ? e.message : 'unknown error'));

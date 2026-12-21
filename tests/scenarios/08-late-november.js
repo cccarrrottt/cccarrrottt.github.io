@@ -5816,3 +5816,81 @@
           out.about === 'A long word about it.' && out.tagline === 'A cartography of crossed realities', JSON.stringify(out));
     check('and a name taken away is taken out of it, the rest staying', out.gone && out.taglineStays, JSON.stringify(out));
   });
+
+  await scenario("21.12: whose a file is — said under it, kept with it, and a reader keeps none of it", async () => {
+    const PIC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const out = await page.evaluate(async (PIC) => {
+      applyEdit(() => {
+        MEDIA.push({key: 'cover-c64', name: 'Cover', kind: 'image', src: PIC, holder: 'Ocean Software, Hasbro', basis: 'fair-use'});
+        MEDIA.push({key: 'clip-x', name: 'Clip', kind: 'video', src: 'https://example.com/a.mp4', poster: PIC, basis: 'Shown by leave of its <author>.'});
+      });
+      rebuildMediaMap();
+      const sent = JSON.parse(chartFileText()).media;
+      const cover = sent.find(m => m.key === 'cover-c64') || {}, clip = sent.find(m => m.key === 'clip-x') || {};
+      openMediaViewer({src: PIC, kind: 'image', name: 'Cover'});
+      const box = document.querySelector('.media-viewer-rights');
+      const link = box.querySelector('a');
+      const shown = {hidden: box.hidden, text: box.textContent, href: link && link.href,
+                     holderNoTranslate: box.querySelector('.media-rights-holder').getAttribute('translate') === 'no'};
+      closeMediaViewer();
+      openMediaViewer({src: 'https://example.com/a.mp4', kind: 'video', name: 'Clip'});
+      const own = {text: box.textContent, link: !!box.querySelector('a'), html: box.innerHTML};
+      const ownerVideo = document.querySelector('.media-viewer-stage video').getAttribute('controlslist');
+      closeMediaViewer();
+      // A reader on the site.
+      readOnlyView = true;
+      openMediaViewer({src: 'https://example.com/a.mp4', kind: 'video', name: 'Clip'});
+      const v = document.querySelector('.media-viewer-stage video');
+      const reader = {list: v.getAttribute('controlslist'), pip: v.disablePictureInPicture};
+      closeMediaViewer();
+      openMediaViewer({src: PIC, kind: 'image', name: 'Cover'});
+      const img = document.querySelector('.media-viewer-stage img');
+      const ev = new MouseEvent('contextmenu', {bubbles: true, cancelable: true});
+      img.dispatchEvent(ev);
+      reader.menuStopped = ev.defaultPrevented;
+      closeMediaViewer();
+      readOnlyView = false;
+      return {cover, clip, shown, own, ownerVideo, reader};
+    }, PIC);
+    check('a file\'s holder and basis, and a clip\'s first frame, are in what Save sends',
+          out.cover.holder === 'Ocean Software, Hasbro' && out.cover.basis === 'fair-use' && out.clip.poster === PIC &&
+          out.clip.basis === 'Shown by leave of its <author>.', JSON.stringify([out.cover.holder, out.cover.basis, !!out.clip.poster, out.clip.basis]));
+    check('opened, a file says whose it is and quotes the law with a link to it',
+          !out.shown.hidden && /\u00a9 Ocean Software, Hasbro/.test(out.shown.text) && /17 U\.S\.C\. \u00a7 107/.test(out.shown.text) &&
+          /law\.cornell\.edu/.test(out.shown.href) && out.shown.holderNoTranslate, JSON.stringify(out.shown));
+    check('a basis in the owner\'s own words is said as written, as text, with no link',
+          /Shown by leave of its <author>\./.test(out.own.text) && !out.own.link && !/<author>/.test(out.own.html), JSON.stringify(out.own));
+    check('the owner\'s clip keeps its controls as they are', out.ownerVideo === null, String(out.ownerVideo));
+    check('a reader\'s clip offers no download and no picture-in-picture, and a picture no menu with Save',
+          out.reader.list === 'nodownload' && out.reader.pip === true && out.reader.menuStopped, JSON.stringify(out.reader));
+
+    // The © in My files writes them, and gives an entry's own picture a record.
+    const asked = await page.evaluate(async (PIC2) => {
+      const f = {src: PIC2, kind: 'image', name: 'Its picture', owners: []};
+      const done = askFileRights(f);
+      const field = n => document.querySelector(`#askFields [data-name="${n}"]`);
+      const options = Array.from(field('basis').options).map(o => o.value);
+      field('holder').value = 'Hasbro';
+      field('basis').value = 'quotation-jp';
+      document.getElementById('askOk').click();
+      await done;
+      const rec = Object.assign({}, MEDIA.find(m => m.src === PIC2));
+      const again = askFileRights(f);
+      const kept = {holder: field('holder').value, basis: field('basis').value};
+      field('holder').value = '';
+      field('basis').value = '';
+      field('own').value = '';
+      document.getElementById('askOk').click();
+      await again;
+      const cleared = MEDIA.find(m => m.src === PIC2) || {};
+      return {options, rec: {holder: rec.holder, basis: rec.basis, kind: rec.kind, key: rec.key}, kept,
+              cleared: {holder: 'holder' in cleared, basis: 'basis' in cleared, there: !!cleared.src}};
+    }, PIC.replace('ggg==', 'ggk='));
+    check('the © asks for the holder and offers the grounds it can quote',
+          ['', 'fair-use', 'quotation-jp', 'cc-by-4.0', 'cc-by-sa-4.0', 'cc0', 'public-domain'].every(k => asked.options.includes(k)), JSON.stringify(asked.options));
+    check('and writes them on a record of the file, made for an entry\'s picture that had none',
+          asked.rec.holder === 'Hasbro' && asked.rec.basis === 'quotation-jp' && asked.rec.kind === 'image' && !!asked.rec.key, JSON.stringify(asked.rec));
+    check('asked again it shows what was said, and emptied it takes them away',
+          asked.kept.holder === 'Hasbro' && asked.kept.basis === 'quotation-jp' && !asked.cleared.holder && !asked.cleared.basis && asked.cleared.there,
+          JSON.stringify(asked));
+  });
