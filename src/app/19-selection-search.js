@@ -954,7 +954,8 @@ mediaViewer.className = 'media-viewer';
 mediaViewer.hidden = true;
 mediaViewer.setAttribute('role', 'dialog');
 mediaViewer.setAttribute('aria-label', 'Picture');
-mediaViewer.innerHTML = '<div class="media-viewer-stage"></div><div class="media-viewer-name" translate="no"></div>' +
+mediaViewer.innerHTML = '<div class="media-viewer-stage"></div><div class="media-viewer-foot">' +
+  '<div class="media-viewer-name" translate="no"></div><div class="media-viewer-rights" hidden></div></div>' +
   '<button type="button" class="media-viewer-close" aria-label="Close">✕</button>';
 document.body.appendChild(mediaViewer);
 let mediaView = null;
@@ -1000,6 +1001,66 @@ function showOriginalIn(img, original){
     driveFileBytes(original, ()=> mediaView === view).then(b=>{ if(b) swap(URL.createObjectURL(b)); }).catch(()=>{});
   } else swap(original);
 }
+/* Whose a file is and on what ground the chart shows it (0.35.0), said under
+   it as a file page of a wiki says it: the holder as the owner typed it, and
+   the basis either one of these, quoted with a link to the law or licence,
+   or the owner's own words. Kept on the file's record in MEDIA (`holder`,
+   `basis`); an entry's own picture has one there too once it is given. */
+const RIGHTS_BASES = {
+  'fair-use': ['Used for research and commentary under fair use, 17 U.S.C. \u00a7 107. All rights belong to the rights holder.',
+               'https://www.law.cornell.edu/uscode/text/17/107'],
+  'quotation-jp': ['Quoted for research under Article 32 of the Copyright Act of Japan. All rights belong to the rights holder.',
+                   'https://laws.e-gov.go.jp/law/345AC0000000048'],
+  'cc-by-4.0': ['Licensed under Creative Commons Attribution 4.0.', 'https://creativecommons.org/licenses/by/4.0/'],
+  'cc-by-sa-4.0': ['Licensed under Creative Commons Attribution-ShareAlike 4.0.', 'https://creativecommons.org/licenses/by-sa/4.0/'],
+  'cc0': ['Dedicated to the public domain under CC0 1.0.', 'https://creativecommons.org/publicdomain/zero/1.0/'],
+  'public-domain': ['In the public domain.', '']
+};
+function rightsOf(src){
+  if(!src) return null;
+  const m = MEDIA.find(r=> r && r.src === src && (r.holder || r.basis));
+  return m ? {holder: m.holder || '', basis: m.basis || ''} : null;
+}
+function paintRights(el, src){
+  const r = rightsOf(src);
+  el.textContent = '';
+  el.hidden = !r;
+  if(!r) return;
+  if(r.holder){
+    const h = document.createElement('div');
+    h.className = 'media-rights-holder';
+    h.setAttribute('translate', 'no');
+    h.textContent = '\u00a9 ' + r.holder;
+    el.appendChild(h);
+  }
+  if(r.basis){
+    const known = RIGHTS_BASES[r.basis];
+    const b = document.createElement('div');
+    b.className = 'media-rights-basis';
+    const words = document.createElement('span');
+    words.textContent = known ? known[0] : r.basis;
+    if(!known) words.setAttribute('translate', 'no');
+    b.appendChild(words);
+    if(known && known[1]){
+      const a = document.createElement('a');
+      a.href = known[1]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = 'The text';
+      b.append(' ', a);
+    }
+    el.appendChild(b);
+  }
+}
+/* A reader on the site looks at a file here and keeps nothing of it: no menu
+   with Save, no download in a clip's controls, no picture-in-picture. It
+   stops a click, not a screenshot, and is not meant to. */
+function keepMediaHere(el){
+  if(!readOnlyView) return;
+  if(el.tagName === 'VIDEO'){ el.setAttribute('controlslist', 'nodownload'); el.disablePictureInPicture = true; }
+}
+document.addEventListener('contextmenu', ev=>{
+  const t = ev.target;
+  if(readOnlyView && t && /^(img|video|image)$/i.test(t.tagName || '')) ev.preventDefault();
+}, true);
 function openMediaViewer(m){
   if(!m || typeof m.src !== 'string' || !m.src) return;
   const stage = mediaViewer.querySelector('.media-viewer-stage');
@@ -1022,8 +1083,10 @@ function openMediaViewer(m){
     shown.src = m.src; shown.alt = m.name || '';
     shown.draggable = false;
   }
+  keepMediaHere(shown);
   stage.appendChild(shown);
   mediaViewer.querySelector('.media-viewer-name').textContent = m.name || '';
+  paintRights(mediaViewer.querySelector('.media-viewer-rights'), m.src);
   mediaView = {el: shown, k: 1, x: 0, y: 0, drag: null, still: m.kind !== 'video' && m.kind !== 'embed', blob: null};
   const original = m.kind === 'image' || !m.kind ? (m.original || (mediaOfSrc(m.src) || {}).original) : null;
   if(original) showOriginalIn(shown, original);
