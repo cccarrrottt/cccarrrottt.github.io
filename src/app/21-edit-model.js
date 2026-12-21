@@ -537,6 +537,15 @@ function serializeSettings(o){
   // What entries were called before their ids were made short (migrateShortIds).
   const formerIds = cleanFormerIds(o.formerIds);
   if(Object.keys(formerIds).length) extra.formerIds = formerIds;
+  /* What the chart is called and says it is, written in About
+     (showChartWords, 20-about.js). Until 0.34.2 none of the four was
+     written here, so About showed them and a Save on the site sent a chart
+     without them: the owner's name for the chart never reached the
+     repository, and the next load put the platform's name back. */
+  ['title', 'description', 'tagline', 'about'].forEach(k=>{
+    const v = typeof o[k] === 'string' ? (k === 'about' ? o[k].replace(/\s+$/, '') : o[k].trim()) : '';
+    if(v) extra[k] = v;
+  });
   /* The names are keyed by a mark's key, which has a colon in it, so the
      keys are written quoted, as the meanings' are. */
   const quoted = obj=> `{${Object.keys(obj).map(k=> `${jsStr(k)}: ${jsStr(obj[k])}`).join(', ')}}`;

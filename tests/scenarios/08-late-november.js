@@ -5692,3 +5692,23 @@
     const second = await page.evaluate(() => localStorage.getItem('rizomatica.lang'));
     check('and one the new page removed does not come back from its old name', second === null, second);
   });
+
+  await scenario("21.12: what the chart is called goes with its Save", async () => {
+    // Typed in About as the owner types it, then read as Save sends it.
+    const out = await page.evaluate(() => {
+      const put = (id, v) => { const f = document.getElementById(id); f.value = v; f.dispatchEvent(new Event('change')); };
+      put('chartTitleField', 'Encyclopedia Rizomatica');
+      put('chartDescField', 'What crosses what');
+      put('chartAboutField', 'A long word about it.');
+      applyEdit(() => { SETTINGS.tagline = 'A cartography of crossed realities'; });
+      const sent = JSON.parse(chartFileText()).settings;
+      put('chartTitleField', '');
+      const emptied = JSON.parse(chartFileText()).settings;
+      return {title: sent.title, description: sent.description, about: sent.about, tagline: sent.tagline,
+              gone: !('title' in emptied), taglineStays: emptied.tagline === 'A cartography of crossed realities'};
+    });
+    check('the name, the description, the tagline and the word in About are in what Save sends',
+          out.title === 'Encyclopedia Rizomatica' && out.description === 'What crosses what' &&
+          out.about === 'A long word about it.' && out.tagline === 'A cartography of crossed realities', JSON.stringify(out));
+    check('and a name taken away is taken out of it, the rest staying', out.gone && out.taglineStays, JSON.stringify(out));
+  });
