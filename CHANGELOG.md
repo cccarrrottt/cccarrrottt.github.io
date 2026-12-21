@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.34.1 — "A new address" (2026-12-20)
+
+- The site moves to https://encyclopediarizomatica.github.io, published from the repository encyclopediarizomatica/encyclopediarizomatica.github.io: the page, the write service and the chart's schema name that address, and the chart's links to its own entries follow it. What this browser kept for the old address stays with the old address, so the owner signs in once more at the new one.
+
 ## 0.34.0 — "Rizomatica" (2026-12-19)
 
 - The platform is called Rizomatica API now, and this chart Encyclopedia Rizomatica: the chart's name is its own (set in About), and the wordmark on the top bar shows it, the words joined by the red dot, broken after it on a phone; a chart that names nothing is called Rizomatica API. The icon is E·R. The platform is renamed all through, not only where a reader sees it: the write service is rizomatica-api, the variables and secrets CI reads are RIZOMATICA_, the built page is rizomatica.html. Nothing kept is lost to it: a variable or secret under its old RHIZOME_ name is still read, every key this browser holds under the old name is copied to the new one when the page first opens, the drafts and the outbox stay where they were, and a picture picked from a drive before the rename is still served by the old service at the address the chart names.
