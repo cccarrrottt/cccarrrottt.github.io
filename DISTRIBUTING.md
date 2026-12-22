@@ -174,9 +174,8 @@ The browser suite draws a chart of its own, `tests/fixtures/chart.json`
 with its pictures in `tests/fixtures/media/`, and never reads yours. That
 is why a code push comes out green whatever your chart holds, and why
 bringing in the original's code later does not depend on it either.
-(`src/chart.json`, the original's chart, is still in your copy of the
-code until the original keeps its chart elsewhere; nothing of yours reads
-it.)
+The original keeps its chart in a repository of its own, so your copy of
+the code carries none of it.
 
 Then give it its own name: *About → The chart's name and description*.
 The name is the tab's title and what a link to your site shows, with the

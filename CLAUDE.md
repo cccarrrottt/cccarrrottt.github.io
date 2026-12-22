@@ -96,9 +96,11 @@ from before 0.23.0 (`chartOfText`), and a page from then still opens.
 below) — for a copy whose `data` is this repository, `src/chart.json`.
 Save on the published site commits it through the write service
 (`worker/`), so that file is current by construction, and `build.py` makes
-the page from `src/` and that file and nothing else. When `data` names
-another repository, `src/chart.json` here is only what the suite and a
-fresh checkout draw, not the chart the site publishes.
+the page from `src/` and that file and nothing else. This repository's
+`data` names another, so it holds no `src/chart.json`: a checkout builds
+the empty chart (`EMPTY_CHART_TEXT`), `src/index.html` draws it too, the
+build guard and `tools/chart_check.js` take the suite's fixture, and CI
+fetches the real one to publish.
 
 It goes into the page as JSON in a `<script type="application/json"
 id="chart-data">`, which a browser does not run; `CHART_IN` (`01-store.js`)

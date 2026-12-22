@@ -58,8 +58,10 @@ back, refusing a file that holds no chart.
 CI runs the chart check, build, build guard, lint, worker and reckoner tests,
 the snapshots, and the browser suite against `dist` and `src` in four shards
 each. On `main`, once green, `dist/site/` goes to GitHub Pages and `worker/`
-to Cloudflare. A push that changes only `src/chart.json` and `src/media/`
-(a Save) skips the suite and is published once the chart check passes.
+to Cloudflare. The chart lives where `data` in `src/app/00-config.js` says
+(for this site, a repository of its own); a Save there dispatches a publish
+that skips the suite and goes out once the chart check passes, and so does
+a push that changes only a `chart.json` and `media/` kept in this repository.
 
 Pages' source must stay **GitHub Actions**; set to a branch, Pages serves
 this README instead of the chart.
@@ -68,7 +70,7 @@ this README instead of the chart.
 
 On the site the page opens as a reader. **Sign in** with GitHub lets a
 reader post suggestions; for a login in `OWNERS` or `EDITORS` the same tab
-becomes the editor, and **Save** commits `src/chart.json` through the write
+becomes the editor, and **Save** commits the chart's `chart.json` through the write
 service. The hidden controls are not the security: the service is. It hands
 sessions only to listed logins and the site's origin, commits with the
 owner's own GitHub App token (so GitHub checks again), and merges a save made
@@ -143,7 +145,7 @@ Cloudflare Web Analytics (no cookies). Faults in readers' browsers go to
 
 ## The chart file
 
-`src/chart.json`, one item to a line: `format`, `$schema`, then `nodes`,
+`chart.json`, one item to a line: `format`, `$schema`, then `nodes`,
 `edgeStyles`, `splits`, `stickers`, `media`, `comments`, `tagCats`, `refs`
 and `settings` (`src/site/chart.schema.json` describes it all). An entry is
 a record with named fields:
@@ -191,5 +193,5 @@ The browser suite is 229 named scenarios, independent of one another.
 
 ## Licence
 
-The platform is MIT (`LICENSE`). The chart's content — `src/chart.json`,
-`src/media/`, `tests/fixtures/` — belongs to its own authors; see `NOTICE`.
+The platform is MIT (`LICENSE`). A chart's content — the chart's own
+repository, and `tests/fixtures/` here — belongs to its own authors; see `NOTICE`.

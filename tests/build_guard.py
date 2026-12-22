@@ -50,6 +50,9 @@ def sandbox():
     for part in ('src', 'dist', 'tools'):
         if (ROOT / part).exists():
             shutil.copytree(ROOT / part, tmp / part)
+    # The platform keeps no chart of its own; the guard builds the suite's.
+    if not (tmp / 'src' / 'chart.json').exists():
+        shutil.copy(ROOT / 'tests' / 'fixtures' / 'chart.json', tmp / 'src' / 'chart.json')
     shutil.copy(ROOT / 'build.py', tmp / 'build.py')
     return tmp
 
@@ -134,7 +137,7 @@ def main():
     # declaration written in here would travel with every copy exported
     # from the site and freeze it on the reader's disk.
     check('with no read-only declaration built into it',
-          '@@SHARE' not in built and '<title>Encyclopedia Rizomatica</title>' in built)
+          '@@SHARE' not in built and re.search(r'<title>[^<]+</title>', built))
 
     # The chart is src/chart.json and nothing else. A build used to carry the
     # chart over from the dist/rizomatica.html it was about to replace, because
@@ -144,6 +147,7 @@ def main():
     # build that read its own previous output could only ever put back
     # something src/chart.json no longer says.
     tmp = sandbox()
+    run(tmp)
     old = tmp / 'dist' / 'rizomatica.html'
     old.write_text(edit_one_label(old.read_text(encoding='utf-8')), encoding='utf-8')
     seed = (tmp / 'src' / 'chart.json').read_text(encoding='utf-8')
@@ -753,7 +757,9 @@ def main():
     code, own, err = where(GITHUB_REPOSITORY=config.get('repo', ''))
     check('where this repository lives is what 00-config.js and wrangler.toml say',
           code == 0 and own.get('upstream') == 'true' and own.get('site') == config.get('site') and own.get('api') == config.get('api')
-          and own.get('owners') == wrangler.get('OWNERS') and own.get('data_here') == 'true', str(own) + err)
+          and own.get('owners') == wrangler.get('OWNERS') and own.get('data') == config.get('data')
+          and own.get('data_here') == str(config.get('data', '').lower().startswith(config.get('repo', '').lower() + '/')).lower(),
+          str(own) + err)
     code, fork, err = where(GITHUB_REPOSITORY='Alice/rhizome', GITHUB_REPOSITORY_OWNER='Alice')
     check('a fork lives where Pages serves it, is edited by its owner, and keeps its chart in itself, in data/',
           code == 0 and fork.get('upstream') == 'false' and fork.get('site') == 'https://alice.github.io/rhizome'

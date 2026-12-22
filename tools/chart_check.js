@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Is src/chart.json the chart, and the chart the schema describes?
+/* Is the chart a chart, and the chart the schema describes?
  *
  *   node tools/chart_check.js
  *
@@ -33,9 +33,12 @@ const ROOT = path.join(__dirname, '..');
 
 (async () => {
   const w = (await import(path.join(ROOT, 'worker', 'node.mjs'))).default;
-  /* src/chart.json, or the chart CI fetched from the repository the site's
-     `data` names, when that is another (RIZOMATICA_CHART, as build.py takes it). */
-  const file = process.env.RIZOMATICA_CHART ? path.resolve(process.env.RIZOMATICA_CHART) : path.join(ROOT, 'src', 'chart.json');
+  /* The chart CI fetched from where `data` names (RIZOMATICA_CHART, as
+     build.py takes it), or src/chart.json; a checkout with neither holds the
+     suite's fixture to the schema, so the check still asks something. */
+  const own = path.join(ROOT, 'src', 'chart.json');
+  const file = process.env.RIZOMATICA_CHART ? path.resolve(process.env.RIZOMATICA_CHART)
+    : fs.existsSync(own) ? own : path.join(ROOT, 'tests', 'fixtures', 'chart.json');
   const name = path.relative(process.cwd(), file) || file;
   // No file yet is a fork's chart before its first Save: the page draws an
   // empty chart and the service makes the file then (NO_CHART).
