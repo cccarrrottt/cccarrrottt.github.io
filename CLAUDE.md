@@ -129,6 +129,7 @@ python3 tests/build_guard.py     # ~seconds
 python3 tools/lint.py            # ~seconds, and tools/tdz.js with it
 node tests/worker.js             # ~instant, the write service
 node tests/reckon.js             # ~instant, the reckoner
+python3 tools/bake.py --check    # ~seconds, the copies readers are shown (Pillow, ffmpeg)
 node tests/regression.js         # ~6 minutes, against dist
 node tests/regression.js src     # ~6 minutes, against src
 node tests/snapshots.js          # ~10s, the look, by the pixel
@@ -382,8 +383,13 @@ site") and `build_guard`:
   publishes no `media/`: the service passes each file on from the chart's
   repository (`GET /media/…`, `worker/media.js`) to the site's own pages
   only, by Origin or Referer (`fromTheSite`, which guards the drives' files
-  too), and the page asks it there (`shownSrc`; `chartSrcOf` back). The
-  chart still names `media/…`. The service refuses a file whose
+  too), and the page asks it there (`shownSrc`; `chartSrcOf` back). What
+  it passes on is a copy for showing, made by CI after each publish
+  (`tools/bake.py`, the `copies` job) and kept in the service's KV
+  (`COPIES`): a picture ≤1600 px as WebP, a clip ≤720p as H.264, without
+  metadata; until it is made, the file itself, briefly cached. The owner's
+  and an editor's page asks for the file with `?original` and the session
+  (`mediaRefData`). The chart still names `media/…`. The service refuses a file whose
   bytes are not its name and a chart naming a path nobody sent. Anything
   that leaves the site (Export, Export the contents, the PNG/SVG picture) inlines
   them again with `inlineMediaRefs` — but a reader's Export on the site

@@ -82,7 +82,10 @@ async function mediaRefData(ref){
   if(refData.has(ref)) return refData.get(ref);
   let uri = null;
   try{
-    const r = await fetch(shownSrc(ref));
+    // Readers are shown a copy (tools/bake.py); what the owner takes away is the file.
+    const token = ON_SITE && siteOwner && shownSrc(ref) !== ref && siteSession();
+    const r = token ? await fetch(shownSrc(ref) + '?original', {headers: {Authorization: 'Bearer ' + token}, cache: 'no-store'})
+                    : await fetch(shownSrc(ref));
     if(r.ok){
       const ext = ref.slice(ref.lastIndexOf('.') + 1);
       const type = Object.keys(MEDIA_EXT).find(t => MEDIA_EXT[t] === ext);
