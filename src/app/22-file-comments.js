@@ -737,7 +737,14 @@ function readSuggestionIssue(issue){
 async function loadPublicSuggestions(){
   const out = [];
   try{
-    for(let n = 1; n <= SUGGESTION_PAGES; n++){
+    // On the site the service reads them, so the chart's repository may be private.
+    if(ON_SITE && SITE_API){
+      const res = await fetch(SITE_API + '/suggestions/open');
+      const got = res.ok ? await res.json() : null;
+      if(!got || !Array.isArray(got.suggestions)){ renderSuggestions('The suggestions could not be fetched.'); return; }
+      got.suggestions.forEach(x=> out.push(x));
+    }
+    else for(let n = 1; n <= SUGGESTION_PAGES; n++){
       const res = await fetch(`https://api.github.com/repos/${DATA_PLACE.repo}/issues?state=open&per_page=100&page=${n}`,
                               {headers: {'Accept': 'application/vnd.github+json'}});
       if(!res.ok){

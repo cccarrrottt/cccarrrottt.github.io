@@ -90,3 +90,10 @@ binding = "FAULTS"
 # worker/media.js), made by CI after each deploy. No id, as above.
 [[kv_namespaces]]
 binding = "COPIES"
+
+# How many of the chart's files one address may ask for in a minute
+# (worker/media.js): plenty to look at the chart, too few to take all of it.
+[[ratelimits]]
+name = "MEDIA_LIMIT"
+namespace_id = "1001"
+simple = { limit = 200, period = 60 }

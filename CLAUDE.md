@@ -389,7 +389,12 @@ site") and `build_guard`:
   (`COPIES`): a picture ≤1600 px as WebP, a clip ≤720p as H.264, without
   metadata; until it is made, the file itself, briefly cached. The owner's
   and an editor's page asks for the file with `?original` and the session
-  (`mediaRefData`). The chart still names `media/…`. The service refuses a file whose
+  (`mediaRefData`). One address may ask for `MEDIA_LIMIT` files a minute
+  (a Cloudflare rate limit; a clip's later parts are not counted). The
+  service reads the files, like the history and the open suggestions, with
+  the app's token (`appReading`), so the chart's repository may be private;
+  a reader's suggestion is then opened by the app and names them in its
+  marker (`by`, believed only of an issue a bot opened). The chart still names `media/…`. The service refuses a file whose
   bytes are not its name and a chart naming a path nobody sent. Anything
   that leaves the site (Export, Export the contents, the PNG/SVG picture) inlines
   them again with `inlineMediaRefs` — but a reader's Export on the site
@@ -449,7 +454,9 @@ field's pages and a double line's gap (`--field`), the picture lies on
 the field, filling it or repeated (`syncBackdrop`, `10-decor.js`); it is
 set from Background in the menu over open paper (`49-background.js`).
 About's "History of edits" lists the commits of `src/chart.json` from
-GitHub's API (`48-history.js`), with links to each change on GitHub,
+GitHub's API (`48-history.js`) — on the site through the service
+(`/history`, `/chart-at`, `worker/reading.js`, with the app's token, so the
+chart's repository may be private) — with links to each change on GitHub,
 and "look" opens a save as the chart it was (`openLookBack`): the page
 with `#at=<commit>`, in a tab of its own so the owner's page is never the
 one looking back, read-only for everybody (`lookBackSha` stops

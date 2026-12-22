@@ -91,6 +91,10 @@
                              : r.fulfill({status: 404, body: ''});
     }
     if(q.method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
+    // The file's history and a save, read by the service for anybody.
+    if(u.pathname === '/history'){ api.historyAsked = u.search; return reply(200, [{sha: 'feedbee1', commit: {message: 'Chart: 1 entry added', author: {date: '2026-12-01T10:00:00Z'}}}]); }
+    if(u.pathname === '/suggestions/open') return reply(200, {suggestions: []});
+    if(u.pathname === '/chart-at'){ api.chartAtAsked = u.search; return r.fulfill({status: 200, headers: cors, contentType: 'application/json', body: '{"nodes": [{"id": "a", "label": "Then"}]}'}); }
     if(u.pathname === '/login'){
       // What the real service does at the end of a sign-in, minus GitHub.
       return r.fulfill({status: 200, contentType: 'text/html', body:
@@ -391,6 +395,16 @@
         JSON.stringify({fromPath, from: api.mediaFrom, onSite: api.mediaOnSite}));
   check('an exported chart carries the picture inside it, not its path', fromPath.exportInlined);
   check('and what the owner takes away is the file itself, asked for with the session', SESSIONS.indexOf(api.originalBy) >= 0, api.originalBy);
+  const read = await site.evaluate(async () => {
+    const list = await fetchChartHistory(1);
+    const then = await fetchChartAt('feedbee1');
+    return {first: list[0] && list[0].sha, then: then.includes('Then'),
+            placeIn: 'in=' + encodeURIComponent(DATA_PLACE.repo + '/' + DATA_PLACE.path + '@' + DATA_PLACE.branch)};
+  });
+  const placeIn = read.placeIn;
+  check('on the site the history and a save as it was are read through the service, so the repository may be private',
+        read.first === 'feedbee1' && read.then && /page=1/.test(api.historyAsked) && api.historyAsked.includes(placeIn)
+        && /sha=feedbee1/.test(api.chartAtAsked) && api.chartAtAsked.includes(placeIn), JSON.stringify({read, h: api.historyAsked, c: api.chartAtAsked}));
 
   /* The site's page keeps its program and stylesheet beside it; a copy of
      it is one file, opened where they are not. */
@@ -678,7 +692,7 @@
   const dataRaw = FIXTURE_RAW;
   const dataSha = require('crypto').createHash('sha1')
     .update(Buffer.concat([Buffer.from(`blob ${dataRaw.length}\0`), dataRaw])).digest('hex');
-  const api = {asked: 0, loginAs: [], account: 'reader', posted: [], resolved: [], list: [], ghAsked: 0};
+  const api = {asked: 0, loginAs: [], account: 'reader', posted: [], resolved: [], list: [], ghAsked: 0, openAsked: 0};
   const c = await browser.newContext({viewport:{width:1500, height:950}, serviceWorkers: 'block'});
   const quiet = r => r.fulfill({status: 200, contentType: 'text/css', body: ''});
   await c.route('https://fonts.googleapis.com/**', quiet);
@@ -717,6 +731,8 @@
       return r.fulfill({status: 200, contentType: 'text/html', body:
         `<script>opener.postMessage({rizomaticaSession:${JSON.stringify(token)}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
     }
+    // What anybody sees, read by the service from the issues (worker/reading.js).
+    if(u.pathname === '/suggestions/open'){ api.openAsked++; return reply(200, {suggestions: api.list}); }
     api.asked++;
     const who = {'Bearer reader-session': 'reader', 'Bearer good-session': 'owner'}[q.headers()['authorization']];
     if(!who) return reply(401, {error: 'not signed in.'});
@@ -784,9 +800,8 @@
   check('opened from an entry, the form says which entry it is about', r0.open && r0.about.includes(name1), r0.about);
   check('signed out, it offers a GitHub sign-in instead of Post', r0.signIn && !r0.post && !r0.switchShown);
   check('and the page has asked the service nothing yet', api.asked === 0, `${api.asked} requests`);
-  check('signed out, the open suggestions are listed all the same, read from GitHub',
-        api.ghAsked > 0 && r0.items.join() === 'someone-else' && r0.github && r0.closers === 0, JSON.stringify(r0));
-  check('only issues carrying the marker are listed, never an ordinary issue or a pull request', r0.items.length === 1);
+  check('signed out, the open suggestions are listed all the same, read by the service as anybody\'s',
+        api.openAsked > 0 && api.ghAsked === 0 && r0.items.join() === 'someone-else' && r0.github && r0.closers === 0, JSON.stringify(r0));
   check('and what GitHub hands back is still shown as text', r0.imgs === 0, JSON.stringify(r0));
   check('signed out, the entry a suggestion is about wears its mark', r0.marks.join() === ids[0], JSON.stringify(r0.marks));
 
@@ -852,7 +867,7 @@
   check('the list scrolls on its own, with a bar, under the form', r2.scroll === 'scroll', r2.scroll);
 
   /* ---- the reader leaves ---- */
-  const ghBefore = api.ghAsked;
+  const openBefore = api.openAsked;
   const r3 = await site.evaluate(async () => {
     document.getElementById('commentsClose').click();
     document.getElementById('ownerBtn').click();
@@ -867,8 +882,8 @@
   });
   check('signing out forgets the reader, and what the session listed goes with it',
         r3.stored === null && r3.button === 'Sign in' && r3.right === 0, JSON.stringify(r3));
-  check('and the marks come back as any reader sees them, read from GitHub again',
-        r3.marks === 2 && api.ghAsked > ghBefore, JSON.stringify(r3));
+  check('and the marks come back as any reader sees them, read again',
+        r3.marks === 2 && api.openAsked > openBefore, JSON.stringify(r3));
   check('read from GitHub, a suggestion\'s own title comes back without its kind, and an untitled one has none',
         Array.isArray(r3.ghTitles) && r3.ghTitles.join('|') === 'A sequel|', JSON.stringify(r3.ghTitles));
 

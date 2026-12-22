@@ -139,6 +139,14 @@ function fakeGitHub(){
       }
     }
     if(p === '/git/ref/heads/main') return ok({object: {sha: gh.head}});
+    if(p === '/commits' && method === 'GET'){
+      (gh.historyBy = gh.historyBy || []).push(gh.users[auth]);
+      return ok([{sha: gh.head, commit: {message: 'Chart: 1 entry added'}}]);
+    }
+    if(/^\/contents\//.test(p) && method === 'GET'){
+      const text = gh.dataAt(u.searchParams.get('ref'));
+      return text == null ? new Response('{}', {status: 404}) : new Response(text, {status: 200});
+    }
     let m;
     if(p === '/issues' || /^\/issues\/\d+$/.test(p)){
       if(!gh.issuesAllowed) return new Response('{}', {status: 403});
@@ -150,7 +158,7 @@ function fakeGitHub(){
       }
       if(p === '/issues' && method === 'POST'){
         const issue = {number: gh.issues.length + 1, state: 'open', title: body.title, body: body.body,
-                       user: {login: gh.users[auth]}, created_at: new Date().toISOString(),
+                       user: {login: gh.users[auth], type: /\[bot\]$/.test(gh.users[auth]) ? 'Bot' : 'User'}, created_at: new Date().toISOString(),
                        html_url: 'https://github.com/owner/site/issues/' + (gh.issues.length + 1)};
         gh.issues.push(issue);
         return ok(issue);
@@ -1652,6 +1660,40 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     body = await r.json();
     check('a key the service cannot read is named, not reported as a failure', r.status === 503 && /GITHUB_APP_PRIVATE_KEY/.test(body.error), JSON.stringify(body));
 
+    /* What any reader may see of the chart's repository is read with the
+       app's token, so the repository may be private. */
+    w.forgetAppTokens();
+    asked.length = 0;
+    gh.issues.length = 0;
+    const aReader = await w.seal(ENV, 'session', {login: 'a-reader', gh: 'tok-reader', as: 'reader', exp: Date.now() + 60000});
+    r = await svc.fetch(new Request(SVC + '/suggest', {method: 'POST', headers: {Authorization: 'Bearer ' + aReader, Origin: SITE,
+      'Content-Type': 'application/json'}, body: JSON.stringify({kind: 'addition', text: 'One more, please.'})}), AENV);
+    body = await r.json();
+    const opened = gh.issues[0];
+    check('a reader\'s suggestion is opened by the app, saying whose it is, so they need no access to the repository',
+          r.status === 200 && opened && opened.user.login === 'rhizome[bot]' && body.suggestion.login === 'a-reader' && body.suggestion.mine === true
+          && asked.some(a => a.body && JSON.stringify(a.body.permissions) === JSON.stringify({issues: 'write'})), r.status + ' ' + JSON.stringify(body));
+    r = await svc.fetch(new Request(SVC + '/suggestions/open', {headers: {Origin: SITE}}), AENV);
+    body = await r.json();
+    check('and anybody, signed in or not, sees it as the reader\'s',
+          r.status === 200 && body.suggestions.length === 1 && body.suggestions[0].login === 'a-reader', JSON.stringify(body));
+    const forged = {number: 9, body: 'Mine.\n\n<!-- ' + w.SUGGESTION_MARK + encodeURIComponent(JSON.stringify({kind: 'addition', by: 'TheOwner'})) + ' -->',
+                    user: {login: 'someone', type: 'User'}};
+    check('a marker naming another author is believed only of an issue the app opened', w.readSuggestion(forged).login === 'someone');
+    gh.historyBy = [];
+    r = await svc.fetch(new Request(SVC + '/history?page=1', {headers: {Origin: SITE}}), AENV);
+    body = await r.json();
+    check('the file\'s history is read with the app\'s token', r.status === 200 && body[0].sha === gh.head && gh.historyBy[0] === 'rhizome[bot]',
+          r.status + ' ' + JSON.stringify(gh.historyBy));
+    r = await svc.fetch(new Request(SVC + '/chart-at?sha=' + gh.head, {headers: {Origin: SITE}}), AENV);
+    check('and so is the file as a save left it', r.status === 200 && await r.text() === gh.dataAt(gh.head), String(r.status));
+    gh.historyBy = [];
+    r = await svc.fetch(new Request(SVC + '/history?in=' + encodeURIComponent('elsewhere/other/chart.json@main'), {headers: {Origin: SITE}}), AENV);
+    check('another repository than the chart\'s is never read with it', gh.historyBy.every(b => b !== 'rhizome[bot]'), JSON.stringify(gh.historyBy));
+    r = await svc.fetch(new Request(SVC + '/chart-at?sha=' + encodeURIComponent('../x y'), {headers: {Origin: SITE}}), AENV);
+    check('a save that is not named by a commit is refused', r.status === 400, String(r.status));
+    gh.issues.length = 0;
+
     /* An editor's save after the owner has moved the chart (the fourth
        review, 14.12): the editor's own token may not read where it went,
        and the move leaves the old file where it was, so a save there
@@ -2003,6 +2045,19 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('the owner has it, from the repository, and it is not kept on the way',
           r.status === 200 && await r.text() === 'png-bytes' && r.headers.get('Content-Type') === 'image/png'
           && /no-store/.test(r.headers.get('Cache-Control')) && seen.length === n + 1, r.status + ' ' + r.headers.get('Cache-Control'));
+
+    /* Too many files a minute from one address are refused, a clip's later parts not counted. */
+    const counted = [];
+    let room = 2;
+    const LENV = {...CENV, MEDIA_LIMIT: {limit: async ({key}) => { counted.push(key); return {success: room-- > 0}; }}};
+    const lcall = h => svc.fetch(new Request(SVC + '/media/' + H + '.png', {headers: Object.assign({Referer: SITE + '/', 'CF-Connecting-IP': '203.0.113.5'}, h || {})}), LENV);
+    const a = (await lcall()).status, b = (await lcall()).status, later = (await lcall({Range: 'bytes=5-'})).status;
+    r = await lcall();
+    check('past the limit an address is refused for a minute, and a clip\'s later part is not counted',
+          a === 200 && b === 200 && later === 206 && r.status === 429 && r.headers.get('Retry-After') === '60'
+          && counted.length === 3 && counted.every(k => k === '203.0.113.5'), [a, b, later, r.status, counted.length].join(' '));
+    r = await lcall({Referer: 'https://elsewhere.example/'});
+    check('and a page of another site is refused before it is counted', r.status === 403 && counted.length === 3);
     globalThis.fetch = before;
   }
 
