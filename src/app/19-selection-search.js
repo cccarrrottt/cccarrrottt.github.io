@@ -836,6 +836,7 @@ function rebuildChart(how){
   underGlowsWatch();
   if(bioCardNodeId && !nodes.has(bioCardNodeId)) closeBioCard();
   else drawBioCard();
+  dropUnusedHalos();
   paintSuggestionMarks();
   textViewChanged();
   dropOrphanFloaters();

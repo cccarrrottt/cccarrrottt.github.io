@@ -301,7 +301,7 @@ function takeOutbox(kept){
     savedParts = snapshotParts();
     rebuildChart();
     buildSideTabs();
-  }catch(e){}
+  }catch(e){ caughtFault('outbox', e); }
   refreshSaveUI();
 }
 

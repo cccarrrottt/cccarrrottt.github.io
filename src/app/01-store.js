@@ -75,6 +75,22 @@ function reportFault(kind, message, file, line, col, stack){
   try{ if(navigator.sendBeacon && navigator.sendBeacon(SITE_API + '/report', body)) return; }catch(e){}
   try{ fetch(SITE_API + '/report', {method: 'POST', body, mode: 'no-cors', keepalive: true}).catch(()=>{}); }catch(e){}
 }
+/* A stand-in for an editing function (editor_stubs, build.py) whose answer
+   tools/lazy.js promises a reader never asks for, asked before the editor
+   came: the promise was wrong, and the owner hears of it. */
+// eslint-disable-next-line no-unused-vars -- called by the stand-ins build.py writes
+function stubReached(name){
+  (window.stubsReached || (window.stubsReached = [])).push(name);
+  reportFault('stub', name + ' was asked before the editor came');
+}
+/* A throw of the program's own that is caught so the page goes on (a
+   rebuild after an import, closing what was open): a fault on the site, a
+   warning elsewhere, so it is not lost where nobody looks. */
+function caughtFault(where, e){
+  const message = where + ': ' + (e && e.message ? e.message : String(e));
+  if(ON_SITE && SITE_API) reportFault('caught', message, '', 0, 0, e && e.stack);
+  else if(window.console) console.warn(message);
+}
 if(ON_SITE && SITE_API){
   window.addEventListener('error', e=>{
     /* A script from another origin reports only "Script error." and

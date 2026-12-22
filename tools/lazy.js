@@ -90,6 +90,13 @@ const KNOWN = {
   anchorFractionAt: 'a callout\'s anchor carried, which beginAnchorDrag (lazy) alone begins'
 };
 
+/* Of KNOWN, those a reader's page asks in its ordinary course, where
+   undefined is the answer meant. Every other stand-in of KNOWN reports
+   itself when called (stubReached, editor_stubs in build.py). */
+const ASKED_BY_READERS = [
+  'carryStash', 'amalgamStash', 'pictureAtPoint', 'openNodeEditor', 'edgeIsPicked', 'nudgePicked'
+];
+
 /* Functions of a lazy part named as a value elsewhere, and why the
    stand-in held there is never the one called. Empty, and best kept so. */
 const HELD = {
@@ -120,6 +127,8 @@ function analyse(code, starts, lazy){
   })(ast, null);
   const global = scopes.globalScope;
   const out = [];
+  // A name said to be asked by readers must be one of KNOWN's, or it says nothing.
+  for(const name of ASKED_BY_READERS) if(!KNOWN[name]) out.push({line: 0, column: 0, name, kind: 'asked, not known', part: 'tools/lazy.js'});
   for(const v of global.variables){
     const def = v.defs[0];
     if(!def) continue;

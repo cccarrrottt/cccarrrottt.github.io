@@ -548,6 +548,21 @@ def split_site_program(app_js):
     return head, editor
 
 
+def promised_stubs():
+    """The functions tools/lazy.js lists in KNOWN, as promises that a reader
+    never reaches them, but for those ASKED_BY_READERS says a reader's page
+    asks in its ordinary course. Their stand-ins say so when called
+    (stubReached), so a broken promise shows in About's list of faults."""
+    text = read(ROOT / 'tools' / 'lazy.js')
+    def block(open_, close):
+        start = text.index(open_) + len(open_)
+        return re.sub(r"'(?:\\.|[^'\\])*'", "''", text[start:text.index(close, start)])
+    known = set(re.findall(r'(?:^|[,{])\s*([A-Za-z_$][\w$]*)\s*:', block('const KNOWN = {', '\n};'), re.M))
+    start = text.index('const ASKED_BY_READERS = [')
+    asked = set(re.findall(r"'([A-Za-z_$][\w$]*)'", text[start:text.index('];', start)]))
+    return known - asked
+
+
 def editor_stubs(head_js, editor_js):
     """An empty function for each one the editing parts declare and the rest
     of the program names, so that on the site a call before the editor has
@@ -560,11 +575,13 @@ def editor_stubs(head_js, editor_js):
     # Every word of the rest not after a dot, gathered once: a search per
     # name over the whole program was nearly all of a build's time.
     named = set(re.findall(r'(?<![\w$.])[\w$]+', head_js))
+    promised = promised_stubs()
     out = []
     for m in re.finditer(r'^(async\s+)?function\s*(\*?)\s*([\w$]+)', editor_js, re.M):
         name = m.group(3)
         if name in named:
-            out.append(f'{m.group(1) or ""}function{m.group(2)} {name}(){{}}')
+            body = f'stubReached("{name}")' if name in promised else ''
+            out.append(f'{m.group(1) or ""}function{m.group(2)} {name}(){{{body}}}')
     return out
 
 

@@ -231,6 +231,12 @@
   check('a reader\'s page never asks for the editing parts, and runs without them',
         !api.editorAsked && readerStubs.named && readerStubs.stub && !readerStubs.editorHere,
         JSON.stringify({asked: api.editorAsked, readerStubs}));
+  /* A stand-in tools/lazy.js promises a reader never asks for says so when
+     asked (stubReached), and this reader asked none. */
+  const promised = await site.evaluate(() => ({reached: window.stubsReached || [],
+    says: typeof deleteRef === 'function' && /stubReached\(\s*["']deleteRef["']\s*\)/.test(String(deleteRef))}));
+  check('a stand-in promised never to be asked by a reader reports itself, and none was asked',
+        promised.says && !promised.reached.length, JSON.stringify(promised));
 
   /* What the reader carries away is a copy of their own. Driven through the
      button, with the download plumbing stubbed, and opened the way a reader
