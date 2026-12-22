@@ -3,9 +3,12 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.37.2';
+const APP_VERSION = '0.37.3';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.37.3', date:'2026-12-22', title:'Without asking which', notes:[
+'Signing in takes the account the browser is already signed in to, without asking which: on GitHub, as the owner and as a reader who suggests, and when Google Drive, Yandex Disk or Dropbox is connected. To use another account, sign out of it at the service first. Google still asks for its consent, without which a drive connected again would not stay connected.'
+  ]},
   {v:'0.37.2', date:'2026-12-22', title:'Set up by one button', notes:[
 'A copy of the platform made from a fork sets up its sign-in with one button: its write service has a page, /setup, that asks GitHub to make the GitHub App with the service\'s addresses and permissions already filled in, and takes the app\'s keys back itself. Nobody copies a client id, a secret or a private key by hand, and editors\' saves work from the start. Only an app made by the repository\'s owner or a listed owner is kept; one made by anybody else is deleted. Keys set as Secrets by hand still win.',
 'A fork gives CI one Cloudflare token: the account it belongs to is asked of Cloudflare, so CLOUDFLARE_ACCOUNT_ID no longer has to be copied. The setup page\'s address is printed in the run\'s summary.'

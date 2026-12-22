@@ -74,9 +74,6 @@ export async function login(env, url){
   to.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
   to.searchParams.set('redirect_uri', url.origin + '/callback');
   to.searchParams.set('state', state);
-  /* A reader is asked which account to use; otherwise GitHub silently signs in
-     whoever the browser already knows. The owner's sign-in stays one click. */
-  if(as === 'reader') to.searchParams.set('prompt', 'select_account');
   return Response.redirect(to.toString(), 302);
 }
 

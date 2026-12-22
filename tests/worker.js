@@ -576,9 +576,9 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
      Owner sign-in is still turned away above. */
   r = await call('/login?as=reader&origin=' + encodeURIComponent(SITE));
   const rto = r.status === 302 ? new URL(r.headers.get('Location')) : null;
-  check('a reader is asked which GitHub account to use', !!rto && rto.searchParams.get('prompt') === 'select_account',
+  check('a reader is signed in as the browser\'s GitHub account, not asked to choose one', !!rto && !rto.searchParams.has('prompt'),
         rto && rto.toString());
-  check('the owner\'s sign-in is not', !!to && !to.searchParams.has('prompt'), to && to.toString());
+  check('and so is the owner', !!to && !to.searchParams.has('prompt'), to && to.toString());
   r = await call(`/callback?code=code-reader&state=${rto && rto.searchParams.get('state')}`);
   const rhtml = await r.text();
   const rhanded = /"rizomaticaSession":"([^"]+)"/.exec(rhtml);
@@ -943,7 +943,8 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('…and a drive that will not renew is named as lost, not brought back',
           r.status === 200 && (body.lost || []).join() === 'gdrive' && !(body.connected || []).includes('gdrive'), JSON.stringify(body).slice(0, 160));
     const gauth = new URL((await connect('gdrive', 'good')).to);
-    check('connecting Google asks which account, every time', /select_account/.test(gauth.searchParams.get('prompt') || ''), gauth.searchParams.get('prompt'));
+    check('connecting Google takes the browser\'s account without asking which, and still comes back renewable',
+          gauth.searchParams.get('prompt') === 'consent' && gauth.searchParams.get('access_type') === 'offline', gauth.searchParams.get('prompt'));
     let tok = withDrive ? await w.seal(ENV, 'session', withDrive) : own;
     r = await post('/cloud/gdrive/list', tok, {});
     body = await r.json();

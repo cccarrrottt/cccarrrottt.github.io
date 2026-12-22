@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.37.3 — "Without asking which" (2026-12-22)
+
+- Signing in takes the account the browser is already signed in to, without asking which: on GitHub, as the owner and as a reader who suggests, and when Google Drive, Yandex Disk or Dropbox is connected. To use another account, sign out of it at the service first. Google still asks for its consent, without which a drive connected again would not stay connected.
+
 ## 0.37.2 — "Set up by one button" (2026-12-22)
 
 - A copy of the platform made from a fork sets up its sign-in with one button: its write service has a page, /setup, that asks GitHub to make the GitHub App with the service's addresses and permissions already filled in, and takes the app's keys back itself. Nobody copies a client id, a secret or a private key by hand, and editors' saves work from the start. Only an app made by the repository's owner or a listed owner is kept; one made by anybody else is deleted. Keys set as Secrets by hand still win.
