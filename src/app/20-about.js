@@ -3,9 +3,15 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.36.1';
+const APP_VERSION = '0.37.1';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.37.1', date:'2026-12-22', title:'Read again', notes:[
+'Import carries the line under the wordmark. A chart imported, or merged by a Save, kept the line of the chart it replaced and dropped its own; every setting a chart file holds now goes through one list, so Import, Save and Export carry the same ones.',
+'A box asked for a pop-up card shows none until its card has words. A template that turned the card on gave every new entry an empty card beside it.',
+'A split\'s dot no longer asks the browser to lay the page out on every frame of a carry.',
+'A reader downloads less: what only the one editing does (reading a written field back, Import, the long-press menu, the page\'s own dialog, the kinds of medium and the legend\'s own rows edited, a moving picture\'s player) comes only with the editor. The reader\'s program is back to its size at the last cleanup.'
+  ]},
   {v:'0.36.1', date:'2026-12-22', title:'Turned about itself', notes:[
 'A character\'s card glows as its portrait does: at a heavier border the light round the card is thinned as the portrait\'s is, and a flat card\'s glow is no longer cut short by its edge. Entries with language tabs, links or templates glow the same way.',
 'A lever with a wavy border keeps a straight frame when it is picked. It is drawn in the middle of its box, so a lever turned a quarter turns about itself. Its value stands left or right when the entry is aligned so.',

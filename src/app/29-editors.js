@@ -145,7 +145,7 @@ function commitNodeEdit(){
     /* Only a portrait keeps a card, so the choice goes with the archetype
        rather than lingering on an entry that has no card at all. */
     const pop = newShape !== 'ellipse' && editPopCardCheck && editPopCardCheck.checked &&
-                hasSideCard({shape: newShape, popCard: true});
+                boxMayHaveCard(newShape);
     if(pop) opts.popCard = true; else delete opts.popCard;
     const popWords = editPopText ? editPopText.value.trim() : '';
     if(pop && popWords) opts.popText = popWords; else delete opts.popText;
@@ -178,7 +178,6 @@ function commitEntry(mutate){
 
 /* Edge style popover: a small card near the click, live-previewed, closed by ✕
    or a click outside. */
-
 
 /* A strip of small buttons that behaves like a <select>: one value, read with
    .value. */
@@ -257,7 +256,6 @@ const styleStatusEl = document.getElementById('styleStatus');
 function setStyleStatus(kind, msg){ styleStatusEl.className = 'editor-status show ' + kind; styleStatusEl.textContent = msg; }
 function clearStyleStatus(){ styleStatusEl.className = 'editor-status'; styleStatusEl.textContent = ''; }
 
-
 function isDefaultEdgeStyle(style){
   return style.routing===DEFAULT_EDGE_STYLE.routing && style.dash===DEFAULT_EDGE_STYLE.dash &&
     style.arrow===DEFAULT_EDGE_STYLE.arrow && !style.arrowIn && !style.teeOut && !style.teeIn && !style.openOut && !style.openIn && !style.barEnd && !style.sinusoid &&
@@ -295,5 +293,4 @@ function positionEdgePopover(evt){
   edgePopover.style.top = y + 'px';
   keepClearOfEntryPanel(edgePopover);
 }
-
 

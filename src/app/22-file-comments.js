@@ -213,98 +213,6 @@ function chartJsonOf(text){
     comments: c.comments || [], tagCats: c.tagCats || [], refs: c.refs || [], settings
   };
 }
-function importChartFromText(text){
-  const c = chartOfText(text);
-  const listed = c.nodes;
-  if(!listed || !listed.length){
-    throw new Error('that file has no Rizomatica API chart in it.');
-  }
-  const nodesIn = listed.map(entryInMemory);
-  const stylesIn = c.edgeStyles || [];
-  const stickersIn = sanitizeStickers(c.stickers || []);
-  const mediaIn = sanitizeMedia(c.media || []);
-  const commentsIn = c.comments || [];
-  /* An older file without categories is a chart with none. */
-  const catsIn = sanitizeTagCats(c.tagCats || []);
-  const refsIn = sanitizeRefs(c.refs || []);
-  /* And the chart's own settings. */
-  const settingsIn = c.settings;
-  /* A file written in a form this page does not know yet is a file from a
-     newer page; read by this one it would come out partly, and wrongly. */
-  if(settingsIn && typeof settingsIn.format === 'number' && settingsIn.format > DATA_FORMAT){
-    throw new Error('that chart was saved by a newer version of the page. Open it there, or update this copy.');
-  }
-  // Validate before replacing anything, so a bad file leaves the open
-  // chart untouched rather than half-overwritten.
-  validateNodes(nodesIn);
-  validateEdgeStyles(stylesIn);
-  applyEdit(()=>{
-    workingNodes = nodesIn;
-    refill(EDGE_STYLES, stylesIn);
-    refill(STICKERS, stickersIn);
-    refill(MEDIA, mediaIn);
-    refill(COMMENTS, commentsIn);
-    refill(TAG_CATS, catsIn);
-    refill(REFS, refsIn);
-    if(settingsIn && typeof settingsIn.refColor === 'string' &&
-       /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(settingsIn.refColor)){
-      SETTINGS.refColor = settingsIn.refColor;
-    } else {
-      /* Like the legend below: a file that names no colour for its
-         citations has the default one, not whatever the chart it
-         replaced had been given. */
-      SETTINGS.refColor = DEFAULT_REF_COLOR;
-    }
-    // How its numbers are written belongs to the chart too.
-    if(settingsIn && REF_STYLES.includes(settingsIn.refStyle) && settingsIn.refStyle !== 'square') SETTINGS.refStyle = settingsIn.refStyle;
-    else delete SETTINGS.refStyle;
-    ['refBold', 'refItalic'].forEach(k=>{ if(settingsIn && settingsIn[k] === true) SETTINGS[k] = true; else delete SETTINGS[k]; });
-    /* What the + menu puts down, and what the chart does when it is read,
-       are the chart's as well (46-hand-tools.js, 47-scenarios.js). */
-    const presetsIn = cleanPresets(settingsIn && settingsIn.presets);
-    if(Object.keys(presetsIn).length) SETTINGS.presets = presetsIn; else delete SETTINGS.presets;
-    if(settingsIn && settingsIn.hops === false) SETTINGS.hops = false; else delete SETTINGS.hops;
-    const backgroundIn = cleanBackground(settingsIn && settingsIn.background);
-    if(backgroundIn) SETTINGS.background = backgroundIn; else delete SETTINGS.background;
-    const templatesIn = cleanNodeTemplates(settingsIn && settingsIn.nodeTemplates);
-    if(templatesIn.length) SETTINGS.nodeTemplates = templatesIn; else delete SETTINGS.nodeTemplates;
-    const scenariosIn = cleanScenarios(settingsIn && settingsIn.scenarios);
-    if(scenariosIn.length) SETTINGS.scenarios = scenariosIn; else delete SETTINGS.scenarios;
-    /* The legend's words belong to the chart they describe: brought in
-       with it, and not left over from the chart it replaced. */
-    const legendIn = cleanLegend(settingsIn && settingsIn.legend);
-    if(Object.keys(legendIn).length) SETTINGS.legend = legendIn; else delete SETTINGS.legend;
-    const rowsIn = cleanLegendRows(settingsIn);
-    const tagColorsIn = cleanTagColors(settingsIn && settingsIn.tagColors);
-    if(Object.keys(tagColorsIn).length) SETTINGS.tagColors = tagColorsIn; else delete SETTINGS.tagColors;
-    const groundIn = cleanGroundColors(settingsIn && settingsIn.groundColors);
-    if(Object.keys(groundIn).length) SETTINGS.groundColors = groundIn; else delete SETTINGS.groundColors;
-    const figuresIn = cleanFigureTemplates(settingsIn && settingsIn.figures);
-    if(figuresIn.length) SETTINGS.figures = figuresIn; else delete SETTINGS.figures;
-    const mediaTypesIn = cleanMediaTypes(settingsIn && settingsIn.mediaTypes);
-    if(mediaTypesIn.length) SETTINGS.mediaTypes = mediaTypesIn; else delete SETTINGS.mediaTypes;
-    const inkIn = cleanInk(settingsIn && settingsIn.ink);
-    if(inkIn.length) SETTINGS.ink = inkIn; else delete SETTINGS.ink;
-    const fontsIn = cleanFonts(settingsIn && settingsIn.fonts);
-    if(fontsIn.length) SETTINGS.fonts = fontsIn; else delete SETTINGS.fonts;
-    ['legendNames', 'legendHidden', 'legendAdded', 'legendOwn', 'legendIcons'].forEach(k=>{
-      if(rowsIn[k]) SETTINGS[k] = rowsIn[k]; else delete SETTINGS[k];
-    });
-    /* The chart's name and words (showChartWords) are the file's: a file naming
-       none is not given the replaced chart's. */
-    ['title', 'description', 'about'].forEach(k=>{
-      const v = settingsIn && typeof settingsIn[k] === 'string' ? settingsIn[k] : '';
-      if(v.trim()) SETTINGS[k] = v; else delete SETTINGS[k];
-    });
-    const formerIn = cleanFormerIds(settingsIn && settingsIn.formerIds);
-    if(Object.keys(formerIn).length) SETTINGS.formerIds = formerIn; else delete SETTINGS.formerIds;
-    // Last, so a step that adds an entry adds it to the chart coming in.
-    migrateChart(chartFormatOf(settingsIn));
-    rebuildStickerMap();
-    rebuildMediaMap();
-  });
-  return nodesIn.length;
-}
 
 fileImportInput.addEventListener('change', ()=>{
   const file = fileImportInput.files && fileImportInput.files[0];
@@ -944,7 +852,6 @@ window.addEventListener('beforeunload', e=>{
   e.preventDefault();
   e.returnValue = '';
 });
-
 
 /* The draft: unsaved work kept in this browser while it lasts, so a crash or
    power cut loses nothing. */

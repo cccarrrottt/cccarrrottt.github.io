@@ -1160,3 +1160,33 @@ function leaderFractionAt(ev){
   return f;
 }
 
+/* A merge's bars held where the owner put them. */
+/* Every merge a carried set touches has its bar fixed in the same undo step;
+   answers what was fixed, so a drag back can undo it. */
+function fixAmalgamBars(ids){
+  const carried = new Set(ids);
+  const fixed = [];
+  nodes.forEach(b=>{
+    if(!isMergeNode(b) || b.bar) return;
+    if(!carried.has(b.id) && !mergeMembersOf(b).some(p=> carried.has(p))) return;
+    const spec = barSpecFor(b.id);
+    if(!spec) return;
+    b.bar = spec;
+    writeBarSpec(b.id, spec);
+    fixed.push(b.id);
+  });
+  return fixed;
+}
+function unfixAmalgamBars(list){
+  (list || []).forEach(id=>{
+    const b = nodes.get(id);
+    if(b) b.bar = null;
+    writeBarSpec(id, null);
+  });
+}
+function openBarStretch(id, ev){
+  const s = barStretchAt(id, ev.clientX, ev.clientY);
+  if(!s || readOnlyView) return;
+  setBarFocus(null);
+  openEdgeStylePopover(s.from, id, ev);
+}

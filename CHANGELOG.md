@@ -6,6 +6,13 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.37.1 — "Read again" (2026-12-22)
+
+- Import carries the line under the wordmark. A chart imported, or merged by a Save, kept the line of the chart it replaced and dropped its own; every setting a chart file holds now goes through one list, so Import, Save and Export carry the same ones.
+- A box asked for a pop-up card shows none until its card has words. A template that turned the card on gave every new entry an empty card beside it.
+- A split's dot no longer asks the browser to lay the page out on every frame of a carry.
+- A reader downloads less: what only the one editing does (reading a written field back, Import, the long-press menu, the page's own dialog, the kinds of medium and the legend's own rows edited, a moving picture's player) comes only with the editor. The reader's program is back to its size at the last cleanup.
+
 ## 0.36.1 — "Turned about itself" (2026-12-22)
 
 - A character's card glows as its portrait does: at a heavier border the light round the card is thinned as the portrait's is, and a flat card's glow is no longer cut short by its edge. Entries with language tabs, links or templates glow the same way.

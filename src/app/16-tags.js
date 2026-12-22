@@ -60,11 +60,6 @@ function tagForReader(tag){
 function readerTags(tags){ return (tags || []).filter(tagForReader); }
 /* Also the suite's, for the same reason: it is the plain statement of which
    category owns a tag, which the legend's own grouping is checked against. */
-// eslint-disable-next-line no-unused-vars
-function categoryOf(tag){
-  for(const c of realCategories()) if(c.tags.indexOf(tag) >= 0) return c.name;
-  return UNGROUPED;
-}
 // Every tag that exists: the ones entries carry, plus the ones a category
 // declares but nothing wears yet.
 function knownTags(){
@@ -349,17 +344,6 @@ function showKeyMark(key){
     if(!keyMarksInUse().some(m=> m.key === key) && !o.legendAdded.includes(key)) o.legendAdded.push(key);
   });
 }
-function addOwnKeyRow(){
-  let id;
-  const taken = new Set(legendSetting('legendOwn', []).map(r=> r.id));
-  for(let i = 1; taken.has(id = 'own' + i); i++);
-  editLegend(o=> o.legendOwn.push({id, name: 'New mark', meaning: '', color: '#20242b'}));
-  return id;
-}
-function deleteOwnKeyRow(id){
-  editLegend(o=>{ o.legendOwn = o.legendOwn.filter(r=> r.id !== id); });
-  setKeyIcon(id, null);
-}
 /* A row's mark can be the author's own picture, from a file or a sticker, in
    SETTINGS.legendIcons, drawn in the same 40×20 room. Removed, the program's
    drawing returns. */
@@ -399,15 +383,6 @@ function keySampleFor(key, html, label){
   const inner = src ? keyIconHtml(src, label) : html;
   if(readOnlyView) return inner;
   return `<button type="button" class="key-sample-btn" data-icon-for="${escapeHtml(key)}" title="Change this mark: a picture of your own, or a sticker">${inner}</button>`;
-}
-function keyRemoveButton(title, fn){
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'key-remove';
-  b.title = title;
-  b.textContent = '✕';
-  b.addEventListener('click', ev=>{ ev.stopPropagation(); fn(); });
-  return b;
 }
 /* The menu under the legend's +: the program's marks not in the legend,
    and a row of the author's own. */
@@ -595,17 +570,6 @@ function buildLooseBlock(tags){
     wrap.appendChild(hint);
   }
   return wrap;
-}
-/* Naming a thing where it stands: the same gesture the category headings
-   already use, shared so the two cannot drift apart. */
-function focusNaming(box){
-  if(!box) return;
-  box.focus({preventScroll:true});
-  try{
-    const sel = window.getSelection(), r = document.createRange();
-    r.selectNodeContents(box);
-    sel.removeAllRanges(); sel.addRange(r);
-  }catch(e){}
 }
 /* A tag is made in place: typed into an empty tag shape in the uncategorised
    block, like a category is renamed on its heading. */
@@ -823,13 +787,6 @@ function buildCategoryBlock(group){
   return wrap;
 }
 
-/* Inside an edit: the map is replaced rather than changed in place, so the
-   undo snapshot taken before still holds the old one. */
-function setTagColorIn(tag, color){
-  const next = Object.assign({}, SETTINGS.tagColors || {});
-  if(color && !tagIsSpecial(tag)) next[tag] = color; else delete next[tag];
-  if(Object.keys(next).length) SETTINGS.tagColors = next; else delete SETTINGS.tagColors;
-}
 function buildTagRow(tag, catName){
   const row = document.createElement('div');
   row.className = 'legend-item' + (hiddenTags.has(tag) ? ' off' : '');
@@ -998,4 +955,13 @@ function keyField(tag, cls, value, placeholder, label, commit){
   });
   box.addEventListener('change', ()=> commit(box.value));
   return box;
+}
+function keyRemoveButton(title, fn){
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'key-remove';
+  b.title = title;
+  b.textContent = '✕';
+  b.addEventListener('click', ev=>{ ev.stopPropagation(); fn(); });
+  return b;
 }
