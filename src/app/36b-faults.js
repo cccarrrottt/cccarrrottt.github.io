@@ -59,7 +59,7 @@ function browserOfUa(ua){
 function siteConflictWords(conflicts){
   if(!Array.isArray(conflicts) || !conflicts.length) return '';
   const names = conflicts.slice(0, 4).map(c=>{
-    if(!c.item) return SITE_REGION_WORDS[c.region] || c.region;
+    if(!c.item) return CHART_PART_WORDS[c.region] || c.region;
     if(c.region === 'nodes'){
       const n = nodes.get(c.item);
       return '\u201c' + (n ? stripMarkup(n.label) : c.item).slice(0, 40) + '\u201d';

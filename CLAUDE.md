@@ -85,9 +85,14 @@ settings}`, one record to a line — and the same file is what "Export the
 contents" writes and Import reads; `src/site/chart.schema.json` (published
 at the site's root) describes it. A field added to an entry or a connector
 belongs in the schema too; `tools/chart_check.js` holds the owner's chart to
-it and the suite a chart of every kind. A new part at the top of the file
-also belongs in `CHART_KEYS` (`worker/chart.js`), which refuses a save with
-a part it does not know. Import still reads the `@@EDIT@@` regions of a file
+it and the suite a chart of every kind. The lists a program needs of
+it — the parts in their order (`CHART_KEYS`, which the service refuses a
+save beyond), what each is called (`CHART_PART_WORDS`), the settings a
+file carries (`SETTINGS_FILE_KEYS`), a template's keys (`TEMPLATE_KEYS`)
+— are the schema's: `node tools/fields.js` writes them into the core
+between its marks, and `build_guard` fails when they are behind. A new
+part at the top also wants its way of naming records in `CHART_LISTS`
+(`worker/chart.js`), which `tests/worker.js` holds to the schema's lists. Import still reads the `@@EDIT@@` regions of a file
 from before 0.23.0 (`chartOfText`), and a page from then still opens.
 
 ## Where the chart's contents actually live

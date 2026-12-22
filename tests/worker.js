@@ -2151,6 +2151,16 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   body = await r.json();
   check('a SESSION_SECRET too short to count is named too', r.status === 503 && /SESSION_SECRET/.test(body.error));
 
+  // What a merge names each list's records by covers every list the schema has.
+  {
+    const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'site', 'chart.schema.json'), 'utf8'));
+    const lists = Object.keys(schema.properties).filter(k => schema.properties[k].type === 'array');
+    check('every list of the schema is one a merge knows how to name, and no other',
+          JSON.stringify(lists.slice().sort()) === JSON.stringify(Object.keys(w.CHART_LISTS).sort())
+          && JSON.stringify(w.CHART_KEYS) === JSON.stringify(Object.keys(schema.properties)),
+          JSON.stringify({lists, merge: Object.keys(w.CHART_LISTS)}));
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

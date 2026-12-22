@@ -89,11 +89,6 @@ function siteError(code, message, body){
   if(body && Array.isArray(body.conflicts)) e.conflicts = body.conflicts;
   return e;
 }
-/* What collided, in words: entries by name, otherwise the part (as chart.json
-   names them). */
-const SITE_REGION_WORDS = {nodes: 'entries', edgeStyles: 'connector styles', stickers: 'stickers', media: 'pictures',
-                           comments: 'comments', tagCats: 'tag categories', refs: 'references', settings: 'the chart\u2019s settings',
-                           format: 'the chart\u2019s form'};
 /* The chart as the service merged it, through applyEdit: one undo step.
    Pictures the save lifted get their bytes back until the site serves them. */
 function takeMergedChart(chart, uris){

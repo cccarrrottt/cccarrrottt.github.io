@@ -835,6 +835,9 @@ def main():
     # them is one nobody can translate. tools/i18n.js brings them up to date.
     r = subprocess.run(['node', str(ROOT / 'tools' / 'i18n.js'), '--check'], capture_output=True, text=True)
     check('src/i18n/ holds every text the page says (node tools/i18n.js)', r.returncode == 0, r.stdout + r.stderr)
+    # The lists of what a chart holds are the schema's, written into the core.
+    r = subprocess.run(['node', str(ROOT / 'tools' / 'fields.js'), '--check'], capture_output=True, text=True)
+    check('the core\'s lists of a chart\'s parts and settings are the schema\'s (node tools/fields.js)', r.returncode == 0, r.stdout + r.stderr)
 
     print(f'\n{PASS} passed, {FAIL} failed\n')
     return 1 if FAIL else 0

@@ -264,12 +264,9 @@ function serializeComments(list){
     `  {id:${jsStr(c.id)}, nick:${jsStr(c.nick)}, kind:${jsStr(c.kind)}, at:${jsStr(c.at)}, text:${jsStr(c.text)}${c.done ? ', done:true' : ''}},`
   ).join('\n') + '\n];';
 }
-/* Every setting a chart file carries, besides its format. Import, Save and
-   Export all go through cleanSettings, so a setting is carried by all three
-   or by none; build_guard holds this list to the schema. */
-const SETTINGS_FILE_KEYS = ['refColor', 'legend', 'legendNames', 'legendHidden', 'legendAdded', 'legendOwn', 'legendIcons',
-  'tagColors', 'groundColors', 'figures', 'mediaTypes', 'ink', 'fonts', 'refStyle', 'refBold', 'refItalic', 'presets',
-  'scenarios', 'hops', 'background', 'nodeTemplates', 'formerIds', 'title', 'description', 'tagline', 'about'];
+/* Import, Save and Export all go through cleanSettings, so a setting the
+   schema names (SETTINGS_FILE_KEYS, the core) is carried by all three or by
+   none. */
 /* A chart's settings as its file holds them: each only when it says
    something, in the file's order. */
 function cleanSettings(o){
@@ -352,8 +349,6 @@ function cleanBackground(v){
 }
 /* A template is an entry's look under a name: colours, size, fixed ports —
    never words, place, tags or link. */
-const TEMPLATE_KEYS = ['colors', 'bg', 'border', 'decor', 'square', 'font', 'fontSize', 'align', 'size', 'card', 'figure', 'ports', 'switch', 'math', 'multi', 'popCard'];
-const NODE_TEMPLATES_MAX = 60;
 function templateLookOf(opts){
   const out = {};
   TEMPLATE_KEYS.forEach(k=>{ if(opts && opts[k] !== undefined) out[k] = JSON.parse(JSON.stringify(opts[k])); });

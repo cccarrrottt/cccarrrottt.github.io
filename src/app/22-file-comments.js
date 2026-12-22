@@ -518,7 +518,7 @@ function markReadOnly(){
   /* …and drawn again, as markEditable does: some controls ask readOnlyView
      while they are built. Once the script has run, since at load the parts
      after this one (the card's layer among them) are not there yet. */
-  if(nodes.size) queueMicrotask(()=> rebuildChart());
+  if(nodes.size) Promise.resolve().then(()=> rebuildChart());
 }
 /* On the site every visitor starts as a reader from the first frame; the owner
    is let back in by markEditable once the service confirms them (SITE_API,

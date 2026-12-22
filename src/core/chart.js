@@ -4,8 +4,17 @@
    `import`, no DOM or fetch, no name from another part. Migrations live in the
    page (02-model.js): the service never migrates. */
 
+/* ---- from the schema: written by tools/fields.js, not by hand ---- */
 /* The parts of a chart, in the order the file is written. */
-export const CHART_KEYS = ['$schema', 'format', 'nodes', 'splits', 'edgeStyles', 'stickers', 'media', 'comments', 'tagCats', 'refs', 'settings'];
+export const CHART_KEYS = ["$schema", "format", "nodes", "splits", "edgeStyles", "stickers", "media", "comments", "tagCats", "refs", "settings"];
+/* What each part is called where a person reads it. */
+export const CHART_PART_WORDS = {"format":"the chart’s form","nodes":"entries","splits":"split points","edgeStyles":"connector styles","stickers":"stickers","media":"pictures","comments":"comments","tagCats":"tag categories","refs":"references","settings":"the chart’s settings"};
+/* Every setting a chart file carries, besides its format. */
+export const SETTINGS_FILE_KEYS = ["refColor", "legend", "legendNames", "legendHidden", "legendAdded", "legendOwn", "legendIcons", "tagColors", "groundColors", "figures", "mediaTypes", "ink", "fonts", "refStyle", "refBold", "refItalic", "presets", "scenarios", "hops", "background", "nodeTemplates", "formerIds", "title", "description", "tagline", "about"];
+/* A template is an entry's look under a name, and only that. */
+export const TEMPLATE_KEYS = ["colors", "bg", "border", "decor", "square", "font", "fontSize", "align", "size", "card", "figure", "ports", "switch", "math", "multi", "popCard"];
+export const NODE_TEMPLATES_MAX = 60;
+/* ---- end of what the schema says ---- */
 /* The file's text, one record to a line: an unchanged chart saves the same
    bytes and one edit is a one-line commit. */
 export function chartText(c){
