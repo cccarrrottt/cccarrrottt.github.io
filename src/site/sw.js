@@ -23,7 +23,7 @@
  * without when they cannot be had — but the pictures the service passes on,
  * named by their bytes like those beside the page.
  */
-const CACHE = 'rizomatica-site-3';
+const CACHE = 'rizomatica-site-4';
 const PAGE = new URL('./', self.location).href;
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const PATIENCE = 4000;
@@ -44,7 +44,7 @@ self.addEventListener('fetch', ev => {
   if(req.method !== 'GET') return;
   const url = new URL(req.url);
   if(url.origin !== self.location.origin){
-    if(MEDIA.test(url.pathname)) ev.respondWith(aPicture(req, ev));
+    if(MEDIA.test(url.pathname) && !url.search) ev.respondWith(aPicture(req, ev));
     return;
   }
   /* The chart's own address, and only it. Every navigation used to get the
@@ -84,6 +84,8 @@ function aPicture(req, ev){
     const ask = new URL(req.url).origin === self.location.origin ? req
       : new Request(req.url, {mode: 'cors', credentials: 'omit', headers: range ? {Range: range} : {}});
     return fetch(ask).then(res => {
+      // The service says when what it passed on is only for now (worker/media.js).
+      if(ask !== req && !/immutable/.test(res.headers.get('Cache-Control') || '')) return res;
       if(res.status === 200){
         const stored = c.put(req.url, res.clone()).then(() => keepLastTwo(c, req.url)).catch(() => {});
         if(ev) ev.waitUntil(stored);
