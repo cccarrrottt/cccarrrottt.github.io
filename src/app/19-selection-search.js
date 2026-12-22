@@ -264,7 +264,7 @@ function selectNode(id, opts){
   }
   /* A portrait's card is up for as long as its panel is, however the entry was
      reached. */
-  if((n.shape || '') === 'ellipse') openBioCard(n.id, true);
+  if(hasSideCard(n)) openBioCard(n.id, true);
   else if(bioCardPinned) closeBioCard();
   {
     /* No tags, no line. */
@@ -1168,7 +1168,7 @@ const UNDER_GLOW_PIECES = [
   ['body.multi-picked .amalgam-bead.lit', null],
 ];
 // How far the light reaches past the piece: the wide blur's three deviations.
-const UNDER_GLOW_ROOM = 12;
+const UNDER_GLOW_ROOM = 24;
 // `var`: a rebuild at start-up asks for them before this line has run.
 var underGlowFrame = 0, underGlowSig = '', underGlowWatch = null;
 function seatUnderGlows(){

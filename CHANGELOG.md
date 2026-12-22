@@ -6,6 +6,14 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.35.1 — "Turned about itself" (2026-12-22)
+
+- A character's card glows as its portrait does: at a heavier border the light round the card is thinned as the portrait's is, and a flat card's glow is no longer cut short by its edge. Entries with language tabs, links or templates glow the same way.
+- A lever with a wavy border keeps a straight frame when it is picked. It is drawn in the middle of its box, so a lever turned a quarter turns about itself. Its value stands left or right when the entry is aligned so.
+- On a phone, the entry's sheet stands on the keyboard while a field in it is written in, and is never taller than the room above the keys.
+- A split is drawn in the colour its line arrives in, and each line leaving in another colour tints it from the side it joins. It changes as soon as a line does.
+- Any box can have a pop-up card, as a character has: turned on in its drawer or in a template of the node manager, with words of its own, kept open or not, on the side chosen.
+
 ## 0.35.0 — "Whose it is" (2026-12-21)
 
 - In My files every picture and clip has a © in its corner, for whose it is and on what ground the chart shows it: fair use (17 U.S.C. § 107), quotation under Article 32 of the Copyright Act of Japan, a Creative Commons licence, the public domain, or the owner's own words. Opened, a file says it under its name, as a wiki's page of a file does, with a link to the text of the law or the licence.

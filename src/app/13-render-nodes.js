@@ -288,7 +288,7 @@ function drawingSig(pieces){
 /* The trace an entry with tabs glows by when picked: its outline's pieces
    and its tabs' grounds, stroked only, behind everything else it draws. */
 const HALO_SKIP = /(^|\s)(local-sheet|hub-echo|array-hit|array-hatch|card-rule|card-outline|figure-mark|link-node-arrow|border-inner|node-hover-pad|node-halo)(\s|$)/;
-function drawSelectionHalo(g, isBio){
+function drawSelectionHalo(g, isBio, gw){
   const halo = document.createElementNS(NS, 'g');
   halo.setAttribute('class', 'node-halo');
   halo.setAttribute('aria-hidden', 'true');
@@ -318,7 +318,29 @@ function drawSelectionHalo(g, isBio){
     });
     if(copy.firstChild) halo.appendChild(copy);
   });
-  if(halo.firstChild) g.insertBefore(halo, g.firstChild);
+  if(!halo.firstChild) return;
+  haloLight(halo, gw, g, 'node:' + g.dataset.id);
+  g.insertBefore(halo, g.firstChild);
+}
+/* A halo's own filter: #sel-halo's light thinned at the entry's weight as a
+   drop-shadow's is (--gw), over a region a fixed reach round what it lights
+   (`g`), so a flat shape's glow is not cut short by a share of its size. */
+const HALO_ROOM = 24;
+function haloLight(halo, gw, g, key){
+  let b = null;
+  try{ b = g.getBBox(); }catch(e){}
+  const base = document.getElementById('sel-halo'), defs = base && base.parentNode;
+  if(!defs || !b || !(b.width || b.height)) return;
+  const k = gw > 0 ? gw : 1, id = defId('sel-halo-', key);
+  let f = document.getElementById(id);
+  if(!f){ f = base.cloneNode(true); f.id = id; defs.appendChild(f); }
+  Object.entries({filterUnits: 'userSpaceOnUse', x: b.x - HALO_ROOM, y: b.y - HALO_ROOM,
+                  width: b.width + 2 * HALO_ROOM, height: b.height + 2 * HALO_ROOM})
+    .forEach(([a, v])=> f.setAttribute(a, typeof v === 'number' ? v.toFixed(1) : v));
+  const floods = f.querySelectorAll('feFlood');
+  floods[0].setAttribute('flood-opacity', Math.min(0.95, 0.95 / Math.pow(k, 0.25)).toFixed(3));
+  floods[1].setAttribute('flood-opacity', Math.min(1, 0.5 / Math.sqrt(k)).toFixed(3));
+  halo.style.setProperty('--halo', `url(#${id})`);
 }
 /* The outline of any shape an entry draws, as a path, for fittedDash. */
 function outlineDOf(elm){
@@ -452,9 +474,13 @@ function drawLever(g, n, liveN){
      travels left to right: first position leans left, last right, 45° either
      way for two positions, 60° for more. Slider and dial are drawn as this. */
   const h = n.h, bw = Math.min(n.w * 0.7, s * 0.8), bh = Math.max(9, h * 0.2);
-  const by = n.y + h * 0.94 - bh, px = cx, py = by;
   const lean = L.count > 2 ? 60 : 45, a = lean * (frac * 2 - 1) * Math.PI / 180;
-  const len = Math.max(8, by - n.y - s * 0.12);
+  const len = Math.max(8, h * 0.94 - bh - s * 0.12), knobR = s * 0.085 * Math.sqrt(weightK(n));
+  /* Set so that everywhere the stick can lean is centred in the box: a
+     turned lever turns about its own middle. */
+  const rise = Math.max(...Array.from({length: Math.max(2, L.count)}, (_, i)=>
+    Math.cos(lean * (i / (Math.max(2, L.count) - 1) * 2 - 1) * Math.PI / 180))) * len + knobR;
+  const by = n.y + (h - bh - rise) / 2 + rise, px = cx, py = by;
   const tip = [px + Math.sin(a) * len, py - Math.cos(a) * len];
   /* It wears the entry's look: border style, weight and corners for its base,
      fill for the base's ground. */
@@ -462,7 +488,7 @@ function drawLever(g, n, liveN){
   const dash = (BORDER_STYLES[key] || BORDER_STYLES.solid).dash;
   el('line', {class: 'lever-handle', x1: px.toFixed(2), y1: py.toFixed(2), x2: tip[0].toFixed(2), y2: tip[1].toFixed(2),
               'stroke-width': (Math.max(1.5, s * 0.045) * k).toFixed(2)}, fg);
-  el('circle', {class: 'lever-knob', cx: tip[0].toFixed(2), cy: tip[1].toFixed(2), r: (s * 0.085 * Math.sqrt(k)).toFixed(2)}, fg);
+  el('circle', {class: 'lever-knob', cx: tip[0].toFixed(2), cy: tip[1].toFixed(2), r: knobR.toFixed(2)}, fg);
   const rx = hasSquareCorners(n) ? 0 : bh / 2;
   const ground = n.bg && n.bg.length ? `fill:${n.bg[0]};` : '';
   if(key === 'wavy'){
@@ -479,7 +505,10 @@ function drawLever(g, n, liveN){
     if(dash) a['stroke-dasharray'] = dash;
     el('rect', a, fg);
   }
-  el('text', {class: 'lever-num', x: cx.toFixed(2), y: (by + bh / 2).toFixed(2), 'font-size': (bh * 0.66).toFixed(2)}, fg)
+  /* The value sits in the block as the entry's words are aligned. */
+  const pad = bh * 0.35, nx = n.align === 'left' ? cx - bw / 2 + pad : n.align === 'right' ? cx + bw / 2 - pad : cx;
+  el('text', {class: 'lever-num', x: nx.toFixed(2), y: (by + bh / 2).toFixed(2), 'font-size': (bh * 0.66).toFixed(2),
+              'text-anchor': n.align === 'left' ? 'start' : n.align === 'right' ? 'end' : 'middle'}, fg)
     .textContent = String(leverValue(L, L.at));
   /* A reader moves it with one press; an editor with a double press, so one
      press still picks it. */
@@ -1087,9 +1116,9 @@ const drawOne = (n)=>{
     : null;
   /* An array has no ground: the paper shows through. Its colour is its frame's
      and hatching's. */
-  /* A split's dot is its lines' colours through and through, rim included. */
-  const bgFillStyle = isArray ? 'fill:none;' : isSplit ? (paint=> `fill:${paint};stroke:${paint};`)(
-                        (inks => inks.length > 1 ? makeGradient(inks, false, nodeDefs) : inks[0])(splitInks(n)))
+  /* A split's dot: its arriving colour, rim included; the leaving ones are
+     laid on once the lines are drawn (paintSplitDots). */
+  const bgFillStyle = isArray ? 'fill:none;' : isSplit ? (paint=> `fill:${paint};stroke:${paint};`)(splitInks(n)[0])
                     : bgPaint ? `fill:${bgPaint};` : '';
   /* One ring of the border in the entry's style. `make(inset)` gives the
      outline that far inside the ring's line; a double border is two rails
@@ -1849,7 +1878,7 @@ const drawOne = (n)=>{
         // A wide invisible strip catches the pointer; the visible highlight
         // is the thinner one drawn on the border itself.
         el('rect', Object.assign({class:'node-handle-hit'}, band.hit), hg);
-        if(isWavy){
+        if(isWavy && !n.lever){
           const grow = ring*POCKET_RING_STEP;
           el('path', {class:'node-handle-band wave',
                       d: wavySideOpenPath(n.x-grow, n.y-grow, n.w+grow*2, h+grow*2, side, grow),
@@ -2014,7 +2043,7 @@ const drawOne = (n)=>{
   /* A template of several shapes glows as one, as an entry with tabs
      does: each shape lit on its own laid its glow over its neighbours'
      lines. */
-  if((chipGroup || linkWrap || g.querySelector(':scope > .figure-part')) && !isFree) drawSelectionHalo(g, isBio);
+  if((chipGroup || linkWrap || g.querySelector(':scope > .figure-part')) && !isFree) drawSelectionHalo(g, isBio, weightK(n));
   /* Every dashed line of the entry starts and ends on a whole dash
      (fittedDash). */
   if(borderDash) fitDashesIn(g, borderDash);
@@ -2107,7 +2136,7 @@ const drawOne = (n)=>{
     /* No Text card for a caption on a click either: everything is on its
        field's toolbar and grips. A picture keeps its card, the only place its
        file is set. */
-    const wantsBio = isBio, wantsFree = isFree && isImage, evForMenu = ev;
+    const wantsBio = hasSideCard(n), wantsFree = isFree && isImage, evForMenu = ev;
     nodeClickTimer = setTimeout(()=>{
       nodeClickTimer = null;
       if(wantsBio) openBioCard(n.id, true); else closeBioCard();
@@ -2175,7 +2204,7 @@ const drawOne = (n)=>{
     if(openNodeEditor(n.id, {at: ev})) return;
     openEntrySettings(n.id);
   });
-  if(isBio){
+  if(hasSideCard(n)){
     // The card is a reading aid, so it appears on hover — clicking is only
     // needed when you want it to stay while you work elsewhere.
     g.addEventListener('mouseenter', ()=>{

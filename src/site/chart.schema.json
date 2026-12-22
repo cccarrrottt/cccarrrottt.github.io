@@ -121,6 +121,8 @@
         "cardImgW": {"type": "number"},
         "cardImgH": {"type": "number"},
         "bioCard": {"type": "boolean"},
+        "popCard": {"type": "boolean"},
+        "popText": {"type": "string"},
         "figure": {"description": "A flowchart figure the entry is drawn as instead of a box (0.24.2): one of the named figures, or a template the entry carries itself. Only an ordinary entry wears one; a card stays a card.",
                    "oneOf": [{"enum": ["process", "decision", "terminator", "data", "predefined", "document", "database", "manualInput",
                                        "manualOp", "preparation", "delay", "display", "storedData", "connector", "offPage", "extract", "merge"]},

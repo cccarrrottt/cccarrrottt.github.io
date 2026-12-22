@@ -75,7 +75,7 @@ function queueDragRedraw(st){
     // hovered one.
     if(st.members.some(m=>{
          const n = m.node;
-         return n && ((m.id === bioCardNodeId) || ((n.shape || '') === 'ellipse' && n.bioCard));
+         return n && ((m.id === bioCardNodeId) || (hasSideCard(n) && n.bioCard));
        })) drawBioCard();
     followStyleBar();
     if(st){ st.redrawEnd = performance.now(); st.redrawCost = st.redrawEnd - began; }

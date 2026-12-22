@@ -86,6 +86,45 @@ function splitInks(n){
   all.forEach(c=>{ if(out[out.length - 1] !== c) out.push(c); });
   return out.length ? out : [own || 'var(--ink)'];
 }
+/* After the lines are drawn: a split's dot takes its arriving colour, and each
+   line leaving in another colour tints it from the side it joins. */
+function paintSplitDots(){
+  edgeLayer && document.querySelectorAll('.node.node-split').forEach(g=>{
+    const n = nodes.get(g.dataset.id), dot = g.querySelector(':scope > .bio-ring');
+    if(!n || !dot) return;
+    g.querySelectorAll(':scope > .split-tint').forEach(t=> t.remove());
+    const cx = n.x + n.w / 2, cy = n.y + n.h / 2, r = Math.max(1, n.w / 2);
+    const side = (pts)=>{
+      const q = pts.find(p=> Math.hypot(p.x - cx, p.y - cy) > r * 0.6);
+      if(!q) return null;
+      const d = Math.hypot(q.x - cx, q.y - cy);
+      return {x: cx + (q.x - cx) / d * r, y: cy + (q.y - cy) / d * r};
+    };
+    const own = (n.colors && n.colors.length) ? n.colors[0] : null;
+    const base = solidInk(((n.parents && n.parents.length) ? splitArriving(n) : null) || own || splitInks(n)[0]);
+    dot.style.fill = base;
+    dot.style.stroke = base;
+    /* Over the rim too; lines leaving together show the one drawn last. */
+    const reach = r + (parseFloat(getComputedStyle(dot).strokeWidth) || 0) / 2;
+    const joins = (n.children || []).map(id=>{
+      const route = drawnRoutes.get(calloutEdgeKey(n.id, id));
+      return {ink: solidInk(edgeEndColor(n.id, id, 'in')), at: route && route.pts ? side(route.pts) : null};
+    }).filter((j, i, all)=> j.ink && j.at && !all.slice(i + 1).some(k=> k.at && Math.hypot(k.at.x - j.at.x, k.at.y - j.at.y) < r * 0.5));
+    let last = dot;
+    joins.forEach((j, i)=>{
+      if(j.ink === base) return;
+      const gid = defId('split-tint-', n.id + ':' + i);
+      const grad = el('radialGradient', {id: gid, gradientUnits: 'userSpaceOnUse',
+                                         cx: j.at.x.toFixed(2), cy: j.at.y.toFixed(2), r: (reach * 1.6).toFixed(2)}, edgeDefs);
+      el('stop', {offset: '25%', 'stop-color': j.ink}, grad);
+      el('stop', {offset: '100%', 'stop-color': j.ink, 'stop-opacity': '0'}, grad);
+      const t = el('circle', {class: 'split-tint', cx: cx.toFixed(2), cy: cy.toFixed(2),
+                              r: reach.toFixed(2), style: `fill:url(#${gid});stroke:none;pointer-events:none;`}, g);
+      g.insertBefore(t, last.nextSibling);
+      last = t;
+    });
+  });
+}
 /* An amalgam's colours, one per lineage in bar order; while not yet a merge,
    the entry's own. */
 function amalgamInheritedColors(n){

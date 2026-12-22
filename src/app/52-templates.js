@@ -469,6 +469,9 @@ function buildMaker(){
      are drawn (joinsAgain). */
   section('Multi-connecting', d.opts.multi === true, on=> makerSet('multi', on ? true : undefined))
     .classList.add('maker-multi-switch');
+  /* A card beside it, as a character has; its words are the entry's own. */
+  section('A pop-up card', d.opts.popCard === true, on=> makerSet('popCard', on ? true : undefined))
+    .classList.add('maker-pop-switch');
   /* Its ports, side by side, once asked for: a count on any side fixes
      every side, the rest at none. */
   const portsOn = !!cleanPorts(d.opts.ports) || !!d.portsAsked;
