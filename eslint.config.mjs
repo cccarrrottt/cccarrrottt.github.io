@@ -107,7 +107,7 @@ export default [
     ignores: ['worker/**/*.frame.js'],
     languageOptions: {
       ecmaVersion: 2024, sourceType: 'module',
-      globals: {console: 'readonly', fetch: 'readonly', crypto: 'readonly', Request: 'readonly', Response: 'readonly', ReadableStream: 'readonly',
+      globals: {console: 'readonly', caches: 'readonly', fetch: 'readonly', crypto: 'readonly', Request: 'readonly', Response: 'readonly', ReadableStream: 'readonly',
                 Headers: 'readonly', URL: 'readonly', URLSearchParams: 'readonly', TextEncoder: 'readonly', TextDecoder: 'readonly',
                 TransformStream: 'readonly', btoa: 'readonly', atob: 'readonly', setTimeout: 'readonly'}
     },

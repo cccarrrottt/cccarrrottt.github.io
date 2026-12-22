@@ -3,9 +3,16 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.37.2';
+const APP_VERSION = '0.38.0';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.38.0', date:'2026-12-22', title:'At once', notes:[
+'A Save shows to every reader at once. The site\'s page asks the write service for the chart as the repository has it now and draws that, rather than the chart the site was last published with; a Save no longer waits minutes for the publish, and the owner\'s page that was behind becomes an editor on the chart it then shows instead of asking to be reloaded.',
+'The platform\'s repository keeps no chart of its own: the chart lives where `data` says, and a checkout draws an empty one. The lists of what a chart file holds (its parts, their names, its settings, a template\'s keys) are written from the file\'s schema, so a field is added in one place.',
+'The chart\'s file is made from the values the page holds, not written as JavaScript and read back; it is the same file, byte for byte.',
+'Faults that were swallowed are told: a throw of the page\'s own that it catches to go on, and an editing function asked for on a reader\'s page before the editor came, now reach the list of faults in About. The first one found: on the site the page\'s first redraw as a reader stopped half way.',
+'A halo\'s filter goes with its entry, so the drawing no longer keeps one for every entry ever drawn.'
+  ]},
   {v:'0.37.2', date:'2026-12-22', title:'Set up by one button', notes:[
 'A copy of the platform made from a fork sets up its sign-in with one button: its write service has a page, /setup, that asks GitHub to make the GitHub App with the service\'s addresses and permissions already filled in, and takes the app\'s keys back itself. Nobody copies a client id, a secret or a private key by hand, and editors\' saves work from the start. Only an app made by the repository\'s owner or a listed owner is kept; one made by anybody else is deleted. Keys set as Secrets by hand still win.',
 'A fork gives CI one Cloudflare token: the account it belongs to is asked of Cloudflare, so CLOUDFLARE_ACCOUNT_ID no longer has to be copied. The setup page\'s address is printed in the run\'s summary.'

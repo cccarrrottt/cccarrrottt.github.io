@@ -144,7 +144,8 @@ function fakeGitHub(){
       return ok([{sha: gh.head, commit: {message: 'Chart: 1 entry added'}}]);
     }
     if(/^\/contents\//.test(p) && method === 'GET'){
-      const text = gh.dataAt(u.searchParams.get('ref'));
+      const ref = u.searchParams.get('ref');
+      const text = gh.dataAt(ref === 'main' ? gh.head : ref);
       return text == null ? new Response('{}', {status: 404}) : new Response(text, {status: 200});
     }
     let m;
@@ -1687,6 +1688,11 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           r.status + ' ' + JSON.stringify(gh.historyBy));
     r = await svc.fetch(new Request(SVC + '/chart-at?sha=' + gh.head, {headers: {Origin: SITE}}), AENV);
     check('and so is the file as a save left it', r.status === 200 && await r.text() === gh.dataAt(gh.head), String(r.status));
+    r = await svc.fetch(new Request(SVC + '/chart', {headers: {Origin: SITE}}), AENV);
+    body = await r.json();
+    check('and the file as it is now, with git\'s id for it, for a page to show a Save at once',
+          r.status === 200 && body.chart === gh.dataAt(gh.head) && body.sha === await w.blobSha(body.chart)
+          && /max-age=\d+/.test(r.headers.get('Cache-Control') || ''), r.status + ' ' + JSON.stringify(body).slice(0, 200));
     gh.historyBy = [];
     r = await svc.fetch(new Request(SVC + '/history?in=' + encodeURIComponent('elsewhere/other/chart.json@main'), {headers: {Origin: SITE}}), AENV);
     check('another repository than the chart\'s is never read with it', gh.historyBy.every(b => b !== 'rhizome[bot]'), JSON.stringify(gh.historyBy));

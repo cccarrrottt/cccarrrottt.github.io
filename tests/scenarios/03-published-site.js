@@ -91,6 +91,8 @@
                              : r.fulfill({status: 404, body: ''});
     }
     if(q.method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
+    // The chart as the repository has it now, for anybody: the one built in, unless a test says otherwise.
+    if(u.pathname === '/chart'){ api.chartAsked = (api.chartAsked || 0) + 1; return reply(200, api.live || {sha: dataSha, chart: dataRaw.toString('utf8')}); }
     // The file's history and a save, read by the service for anybody.
     if(u.pathname === '/history'){ api.historyAsked = u.search; return reply(200, [{sha: 'feedbee1', commit: {message: 'Chart: 1 entry added', author: {date: '2026-12-01T10:00:00Z'}}}]); }
     if(u.pathname === '/suggestions/open') return reply(200, {suggestions: []});
@@ -231,6 +233,20 @@
   check('a reader\'s page never asks for the editing parts, and runs without them',
         !api.editorAsked && readerStubs.named && readerStubs.stub && !readerStubs.editorHere,
         JSON.stringify({asked: api.editorAsked, readerStubs}));
+  /* A Save made since the site was built is drawn at once, as the service
+     reads it from the repository now (/chart), and is what a save from this
+     page would be made on. */
+  check('a reader\'s page asks the service for the chart as it is now', api.chartAsked >= 1, String(api.chartAsked));
+  api.live = {sha: 'b'.repeat(40), chart: chartEdited(dataRaw.toString('utf8'), ch => { ch.nodes[0].label = 'SAVED SINCE THE BUILD'; })};
+  const later = await c.newPage();
+  await later.goto(SITE_ORIGIN + '/', {waitUntil: 'load'});
+  await later.waitForFunction(() => typeof siteBase === 'string' && siteBase === 'b'.repeat(40), null, {timeout: 5000}).catch(() => {});
+  const live = await later.evaluate(() => ({base: siteBase, label: labelOf(workingNodes[0]),
+    drawn: !!nodes.get(idOf(workingNodes[0])) && nodes.get(idOf(workingNodes[0])).label === 'SAVED SINCE THE BUILD', readOnly: readOnlyView}));
+  check('and draws a Save made since the site was built at once, as the chart its next save is made on',
+        live.base === 'b'.repeat(40) && live.label === 'SAVED SINCE THE BUILD' && live.drawn && live.readOnly, JSON.stringify(live));
+  await later.close();
+  api.live = null;
   /* A stand-in tools/lazy.js promises a reader never asks for says so when
      asked (stubReached), and this reader asked none. */
   const promised = await site.evaluate(() => ({reached: window.stubsReached || [],
@@ -465,6 +481,18 @@
   check('an owner whose page is older than the repository is not handed an editor, and is told so where it shows',
         rb.readOnly && /newer chart/.test(rb.said) && rb.shown, JSON.stringify(rb));
   await behind.close();
+  /* The same, but the service hands over the newer chart (/chart): the page
+     takes it and the owner edits at once, with no wait for the site. */
+  api.sha = 'c'.repeat(40);
+  api.live = {sha: api.sha, chart: chartEdited(dataRaw.toString('utf8'), ch => { ch.nodes[0].label = 'NEWER IN THE REPOSITORY'; })};
+  const caught = await c.newPage();
+  await caught.goto(SITE_ORIGIN + '/', {waitUntil: 'load'});
+  await caught.waitForFunction(() => typeof readOnlyView !== 'undefined' && !readOnlyView, null, {timeout: 5000}).catch(() => {});
+  const rc = await caught.evaluate(() => ({readOnly: readOnlyView, base: siteBase, label: labelOf(workingNodes[0]), dirty: isDirty()}));
+  check('…but given the newer chart by the service, the page takes it and the owner edits at once',
+        !rc.readOnly && rc.base === 'c'.repeat(40) && rc.label === 'NEWER IN THE REPOSITORY' && !rc.dirty, JSON.stringify(rc));
+  await caught.close();
+  api.live = null;
 
   /* ---- and when the service cannot answer who it is ----
      What 0.23.0 met on the site: a service still reading data.js, a sign-in
@@ -748,6 +776,7 @@
     }
     // What anybody sees, read by the service from the issues (worker/reading.js).
     if(u.pathname === '/suggestions/open'){ api.openAsked++; return reply(200, {suggestions: api.list}); }
+    if(u.pathname === '/chart') return reply(404, {error: 'not here.'});
     api.asked++;
     const who = {'Bearer reader-session': 'reader', 'Bearer good-session': 'owner'}[q.headers()['authorization']];
     if(!who) return reply(401, {error: 'not signed in.'});

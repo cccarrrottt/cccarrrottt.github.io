@@ -10,6 +10,7 @@
      GET  /suggestions  open suggestions, read from the issues
      GET  /suggestions/open  the same, for anybody (reading.js)
      GET  /history      the chart file's commits, for anybody
+     GET  /chart        the chart file as it is now, and its id, for anybody
      GET  /chart-at     the chart file at one commit, for anybody
      POST /suggest      opens an issue, as the signed-in reader
      POST /resolve      closes one, as the owner
@@ -65,13 +66,29 @@ import {megaFile, megaLink, megaOpen, megaPickerPage, megaPickerTicket, megaSeal
 import {missingConfig} from './config.js';
 import {clearFaults, faults, report} from './faults.js';
 import {fromTheSite, mediaFile, NOT_HERE} from './media.js';
-import {chartAt, history, openSuggestions} from './reading.js';
+import {chartAt, chartNow, history, openSuggestions} from './reading.js';
 import {cors, json} from './http.js';
 import {place, places} from './place.js';
 import {save} from './save.js';
 import {setupBack, setupPage, withKeptApp} from './setup.js';
 import {resolve, suggest, suggestions} from './suggestions.js';
 
+
+/* Every reader's page asks /chart as it opens; Cloudflare keeps the answer a
+   few seconds, so a crowd costs GitHub one read, and a Save shows that soon. */
+export const CHART_NOW_KEPT_S = 15;
+async function keptBriefly(request, answer){
+  const cache = typeof caches !== 'undefined' && caches.default;
+  const key = new Request(new URL(request.url).origin + '/chart', {method: 'GET'});
+  const origin = request.headers.get('Origin') || '';
+  if(cache){
+    const hit = await cache.match(key);
+    if(hit && hit.headers.get('Access-Control-Allow-Origin') === origin) return hit;
+  }
+  const res = await answer();
+  if(cache && res.ok) await cache.put(key, res.clone());
+  return res;
+}
 
 export default {
   async fetch(request, env){
@@ -96,6 +113,8 @@ export default {
       if(request.method === 'GET' && url.pathname === '/places') return json(withSession(await places(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/place') return json(withSession(await place(env, request, ctx)), 200, h);
       if(request.method === 'GET' && url.pathname === '/history') return json(await history(env, url), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=60'}));
+      if(request.method === 'GET' && url.pathname === '/chart') return await keptBriefly(request, async () =>
+        json(await chartNow(env), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=' + CHART_NOW_KEPT_S})));
       if(request.method === 'GET' && url.pathname === '/chart-at') return new Response(await chartAt(env, url), {status: 200, headers: Object.assign({'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600'}, h)});
       if(request.method === 'GET' && url.pathname === '/suggestions/open') return json(await openSuggestions(env), 200, h);
       if(request.method === 'GET' && url.pathname === '/suggestions') return json(withSession(await suggestions(env, request, ctx)), 200, h);

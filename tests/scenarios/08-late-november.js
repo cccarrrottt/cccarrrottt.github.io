@@ -5999,3 +5999,34 @@
     check('…and a file without one leaves none from the chart it replaced', out.taglineGone, String(out.taglineGone));
     check('the settings a file carries are the ones its schema names', !out.unknownToPage.length && !out.unknownToSchema.length, JSON.stringify(out));
   });
+
+  await scenario("22.12, the fifth review's proposals: halos that go with their entries, throws that are told, a file made from values", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const out = {};
+      /* A halo's filter goes once its entry does, so the defs do not keep every entry ever lit. */
+      applyEdit(() => { workingNodes.push(['h5a', 'Lit', null, null, null, null, {pos: [9800, 9600], link: 'https://example.org/'}]); });
+      await wait(150);
+      const id = defId('sel-halo-', 'node:h5a');
+      out.lit = !!document.getElementById(id);
+      applyEdit(() => { workingNodes = workingNodes.filter(it => idOf(it) !== 'h5a'); });
+      await wait(80);
+      out.gone = !document.getElementById(id);
+      out.othersKept = [...document.querySelectorAll('filter[id^="sel-halo-"]')].every(f =>
+        document.querySelector(`[style*="${f.id}"]`));
+      /* A throw the page catches to go on is told: a warning off the site. */
+      const warn = console.warn, said = [];
+      console.warn = m => said.push(String(m));
+      try{ caughtFault('rebuildChart', new Error('a test')); }finally{ console.warn = warn; }
+      out.told = said.length === 1 && said[0] === 'rebuildChart: a test';
+      /* The file is made from the values: what it says is what the page holds, and it reads back the same. */
+      const text = chartFileText(), file = JSON.parse(text);
+      out.fromValues = file.nodes.length + file.splits.length === workingNodes.length && file.format === DATA_FORMAT
+        && file.edgeStyles.length === EDGE_STYLES.length && JSON.stringify(file) === JSON.stringify(chartFileOf());
+      out.noRegions = !/@@EDIT/.test(text) && typeof chartDataOnly === 'undefined' && typeof serializeNodes === 'undefined';
+      return out;
+    });
+    check('a halo\'s filter is there while its entry is lit, and goes with the entry', out.lit && out.gone && out.othersKept, JSON.stringify(out));
+    check('a throw the page catches to go on is told, as a warning off the site', out.told, JSON.stringify(out));
+    check('the chart\'s file is made from the page\'s values, with no JavaScript written on the way', out.fromValues && out.noRegions, JSON.stringify(out));
+  });

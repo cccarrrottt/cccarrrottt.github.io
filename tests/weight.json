@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 212347,
-  "page": 20454,
+  "reader": 212901,
+  "page": 20423,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -177,6 +177,13 @@
       "page": 20454,
       "why": "0.37.1, the fifth review: what only the one editing does went with the editor (25b, 22b, 17b, 34c, 28, 16b, 32, 33, 37b): a written field read back, Import, the long-press menu, the page's dialog, the media kinds and the legend's own rows edited, the picture player; settings carried through one list (cleanSettings)",
       "kind": "cleanup"
+    },
+    {
+      "date": "2026-12-22",
+      "version": "0.38.0",
+      "reader": 212901,
+      "page": 20423,
+      "why": "0.38.0: the chart taken from the service as the page opens, the stand-ins and caught throws that report themselves, and the schema's lists in the core; the serializers went"
     }
   ]
 }

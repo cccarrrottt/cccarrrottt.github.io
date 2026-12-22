@@ -430,9 +430,11 @@ def main():
               editor_file.read_text(encoding='utf-8').split('\n//# sourceMappingURL=')[0].rstrip('\n')
               == built_by.minify_for_site(editor_js, 'js')[0].rstrip('\n'))
         stubs = tail.group(1).split('\n')
-        check('with an empty stand-in for every function of theirs the rest of the program names, and nothing else',
+        promised = built_by.promised_stubs()
+        check('with a stand-in for every function of theirs the rest of the program names, and nothing else: empty, or saying it was asked when a reader was promised never to ask it',
               stubs == built_by.editor_stubs(head_lifted, editor_js)
-              and all(re.fullmatch(r'(?:async )?function\*? [\w$]+\(\)\{\}', x) for x in stubs)
+              and all(re.fullmatch(r'(?:async )?function\*? ([\w$]+)\(\)\{(?:stubReached\("\1"\))?\}', x) for x in stubs)
+              and all(('stubReached' in x) == (re.search(r'function\*? ([\w$]+)', x).group(1) in promised) for x in stubs)
               and 'closeEdgePopover' in tail.group(1), f'{len(stubs)} stand-ins')
     js_name = next(n for n in files if n.endswith('.js'))
     js_text = (tmp / 'dist' / 'site' / js_name).read_text(encoding='utf-8')
