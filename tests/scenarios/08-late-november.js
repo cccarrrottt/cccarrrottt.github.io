@@ -2014,7 +2014,7 @@
 
   await scenario("the owner's list of 24.11: the text bar's own controls, folds that move, a closer overview, carried in, a scenario's own gestures, a GIF's motion, a see-through border", async () => {
   const GIF = 'data:image/gif;base64,' + fs.readFileSync(path.join(FIXTURE_DIR, 'media',
-    '6e0523cdee2b91dd3614a252a3b474e4473e1359acafa5b6de3daa574299b9ec.gif')).toString('base64');
+    'a5208888ed7067e168b47c062f4f7d8a49151f25e0d90621c786b7f5d4cdd4dd.gif')).toString('base64');
   const r = await page.evaluate(async (GIF)=>{
     const wait = ms=> new Promise(ok=> setTimeout(ok, ms));
     const was = workingNodes.map(x=> x.slice()), wasStyles = EDGE_STYLES.map(s=> Object.assign({}, s));
@@ -4000,7 +4000,7 @@
     const w = (await import(path.join(ROOT, 'worker', 'node.mjs'))).default;
     const ENV = {GITHUB_CLIENT_ID: 'Iv1.test', GITHUB_CLIENT_SECRET: 'secret', SESSION_SECRET: 'a-test-secret-that-is-long-enough-to-count',
                  REPO: 'owner/site', BRANCH: 'main', OWNERS: 'TheOwner', ALLOWED_ORIGINS: 'https://owner.example'};
-    const clip = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', 'daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm'));
+    const clip = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', '5b2e3018fbe6bfb245c2e754db873d000967b645435fa4a0a3d4d249fe76d3fc.webm'));
     const k = crypto.getRandomValues(new Uint8Array(32));
     const aes = k.slice(0, 16).map((b, i) => b ^ k[i + 16]);
     const ctr = new Uint8Array(16); ctr.set(k.subarray(16, 24));
@@ -4459,8 +4459,8 @@
       for(let i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
       return btoa(bin);
     }), 'base64');
-    const gif = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', '6e0523cdee2b91dd3614a252a3b474e4473e1359acafa5b6de3daa574299b9ec.gif'));
-    const clip = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', 'daf23fc6822c84f85fd103a5730f5ec7f74fcf254cc2b80073f52394b37608b5.webm'));
+    const gif = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', 'a5208888ed7067e168b47c062f4f7d8a49151f25e0d90621c786b7f5d4cdd4dd.gif'));
+    const clip = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'media', '5b2e3018fbe6bfb245c2e754db873d000967b645435fa4a0a3d4d249fe76d3fc.webm'));
     const asked = [];
     /* Broken00 is answered 502 on purpose, below, and Chromium writes a
        failed fetch to the console: it is this scenario's own answer, not
