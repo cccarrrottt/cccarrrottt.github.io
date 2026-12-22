@@ -1,6 +1,7 @@
 import {session} from './auth.js';
 import {MAX_OPEN_SUGGESTIONS, MAX_SMALL_BODY, MAX_SUGGESTION, MAX_SUGGESTIONS_AN_HOUR, MAX_SUGGESTION_TITLE, SUGGESTION_KINDS, SUGGESTION_MARK, SUGGESTION_PAGES} from './config.js';
 import {gh} from './github.js';
+import {appReading} from './reading.js';
 import {httpError, readJson} from './http.js';
 import {dataOf, livePlace} from './place.js';
 
@@ -10,13 +11,21 @@ import {dataOf, livePlace} from './place.js';
    words; its JSON is URI-encoded so an entry id cannot close the comment. */
 /* `titled`: the issue's title is the reader's own, read from the issue so an
    edit on GitHub shows here. */
-export function suggestionBody(text, entry, kind, titled){
+/* `by`: the reader, when the app opens the issue for them. */
+export function suggestionBody(text, entry, kind, titled, by){
   const mark = {entry: entry || null, kind};
   if(titled) mark.titled = true;
+  if(by) mark.by = by;
   return text + '\n\n<!-- ' + SUGGESTION_MARK + encodeURIComponent(JSON.stringify(mark)) + ' -->';
 }
 /* An issue as the page wants it, or null if not a suggestion. The last marker
    counts. */
+/* A marker's `by` is believed only of an issue an app opened: anyone can
+   write a marker into an issue of their own. */
+function authorOf(issue, mark){
+  const u = issue.user || {};
+  return u.type === 'Bot' && typeof mark.by === 'string' && mark.by ? mark.by : u.login;
+}
 export function readSuggestion(issue){
   if(!issue || issue.pull_request || typeof issue.body !== 'string') return null;
   const at = issue.body.lastIndexOf('<!-- ' + SUGGESTION_MARK);
@@ -30,7 +39,7 @@ export function readSuggestion(issue){
   const t = mark.titled && typeof issue.title === 'string' ? issue.title : '';
   return {number: issue.number, kind: mark.kind, entry: typeof mark.entry === 'string' ? mark.entry : null,
           title: t ? (t.startsWith(head) ? t.slice(head.length) : t).trim() || null : null,
-          text: issue.body.slice(0, at).replace(/\s+$/, ''), login: issue.user && issue.user.login,
+          text: issue.body.slice(0, at).replace(/\s+$/, ''), login: authorOf(issue, mark),
           at: String(issue.created_at || '').slice(0, 10), url: issue.html_url};
 }
 
@@ -38,8 +47,9 @@ export async function suggestions(env, request, ctx){
   const s = await session(env, request, ctx, 'reader');
   env = await livePlace(env, s.gh, !s.owner);
   const out = [];
+  const reader = await appReading(env, dataOf(env).repo, 'issues') || s.gh;
   for(let n = 1; n <= SUGGESTION_PAGES; n++){
-    const got = await gh(s.gh, `/repos/${dataOf(env).repo}/issues?state=open&per_page=100&page=${n}`, undefined,
+    const got = await gh(reader, `/repos/${dataOf(env).repo}/issues?state=open&per_page=100&page=${n}`, undefined,
                          'GitHub refused: the sign-in app may not read this repository\'s issues.');
     for(const issue of got){
       const one = readSuggestion(issue);
@@ -65,20 +75,24 @@ export async function suggest(env, request, ctx){
   const kind = body.kind[0].toUpperCase() + body.kind.slice(1);
   // A title of the reader's own, when they gave one: one line, as a title is.
   const title = String(typeof body.title === 'string' ? body.title : '').replace(/\s+/g, ' ').trim().slice(0, MAX_SUGGESTION_TITLE);
-  if(!s.owner) await withinSuggestionLimits(env, s);
-  const issue = await gh(s.gh, `/repos/${dataOf(env).repo}/issues`, {method: 'POST', body: JSON.stringify({
+  // Opened by the app when it can, so a reader needs no access to a private repository.
+  const app = await appReading(env, dataOf(env).repo, 'issues');
+  if(!s.owner) await withinSuggestionLimits(env, s, app);
+  const issue = await gh(app || s.gh, `/repos/${dataOf(env).repo}/issues`, {method: 'POST', body: JSON.stringify({
     title: `${kind}: ${title || (entry && label ? label : 'the chart')}`,
-    body: suggestionBody(text, entry, body.kind, !!title)
+    body: suggestionBody(text, entry, body.kind, !!title, app ? s.login : null)
   })}, 'GitHub refused: the sign-in app may not open issues here. It needs the Issues permission.');
   return {suggestion: Object.assign(readSuggestion(issue) || {}, {mine: true})};
 }
 
 /* The reader's newest hundred issues, asked of GitHub (nothing is stored). Only
    suggestions count. */
-export async function withinSuggestionLimits(env, s){
-  const mine = await gh(s.gh, `/repos/${dataOf(env).repo}/issues?state=all&creator=${encodeURIComponent(s.login)}&sort=created&direction=desc&per_page=100`,
-                        undefined, 'GitHub refused: the sign-in app may not read this repository\'s issues. It needs the Issues permission.');
-  const theirs = (Array.isArray(mine) ? mine : []).filter(i => readSuggestion(i));
+export async function withinSuggestionLimits(env, s, app){
+  const ask = app ? `/repos/${dataOf(env).repo}/issues?state=all&sort=created&direction=desc&per_page=100`
+    : `/repos/${dataOf(env).repo}/issues?state=all&creator=${encodeURIComponent(s.login)}&sort=created&direction=desc&per_page=100`;
+  const mine = await gh(app || s.gh, ask, undefined, 'GitHub refused: the sign-in app may not read this repository\'s issues. It needs the Issues permission.');
+  const me = String(s.login).toLowerCase();
+  const theirs = (Array.isArray(mine) ? mine : []).filter(i => { const one = readSuggestion(i); return one && String(one.login).toLowerCase() === me; });
   if(theirs.filter(i => i.state === 'open').length >= MAX_OPEN_SUGGESTIONS)
     throw httpError(429, `you have ${MAX_OPEN_SUGGESTIONS} suggestions waiting already; once the owner has read some, there is room for more.`);
   const hourAgo = Date.now() - 3600e3;

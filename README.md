@@ -1,6 +1,6 @@
 # Rizomatica API
 
-**Version 0.37.2** — see `CHANGELOG.md` (generated, like the history in the
+**Version 0.37.0** — see `CHANGELOG.md` (generated, like the history in the
 chart's About panel, from `VERSION_LOG` in `src/app/20-about.js`).
 
 Rizomatica API is a platform that draws, edits and publishes an interactive
@@ -83,11 +83,6 @@ keeps `REPO`/`ALLOWED_ORIGINS` in `worker/wrangler.toml`, and the build guard
 checks they agree. A fork changes neither: CI works its addresses out
 (`tools/where.py`).
 
-A fork does the short way: a repository secret `CLOUDFLARE_API_TOKEN`, a
-push, then the `/setup` page the run's summary names, where one button makes
-the GitHub App below and the service keeps its keys (`worker/setup.js`);
-DISTRIBUTING.md has the steps. By hand:
-
 1. **Cloudflare**: a free account; the service lives at
    `https://rizomatica-api.wowwodptr2.workers.dev` (`api` in 00-config.js,
    `name` in wrangler.toml).
@@ -95,8 +90,8 @@ DISTRIBUTING.md has the steps. By hand:
    on (sessions renew through the refresh token), webhook off, permissions
    **Contents** and **Issues** read and write, installed on this repository
    only, and **public** so readers can sign in to suggest.
-3. **Deploy**, one way: the repository secret `CLOUDFLARE_API_TOKEN`, and
-   `CLOUDFLARE_ACCOUNT_ID` if the token reaches several accounts (CI deploys), or import the repository in
+3. **Deploy**, one way: repository secrets `CLOUDFLARE_API_TOKEN` and
+   `CLOUDFLARE_ACCOUNT_ID` (CI deploys), or import the repository in
    Cloudflare with root directory **`worker`** (left at the root, Cloudflare
    publishes `src/` as a static site instead).
 4. **Secrets** in Cloudflare: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,

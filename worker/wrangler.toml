@@ -95,3 +95,10 @@ binding = "COPIES"
 # SESSION_SECRET; Secrets of the same names win over them. No id, as above.
 [[kv_namespaces]]
 binding = "APP_KEYS"
+
+# How many of the chart's files one address may ask for in a minute
+# (worker/media.js): plenty to look at the chart, too few to take all of it.
+[[ratelimits]]
+name = "MEDIA_LIMIT"
+namespace_id = "1001"
+simple = { limit = 200, period = 60 }
