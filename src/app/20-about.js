@@ -3,13 +3,13 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.37.2';
+const APP_VERSION = '0.37.0';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
-  {v:'0.37.2', date:'2026-12-22', title:'Set up by one button', notes:[
-'A copy of the platform made from a fork sets up its sign-in with one button: its write service has a page, /setup, that asks GitHub to make the GitHub App with the service\'s addresses and permissions already filled in, and takes the app\'s keys back itself. Nobody copies a client id, a secret or a private key by hand, and editors\' saves work from the start. Only an app made by the repository\'s owner or a listed owner is kept; one made by anybody else is deleted. Keys set as Secrets by hand still win.',
-'A fork gives CI one Cloudflare token: the account it belongs to is asked of Cloudflare, so CLOUDFLARE_ACCOUNT_ID no longer has to be copied. The setup page\'s address is printed in the run\'s summary.'
-  ]},
+  {v:'0.37.0', date:'2026-12-22', title:'Kept closed, shown open', notes:[
+'The chart\'s repository may be private. What any reader sees of it, the history of edits, a save as it was, the open suggestions and the files themselves, the write service now reads with the app\'s key and passes on. A reader\'s suggestion is opened by the app on their behalf and still shows as theirs.',
+'One address may ask the service for at most 200 of the chart\'s files a minute: plenty to look at the chart, too few to take all of it at once.'
+]},
   {v:'0.36.1', date:'2026-12-22', title:'Turned about itself', notes:[
 'A character\'s card glows as its portrait does: at a heavier border the light round the card is thinned as the portrait\'s is, and a flat card\'s glow is no longer cut short by its edge. Entries with language tabs, links or templates glow the same way.',
 'A lever with a wavy border keeps a straight frame when it is picked. It is drawn in the middle of its box, so a lever turned a quarter turns about itself. Its value stands left or right when the entry is aligned so.',

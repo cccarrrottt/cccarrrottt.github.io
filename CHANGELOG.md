@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.37.0 — "Kept closed, shown open" (2026-12-22)
+
+- The chart's repository may be private. What any reader sees of it, the history of edits, a save as it was, the open suggestions and the files themselves, the write service now reads with the app's key and passes on. A reader's suggestion is opened by the app on their behalf and still shows as theirs.
+- One address may ask the service for at most 200 of the chart's files a minute: plenty to look at the chart, too few to take all of it at once.
+
 ## 0.36.1 — "Turned about itself" (2026-12-22)
 
 - A character's card glows as its portrait does: at a heavier border the light round the card is thinned as the portrait's is, and a flat card's glow is no longer cut short by its edge. Entries with language tabs, links or templates glow the same way.

@@ -12,11 +12,16 @@ const historyState = {page: 0, done: false, busy: false, day: '', place: null, s
 
 function historyRepoUrl(place){ return 'https://github.com/' + (place || DATA_PLACE).repo; }
 /* The edits, as GitHub lists them for the file. */
+/* On the site the service reads it, so the chart's repository may be private. */
+function historyThroughService(place){
+  return ON_SITE && SITE_API ? '&in=' + encodeURIComponent(place.repo + '/' + place.path + '@' + place.branch) : null;
+}
 async function fetchChartHistory(page, place){
   place = place || DATA_PLACE;
-  const url = 'https://api.github.com/repos/' + place.repo + '/commits?path=' + place.path +
-              '&sha=' + place.branch + '&per_page=' +
-              HISTORY_PER_PAGE + '&page=' + page;
+  const via = historyThroughService(place);
+  const url = via !== null ? SITE_API + '/history?page=' + page + via
+    : 'https://api.github.com/repos/' + place.repo + '/commits?path=' + place.path +
+      '&sha=' + place.branch + '&per_page=' + HISTORY_PER_PAGE + '&page=' + page;
   const res = await fetch(url, {headers: {Accept: 'application/vnd.github+json'}});
   if(!res.ok) throw new Error('GitHub answered ' + res.status);
   const list = await res.json();
@@ -269,11 +274,13 @@ function lookBackPlace(){
   return d || DATA_PLACE;
 }
 const lookBack = {sha: null, data: {then: null, now: null}, geo: {then: null, now: null}, showing: 'now', bar: null, layer: null};
-/* The file as that commit had it, from GitHub's API as anyone reads it —
-   the history's own host, so the site's policy already lets it in. */
+/* The file as that commit had it, from the service on the site, else from
+   GitHub's API as anyone reads it. */
 async function fetchChartAt(sha){
   const place = lookBackPlace();
-  const url = 'https://api.github.com/repos/' + place.repo + '/contents/' + place.path + '?ref=' + encodeURIComponent(sha);
+  const via = historyThroughService(place);
+  const url = via !== null ? SITE_API + '/chart-at?sha=' + encodeURIComponent(sha) + via
+    : 'https://api.github.com/repos/' + place.repo + '/contents/' + place.path + '?ref=' + encodeURIComponent(sha);
   const res = await fetch(url, {headers: {Accept: 'application/vnd.github.raw+json'}});
   if(!res.ok) throw new Error('GitHub answered ' + res.status);
   return res.text();

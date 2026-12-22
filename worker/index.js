@@ -8,6 +8,9 @@
      GET  /places       where the chart could be kept (place.js)
      POST /place        moves it, as the owner
      GET  /suggestions  open suggestions, read from the issues
+     GET  /suggestions/open  the same, for anybody (reading.js)
+     GET  /history      the chart file's commits, for anybody
+     GET  /chart-at     the chart file at one commit, for anybody
      POST /suggest      opens an issue, as the signed-in reader
      POST /resolve      closes one, as the owner
      POST /report       a reader's fault, logged and counted
@@ -62,6 +65,7 @@ import {megaFile, megaLink, megaOpen, megaPickerPage, megaPickerTicket, megaSeal
 import {missingConfig} from './config.js';
 import {clearFaults, faults, report} from './faults.js';
 import {fromTheSite, mediaFile, NOT_HERE} from './media.js';
+import {chartAt, history, openSuggestions} from './reading.js';
 import {cors, json} from './http.js';
 import {place, places} from './place.js';
 import {save} from './save.js';
@@ -91,6 +95,9 @@ export default {
       if(request.method === 'POST' && url.pathname === '/save') return json(withSession(await save(env, request, ctx)), 200, h);
       if(request.method === 'GET' && url.pathname === '/places') return json(withSession(await places(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/place') return json(withSession(await place(env, request, ctx)), 200, h);
+      if(request.method === 'GET' && url.pathname === '/history') return json(await history(env, url), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=60'}));
+      if(request.method === 'GET' && url.pathname === '/chart-at') return new Response(await chartAt(env, url), {status: 200, headers: Object.assign({'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600'}, h)});
+      if(request.method === 'GET' && url.pathname === '/suggestions/open') return json(await openSuggestions(env), 200, h);
       if(request.method === 'GET' && url.pathname === '/suggestions') return json(withSession(await suggestions(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/suggest') return json(withSession(await suggest(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/report'){ await report(env, request); return new Response(null, {status: 204, headers: h}); }
@@ -138,6 +145,7 @@ export * from './chart.js';
 export * from './merge.js';
 export * from './http.js';
 export * from './github.js';
+export * from './reading.js';
 export * from './auth.js';
 export * from './save.js';
 export * from './place.js';

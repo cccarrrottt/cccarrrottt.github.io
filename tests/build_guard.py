@@ -598,6 +598,7 @@ def main():
         if 'node_modules' in f.parts: continue
         read |= set(re.findall(r'\benv\.([A-Z][A-Z0-9_]+)', f.read_text(encoding='utf-8')))
     handed = set(wrangler) | set(re.findall(r'^binding = "(\w+)"', toml_text, re.M)) \
+        | set(re.findall(r'^\[\[ratelimits\]\]\s*\nname = "(\w+)"', toml_text, re.M)) \
         | set(re.findall(r'--var "([A-Z0-9_]+):', ci)) | set(re.findall(r'^\s+S_([A-Z0-9_]+):', ci, re.M))
     check('everything the write service reads of its env is handed to it on deploy',
           read and not (read - handed), ', '.join(sorted(read - handed)))

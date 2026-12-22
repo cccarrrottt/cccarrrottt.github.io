@@ -3,6 +3,7 @@ import {dataOf} from './place.js';
 import {PASSED_ON} from './clouds/index.js';
 import {roleOf} from './auth.js';
 import {unseal} from './seal.js';
+import {appReading} from './reading.js';
 
 /* Files the chart shows are answered only to its own site's pages, so they
    cannot be drawn on another site from here. The asking page is the Origin
@@ -33,6 +34,7 @@ export async function mediaFile(env, request, url){
   const m = MEDIA_FILE.exec(url.pathname);
   if(!m) return new Response('not found', {status: 404});
   if(!fromTheSite(env, request, url)) return new Response(NOT_HERE, {status: 403, headers: {'Cache-Control': 'no-store'}});
+  if(await tooMany(env, request)) return new Response(TOO_MANY, {status: 429, headers: Object.assign({}, PASSED_ON, {'Cache-Control': 'no-store', 'Retry-After': '60'})});
   if(url.searchParams.has('original')){
     if(!await mayHaveOriginals(env, request)) return new Response('only the chart\'s owner and editors have the originals.', {status: 403, headers: Object.assign({}, PASSED_ON, {'Cache-Control': 'no-store'})});
     return original(env, request, m, 'private, no-store');
@@ -43,6 +45,18 @@ export async function mediaFile(env, request, url){
     return original(env, request, m, FOR_NOW);
   }
   return original(env, request, m, FINAL);
+}
+
+/* A reader looking at the chart asks for each file once; a script taking all
+   of them asks for many a minute (MEDIA_LIMIT, per address). A clip's later
+   parts are not counted, so playing one costs a request. */
+export const TOO_MANY = 'too many files asked for at once; wait a minute.';
+async function tooMany(env, request){
+  if(!env.MEDIA_LIMIT) return false;
+  const range = request.headers.get('Range');
+  if(range && !/^bytes=0-/.test(range.trim())) return false;
+  const who = request.headers.get('CF-Connecting-IP') || 'nobody';
+  try{ return !(await env.MEDIA_LIMIT.limit({key: who})).success; }catch(e){ return false; }
 }
 
 /* A session is read, never renewed: an answer that is a file cannot hand
@@ -58,6 +72,9 @@ async function original(env, request, m, cache){
   const headers = {};
   const range = request.headers.get('Range');
   if(range) headers.Range = range;
+  // The app's read, so the files may be kept in a private repository.
+  const token = await appReading(env, d.repo, 'contents');
+  if(token) headers.Authorization = 'token ' + token;
   const res = await fetch(`https://raw.githubusercontent.com/${d.repo}/${encodeURIComponent(d.branch)}/${d.media}/${m[1]}`,
     {headers, cf: {cacheEverything: true, cacheTtl: 31536000}});
   if(!res.ok && res.status !== 206) return new Response('not found', {status: res.status === 416 ? 416 : 404, headers: PASSED_ON});
