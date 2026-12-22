@@ -178,37 +178,6 @@ function arrayHatchHoles(a){
    stands (refitArraysForDrag). */
 function arrayKept(opts, id){ return !!(opts && opts.keep && opts.keep.has(id)); }
 
-/* Making one: round whatever is picked, two entries or more. The new
-   array is selected, so the bar for its look is a pointer away. */
-function makeArrayOfSelection(){
-  if(readOnlyView) return null;
-  const ids = (multiSelection.size > 1 ? [...multiSelection] : [])
-    .filter(id=> nodes.has(id));
-  if(ids.length < 2){
-    setSaveState('ok', 'Pick two entries or more to put them in an array');
-    setTimeout(refreshSaveUI, 1600);
-    return null;
-  }
-  const id = newEntryId(new Set(workingNodes.map(it=> idOf(it))));
-  applyEdit(()=> workingNodes.push(newEntry({id, label: '', shape: 'array'}, {members: ids})));
-  selectNode(id);
-  paintMultiSelection();
-  return id;
-}
-/* Taking an array apart: the frame goes, everything in it stays. Every
-   array picked, or failing that the arrays round the picked entries. */
-function ungroupSelection(){
-  if(readOnlyView) return false;
-  const picked = (multiSelection.size ? [...multiSelection] : selectedId ? [selectedId] : [])
-    .filter(id=> nodes.has(id));
-  let doomed = picked.filter(id=> isArrayNode(nodes.get(id)));
-  if(!doomed.length){
-    doomed = [...nodes.values()].filter(a=> isArrayNode(a) && a.members.some(id=> picked.includes(id)))
-      .map(a=> a.id);
-  }
-  if(!doomed.length) return false;
-  return deleteNodes(doomed);
-}
 /* After a deletion, members leave their arrays; an emptied array goes, and so
    may its parent. Within the deletion's undo step. */
 function pruneArrayMembers(doomed){

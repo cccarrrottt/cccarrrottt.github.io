@@ -207,12 +207,16 @@ function quarterTurnable(n){
   return !isFreeShape(n.shape || 'rect');
 }
 /* Whether an entry has a card beside it: a portrait always, another entry
-   when asked for one (popCard). */
+   once asked for one (popCard) and given words for it. */
 function hasSideCard(n){
   if(!n) return false;
   const shape = n.shape || 'rect';
   if(shape === 'ellipse') return true;
-  return !!n.popCard && !isFreeShape(shape) && !['split', 'link', 'callout'].includes(shape);
+  return !!n.popCard && boxMayHaveCard(shape) && !!String(n.popText || '').trim();
+}
+/* The shapes a pop-up card may be asked for on. */
+function boxMayHaveCard(shape){
+  return !isFreeShape(shape) && !['ellipse', 'split', 'link', 'callout'].includes(shape);
 }
 function quarterTurnOf(n){
   if(!n || !n.rot || !quarterTurnable(n)) return 0;
@@ -502,7 +506,6 @@ class EntriesByName extends Map {
 const nodes = new EntriesByName();
 const structEdges = [];    // {from,to,color,label}
 const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
-
 
 /* workingNodes is the live, editable copy of NODES that the view is built from;
    nothing is written back until Save. */
@@ -984,7 +987,6 @@ structEdges.forEach(e=>{
     if(e.from === baseIdOf(e.from) || kids.indexOf(e.to) < 0) kids.push(e.to);
   }
 });
-
 
 /* Connected components (edges in either direction) are laid out separately, so
    unrelated diagrams never share a grid, then spread apart by the collision

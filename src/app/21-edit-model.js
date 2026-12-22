@@ -186,12 +186,9 @@ function putEntry(index, entry, opts){
   workingNodes[index] = entry;
 }
 
-
-
 /* Called through, not handed over: on the site saveNow arrives later and
    replaces a stand-in. */
 saveBtn.onclick = ()=> saveNow();
-
 
 /* Clipboard (Ctrl+C/X/V), in localStorage so it survives a reload. A copied
    node carries its look and content, not its place in the lineage. */
@@ -202,65 +199,6 @@ function writeClipboard(payload){
 function readClipboard(){
   try{ const raw = localStorage.getItem(CLIP_KEY); return raw ? JSON.parse(raw) : null; }
   catch(e){ return null; }
-}
-function validateNodes(val){
-  if(!Array.isArray(val) || val.length===0) throw new Error('must be a non-empty array of node entries.');
-  const ids = new Set();
-  val.forEach((it,j)=>{
-    if(!isEntry(it) || typeof idOf(it)!=='string' || typeof labelOf(it)!=='string'){
-      throw new Error(`node #${j+1} needs at least [id, label] (both strings).`);
-    }
-    if(ids.has(idOf(it))) throw new Error(`duplicate node id "${idOf(it)}".`);
-    /* An id may use any script but no control character or line break. */
-    if(/[\u0000-\u001f\u007f]/.test(idOf(it))){
-      throw new Error(`node #${j+1}: the id contains a control character.`);
-    }
-    if(!idOf(it).trim()) throw new Error(`node #${j+1}: the id is blank.`);
-    ids.add(idOf(it));
-    const parent = parentOf(it);
-    if(parent!==undefined && parent!==null && typeof parent!=='string' &&
-       !(Array.isArray(parent) && parent.every(p=>typeof p==='string'))){
-      throw new Error(`node "${idOf(it)}": parent must be a string, an array of strings, or omitted.`);
-    }
-    const opts = optsOf(it);
-    if(opts!==undefined && opts!==null){
-      if(typeof opts!=='object') throw new Error(`node "${idOf(it)}": opts must be an object.`);
-      if(opts.link!==undefined && typeof opts.link!=='string') throw new Error(`node "${idOf(it)}": opts.link must be a string.`);
-      if(opts.colors!==undefined && !(Array.isArray(opts.colors) && opts.colors.every(c=>typeof c==='string'))) throw new Error(`node "${idOf(it)}": opts.colors must be an array of strings.`);
-      if(opts.bg!==undefined && !(Array.isArray(opts.bg) && opts.bg.every(c=>typeof c==='string'))) throw new Error(`node "${idOf(it)}": opts.bg must be an array of strings.`);
-      if(opts.border!==undefined && !(typeof opts.border==='string' && BORDER_STYLES[opts.border])) throw new Error(`node "${idOf(it)}": opts.border must be one of ${Object.keys(BORDER_STYLES).join(', ')}.`);
-      if(opts.tags!==undefined && !(Array.isArray(opts.tags) && opts.tags.every(t=>typeof t==='string'))) throw new Error(`node "${idOf(it)}": opts.tags must be an array of strings.`);
-      if(opts.font!==undefined && typeof opts.font!=='string') throw new Error(`node "${idOf(it)}": opts.font must be a string.`);
-      if(opts.fontSize!==undefined && typeof opts.fontSize!=='number') throw new Error(`node "${idOf(it)}": opts.fontSize must be a number.`);
-      if(opts.image!==undefined && typeof opts.image!=='string') throw new Error(`node "${idOf(it)}": opts.image must be a string.`);
-      if(opts.size!==undefined && !(Array.isArray(opts.size) && opts.size.length===2 && opts.size.every(v=>typeof v==='number' && Number.isFinite(v)))){
-        throw new Error(`node "${idOf(it)}": opts.size must be a [w, h] pair of numbers.`);
-      }
-      if(opts.multiLang!==undefined && typeof opts.multiLang!=='boolean') throw new Error(`node "${idOf(it)}": opts.multiLang must be a boolean.`);
-      if(opts.pos!==undefined && !(Array.isArray(opts.pos) && opts.pos.length===2 && opts.pos.every(v=>typeof v==='number' && Number.isFinite(v)))){
-        throw new Error(`node "${idOf(it)}": opts.pos must be a [x, y] pair of numbers.`);
-      }
-      if(opts.langTabs!==undefined){
-        if(!Array.isArray(opts.langTabs) || !opts.langTabs.every(t=>t && typeof t==='object' && typeof t.tag==='string' && typeof t.text==='string')){
-          throw new Error(`node "${idOf(it)}": opts.langTabs must be an array of {tag, text} string pairs.`);
-        }
-      }
-    }
-  });
-}
-/* A file's connector styles, checked before they replace the open chart's; only
-   a style that is not a record or has unnamed ends is refused (edgeStyleFor
-   drops the rest). */
-function validateEdgeStyles(val){
-  if(!Array.isArray(val)) throw new Error('the connector styles must be a list.');
-  val.forEach((st, j)=>{
-    if(!st || typeof st !== 'object' || Array.isArray(st)){
-      throw new Error(`connector style #${j+1} is not a record.`);
-    }
-    if(typeof st.from !== 'string' || typeof st.to !== 'string' || !st.to){
-      throw new Error(`connector style #${j+1} needs the ids of both its ends (from, to).`);
-    }
-  });
 }
 /* ---------------------------------------------------------------------
    Pretty-printer for NODES — turns the working entries back into the JS
@@ -326,66 +264,70 @@ function serializeComments(list){
     `  {id:${jsStr(c.id)}, nick:${jsStr(c.nick)}, kind:${jsStr(c.kind)}, at:${jsStr(c.at)}, text:${jsStr(c.text)}${c.done ? ', done:true' : ''}},`
   ).join('\n') + '\n];';
 }
-function serializeSettings(o){
-  /* The legend's meanings, written only when the author said something. */
+/* Every setting a chart file carries, besides its format. Import, Save and
+   Export all go through cleanSettings, so a setting is carried by all three
+   or by none; build_guard holds this list to the schema. */
+const SETTINGS_FILE_KEYS = ['refColor', 'legend', 'legendNames', 'legendHidden', 'legendAdded', 'legendOwn', 'legendIcons',
+  'tagColors', 'groundColors', 'figures', 'mediaTypes', 'ink', 'fonts', 'refStyle', 'refBold', 'refItalic', 'presets',
+  'scenarios', 'hops', 'background', 'nodeTemplates', 'formerIds', 'title', 'description', 'tagline', 'about'];
+/* A chart's settings as its file holds them: each only when it says
+   something, in the file's order. */
+function cleanSettings(o){
+  o = o && typeof o === 'object' ? o : {};
+  const out = {refColor: typeof o.refColor === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(o.refColor)
+                           ? o.refColor : DEFAULT_REF_COLOR};
   const legend = cleanLegend(o.legend);
-  const keys = Object.keys(legend);
-  const legendPart = keys.length
-    ? `, legend: {${keys.map(k=> `${jsStr(k)}: ${jsStr(legend[k])}`).join(', ')}}` : '';
-  /* The rest of the legend's making: names, rows taken out and put in,
-     and rows of the author's own — each written only when there is one. */
-  const extra = cleanLegendRows(o);
+  if(Object.keys(legend).length) out.legend = legend;
+  Object.assign(out, cleanLegendRows(o));
   const tagColors = cleanTagColors(o.tagColors);
-  if(Object.keys(tagColors).length) extra.tagColors = tagColors;
+  if(Object.keys(tagColors).length) out.tagColors = tagColors;
   const groundColors = cleanGroundColors(o.groundColors);
-  if(Object.keys(groundColors).length) extra.groundColors = groundColors;
-  // The figure templates the + menu offers (see figureTemplateOfSvg).
+  if(Object.keys(groundColors).length) out.groundColors = groundColors;
   const figures = cleanFigureTemplates(o.figures);
-  if(figures.length) extra.figures = figures;
-  // The kinds of medium a card can be of (42-media-types.js).
+  if(figures.length) out.figures = figures;
   const mediaTypes = cleanMediaTypes(o.mediaTypes);
-  if(mediaTypes.length) extra.mediaTypes = mediaTypes;
-  // Notes pencilled in the margin (44-ink.js).
+  if(mediaTypes.length) out.mediaTypes = mediaTypes;
   const ink = cleanInk(o.ink);
-  if(ink.length) extra.ink = ink;
-  // The chart's own faces (fontOptions, 05-render-text.js).
+  if(ink.length) out.ink = ink;
   const fonts = cleanFonts(o.fonts);
-  if(fonts.length) extra.fonts = fonts;
-  // How the citations' numbers are written (refNumberText, 03-markup.js).
-  if(REF_STYLES.includes(o.refStyle) && o.refStyle !== 'square') extra.refStyle = o.refStyle;
-  if(o.refBold === true) extra.refBold = true;
-  if(o.refItalic === true) extra.refItalic = true;
-  // What the + menu puts down (46-hand-tools.js).
+  if(fonts.length) out.fonts = fonts;
+  if(REF_STYLES.includes(o.refStyle) && o.refStyle !== 'square') out.refStyle = o.refStyle;
+  if(o.refBold === true) out.refBold = true;
+  if(o.refItalic === true) out.refItalic = true;
   const presets = cleanPresets(o.presets);
-  if(Object.keys(presets).length) extra.presets = presets;
-  // What the chart does as it is read (47-scenarios.js).
+  if(Object.keys(presets).length) out.presets = presets;
   const scenarios = cleanScenarios(o.scenarios);
-  if(scenarios.length) extra.scenarios = scenarios;
-  // Connectors that cross drawn straight through (drawHops), and the field's ground (syncBackdrop).
-  if(o.hops === false) extra.hops = false;
+  if(scenarios.length) out.scenarios = scenarios;
+  if(o.hops === false) out.hops = false;
   const background = cleanBackground(o.background);
-  if(background) extra.background = background;
-  // Entries of the owner's own making, offered by the + menu (52-templates.js).
+  if(background) out.background = background;
   const nodeTemplates = cleanNodeTemplates(o.nodeTemplates);
-  if(nodeTemplates.length) extra.nodeTemplates = nodeTemplates;
-  // What entries were called before their ids were made short (migrateShortIds).
+  if(nodeTemplates.length) out.nodeTemplates = nodeTemplates;
   const formerIds = cleanFormerIds(o.formerIds);
-  if(Object.keys(formerIds).length) extra.formerIds = formerIds;
-  /* What the chart is called and says it is, written in About
-     (showChartWords, 20-about.js). Until 0.34.4 none of the four was
-     written here, so About showed them and a Save on the site sent a chart
-     without them: the owner's name for the chart never reached the
-     repository, and the next load put the platform's name back. */
+  if(Object.keys(formerIds).length) out.formerIds = formerIds;
   ['title', 'description', 'tagline', 'about'].forEach(k=>{
     const v = typeof o[k] === 'string' ? (k === 'about' ? o[k].replace(/\s+$/, '') : o[k].trim()) : '';
-    if(v) extra[k] = v;
+    if(v) out[k] = v;
   });
-  /* The names are keyed by a mark's key, which has a colon in it, so the
-     keys are written quoted, as the meanings' are. */
+  return out;
+}
+/* Puts a file's settings in place of the open chart's: what the file does
+   not say is not left over from the chart it replaces. */
+function takeSettings(o){
+  const clean = cleanSettings(o);
+  SETTINGS_FILE_KEYS.forEach(k=> delete SETTINGS[k]);
+  Object.assign(SETTINGS, clean);
+}
+function serializeSettings(o){
+  const clean = cleanSettings(o);
+  /* Keyed by a mark's key, which has a colon in it, so these are written
+     quoted. */
   const quoted = obj=> `{${Object.keys(obj).map(k=> `${jsStr(k)}: ${jsStr(obj[k])}`).join(', ')}}`;
-  const extraPart = Object.keys(extra).map(k=> `, ${k}: ${k === 'legendNames' || k === 'tagColors' || k === 'legendIcons' || k === 'formerIds' ? quoted(extra[k]) : jsVal(extra[k])}`).join('');
+  const QUOTED = ['legend', 'legendNames', 'tagColors', 'legendIcons', 'formerIds'];
+  const rest = Object.keys(clean).filter(k=> k !== 'refColor')
+    .map(k=> `, ${k}: ${QUOTED.includes(k) ? quoted(clean[k]) : jsVal(clean[k])}`).join('');
   // Which form the file's entries are written in: see DATA_FORMAT.
-  return `const SETTINGS = {format: ${DATA_FORMAT}, refColor: ${jsStr(o.refColor || DEFAULT_REF_COLOR)}${legendPart}${extraPart}};`;
+  return `const SETTINGS = {format: ${DATA_FORMAT}, refColor: ${jsStr(clean.refColor)}${rest}};`;
 }
 /* The field's ground: a colour, a picture and how it is laid, each only
    when it is one; nothing at all when neither is set. */

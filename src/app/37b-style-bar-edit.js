@@ -520,3 +520,47 @@ function setPictureAnim(id, value){
     putEntry(found.index, found.entry, opts);
   });
 }
+
+/* A link node is told where to go on its bar: the bar is opened on it
+   and the field given the caret. */
+function askWhereLinkGoes(id){
+  if(readOnlyView || !isLinkNode(nodes.get(id))) return false;
+  openStyleBar({kind:'node', id});
+  const input = styleBar.querySelector('.link-goes-input');
+  if(input && !styleBar.hidden) input.focus();
+  return true;
+}
+
+/* Over the foot of the picture, in its middle: where a player keeps its
+   buttons, and clear of the words a card writes under its picture. */
+function placePicturePlayer(){
+  if(!picturePlayerFor || picturePlayer.hidden) return;
+  const img = pictureWantsPlayer(nodes.get(picturePlayerFor)) ? pictureElementOf(picturePlayerFor) : null;
+  if(!img){ closePicturePlayer(); return; }
+  const host = document.querySelector('.app > .main').getBoundingClientRect();
+  const r = img.getBoundingClientRect();
+  /* The player shrinks with the chart, never past its own size; too small to
+     press, it is not shown. */
+  const k = Math.min(1, vs);
+  if(k < PICTURE_PLAYER_LEAST){ closePicturePlayer(); return; }
+  picturePlayer.style.transform = k < 1 ? `scale(${k.toFixed(3)})` : '';
+  const w = picturePlayer.offsetWidth * k, h = picturePlayer.offsetHeight * k;
+  picturePlayer.style.left = (r.left - host.left + r.width / 2 - w / 2).toFixed(1) + 'px';
+  picturePlayer.style.top = (r.bottom - host.top - h - Math.min(8, r.height * 0.06)).toFixed(1) + 'px';
+}
+
+/* The picture an entry wears, as drawn: its card's band, its portrait's
+   disc or the picture standing on its own. */
+function pictureElementOf(id){
+  return qNode(`.node[data-id="${CSS.escape(id)}"] > image`);
+}
+/* Followed by the pointer's position against the picture's box; leaving waits a
+   moment. */
+function pictureAtPoint(ev){
+  const g = ev.target && ev.target.closest ? ev.target.closest('g.node') : null;
+  const id = g && g.dataset.id;
+  const img = id && pictureWantsPlayer(nodes.get(id)) ? pictureElementOf(id) : null;
+  if(!img) return null;
+  const r = img.getBoundingClientRect();
+  return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom ? id : null;
+}

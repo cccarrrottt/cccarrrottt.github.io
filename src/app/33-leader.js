@@ -189,4 +189,13 @@ function deleteOpenConnector(){
   return true;
 }
 
-
+/* The anchor means a point; the fraction is how it is stored, recomputed from
+   the point each pass and written back. */
+function persistLeaderAt(id, at){
+  const found = workingEntry(id);
+  if(!found) return;
+  const o = entryOpts(found.entry);
+  if(!o.leader) return;
+  o.leader = Object.assign({}, o.leader, {at: +at.toFixed(4)});
+  putEntry(found.index, found.entry, o);
+}

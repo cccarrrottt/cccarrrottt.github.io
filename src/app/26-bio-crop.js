@@ -30,7 +30,7 @@ function drawBioCard(){
   nodes.forEach(n=>{ if(hasSideCard(n) && n.bioCard) want.push(n); });
   if(bioCardNodeId){
     const n = nodes.get(bioCardNodeId);
-    if(n && want.indexOf(n) < 0) want.push(n);
+    if(n && hasSideCard(n) && want.indexOf(n) < 0) want.push(n);
   }
   want.forEach(n=> drawOneBioCard(n, wasShown.has(n.id)));
   paintBioCardDim();

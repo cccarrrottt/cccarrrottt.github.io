@@ -35,6 +35,23 @@ const eslintScope = require('eslint-scope');
    or makes undefined the right answer there. */
 const EDITING = 'asked only on an editing path a reader cannot take (readOnlyView, or a gesture only the editor offers)';
 const KNOWN = {
+  pictureAtPoint: 'undefined is "no picture to play here", which is always so for a reader: the player is for an editor\'s moving pictures (pictureWantsPlayer)',
+  deletePicked: 'asked by Delete only past the keydown\'s readOnlyView check, and by the phone\'s delete, an editor\'s',
+  mediaLinePreview: 'drawn under the kinds of medium only when not readOnlyView, the same as newMediaTypeId',
+  confirmThen: 'the same as deleteRef: the answer of a button\'s arrow, drawn only for an editor',
+  readAskValues: 'read by the dialog\'s own OK, and only askFields, an editor\'s, opens the dialog',
+  newMediaTypeId: 'asked by the + of the media kinds, which is drawn only when not readOnlyView',
+  nextFieldId: 'the same as newMediaTypeId',
+  fixAmalgamBars: 'asked at a carry\'s start, and beginNodeDrag refuses readOnlyView',
+  importChartFromText: 'Import asks it only past its readOnlyView check, and only an editor\'s page has the editor\'s file',
+  deleteRef: 'its answer is the button\'s, which nothing reads; the tools that call it are drawn only for an editor',
+  richHtmlToMarkup: 'read only from a field being typed in, or a box being written (25-figures); a reader types in none',
+  readingWordAt: 'undefined is "no word there", so a double press picks nothing; only the editor\'s fields have it',
+  insertIntoReading: 'undefined is "not placed by hand", and the browser types it; only an editor types',
+  keysAreOnScreen: 'asked on Enter in a field being typed in, which a reader never is',
+  noteLineOf: 'the same as keysAreOnScreen: keys in a field being typed in',
+  gatherNoteLine: 'the same as keysAreOnScreen',
+  caretAtLineStart: 'the same as keysAreOnScreen',
   keepCarriedDrawing: 'undefined is "draw it afresh", what every pass that is not a carry does; only a carry asks, and a reader carries nothing',
   keepCarriedAmalgam: 'the same as keepCarriedDrawing, for a merge',
   carryMayWait: 'the same as keepCarriedDrawing: undefined is "draw it now", and only a carry asks',

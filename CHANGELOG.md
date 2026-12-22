@@ -6,6 +6,18 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.37.2 — "Set up by one button" (2026-12-22)
+
+- A copy of the platform made from a fork sets up its sign-in with one button: its write service has a page, /setup, that asks GitHub to make the GitHub App with the service's addresses and permissions already filled in, and takes the app's keys back itself. Nobody copies a client id, a secret or a private key by hand, and editors' saves work from the start. Only an app made by the repository's owner or a listed owner is kept; one made by anybody else is deleted. Keys set as Secrets by hand still win.
+- A fork gives CI one Cloudflare token: the account it belongs to is asked of Cloudflare, so CLOUDFLARE_ACCOUNT_ID no longer has to be copied. The setup page's address is printed in the run's summary.
+
+## 0.37.1 — "Read again" (2026-12-22)
+
+- Import carries the line under the wordmark. A chart imported, or merged by a Save, kept the line of the chart it replaced and dropped its own; every setting a chart file holds now goes through one list, so Import, Save and Export carry the same ones.
+- A box asked for a pop-up card shows none until its card has words. A template that turned the card on gave every new entry an empty card beside it.
+- A split's dot no longer asks the browser to lay the page out on every frame of a carry.
+- A reader downloads less: what only the one editing does (reading a written field back, Import, the long-press menu, the page's own dialog, the kinds of medium and the legend's own rows edited, a moving picture's player) comes only with the editor. The reader's program is back to its size at the last cleanup.
+
 ## 0.37.0 — "Kept closed, shown open" (2026-12-22)
 
 - The chart's repository may be private. What any reader sees of it, the history of edits, a save as it was, the open suggestions and the files themselves, the write service now reads with the app's key and passes on. A reader's suggestion is opened by the app on their behalf and still shows as theirs.
