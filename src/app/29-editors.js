@@ -144,11 +144,17 @@ function commitNodeEdit(){
     mediaTypeOptsFromForm(opts, cardKept);
     /* Only a portrait keeps a card, so the choice goes with the archetype
        rather than lingering on an entry that has no card at all. */
-    if(newShape === 'ellipse' && editBioCardCheck && editBioCardCheck.checked)
+    const pop = newShape !== 'ellipse' && editPopCardCheck && editPopCardCheck.checked &&
+                hasSideCard({shape: newShape, popCard: true});
+    if(pop) opts.popCard = true; else delete opts.popCard;
+    const popWords = editPopText ? editPopText.value.trim() : '';
+    if(pop && popWords) opts.popText = popWords; else delete opts.popText;
+    const carded = newShape === 'ellipse' || pop;
+    if(carded && editBioCardCheck && editBioCardCheck.checked)
       opts.bioCard = true;
     else delete opts.bioCard;
     const side = editBioSide.value;
-    if(newShape === 'ellipse' && (side === 'left' || side === 'right')) opts.bioSide = side;
+    if(carded && (side === 'left' || side === 'right')) opts.bioSide = side;
     else delete opts.bioSide;
     if(newMultiLang) opts.multiLang = true; else delete opts.multiLang;
     if(newMultiLang && newLangTabs.length) opts.langTabs = newLangTabs; else delete opts.langTabs;

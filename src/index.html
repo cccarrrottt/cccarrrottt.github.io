@@ -135,7 +135,7 @@
 
   <div class="main">
     <svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="The chart — its entries are listed as text under About this project">
-      <defs id="svgDefs"><filter id="nsfw-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter><filter id="sel-halo" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="1.1" result="near"/><feFlood flood-color="rgb(194,59,34)" flood-opacity="0.95"/><feComposite in2="near" operator="in" result="tight"/><feMerge result="lit"><feMergeNode in="SourceAlpha"/><feMergeNode in="tight"/></feMerge><feGaussianBlur in="lit" stdDeviation="3.5" result="far"/><feFlood flood-color="rgb(194,59,34)" flood-opacity="0.6"/><feComposite in2="far" operator="in" result="wide"/><feMerge><feMergeNode in="wide"/><feMergeNode in="tight"/></feMerge></filter></defs>
+      <defs id="svgDefs"><filter id="nsfw-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter><filter id="sel-halo" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="near"/><feFlood flood-color="rgb(194,59,34)" flood-opacity="0.95"/><feComposite in2="near" operator="in" result="tight"/><feMerge result="lit"><feMergeNode in="SourceAlpha"/><feMergeNode in="tight"/></feMerge><feGaussianBlur in="lit" stdDeviation="7" result="far"/><feFlood flood-color="rgb(194,59,34)" flood-opacity="0.5"/><feComposite in2="far" operator="in" result="wide"/><feMerge><feMergeNode in="wide"/><feMergeNode in="tight"/></feMerge></filter></defs>
       <g id="viewport"></g>
     </svg>
 
@@ -232,6 +232,17 @@
             <label for="editLinkInput">Link URL</label>
             <input id="editLinkInput" type="text" placeholder="https://…">
           </div>
+          <div class="editor-field" id="editPopCardField" style="display:none;">
+            <label class="checkbox-field-row" for="editPopCardCheck">
+              <span class="toggle-switch">
+                <input type="checkbox" id="editPopCardCheck">
+                <span class="toggle-track"></span>
+                <span class="toggle-thumb"></span>
+              </span>
+              <span class="toggle-caption">A pop-up card</span>
+            </label>
+            <textarea id="editPopText" rows="3" spellcheck="false" placeholder="The card's words" aria-label="The card's words"></textarea>
+          </div>
           <div class="editor-field" id="editBioCardField" style="display:none;">
             <label class="checkbox-field-row" for="editBioCardCheck">
               <span class="toggle-switch">
@@ -239,14 +250,14 @@
                 <span class="toggle-track"></span>
                 <span class="toggle-thumb"></span>
               </span>
-              <span class="toggle-caption">Keep this portrait's card open</span>
+              <span class="toggle-caption">Keep its card open</span>
             </label>
-            <p class="editor-help">Off, the card opens while the pointer is on the portrait, and stays while this panel is open on it.</p>
+            <p class="editor-help">Off, the card opens while the pointer is on the entry, and stays while this panel is open on it.</p>
             <label class="editor-sublabel" for="editBioSide">Which side it stands on</label>
             <div class="style-choice" id="editBioSide">
               <button type="button" data-value="auto" title="Whichever side is clear — right unless something is there">Auto</button>
-              <button type="button" data-value="left" title="Always to the left of the portrait">◀</button>
-              <button type="button" data-value="right" title="Always to the right of the portrait">▶</button>
+              <button type="button" data-value="left" title="Always to the left">◀</button>
+              <button type="button" data-value="right" title="Always to the right">▶</button>
             </div>
           </div>
           <div class="editor-field" id="editImageField" style="display:none;">

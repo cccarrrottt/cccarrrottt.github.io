@@ -27,7 +27,7 @@ function drawBioCard(){
   while(bioCardLayer.firstChild) bioCardLayer.removeChild(bioCardLayer.firstChild);
   bioCardBox = null;
   const want = [];
-  nodes.forEach(n=>{ if((n.shape || '') === 'ellipse' && n.bioCard) want.push(n); });
+  nodes.forEach(n=>{ if(hasSideCard(n) && n.bioCard) want.push(n); });
   if(bioCardNodeId){
     const n = nodes.get(bioCardNodeId);
     if(n && want.indexOf(n) < 0) want.push(n);
@@ -77,6 +77,7 @@ function seatCardHalo(g, on){
     ['class', 'style', 'id', 'filter'].forEach(a=> c.removeAttribute(a));
     halo.appendChild(c);
   });
+  haloLight(halo, weightK(nodes.get(g.dataset.id)), g, 'card:' + g.dataset.id);
   g.insertBefore(halo, g.firstChild);
 }
 // Builds the card with the node renderer's own primitives.
@@ -88,10 +89,15 @@ function drawOneBioCard(n, already){
   const lineH = LINE_H * fontScale;
   /* Sized to its words and closed onto them, like an entry. */
   /* The words of the language tab being shown, as on any other entry. */
-  const shownText = n.multiLang ? textForActive(n, activeLangTab.get(n.id)) : n.label;
+  const own = (n.shape || '') !== 'ellipse';
+  const tabbed = n.multiLang && !own;
+  /* A box's card wears its border: weight and waves. */
+  const rimW = own ? borderWOf(n) : bioRimWOf(n);
+  const wavy = own ? borderStyleOf(n) === 'wavy' : isWavyPortrait(n);
+  const shownText = own ? n.popText : tabbed ? textForActive(n, activeLangTab.get(n.id)) : n.label;
   /* As wide as its first tab's words, whichever tab shows, so the chips do not
      move under the finger. */
-  const firstText = n.multiLang ? (n.label || '') : shownText;
+  const firstText = tabbed ? (n.label || '') : shownText;
   let w = autoNodeWidth([firstText || shownText || ''], fontSize, fontFamily, NODE_MAX_LINES, BOXW);
   /* Wrapped once, at the width the label fits, and closed onto that wrap. */
   let fit = { maxWidth: w - 16, fontSize, family: fontFamily };
@@ -116,7 +122,7 @@ function drawOneBioCard(n, already){
   /* …and never narrower than its row of chips (the owner's list of
      14.12): standing out past the card's end, the last of them was over
      the paper. */
-  if(n.multiLang && Array.isArray(n.langTabs) && n.langTabs.length)
+  if(tabbed && Array.isArray(n.langTabs) && n.langTabs.length)
     w = Math.max(w, round2(langChipsSpan(n, n.langTabs) + 4));
   /* Height from the same arithmetic as an entry: ink, padding, minimum. */
   /* …and now the same pixel off the ink every box keeps (see
@@ -165,8 +171,9 @@ function drawOneBioCard(n, already){
     ev.stopPropagation(); ev.preventDefault();
     if(document.body.classList.contains('read-only')) return;
     // On the card, which is where a portrait's words are.
-    if(openNodeEditor(n.id, {at: ev})) return;
+    if(!own && openNodeEditor(n.id, {at: ev})) return;
     openEntrySettings(n.id);
+    if(own) focusPopText();
   });
   g.addEventListener('click', ev=> ev.stopPropagation());
   /* The stub joining portrait and card, in the entry's colour. */
@@ -183,15 +190,15 @@ function drawOneBioCard(n, already){
      its words, and a rail inside that box would sit on them. */
   /* A rippled frame stands a ripple and a pixel clear of the words, or
      its troughs would dip into them; the line reaches out to it. */
-  const ripplePad = isWavyPortrait(n) ? POCKET_AMP + 1 : 0;
+  const ripplePad = wavy ? POCKET_AMP + 1 : 0;
   const cardRailOut = dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : ripplePad;
   const stub = {x1: flip ? n.x + rim : n.x + n.w - rim, y1: cy,
                 x2: flip ? x + w + cardRailOut : x - cardRailOut, y2: cy};
-  const rippled = isWavyPortrait(n);
+  const rippled = wavy;
   if(rippled){
     /* A rippled portrait's stub ripples like a short wavy connector, laid from
        its middle (rippleCount). */
-    el('path', {class:'bio-stub', stroke: n.color, fill:'none', 'stroke-width': +bioRimWOf(n).toFixed(2),
+    el('path', {class:'bio-stub', stroke: n.color, fill:'none', 'stroke-width': +rimW.toFixed(2),
                 d: wavyPath([{x: stub.x1, y: stub.y1}, {x: stub.x2, y: stub.y2}], 0, 0, true)}, g);
   } else if(dbl){
     el('line', Object.assign({class:'bio-stub', stroke: n.color,
@@ -199,7 +206,7 @@ function drawOneBioCard(n, already){
     el('line', Object.assign({class:'bio-stub bio-stub-gap',
                               'stroke-width': DOUBLE_GAP_W * weightK(n)}, stub), g);
   } else {
-    const a = Object.assign({class:'bio-stub', stroke: n.color, 'stroke-width': +bioRimWOf(n).toFixed(2)}, stub);
+    const a = Object.assign({class:'bio-stub', stroke: n.color, 'stroke-width': +rimW.toFixed(2)}, stub);
     if(borderDash) a['stroke-dasharray'] = borderDash;
     el('line', a, g);
   }
@@ -221,7 +228,7 @@ function drawOneBioCard(n, already){
         const gp = gg + ripplePad;
         el('path', {d: wavyRectPath(x-gp, y-gp, w+gp*2, h+gp*2, gp), stroke:c, class:'bio-card-ring',
                     style: (i>0 ? 'fill:none;' : `fill:${cardBg || 'var(--panel)'};`) +
-                           `stroke-width:${bioRimWOf(n).toFixed(2)};`}, g);
+                           `stroke-width:${rimW.toFixed(2)};`}, g);
         return;
       }
       const a = {x:x-gg, y:y-gg, width:w+gg*2, height:h+gg*2,
@@ -230,7 +237,7 @@ function drawOneBioCard(n, already){
                                                : `fill:${cardBg || 'var(--panel)'};`};
       /* The card and its line wear the portrait rim's weight. */
       if(dbl) a['stroke-width'] = dblLineOf(n);
-      else a['stroke-width'] = +bioRimWOf(n).toFixed(2);
+      else a['stroke-width'] = +rimW.toFixed(2);
       if(borderDash) a['stroke-dasharray'] = borderDash;
       el('rect', a, g);
     });
@@ -247,7 +254,7 @@ function drawOneBioCard(n, already){
      transition runs. */
   /* Its language chips stand on the card's top edge, at its left
      corner, as an entry's stand on its own. */
-  if(n.multiLang){
+  if(tabbed){
     const out = (cardRings.length - 1) * RING_STEP + (dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : rippled ? ripplePad + POCKET_AMP : 0.5);
     drawLangChipRow(n, g, {y: y - out, sink: 0, left: x - (cardRings.length - 1) * RING_STEP}, {ink: tabInkOf(cardRings)});
   }

@@ -659,7 +659,11 @@ function measureSheetRoom(){
   // Not the page zoomed in by a pinch, which shrinks it the same way.
   const vv = window.visualViewport && !(window.visualViewport.scale > 1.01) ? window.visualViewport : null;
   const seen = vv ? vv.offsetTop + vv.height : window.innerHeight;
-  const lift = Math.max(0, Math.round(window.innerHeight - seen));
+  /* From where the sheet stands, not innerHeight: 100vh and innerHeight part
+     on a phone whose address bar or keyboard is up. */
+  const host = entrySheet.offsetParent;
+  const floor = host ? host.getBoundingClientRect().bottom : window.innerHeight;
+  const lift = Math.max(0, Math.round(floor - seen));
   entrySheet.style.setProperty('--sheet-lift', lift + 'px');
   entrySheet.style.setProperty('--sheet-room', Math.max(160, Math.round(seen - Math.max(top, vv ? vv.offsetTop : 0) - 8)) + 'px');
 }
