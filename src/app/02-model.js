@@ -116,7 +116,7 @@ function hasSquareCorners(n){
   if(!n || isWavyBorder(n) || SQUARE_CORNER_SHAPES.includes(n.shape || '')) return false;
   return !!n.square;
 }
-function bioCardSquare(n){ return !!n && (n.shape || '') === 'ellipse' && !!n.square; }
+function bioCardSquare(n){ return !!n && ((n.shape || '') === 'ellipse' ? !!n.square : hasSquareCorners(n)); }
 /* A rippled portrait: still a circle for ports and clipping; only its outline,
    card line and card ripple. borderProfileOf reads the ripple off the circle
    (rippledRadius). */
@@ -205,6 +205,14 @@ function isFreeShape(shape){ return shape === 'image' || shape === 'textbox'; }
 function quarterTurnable(n){
   if(!n) return false;
   return !isFreeShape(n.shape || 'rect');
+}
+/* Whether an entry has a card beside it: a portrait always, another entry
+   when asked for one (popCard). */
+function hasSideCard(n){
+  if(!n) return false;
+  const shape = n.shape || 'rect';
+  if(shape === 'ellipse') return true;
+  return !!n.popCard && !isFreeShape(shape) && !['split', 'link', 'callout'].includes(shape);
 }
 function quarterTurnOf(n){
   if(!n || !n.rot || !quarterTurnable(n)) return 0;
@@ -896,6 +904,9 @@ function entryModelOf(item){
               ? Math.max(CARD_IMG_MINH, opts.cardImgW) : null,
     /* Keep a portrait's card always open. */
     bioCard: !!(opts && opts.bioCard),
+    /* Any other entry may have such a card too, with words of its own. */
+    popCard: !!(opts && opts.popCard),
+    popText: (opts && typeof opts.popText === 'string') ? opts.popText : '',
     /* A flowchart figure the box is drawn as; only an ordinary box (see
        figureOf). */
     figure: figureOf(opts && opts.figure, shape),

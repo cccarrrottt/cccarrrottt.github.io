@@ -297,6 +297,8 @@ detailEditToggle.onclick = (ev)=>{
     editShapeInput.value = n.shape || 'rect';
     editImageInput.value = n.image || '';
     if(editBioCardCheck) editBioCardCheck.checked = !!n.bioCard;
+    if(editPopCardCheck) editPopCardCheck.checked = !!n.popCard;
+    if(editPopText) editPopText.value = n.popText || '';
     editBioSide.value = bioSideOf(n);
     syncBioCardField(editShapeInput);
     syncLabelFieldForShape(editShapeInput);
@@ -336,13 +338,13 @@ detailEditToggle.onclick = (ev)=>{
 // Reached by id rather than through the module consts: several of those
 // are declared further down the file than this block runs.
 ['editLinkInput','editColorsInput','editBgInput','editTagsInput',
- 'editImageInput'].forEach(id=>{
+ 'editImageInput','editPopText'].forEach(id=>{
   const field = document.getElementById(id);
   if(!field) return;
   field.addEventListener('input', ()=> queueNodeEditCommit());
   field.addEventListener('blur', ()=> flushNodeEditCommit());
 });
-['editShapeInput','editMultiLangCheck','editCardCheck','editBioCardCheck'].forEach(id=>{
+['editShapeInput','editMultiLangCheck','editCardCheck','editBioCardCheck','editPopCardCheck'].forEach(id=>{
   const field = document.getElementById(id);
   if(!field) return;
   field.addEventListener('change', ()=>{
