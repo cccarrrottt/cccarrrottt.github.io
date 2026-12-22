@@ -199,7 +199,7 @@ function imageAspect(src){
       requestAnimationFrame(()=>{ try{ rebuildChart(); }catch(e){} });
     };
     probe.onerror = ()=>{};
-    probe.src = src;
+    probe.src = shownSrc(src);
   }catch(e){}
   return 0;
 }

@@ -6,7 +6,8 @@
 const MEDIA_KINDS = new Set(['image', 'video', 'embed']);
 /* Pictures kept beside the page as media/<sha256>.<ext>, named by their bytes:
    written once, shared, checkable by the service. The relative path resolves
-   against the page; exports and chart pictures inline the bytes
+   against the page, or on the site at the service (shownSrc); exports and
+   chart pictures inline the bytes
    (inlineMediaRefs). SVG has no extension here and stays embedded: opened at
    its own address on the site its scripts would run (the service refuses it
    too, MEDIA_REF). */
@@ -81,7 +82,7 @@ async function mediaRefData(ref){
   if(refData.has(ref)) return refData.get(ref);
   let uri = null;
   try{
-    const r = await fetch(ref);
+    const r = await fetch(shownSrc(ref));
     if(r.ok){
       const ext = ref.slice(ref.lastIndexOf('.') + 1);
       const type = Object.keys(MEDIA_EXT).find(t => MEDIA_EXT[t] === ext);
@@ -90,6 +91,13 @@ async function mediaRefData(ref){
   }catch(e){}
   if(uri) refData.set(ref, uri);
   return uri;
+}
+/* A reader's copy names the files at the site rather than carrying them:
+   they are the site's to show, not the copy's to hand on. */
+function mediaForCopy(text){
+  return ON_SITE && readOnlyView
+    ? Promise.resolve(String(text).replace(MEDIA_REF_IN_TEXT, r=> SITE_BASE + '/' + r))
+    : inlineMediaRefs(text);
 }
 async function inlineMediaRefs(text){
   const refs = Array.from(new Set(String(text).match(MEDIA_REF_IN_TEXT) || []));
@@ -152,6 +160,7 @@ function sanitizeMedia(list){
     if(kept.kind === 'image' && original && mediaSrcOk(original) && /^https:/i.test(original)) kept.original = original;
     const poster = typeof m.poster === 'string' ? m.poster.trim() : '';
     if(kept.kind === 'video' && poster && pictureSrcOk(poster)) kept.poster = poster;
+    ['holder', 'basis'].forEach(k=>{ const v = typeof m[k] === 'string' ? m[k].trim().slice(0, 2000) : ''; if(v) kept[k] = v; });
     out.push(kept);
   });
   return out;
@@ -250,14 +259,14 @@ function mediaFigureHtml(key, width){
       ` allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen` +
       ` referrerpolicy="strict-origin-when-cross-origin"></iframe></span>`
     : m.kind === 'video'
-    ? `<video src="${escapeHtml(m.src)}"${m.poster ? ` poster="${escapeHtml(m.poster)}"` : ''} controls preload="metadata" playsinline></video>`
-    : `<img src="${escapeHtml(m.src)}" alt="${cap}">`;
+    ? `<video src="${escapeHtml(shownSrc(m.src))}"${m.poster ? ` poster="${escapeHtml(shownSrc(m.poster))}"` : ''} controls controlslist="nodownload" disablepictureinpicture preload="metadata" playsinline></video>`
+    : `<img src="${escapeHtml(shownSrc(m.src))}" alt="${cap}">`;
   const w = clampFigureWidth(width);
   /* Width in the style for the reader and in data-w for the writer, which never
      parses a style string. */
   const sized = w ? ` data-w="${w}" style="width:${w}%"` : '';
   return `<span class="rich-figure" data-media="${escapeHtml(key)}"${sized} contenteditable="false"` +
-         ` title="${cap}">${inner}<i class="fig-grip"></i></span>`;
+         ` title="${cap}${m.holder ? ' \u2014 \u00a9 ' + escapeHtml(m.holder) : ''}">${inner}<i class="fig-grip"></i></span>`;
 }
 const stickerMap = new Map();
 function rebuildStickerMap(){
@@ -274,7 +283,7 @@ function stickerImgHtml(key){
   /* A sticker whose picture is gone keeps its key, so re-adding the picture
      brings it back. */
   if(!src) return `<span class="sticker-missing-inline" data-sticker="${escapeHtml(key)}" title="This sticker is no longer in the library">▢</span>`;
-  return `<img class="sticker-inline" data-sticker="${escapeHtml(key)}" src="${escapeHtml(src)}" alt="${escapeHtml(stickerName(key))}">`;
+  return `<img class="sticker-inline" data-sticker="${escapeHtml(key)}" src="${escapeHtml(shownSrc(src))}" alt="${escapeHtml(stickerName(key))}">`;
 }
 /* A citation in an editor is an atomic chip: shows the current number, carries
    the key (see richHtmlToMarkup). */
@@ -428,7 +437,8 @@ function stillFrameOf(src, done){
     settle();
   };
   img.onerror = ()=>{ f.failed = true; settle(); };
-  img.src = src;
+  if(shownSrc(src) !== src) img.crossOrigin = 'anonymous';
+  img.src = shownSrc(src);
 }
 
 /* Gives every chart <image> its picture and motion: still and hover draw the
@@ -436,6 +446,7 @@ function stillFrameOf(src, done){
    the first frame is ready. */
 function wearPicture(img, src, mode){
   const put = (u)=>{
+    u = shownSrc(u);
     img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', u);
     img.setAttribute('href', u);
   };
@@ -458,7 +469,7 @@ function playHostPictures(host, on){
   if(!host) return;
   host.querySelectorAll('image[data-anim="hover"]').forEach(img=>{
     const f = stillFrames.get(img.dataset.src);
-    const u = on ? img.dataset.src : (f && f.url) || img.dataset.src;
+    const u = shownSrc(on ? img.dataset.src : (f && f.url) || img.dataset.src);
     if(on) img.dataset.playing = '1'; else delete img.dataset.playing;
     img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', u);
     img.setAttribute('href', u);

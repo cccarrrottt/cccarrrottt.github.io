@@ -143,7 +143,7 @@ function renderStickerLibrary(){
     const cell = document.createElement('div');
     cell.className = 'sticker-cell';
     const img = document.createElement('img');
-    img.src = s.src; img.alt = s.name || s.key;
+    img.src = shownSrc(s.src); img.alt = s.name || s.key;
     { const k = fileFormatBadge(s.src, s.name); if(k) cell.appendChild(k); }
     /* A sticker is its picture: no name box, and a cross in the corner deletes
        it. */
@@ -291,9 +291,9 @@ function chartFileCell(f){
      (YouTube does), and by a play mark where it does not. */
   const emb = f.kind === 'embed' ? embedOfSrc(f.src) : null;
   const pic = document.createElement(f.kind === 'video' ? 'video' : (emb && !emb.thumb) ? 'div' : 'img');
-  if(f.kind === 'video'){ pic.preload = 'metadata'; pic.muted = true; pic.playsInline = true; if(f.poster) pic.poster = f.poster; pic.src = f.src; }
+  if(f.kind === 'video'){ pic.preload = 'metadata'; pic.muted = true; pic.playsInline = true; if(f.poster) pic.poster = shownSrc(f.poster); pic.src = shownSrc(f.src); }
   else if(emb && !emb.thumb){ pic.className = 'file-embed-blank'; }
-  else { pic.alt = f.name || ''; pic.loading = 'lazy'; pic.src = emb ? emb.thumb : f.src; }
+  else { pic.alt = f.name || ''; pic.loading = 'lazy'; pic.src = emb ? emb.thumb : shownSrc(f.src); }
   const name = document.createElement('div');
   name.className = 'file-name';
   name.textContent = f.name || '';
@@ -362,6 +362,20 @@ function chartFileCell(f){
     del.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') go(ev); });
     cell.appendChild(del);
   }
+  // …and a © for whose it is.
+  if(!readOnlyView){
+    const own = document.createElement('span');
+    own.className = 'file-rights' + (rightsOf(f.src) ? ' given' : '');
+    own.setAttribute('role', 'button');
+    own.tabIndex = 0;
+    own.textContent = '\u00a9';
+    own.title = 'Whose it is';
+    own.setAttribute('aria-label', 'Whose it is');
+    const go = ev=>{ ev.stopPropagation(); ev.preventDefault(); askFileRights(f); };
+    own.addEventListener('click', go);
+    own.addEventListener('keydown', ev=>{ if(ev.key === 'Enter' || ev.key === ' ') go(ev); });
+    cell.appendChild(own);
+  }
   const where = f.owners.map(id=>{ const n = nodes.get(id); return n ? (stripMarkup(n.label || '').trim() || id) : id; });
   cell.title = (f.name || '') + (where.length ? ' — on ' + where.join(', ') : '');
   /* One press goes to the entry wearing it; two open it to be looked at. */
@@ -384,6 +398,33 @@ function chartFileCell(f){
                      original: f.original, poster: f.poster});
   });
   return cell;
+}
+/* Written on every record of the file in MEDIA; an entry's picture with none
+   is given one. */
+async function askFileRights(f){
+  const now = rightsOf(f.src) || {holder: '', basis: ''};
+  const known = Object.prototype.hasOwnProperty.call(RIGHTS_BASES, now.basis);
+  const got = await askFields('Whose it is', [
+    {name: 'holder', label: 'Rights holder', value: now.holder, placeholder: 'Ocean Software, Hasbro'},
+    {name: 'basis', label: 'Shown on the ground of', value: known ? now.basis : '',
+     options: [['', 'Nothing chosen']].concat(Object.keys(RIGHTS_BASES).map(k=> [k, RIGHTS_BASES[k][0]]))},
+    {name: 'own', label: 'Or in your own words', value: known ? '' : now.basis, multiline: true}
+  ], 'Shown under the file when it is opened.');
+  if(!got) return;
+  const holder = got.holder.trim(), basis = got.own.trim() || got.basis;
+  applyMediaEdit(()=>{
+    let recs = MEDIA.filter(m=> m && m.src === f.src);
+    if(!recs.length && (holder || basis)){
+      const rec = {key: uniqueMediaKey(f.name), name: f.name || '', kind: f.kind === 'video' || f.kind === 'embed' ? f.kind : 'image', src: f.src};
+      MEDIA.push(rec);
+      recs = [rec];
+    }
+    recs.forEach(m=>{
+      if(holder) m.holder = holder; else delete m.holder;
+      if(basis) m.basis = basis; else delete m.basis;
+    });
+  });
+  renderChartFiles();
 }
 /* A file is the chart's to take out when an entry wears it or it is one
    of the figures texts are written with. */
@@ -694,7 +735,7 @@ function renderStickerPicker(){
     const b = document.createElement('button');
     b.type = 'button'; b.title = s.name || s.key;
     const img = document.createElement('img');
-    img.src = s.src; img.alt = s.name || s.key;
+    img.src = shownSrc(s.src); img.alt = s.name || s.key;
     b.appendChild(img);
     b.onclick = (ev)=>{ ev.stopPropagation(); insertSticker(s.key); };
     stickerPickerGrid.appendChild(b);

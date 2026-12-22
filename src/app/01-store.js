@@ -46,6 +46,15 @@ function setDataPlace(text){
    nothing, as build.py and the service write it. */
 const NO_CHART = '0'.repeat(40);
 const ON_SITE = atSite(location.href);
+/* On the site a file beside the chart comes from the service, which answers
+   the site's pages only; the chart keeps naming it `media/…`. */
+function shownSrc(src){
+  return ON_SITE && SITE_API && typeof src === 'string' && src.startsWith('media/') ? SITE_API + '/' + src : src;
+}
+function chartSrcOf(href){
+  const at = SITE_API + '/media/';
+  return SITE_API && typeof href === 'string' && href.startsWith(at) ? href.slice(SITE_API.length + 1) : href;
+}
 /* Faults in a reader's browser go to the write service's log (POST /report),
    only on the site. A few per load, each once; never the session. sendBeacon so
    it is sent even as the page closes. */

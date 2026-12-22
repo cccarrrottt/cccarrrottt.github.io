@@ -39,7 +39,7 @@ async function exportChartData(){
   try{
     /* A file is opened where the site's media folder is not, so the
        pictures it names go inside it. */
-    out = await inlineMediaRefs(chartFileText());
+    out = await mediaForCopy(chartFileText());
     name = chartFileName().replace(/\.html?$/i, '') + '.json';
   }catch(e){
     setFileStatus('err', 'Export failed: ' + (e && e.message ? e.message : 'unknown error'));
@@ -56,7 +56,7 @@ async function exportChart(){
     /* The copy is one file; opened from a disk it is its holder's own chart. */
     out = ensureFullDocument(writeChart(await readOwnSource()));
     // The copy is one file, whatever the page it came from kept beside it.
-    out = await inlineMediaRefs(out);
+    out = await mediaForCopy(out);
     name = chartFileName();
   }catch(e){
     setFileStatus('err', 'Export failed: ' + (e && e.message ? e.message : 'unknown error'));
@@ -436,7 +436,7 @@ function chartPictureSvg(){
     /* Anything fetched from elsewhere: a picture may not fetch. One of the
        chart's own files is kept for now, and carried in by chartPictureText. */
     copy.querySelectorAll('image').forEach(im=>{
-      const href = im.getAttribute('href') || im.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '';
+      const href = chartSrcOf(im.getAttribute('href') || im.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '');
       if(!/^data:/i.test(href) && !mediaRefKind(href)) im.remove();
     });
     const vp = copy.querySelector('#viewport');
@@ -531,7 +531,7 @@ async function pictureFontCss(copy){
 async function chartPictureText(){
   const {copy, bounds} = chartPictureSvg();
   for(const im of copy.querySelectorAll('image')){
-    const href = im.getAttribute('href') || im.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '';
+    const href = chartSrcOf(im.getAttribute('href') || im.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '');
     if(!mediaRefKind(href)) continue;
     const uri = await mediaRefData(href);
     if(!uri){ im.remove(); continue; }
