@@ -3,16 +3,20 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.35.1';
+const APP_VERSION = '0.36.1';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
-  {v:'0.35.1', date:'2026-12-22', title:'Turned about itself', notes:[
+  {v:'0.36.1', date:'2026-12-22', title:'Turned about itself', notes:[
 'A character\'s card glows as its portrait does: at a heavier border the light round the card is thinned as the portrait\'s is, and a flat card\'s glow is no longer cut short by its edge. Entries with language tabs, links or templates glow the same way.',
 'A lever with a wavy border keeps a straight frame when it is picked. It is drawn in the middle of its box, so a lever turned a quarter turns about itself. Its value stands left or right when the entry is aligned so.',
 'On a phone, the entry\'s sheet stands on the keyboard while a field in it is written in, and is never taller than the room above the keys.',
 'A split is drawn in the colour its line arrives in, and each line leaving in another colour tints it from the side it joins. It changes as soon as a line does.',
 'Any box can have a pop-up card, as a character has: turned on in its drawer or in a template of the node manager, with words of its own, kept open or not, on the side chosen.'
   ]},
+  {v:'0.36.0', date:'2026-12-22', title:'Shown, not handed over', notes:[
+'On the published site readers are shown a copy of each picture and clip, made by CI once the file is saved: a picture at most 1600 pixels on its long side, as WebP; a clip at most 720p, as H.264 with AAC sound, which every browser plays. Neither carries the original\'s metadata, such as where a photo was taken, and neither is ever made larger. Until its copy is made, a file is shown as it is.',
+'The owner\'s and an editor\'s Export carries the files themselves, not the copies.'
+]},
   {v:'0.35.0', date:'2026-12-21', title:'Whose it is', notes:[
 'In My files every picture and clip has a © in its corner, for whose it is and on what ground the chart shows it: fair use (17 U.S.C. § 107), quotation under Article 32 of the Copyright Act of Japan, a Creative Commons licence, the public domain, or the owner\'s own words. Opened, a file says it under its name, as a wiki\'s page of a file does, with a link to the text of the law or the licence.',
 'A reader on the site looks at the chart\'s pictures and clips without taking them: a picture has no Save in its menu, a clip has no download and no picture-in-picture. An Export a reader takes names the files at the site instead of carrying them inside; the owner\'s and an editor\'s Export carries them as before.',

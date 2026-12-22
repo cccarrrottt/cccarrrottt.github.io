@@ -85,3 +85,8 @@ enabled = true
 # create by hand. The service runs without it, with the log alone.
 [[kv_namespaces]]
 binding = "FAULTS"
+
+# The copies of the chart's files that readers are shown (tools/bake.py,
+# worker/media.js), made by CI after each deploy. No id, as above.
+[[kv_namespaces]]
+binding = "COPIES"
