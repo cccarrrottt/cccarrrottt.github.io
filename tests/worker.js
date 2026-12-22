@@ -2006,6 +2006,74 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     globalThis.fetch = before;
   }
 
+  /* Sign-in set up by one button (setup.js): GitHub makes the app from a
+     manifest, and its keys come back here rather than through anybody's
+     clipboard. Anybody can open /setup; only an owner's app is kept. */
+  {
+    const store = new Map();
+    const APP_KEYS = {get: async k => store.has(k) ? store.get(k) : null, put: async (k, v) => { store.set(k, v); }};
+    const SENV = {...ENV, APP_KEYS}; delete SENV.GITHUB_CLIENT_ID; delete SENV.GITHUB_CLIENT_SECRET;
+    const {privateKey: pem} = nodeCrypto.generateKeyPairSync('rsa', {modulusLength: 2048,
+      privateKeyEncoding: {type: 'pkcs1', format: 'pem'}, publicKeyEncoding: {type: 'spki', format: 'pem'}});
+    const made = {'code-mine': 'owner', 'code-stranger': 'stranger', 'code-again': 'TheOwner'};
+    const deleted = [], before = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const u = new URL(String(input)), method = (init && init.method) || 'GET';
+      if(u.host === 'api.github.com' && u.pathname === '/users/owner') return new Response(JSON.stringify({type: 'User'}));
+      const m = /^\/app-manifests\/([\w-]+)\/conversions$/.exec(u.pathname);
+      if(m && method === 'POST'){
+        if(!made[m[1]]) return new Response('{}', {status: 404});
+        return new Response(JSON.stringify({id: 42, slug: 'rizomatica-' + m[1], client_id: 'Iv1.made', client_secret: 'made-secret',
+          webhook_secret: null, pem, owner: {login: made[m[1]]}}), {status: 201});
+      }
+      if(u.pathname === '/app' && method === 'DELETE'){ deleted.push(init.headers.Authorization); return new Response(null, {status: 204}); }
+      return before(input, init);
+    };
+    const scall = (p, env) => svc.fetch(new Request(SVC + p), env || SENV);
+    r = await scall('/login?origin=' + encodeURIComponent(SITE));
+    body = await r.json();
+    check('a service with no app says where to set sign-in up', r.status === 503 && body.error.includes(SVC + '/setup'), JSON.stringify(body));
+    r = await scall('/setup');
+    let html = await r.text();
+    const form = /action="([^"]+)"[^>]*><input type="hidden" name="manifest" value="([^"]+)"/.exec(html);
+    const unq = v => v.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    const manifest = form && JSON.parse(unq(form[2]));
+    const action = form && new URL(unq(form[1]));
+    check('/setup offers GitHub the app with this service\'s addresses and the permissions it needs',
+          r.status === 200 && !!manifest && action.host === 'github.com' && action.pathname === '/settings/apps/new'
+          && manifest.callback_urls[0] === SVC + '/callback' && manifest.redirect_url === SVC + '/setup/back'
+          && manifest.public === true && manifest.default_permissions.contents === 'write'
+          && manifest.default_permissions.actions_variables === 'write' && manifest.hook_attributes.active === false,
+          r.status + ' ' + (form ? form[2].slice(0, 200) : html.slice(0, 200)));
+    const state = action && action.searchParams.get('state');
+    r = await scall('/setup/back?code=code-mine&state=forged');
+    check('a return without the service\'s own state is refused', r.status === 400 && store.size === 0);
+    r = await scall('/setup/back?code=code-stranger&state=' + encodeURIComponent(state));
+    html = await r.text();
+    check('an app somebody else made is deleted, and nothing is kept', r.status === 403 && deleted.length === 1 && store.size === 0
+          && /stranger/.test(html), r.status + ' ' + deleted.length);
+    r = await scall('/setup/back?code=code-mine&state=' + encodeURIComponent(state));
+    const kept = store.get(w.KEPT_APP);
+    check('the owner\'s app is kept, sealed, and the owner is sent to install it',
+          r.status === 302 && r.headers.get('Location') === 'https://github.com/apps/rizomatica-code-mine/installations/new'
+          && typeof kept === 'string' && !kept.includes('made-secret') && !kept.includes('PRIVATE KEY'),
+          r.status + ' ' + r.headers.get('Location'));
+    r = await scall('/login?origin=' + encodeURIComponent(SITE));
+    const loginTo = r.status === 302 ? new URL(r.headers.get('Location')) : null;
+    check('and sign-in then goes to GitHub as that app', !!loginTo && loginTo.searchParams.get('client_id') === 'Iv1.made', String(r.status));
+    const full = await w.withKeptApp(SENV);
+    check('the app\'s own key comes with it, so editors\' saves work too', full.GITHUB_APP_ID === '42' && full.GITHUB_APP_PRIVATE_KEY === pem);
+    r = await scall('/setup/back?code=code-again&state=' + encodeURIComponent(state));
+    check('a second app is not made over the first', r.status === 409 && store.get(w.KEPT_APP) === kept, String(r.status));
+    r = await scall('/setup');
+    check('and /setup then only says sign-in is set up', r.status === 200 && /is set up/.test(await r.text()) );
+    const mine = await w.withKeptApp({...SENV, GITHUB_CLIENT_ID: 'Iv1.mine', GITHUB_CLIENT_SECRET: 'mine'});
+    check('a Secret set by hand wins over the kept app', mine.GITHUB_CLIENT_ID === 'Iv1.mine' && mine.GITHUB_CLIENT_SECRET === 'mine');
+    const other = await w.withKeptApp({...SENV, SESSION_SECRET: ENV.SESSION_SECRET + 'x'});
+    check('and the kept keys open only with the service\'s own SESSION_SECRET', !other.GITHUB_CLIENT_ID);
+    globalThis.fetch = before;
+  }
+
   /* The configuration. The three secrets live in Cloudflare; written into
      wrangler.toml they would be public, and would collide with the real
      ones. It happened once, with placeholder values. */

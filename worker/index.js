@@ -14,6 +14,8 @@
      GET  /faults       that count, for the owner
      POST /faults/clear clears one or all, as the owner
      GET  /media/…      a picture beside the chart, to the site's pages only
+     GET  /setup        makes the GitHub App by one button (setup.js)
+     GET  /setup/back   back from GitHub with the app's keys, kept in APP_KEYS
      /cloud/…           the owner's drives (CLOUDS, clouds/index.js)
 
    The commit is the publish: CI builds the site from it.
@@ -36,7 +38,8 @@
    unused.
 
    Configuration (Cloudflare dashboard or wrangler.toml):
-     GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET   the GitHub App's, secret
+     GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET   the GitHub App's, secret; or
+                                              made by /setup and kept in APP_KEYS
      SESSION_SECRET                           any long random string, secret
      REPO                                     owner/name, the site's repository
      BRANCH                                   the branch the site is built from
@@ -62,11 +65,13 @@ import {fromTheSite, mediaFile, NOT_HERE} from './media.js';
 import {cors, json} from './http.js';
 import {place, places} from './place.js';
 import {save} from './save.js';
+import {setupBack, setupPage, withKeptApp} from './setup.js';
 import {resolve, suggest, suggestions} from './suggestions.js';
 
 
 export default {
   async fetch(request, env){
+    env = await withKeptApp(env);
     const url = new URL(request.url);
     const h = cors(env, request);
     const ctx = {};
@@ -74,7 +79,12 @@ export default {
     try{
       if(request.method === 'OPTIONS') return new Response(null, {status: 204, headers: h});
       const missing = missingConfig(env);
-      if(missing.length) return json({error: 'the save service is not set up: ' + missing.join(', ') + '. Set it in Cloudflare, Worker → Settings → Variables and Secrets, as a Secret.'}, 503, h);
+      const setup = request.method === 'GET' && (url.pathname === '/setup' || url.pathname === '/setup/back');
+      const onlyApp = missing.every(k => /^GITHUB_CLIENT_/.test(k));
+      if(setup && onlyApp) return url.pathname === '/setup' ? await setupPage(env, url) : await setupBack(env, url);
+      if(missing.length) return json({error: onlyApp
+        ? `sign-in is not set up yet. The owner opens ${url.origin}/setup to set it up.`
+        : 'the save service is not set up: ' + missing.join(', ') + '. Set it in Cloudflare, Worker → Settings → Variables and Secrets, as a Secret.'}, 503, h);
       if(request.method === 'GET' && url.pathname === '/login') return await login(env, url);
       if(request.method === 'GET' && url.pathname === '/callback') return await callback(env, url);
       if(request.method === 'GET' && url.pathname === '/me') return json(withSession(await me(env, request, ctx)), 200, h);
@@ -134,6 +144,7 @@ export * from './place.js';
 export * from './suggestions.js';
 export * from './faults.js';
 export * from './media.js';
+export * from './setup.js';
 export * from './clouds/index.js';
 export * from './clouds/dropbox.js';
 export * from './clouds/mega.js';
