@@ -407,6 +407,11 @@ site") and `build_guard`:
   pushed trees, so any other file in the push runs everything. Such a push
   is still published only once `tools/chart_check.js` reads it as a chart
   that fits its schema.
+- **The push of a merge is not checked twice.** A pull request's run that
+  passes leaves an artifact named `tested-<tree>` (the `tested` job); a push
+  to main whose tree has one — the merge made while main stood still — is
+  published without running the checks again. A merge onto a main that had
+  moved is another tree, and runs everything.
 - **On the site a chart in localStorage is never restored** — it could only
   be a reader's edit from the days the site served an editor.
 - **With no connection the owner still edits, and Save goes to an outbox**

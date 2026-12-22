@@ -127,6 +127,7 @@ jobs:
       actions: read
     outputs:
       data_only: ${{ steps.diff.outputs.data_only }}
+      tested: ${{ steps.tested.outputs.tested }}
     steps:
       - uses: actions/checkout@v5
 
@@ -173,10 +174,29 @@ jobs:
           echo "data_only=$data_only" >> "$GITHUB_OUTPUT"
           echo "Only the chart's data: $data_only"
 
+      # Has this very tree already passed every check? A pull request's run
+      # checks the merge GitHub would make, and a merge made while main stood
+      # still is that tree exactly; so the push of the merge is published
+      # without the same checks run again. Only a run of a branch of this
+      # repository counts: a fork's run is made by the fork's own ci.yml.
+      - id: tested
+        if: github.event_name == 'push' && steps.diff.outputs.data_only != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree&per_page=30" \
+                    --jq "[.artifacts[] | select(.expired | not)
+                           | select(.workflow_run.head_repository_id == ${{ github.repository_id }})] | length" 2>/dev/null || echo 0)
+          tested=false
+          [ "${found:-0}" -gt 0 ] && tested=true
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+          echo "Tree $tree already passed in a pull request: $tested"
+
   build:
     name: Build, guard and lint
     needs: changes
-    if: needs.changes.outputs.data_only != 'true'
+    if: needs.changes.outputs.data_only != 'true' && needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -377,6 +397,29 @@ jobs:
           node tests/regression.js --browser=webkit
           "--only=boot|undo / redo|panels open|search|node creation, every archetype|export / import round-trip|the amalgam junction bead|the field: whole pages|a clip from a drive plays through the service|hands-on"
 
+  # The mark the push of a merge looks for (the `changes` job): this tree
+  # passed everything. Left only by a pull request from a branch here.
+  tested:
+    name: Mark the tree as tested
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    needs: [build, test, snapshots, webkit]
+    steps:
+      - uses: actions/checkout@v5
+
+      - id: tree
+        run: |
+          git rev-parse 'HEAD^{tree}' | tee tested.txt
+          echo "tree=$(cat tested.txt)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: tested-${{ steps.tree.outputs.tree }}
+          path: tested.txt
+          retention-days: 30
+
   pages:
     name: Publish to Pages
     # After the checks when they ran and passed, or at once when the push was
@@ -384,7 +427,7 @@ jobs:
     if: >-
       always() && github.ref == 'refs/heads/main'
       && needs.changes.result == 'success'
-      && (needs.changes.outputs.data_only == 'true'
+      && (needs.changes.outputs.data_only == 'true' || needs.changes.outputs.tested == 'true'
           || (needs.build.result == 'success' && needs.test.result == 'success'
               && needs.snapshots.result == 'success' && needs.webkit.result == 'success'))
     runs-on: ubuntu-latest
@@ -560,6 +603,7 @@ jobs:
       && needs.where.result == 'success' && needs.changes.result == 'success'
       && ((needs.changes.outputs.data_only == 'true' && github.event_name == 'workflow_dispatch'
            && github.event.inputs.service == 'true')
+          || needs.changes.outputs.tested == 'true'
           || (needs.build.result == 'success' && needs.test.result == 'success'
               && needs.snapshots.result == 'success' && needs.webkit.result == 'success'))
     runs-on: ubuntu-latest
