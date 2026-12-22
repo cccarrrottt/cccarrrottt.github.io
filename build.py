@@ -557,10 +557,13 @@ def editor_stubs(head_js, editor_js):
     A name is matched as a word anywhere in the rest of the program, a
     comment included: a stub too many costs a dozen bytes, one too few is
     a ReferenceError on a reader's screen."""
+    # Every word of the rest not after a dot, gathered once: a search per
+    # name over the whole program was nearly all of a build's time.
+    named = set(re.findall(r'(?<![\w$.])[\w$]+', head_js))
     out = []
     for m in re.finditer(r'^(async\s+)?function\s*(\*?)\s*([\w$]+)', editor_js, re.M):
         name = m.group(3)
-        if re.search(r'(?<![\w$.])' + re.escape(name) + r'(?![\w$])', head_js):
+        if name in named:
             out.append(f'{m.group(1) or ""}function{m.group(2)} {name}(){{}}')
     return out
 
