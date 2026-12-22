@@ -511,6 +511,7 @@ function redrawEdges(){
   hideTakenOwnPorts(ports);
   endRoutePass();
   keepEdgeDrawings(pass);
+  paintSplitDots();
   clipLinesUnderHeads();
   flushPendingCallouts();
   // The bend handles stand on the route that has just been drawn.

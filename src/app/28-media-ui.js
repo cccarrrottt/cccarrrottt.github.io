@@ -511,10 +511,30 @@ function syncLabelFieldForShape(select){
     });
   }
 }
-/* Only a portrait has a card to keep open. */
+const editPopCardField = document.getElementById('editPopCardField');
+const editPopCardCheck = document.getElementById('editPopCardCheck');
+const editPopText = document.getElementById('editPopText');
+/* A portrait's card, or any box's pop-up card once asked for: kept open,
+   and on which side. */
 function syncBioCardField(select){
   if(!editBioCardField) return;
-  editBioCardField.style.display = (select && select.value === 'ellipse') ? '' : 'none';
+  const shape = (select && select.value) || 'rect';
+  const portrait = shape === 'ellipse';
+  const boxed = !portrait && hasSideCard({shape, popCard: true});
+  if(editPopCardField) editPopCardField.style.display = boxed ? '' : 'none';
+  const pop = boxed && editPopCardCheck && editPopCardCheck.checked;
+  if(editPopText) editPopText.style.display = pop ? '' : 'none';
+  editBioCardField.style.display = (portrait || pop) ? '' : 'none';
+}
+if(editPopCardCheck) editPopCardCheck.addEventListener('change', ()=>{
+  syncBioCardField(document.getElementById('editShapeInput'));
+  if(editPopCardCheck.checked && editPopText) editPopText.focus();
+});
+/* The card's words are written in the drawer: a double press on the card
+   comes here. */
+function focusPopText(){
+  if(!editPopText) return;
+  requestAnimationFrame(()=>{ if(editPopText.offsetParent) editPopText.focus(); });
 }
 function syncImageFieldVisibility(select, field){
   // A portrait belongs to a character bio; a free-standing Image element

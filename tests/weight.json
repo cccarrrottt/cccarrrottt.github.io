@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 218489,
-  "page": 20407,
+  "reader": 219909,
+  "page": 20453,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -161,6 +161,14 @@
       "page": 20407,
       "why": "0.35.0, the owner's plan of 20–21.12 for the chart's media: whose a file is said under it in the viewer (RIGHTS_BASES, paintRights), a reader on the site keeps no file (keepMediaHere, the menu stopped on a picture), a reader's Export names the files at the site (mediaForCopy), and the ask dialog's choice field for the © in My files",
       "notLazy": "the rights under a file and the quoted grounds are what every reader sees on opening a picture, and stopping a reader's Save or download only runs on a reader's page; the © itself is in the lazy 27-sticker-ui.js"
+    },
+    {
+      "date": "2026-12-22",
+      "version": "0.36.1",
+      "reader": 219909,
+      "page": 20453,
+      "why": "0.36.1 (list 22.12): card halo by weight, centred lever, split tints, pop-up card",
+      "notLazy": "Every reader draws the halo's weight and room, the split's tints from its lines, the lever centred, and opens a box's pop-up card on hover"
     }
   ]
 }

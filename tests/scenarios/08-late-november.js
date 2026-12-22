@@ -5156,6 +5156,7 @@
       /* 2: the dot is painted as its lines are: one colour while they are
          one, a gradient once they are not. */
       out.oneInk = dotFill(dot);
+      out.oneTints = document.querySelectorAll(`.node[data-id="${dot}"] > .split-tint`).length;
       applyEdit(() => {
         let s = EDGE_STYLES.find(x => x.from === dot && x.to === 'v1C');
         if(!s){ s = {from: dot, to: 'v1C'}; EDGE_STYLES.push(s); }
@@ -5163,6 +5164,7 @@
       });
       await wait(60);
       out.twoInks = dotFill(dot);
+      out.twoTints = document.querySelectorAll(`.node[data-id="${dot}"] > .split-tint`).length;
       out.noGrad = /^#/.test(makeGradient(['#123456', '#123456'])) && /^#/.test(makeEdgeGradient(['#ABCDEF', '#abcdef'], [{x: 0, y: 0}, {x: 9, y: 0}]));
 
       /* 3: chips stand clear of each other. */
@@ -5229,8 +5231,8 @@
     check('a line out of a split left to inherit goes on in the colour the line arrives in (15.12, evening)',
           r.inherits[0] === '#cc2222' && r.inherits[1] === '#cc2222', JSON.stringify(r.inherits));
     check('…and follows it when the entry it comes from is recoloured', r.follows.every(c => c === '#2222cc'), JSON.stringify(r.follows));
-    check('a split is painted in one colour while its lines are one, and as a gradient once they are not',
-          /fill:#2222cc/.test(r.oneInk) && /fill:url\(#grad-/.test(r.twoInks), JSON.stringify([r.oneInk, r.twoInks]));
+    check('a split is painted in one colour while its lines are one, and tinted from its side once one is not',
+          /#2222cc|rgb\(34, 34, 204\)/.test(r.oneInk) && r.oneTints === 0 && r.twoTints === 1, JSON.stringify([r.oneInk, r.oneTints, r.twoTints]));
     check('a gradient of one colour is that colour, with nothing put in the defs', r.noGrad);
     check('chips stand clear of each other by more than their outline', r.chipGaps.length >= 2 && r.chipGaps.every(g => g >= 2), JSON.stringify(r.chipGaps));
     check('a sum\'s result grows about its middle', r.sum[0] === '4000001' && r.sum[2] > r.sum[1] && Math.abs(r.sum[3]) < 0.6, JSON.stringify(r.sum));
@@ -5896,4 +5898,69 @@
     check('asked again it shows what was said, and emptied it takes them away',
           asked.kept.holder === 'Hasbro' && asked.kept.basis === 'quotation-jp' && !asked.cleared.holder && !asked.cleared.basis && asked.cleared.there,
           JSON.stringify(asked));
+  });
+  await scenario("22.12: a card's light as its portrait's, a lever turned about its middle, the sheet on the keys, a split's colours from its sides, a pop-up card", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const out = {};
+      applyEdit(() => {
+        workingNodes.push(['v1P', 'Face', null, null, null, 'ellipse', {pos: [9000, 9000], borderW: 3.2}]);
+        workingNodes.push(['v2L', '', null, null, null, null, {pos: [9300, 9000], size: [80, 80], border: 'wavy', align: 'right', switch: {look: 'lever', count: 2, at: 1}}]);
+        workingNodes.push(['v2R', '', null, null, null, null, {pos: [9450, 9000], size: [80, 80], rot: 90, switch: {look: 'lever', count: 2, at: 1}}]);
+        workingNodes.push(['v4P', 'Parent', null, null, null, null, {pos: [9000, 9300], colors: ['#cc2222']}]);
+        workingNodes.push(['v4S', '', 'v4P', null, null, 'split', {pos: [9040, 9420]}]);
+        workingNodes.push(['v4A', 'Kid A', 'v4S', null, null, null, {pos: [8900, 9540]}]);
+        workingNodes.push(['v4B', 'Kid B', 'v4S', null, null, null, {pos: [9300, 9420]}]);
+        workingNodes.push(['v5', 'Box', null, null, null, null, {pos: [9700, 9300], popCard: true, popText: 'Its card', bioCard: true}]);
+      });
+      await wait(120);
+      /* 1: a card's halo is thinned by the weight, as the portrait's ring is. */
+      selectNode('v1P'); openBioCard('v1P', true);
+      await wait(120);
+      const halo = document.querySelector('.bio-card-g[data-id="v1P"] > .bio-card-halo');
+      out.halo = halo ? halo.style.getPropertyValue('--halo') : null;
+      const hf = halo && document.getElementById((/#([^)"]+)/.exec(out.halo || '') || [])[1]);
+      const cg = document.querySelector('.bio-card-g[data-id="v1P"]').getBBox();
+      out.haloRoom = !!hf && hf.getAttribute('filterUnits') === 'userSpaceOnUse' && +hf.getAttribute('width') >= cg.width + 40 &&
+                     !halo.querySelector('rect:not([x])') && document.querySelectorAll('.bio-card-g[data-id="v1P"] .halo-room').length === 0;
+      /* 2: a wavy lever's frame is straight; its drawing is in the middle of the box; its value stands right. */
+      nodeControlsOn('v2L');
+      out.wavyBand = !!document.querySelector('.node[data-id="v2L"] .node-handle-band.wave');
+      const face = document.querySelector('.node[data-id="v2L"] .lever-face');
+      const parts = [...face.querySelectorAll('.lever-handle, .lever-knob, .lever-base')].map(p => p.getBBox());
+      const top = Math.min(...parts.map(b => b.y)), bottom = Math.max(...parts.map(b => b.y + b.height));
+      const n2 = nodes.get('v2L');
+      out.middle = Math.abs((top + bottom) / 2 - (n2.y + n2.h / 2));
+      out.anchor = face.querySelector('.lever-num').getAttribute('text-anchor');
+      /* 4: the split's colour is its arriving line's; a line leaving in another tints it from its side. */
+      EDGE_STYLES.push({from: 'v4S', to: 'v4B', color: '#22aa44', colorFixed: true});
+      rebuildChart();
+      await wait(120);
+      const dot = document.querySelector('.node[data-id="v4S"] > .bio-ring');
+      const tints = [...document.querySelectorAll('.node[data-id="v4S"] > .split-tint')];
+      const grad = tints[0] && document.getElementById(/url\("?#([^)"]+)"?\)/.exec(tints[0].style.fill)[1]);
+      const s4 = nodes.get('v4S');
+      out.split = {fill: getComputedStyle(dot).fill, tints: tints.length,
+                   right: grad ? +grad.getAttribute('cx') > s4.x + s4.w / 2 : false};
+      /* 5: a box with a pop-up card shows it, with its own words, and it is kept in a template. */
+      const card = document.querySelector('.bio-card-g[data-id="v5"]');
+      out.pop = {card: !!card, words: card ? card.textContent : '', kept: TEMPLATE_KEYS.includes('popCard')};
+      /* 3: the sheet stands where the keys begin, from its own place. */
+      const real = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+      const floor = document.getElementById('detail').offsetParent.getBoundingClientRect().bottom;
+      Object.defineProperty(window, 'visualViewport', {configurable: true, value: {height: floor - 250, offsetTop: 0, scale: 1, addEventListener(){}}});
+      measureSheetRoom();
+      out.lift = getComputedStyle(document.getElementById('detail')).getPropertyValue('--sheet-lift');
+      if(real) Object.defineProperty(window, 'visualViewport', real); else delete window.visualViewport;
+      measureSheetRoom();
+      return out;
+    });
+    check('a character\'s card glows as its portrait does at the same weight, and is not cut short', /sel-halo-/.test(r(out.halo)) && out.haloRoom, JSON.stringify(out));
+    check('a wavy lever\'s frame of selection stays straight', !out.wavyBand, String(out.wavyBand));
+    check('a lever is drawn in the middle of its box, so turned it turns about itself', out.middle < 1, String(out.middle));
+    check('a lever\'s value stands where it is aligned', out.anchor === 'end', String(out.anchor));
+    check('a split is its arriving colour, tinted from the side a line of another colour leaves', out.split.fill === 'rgb(204, 34, 34)' && out.split.tints === 1 && out.split.right, JSON.stringify(out.split));
+    check('a box can have a pop-up card with words of its own, and a template keeps it', out.pop.card && out.pop.words.replace(/\s/g, '') === 'Itscard' && out.pop.kept, JSON.stringify(out.pop));
+    check('with the keyboard up the sheet stands on the keys, measured from where it stands', /250px/.test(out.lift), out.lift);
+    function r(v){ return v || ''; }
   });
