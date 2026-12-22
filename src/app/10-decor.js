@@ -246,7 +246,7 @@ function syncBackdrop(){
   }
   Object.keys(box).forEach(k=> backdropEl.setAttribute(k, box[k]));
   if(fit === 'cover'){
-    backdropEl.setAttribute('href', image);
+    backdropEl.setAttribute('href', shownSrc(image));
     backdropEl.setAttribute('preserveAspectRatio', 'xMidYMid slice');
     const pat = document.getElementById('chart-backdrop-tile');
     if(pat) pat.remove();
@@ -260,15 +260,15 @@ function syncBackdrop(){
     el('image', {x: 0, y: 0, width: 1, height: 1, preserveAspectRatio: 'none'}, pat);
   }
   const img = pat.firstChild;
-  img.setAttribute('href', image);
+  img.setAttribute('href', shownSrc(image));
   backdropEl.setAttribute('fill', 'url(#chart-backdrop-tile)');
   const probe = new Image();
   probe.onload = ()=>{
-    if(img.getAttribute('href') !== image) return;
+    if(img.getAttribute('href') !== shownSrc(image)) return;
     const w = probe.naturalWidth || 1, h = probe.naturalHeight || 1;
     [pat, img].forEach(n=>{ n.setAttribute('width', w); n.setAttribute('height', h); });
   };
-  probe.src = image;
+  probe.src = shownSrc(image);
 }
 /* Keeps the view's middle on the field, for hand moves only (not links or the
    overview). */

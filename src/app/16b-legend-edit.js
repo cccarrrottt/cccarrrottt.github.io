@@ -25,7 +25,7 @@ function openKeyIconMenu(btn, key){
       const b = document.createElement('button');
       b.type = 'button';
       b.title = st.name || st.key;
-      b.innerHTML = `<img src="${escapeHtml(st.src)}" alt="">`;
+      b.innerHTML = `<img src="${escapeHtml(shownSrc(st.src))}" alt="">`;
       b.addEventListener('click', ev=>{ ev.stopPropagation(); closeKeyIconMenu(); setKeyIcon(key, st.src); });
       grid.appendChild(b);
     });

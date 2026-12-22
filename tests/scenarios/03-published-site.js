@@ -50,15 +50,15 @@
   await c.route('https://fonts.googleapis.com/**', quiet);
   await c.route('https://fonts.gstatic.com/**', quiet);
   await c.route(/^https:\/\/github\.com\/[^/]+\.png/, r => r.fulfill({status: 200, contentType: 'image/png', body: TINY_PNG}));
-  /* The site serves the page, and the pictures the write service has been
-     sent (api.files) beside it, as Pages serves src/media. */
+  /* The site serves the page; the pictures the write service has been sent
+     (api.files) it no longer has, as Pages publishes no media/ with a service. */
   await c.route(SITE_ORIGIN + '/**', r => {
     const u = new URL(r.request().url());
-    const m = /^\/(media\/[0-9a-f]{64}\.([a-z0-9]+))$/.exec(u.pathname);
-    if(m){
-      api.mediaAsked = (api.mediaAsked || 0) + 1;
-      return api.files[m[1]] ? r.fulfill({status: 200, contentType: m[2] === 'png' ? 'image/png' : 'application/octet-stream', body: api.files[m[1]]})
-                             : r.fulfill({status: 404, body: ''});
+    if(/^\/media\//.test(u.pathname)){
+      // Asked for by the site's own page (a reader's copy on a disk may ask too, and is answered nothing).
+      const fr = r.request().frame();
+      if(fr && fr.url().indexOf(SITE_ORIGIN) === 0) api.mediaOnSite = (api.mediaOnSite || 0) + 1;
+      return r.fulfill({status: 404, body: ''});
     }
     const beside = /\.(js|css)$/.exec(u.pathname) && siteFile(u.pathname.slice(1));
     if(beside && /^\/editor\.[0-9a-f]{16}\.js$/.test(u.pathname)) api.editorAsked = (api.editorAsked || 0) + 1;
@@ -80,6 +80,15 @@
     const reply = (status, body) => r.fulfill({status, headers: cors, contentType: 'application/json', body: JSON.stringify(body)});
     // No connection: the request never gets anywhere.
     if(api.offline) return r.abort('internetdisconnected');
+    /* A picture is passed on by the service, to the site's own pages. */
+    const media = /^\/(media\/[0-9a-f]{64}\.([a-z0-9]+))$/.exec(u.pathname);
+    if(media){
+      api.mediaAsked = (api.mediaAsked || 0) + 1;
+      api.mediaFrom = q.headers()['referer'] || q.headers()['origin'] || '';
+      const files = api.files || {};
+      return files[media[1]] ? r.fulfill({status: 200, headers: {'Access-Control-Allow-Origin': '*'}, contentType: media[2] === 'png' ? 'image/png' : 'application/octet-stream', body: files[media[1]]})
+                             : r.fulfill({status: 404, body: ''});
+    }
     if(q.method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
     if(u.pathname === '/login'){
       // What the real service does at the end of a sign-in, minus GitHub.
@@ -368,7 +377,7 @@
     applyEdit(() => { workingNodes.find(n => n[0] === 'pic-probe')[6].image = ref; });
     for(let i = 0; i < 40 && !(imgAspects.get(ref) > 0); i++){ imageAspect(ref); await new Promise(res => setTimeout(res, 50)); }
     out.drawn = imgAspects.get(ref) > 0;
-    out.onChart = [...document.querySelectorAll('[data-id="pic-probe"] image')].some(im => im.getAttribute('href') === ref);
+    out.onChart = [...document.querySelectorAll('[data-id="pic-probe"] image')].some(im => im.getAttribute('href') === SITE_API + '/' + ref);
     const copy = await inlineMediaRefs(chartFileText());
     out.exportInlined = !copy.includes(ref) && copy.includes('data:image/png;base64,');
     const picture = (await chartPictureText()).text;
@@ -376,8 +385,9 @@
     applyEdit(() => { const i = workingNodes.findIndex(n => n[0] === 'pic-probe'); workingNodes.splice(i, 1); });
     return out;
   }, probeRef);
-  check('a picture named by its path is fetched from beside the page and drawn', fromPath.drawn && fromPath.onChart && api.mediaAsked > 0,
-        JSON.stringify(fromPath));
+  check('a picture named by its path is fetched from the service, by the site\'s page, and drawn',
+        fromPath.drawn && fromPath.onChart && api.mediaAsked > 0 && api.mediaFrom.indexOf(SITE_ORIGIN) === 0 && !api.mediaOnSite,
+        JSON.stringify({fromPath, from: api.mediaFrom, onSite: api.mediaOnSite}));
   check('an exported chart carries the picture inside it, not its path', fromPath.exportInlined);
 
   /* The site's page keeps its program and stylesheet beside it; a copy of
@@ -693,6 +703,7 @@
                   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
                   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'};
     const reply = (status, body) => r.fulfill({status, headers: cors, contentType: 'application/json', body: JSON.stringify(body)});
+    if(/^\/media\//.test(u.pathname)) return r.fulfill({status: 404, body: ''});
     if(q.method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
     if(u.pathname === '/login'){
       const as = u.searchParams.get('as');

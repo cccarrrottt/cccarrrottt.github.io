@@ -181,7 +181,9 @@
       "properties": {"key": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}, "name": {"type": "string"},
                      "kind": {"enum": ["image", "video", "embed"]}, "src": {"type": "string"},
                      "original": {"type": "string", "description": "A picture from a drive kept as a lighter copy: the drive's address of the file as it is, shown when the picture is opened (0.32.0)."},
-                     "poster": {"type": "string", "description": "A clip's first frame, shown until it plays (0.32.0)."}}
+                     "poster": {"type": "string", "description": "A clip's first frame, shown until it plays (0.32.0)."},
+                     "holder": {"type": "string", "description": "Whose the file is, as the owner wrote it; shown under it when it is opened (0.35.0)."},
+                     "basis": {"type": "string", "description": "On what ground the chart shows it: fair-use, quotation-jp, cc-by-4.0, cc-by-sa-4.0, cc0 or public-domain (RIGHTS_BASES, quoted with a link), or the owner's own words (0.35.0)."}}
     },
     "comment": {
       "type": "object", "required": ["id", "text"],

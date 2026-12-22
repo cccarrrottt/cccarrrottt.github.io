@@ -472,11 +472,13 @@ jobs:
       # the write service has confirmed the sign-in — see SITE_ORIGINS in
       # src/app/01-store.js. Beside it, what makes it an app a phone can keep
       # and open with no signal — the manifest, the icons and the worker in
-      # src/site/, which the build copied — and the chart's pictures.
+      # src/site/, which the build copied. The chart's pictures only where
+      # there is no write service: with one, the service passes them on to
+      # the site's own pages alone (worker/media.js).
       - name: Stage the site
         run: |
           cp -r dist/site _site
-          if [ -d dist/media ]; then cp -r dist/media _site/media; fi
+          if [ -d dist/media ] && [ -z "$RIZOMATICA_API" ]; then cp -r dist/media _site/media; fi
 
       - uses: actions/configure-pages@v6
 

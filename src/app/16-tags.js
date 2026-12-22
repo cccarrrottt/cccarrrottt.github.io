@@ -370,7 +370,7 @@ function keyIconOf(key){
   return src && pictureSrcOk(src) ? src : null;
 }
 function keyIconHtml(src, label){
-  return `<img class="key-sample key-icon" src="${escapeHtml(src)}" alt="${escapeHtml(label || '')}" width="${KEY_SVG_W}" height="${KEY_SVG_H}">`;
+  return `<img class="key-sample key-icon" src="${escapeHtml(shownSrc(src))}" alt="${escapeHtml(label || '')}" width="${KEY_SVG_W}" height="${KEY_SVG_H}">`;
 }
 const keyIconFile = document.createElement('input');
 keyIconFile.type = 'file';

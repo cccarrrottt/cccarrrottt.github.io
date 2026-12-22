@@ -853,7 +853,8 @@ def site_policy(content, counted):
         "script-src 'self'" + (' https://static.cloudflareinsights.com' if counted else '')
         + (f" 'unsafe-hashes' {hashes}" if hashes else ''),
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src 'self' data: https://fonts.gstatic.com",
+        # A chart's own faces come from the service, like its pictures.
+        f"font-src 'self' data:{' ' + api if api else ''} https://fonts.gstatic.com",
         "img-src 'self' data: blob: https:",
         "media-src 'self' data: blob: https:",
         f"connect-src 'self'{' ' + api if api else ''} https://api.github.com https://fonts.googleapis.com"
