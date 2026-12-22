@@ -172,15 +172,6 @@ function paintSelectionHighlight(id, opts){
 /* Scenery picked on its own, lit as a picked thing is; the entry is not
    selected by it. */
 var decorPick = null;
-function setDecorPick(id){
-  const next = (id && nodes.has(id)) ? id : null;
-  if(next === decorPick) return;
-  decorPick = next;
-  auraLayer.querySelectorAll('.node-aura').forEach(g=>{
-    g.classList.toggle('picked', g.dataset.id === decorPick ||
-      g.dataset.id === selectedId || multiSelection.has(g.dataset.id));
-  });
-}
 function paintMultiSelection(){
   qNodes('.node').forEach(g=>{
     g.classList.toggle('multi', multiSelection.size > 1 && multiSelection.has(g.dataset.id));
@@ -707,24 +698,6 @@ document.addEventListener('focusin', ev=>{
     keyboardOnChart = false;
   }
 });
-/* What Delete removes: the open connector, or the picked entries. Shared with
-   the phone's delete button; answers whether anything went. */
-function deletePicked(){
-  if(readOnlyView) return false;
-  if(edgePopover.classList.contains('open') && currentEdgeStyleTarget){
-    deleteOpenConnector();
-    return true;
-  }
-  if(multiSelection.size > 1){
-    deleteNodes(Array.from(multiSelection));
-    return true;
-  }
-  if(selectedId){
-    deleteNode(selectedId);
-    return true;
-  }
-  return false;
-}
 document.addEventListener('keydown', e=>{
   // A modal question owns the keyboard while it is up.
   if(askOverlay.classList.contains('open')) return;
@@ -922,7 +895,6 @@ applyVisibility();
 /* After the whole program has run, not here: opening an entry reaches into
    parts that come later and whose state does not exist yet at this line. */
 setTimeout(openEntryFromHash, 0);
-
 
 /* A top-bar key is lit while its menu is open; watched, since menus close from
    many places. */

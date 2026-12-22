@@ -303,3 +303,40 @@ function legendIconFiles(){
     return {src: icons[k], name: 'Legend: ' + (mark ? keyNameOf(mark) : own ? own.name : k)};
   });
 }
+
+/* The legend's own rows and colours, edited. */
+function addOwnKeyRow(){
+  let id;
+  const taken = new Set(legendSetting('legendOwn', []).map(r=> r.id));
+  for(let i = 1; taken.has(id = 'own' + i); i++);
+  editLegend(o=> o.legendOwn.push({id, name: 'New mark', meaning: '', color: '#20242b'}));
+  return id;
+}
+function deleteOwnKeyRow(id){
+  editLegend(o=>{ o.legendOwn = o.legendOwn.filter(r=> r.id !== id); });
+  setKeyIcon(id, null);
+}
+/* Naming a thing where it stands: the same gesture the category headings
+   already use, shared so the two cannot drift apart. */
+function focusNaming(box){
+  if(!box) return;
+  box.focus({preventScroll:true});
+  try{
+    const sel = window.getSelection(), r = document.createRange();
+    r.selectNodeContents(box);
+    sel.removeAllRanges(); sel.addRange(r);
+  }catch(e){}
+}
+/* Inside an edit: the map is replaced rather than changed in place, so the
+   undo snapshot taken before still holds the old one. */
+function setTagColorIn(tag, color){
+  const next = Object.assign({}, SETTINGS.tagColors || {});
+  if(color && !tagIsSpecial(tag)) next[tag] = color; else delete next[tag];
+  if(Object.keys(next).length) SETTINGS.tagColors = next; else delete SETTINGS.tagColors;
+}
+
+// eslint-disable-next-line no-unused-vars
+function categoryOf(tag){
+  for(const c of realCategories()) if(c.tags.indexOf(tag) >= 0) return c.name;
+  return UNGROUPED;
+}

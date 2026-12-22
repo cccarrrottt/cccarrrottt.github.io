@@ -5529,9 +5529,11 @@
     });
     const ids = await setUp();
     // Each picture once it has stopped changing: a loaded file or a late paint is not the glow's doing.
+    // Under a loaded machine a late paint can take seconds, so it is waited for longer than it ever takes alone.
+    let unsettled = 0;
     const still = async () => { let was = null;
-      for(let i = 0; i < 8; i++){ await page.waitForTimeout(150); const now = (await page.screenshot()).toString('base64'); if(now === was) return now; was = now; }
-      return was; };
+      for(let i = 0; i < 30; i++){ await page.waitForTimeout(150); const now = (await page.screenshot()).toString('base64'); if(now === was) return now; was = now; }
+      unsettled++; return was; };
     const lit = await still();
     const laid = await page.evaluate(async ids => {
       const st = {plate: null, members: ids.map(id => ({g: document.querySelector(`#canvas .node[data-id="${CSS.escape(id)}"]`)}))};
@@ -5559,7 +5561,7 @@
     const gone = await page.evaluate(() => { document.querySelectorAll('#canvas .node-bio image').forEach(im => { im.style.opacity = ''; });
       return document.querySelectorAll('.glow-pic, .glow-pictured').length; });
     check('every glowing piece of the picked entries gets its picture', laid.glowing > 0 && laid.halos > 0 && laid.pics === laid.glowing, JSON.stringify(laid));
-    check('…which looks as the glow it stands for, by the pixel near enough', diff.off < 40 && diff.mean < 0.1, JSON.stringify(diff));
+    check('…which looks as the glow it stands for, by the pixel near enough', diff.off < 40 && diff.mean < 0.1, JSON.stringify(Object.assign(diff, {unsettled})));
     check('…and goes with the carry', gone === 0, String(gone));
     /* And in a carry made by hand: pictures while the hand is down, none after. */
     await page.evaluate(() => { window.dragIsFree = () => true; });
@@ -5963,4 +5965,37 @@
     check('a box can have a pop-up card with words of its own, and a template keeps it', out.pop.card && out.pop.words.replace(/\s/g, '') === 'Itscard' && out.pop.kept, JSON.stringify(out.pop));
     check('with the keyboard up the sheet stands on the keys, measured from where it stands', /250px/.test(out.lift), out.lift);
     function r(v){ return v || ''; }
+  });
+
+  await scenario("22.12, the fifth review: a pop-up card with no words, and every setting carried by Import", async () => {
+    const schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'site', 'chart.schema.json'), 'utf8'));
+    const keys = Object.keys(schema.definitions.settings.properties);
+    const out = await page.evaluate(async (keys) => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const out = {};
+      /* A box given a pop-up card by a template, before any words are written for it, shows no empty card. */
+      applyEdit(() => { workingNodes.push(['p5e', 'Plain box', null, null, null, null, {pos: [9700, 9500], popCard: true}]); });
+      await wait(120);
+      selectNode('p5e'); await wait(120);
+      openBioCard('p5e', true); await wait(120);
+      out.emptyCard = !!document.querySelector('.bio-card-g[data-id="p5e"]');
+      /* Every setting the file can hold comes back from Export through Import, and a file without it takes it away. */
+      SETTINGS.title = 'A title'; SETTINGS.description = 'Described'; SETTINGS.tagline = 'A line under the name'; SETTINGS.about = 'About it';
+      const text = chartFileText();
+      const written = Object.keys(JSON.parse(text).settings);
+      SETTINGS.tagline = 'left over';
+      importChartFromText(text);
+      out.tagline = SETTINGS.tagline;
+      const plain = JSON.parse(text); delete plain.settings.tagline;
+      importChartFromText(JSON.stringify(plain));
+      out.taglineGone = SETTINGS.tagline === undefined;
+      out.unknownToPage = keys.filter(k => k !== 'format' && !SETTINGS_FILE_KEYS.includes(k));
+      out.unknownToSchema = SETTINGS_FILE_KEYS.filter(k => !keys.includes(k));
+      out.written = written;
+      return out;
+    }, keys);
+    check('a box asked for a pop-up card shows none until it has words', !out.emptyCard, String(out.emptyCard));
+    check('Import takes the line under the wordmark from the file', out.tagline === 'A line under the name', String(out.tagline));
+    check('…and a file without one leaves none from the chart it replaced', out.taglineGone, String(out.taglineGone));
+    check('the settings a file carries are the ones its schema names', !out.unknownToPage.length && !out.unknownToSchema.length, JSON.stringify(out));
   });

@@ -92,10 +92,13 @@ from before 0.23.0 (`chartOfText`), and a page from then still opens.
 
 ## Where the chart's contents actually live
 
-**In `src/chart.json`, and only there.** Save on the published site commits
-the chart to the repository through the write service (`worker/`), so the
-repository is current by construction, and `build.py` makes the page from
-`src/` and nothing else.
+**In one file: the `chart.json` at `data`** (see "Where the chart is kept"
+below) — for a copy whose `data` is this repository, `src/chart.json`.
+Save on the published site commits it through the write service
+(`worker/`), so that file is current by construction, and `build.py` makes
+the page from `src/` and that file and nothing else. When `data` names
+another repository, `src/chart.json` here is only what the suite and a
+fresh checkout draw, not the chart the site publishes.
 
 It goes into the page as JSON in a `<script type="application/json"
 id="chart-data">`, which a browser does not run; `CHART_IN` (`01-store.js`)
@@ -155,7 +158,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 228 named scenarios, and they do not depend on one another —
+The suite is 229 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -487,8 +490,8 @@ the page (`FontFace`) the first time something is set in it.
 
 ## The owner's cloud drives
 
-Google Drive and Yandex Disk, through the write service (`CLOUDS` in
-`worker/clouds/`, `45-clouds.js`). The owner's grant to a drive lives in
+Google Drive, Yandex Disk and Dropbox, through the write service (`CLOUDS` in
+`worker/clouds/`, `45-clouds.js`), and MEGA (below). The owner's grant to a drive lives in
 the owner's session beside the GitHub token, and a GitHub renewal carries
 it on. A picked file is shared by link and named by the service's address
 (`/cloud/<drive>/file…`), which answers readers without the owner's

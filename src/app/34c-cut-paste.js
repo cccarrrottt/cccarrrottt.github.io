@@ -121,3 +121,127 @@ function visibleCanvasRect(){
   return {left, right, top: rect.top, bottom: rect.bottom,
           width: right - left, height: rect.height};
 }
+
+/* An array made of the picked entries, and undone. */
+/* Making one: round whatever is picked, two entries or more. The new
+   array is selected, so the bar for its look is a pointer away. */
+function makeArrayOfSelection(){
+  if(readOnlyView) return null;
+  const ids = (multiSelection.size > 1 ? [...multiSelection] : [])
+    .filter(id=> nodes.has(id));
+  if(ids.length < 2){
+    setSaveState('ok', 'Pick two entries or more to put them in an array');
+    setTimeout(refreshSaveUI, 1600);
+    return null;
+  }
+  const id = newEntryId(new Set(workingNodes.map(it=> idOf(it))));
+  applyEdit(()=> workingNodes.push(newEntry({id, label: '', shape: 'array'}, {members: ids})));
+  selectNode(id);
+  paintMultiSelection();
+  return id;
+}
+/* Taking an array apart: the frame goes, everything in it stays. Every
+   array picked, or failing that the arrays round the picked entries. */
+function ungroupSelection(){
+  if(readOnlyView) return false;
+  const picked = (multiSelection.size ? [...multiSelection] : selectedId ? [selectedId] : [])
+    .filter(id=> nodes.has(id));
+  let doomed = picked.filter(id=> isArrayNode(nodes.get(id)));
+  if(!doomed.length){
+    doomed = [...nodes.values()].filter(a=> isArrayNode(a) && a.members.some(id=> picked.includes(id)))
+      .map(a=> a.id);
+  }
+  if(!doomed.length) return false;
+  return deleteNodes(doomed);
+}
+
+/* The menu a long press or a right click opens on what is picked: cut,
+   copy, paste and the rest, all editing. */
+/* `kind`: 'selection' (or true) offers everything; 'edge' Delete and Merge/Unmerge;
+   anything else Paste. The merged arrow goes by Unmerge. */
+function openTouchMenu(x, y, kind, byMouse){
+  /* Open paper offers Paste, and the field's ground (49-background.js). */
+  let offers = (kind === true || kind === 'selection') ? ['cut', 'copy', 'paste', 'array', 'delete']
+    : kind === 'edge' ? [] : ['paste', 'background'];
+  if(kind === 'edge'){
+    const t = currentEdgeStyleTarget;
+    const can = t ? mergeOffersFor(t.from, t.to) : {};
+    if(t && t.from !== '') offers.push('delete');
+    if(can.merge) offers.push('merge');
+    /* Not on a sum's lines (the owner's list of 1.12): a number drawn
+       into a sum is a term of it, taken out by taking its line away. */
+    const mathLine = t && (isMathEdge(t.from, t.to) || (nodes.get(t.from) || {}).math === 'result' ||
+                          (t.from === '' && (nodes.get(t.to) || {}).math === 'result'));
+    if(can.unmerge && !mathLine) offers.push('unmerge');
+    if(t && splitOffered(t.from, t.to)) offers.push('split');
+  }
+  /* A split, held on its own, offers a new line out of it. */
+  /* …nothing for a split: Delete removes it and rejoins the line. */
+  if((kind === true || kind === 'selection') && multiSelection.size <= 1 && isSplitNode(nodes.get(selectedId))){
+    offers = ['branch', 'delete'];
+  }
+  /* One boxed entry held alone may have ports fixed, become a switch or be
+     saved as a template (51-switch.js, 52-templates.js), unless SHELVED. */
+  /* A switch is made from the + menu, and set up from its own bar (the
+     owner's list of 4.12): it is no longer offered here. */
+  if((kind === true || kind === 'selection') && multiSelection.size <= 1 && switchable(nodes.get(selectedId))){
+    const sn = nodes.get(selectedId);
+    /* …and Ports only on an entry that was made with them (the owner's
+       list of 30.11, evening; see openPortsMenu). */
+    offers.push(...['ports', 'template'].filter(a=> !SHELVED[a] && (a !== 'ports' || sn.ports)));
+  }
+  touchMenu.at = {x, y};
+  touchMenu.querySelectorAll('button').forEach(b=>{
+    b.hidden = !offers.includes(b.dataset.act);
+  });
+  /* An array is made round two entries or more (see makeArrayOfSelection);
+     with fewer picked there is nothing for it to hold. */
+  const arr = touchMenu.querySelector('[data-act="array"]');
+  if(arr && !arr.hidden) arr.hidden = multiSelection.size < 2;
+  touchMenu.hidden = false;
+  const host = document.querySelector('.app > .main').getBoundingClientRect();
+  const w = touchMenu.offsetWidth, h = touchMenu.offsetHeight;
+  if(byMouse){
+    /* From a right click it opens where menus open under a mouse: its
+       corner at the pointer, turned back from an edge it would run over. */
+    let left = x - host.left + 2, top = y - host.top + 2;
+    if(left + w > host.width - 4) left = x - host.left - w - 2;
+    if(top + h > host.height - 4) top = y - host.top - h - 2;
+    touchMenu.style.left = Math.max(4, left) + 'px';
+    touchMenu.style.top = Math.max(4, top) + 'px';
+    return;
+  }
+  // Above the finger, clear of it; under it where there is no room above.
+  let top = y - host.top - h - 28;
+  if(top < 4) top = y - host.top + 28;
+  touchMenu.style.left = Math.max(4, Math.min(x - host.left - w/2, host.width - w - 4)) + 'px';
+  touchMenu.style.top = top + 'px';
+}
+
+/* What Delete removes: the open connector, or the picked entries. Shared with
+   the phone's delete button; answers whether anything went. */
+function deletePicked(){
+  if(readOnlyView) return false;
+  if(edgePopover.classList.contains('open') && currentEdgeStyleTarget){
+    deleteOpenConnector();
+    return true;
+  }
+  if(multiSelection.size > 1){
+    deleteNodes(Array.from(multiSelection));
+    return true;
+  }
+  if(selectedId){
+    deleteNode(selectedId);
+    return true;
+  }
+  return false;
+}
+function setDecorPick(id){
+  const next = (id && nodes.has(id)) ? id : null;
+  if(next === decorPick) return;
+  decorPick = next;
+  auraLayer.querySelectorAll('.node-aura').forEach(g=>{
+    g.classList.toggle('picked', g.dataset.id === decorPick ||
+      g.dataset.id === selectedId || multiSelection.has(g.dataset.id));
+  });
+}

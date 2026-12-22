@@ -105,7 +105,9 @@ function paintSplitDots(){
     dot.style.fill = base;
     dot.style.stroke = base;
     /* Over the rim too; lines leaving together show the one drawn last. */
-    const reach = r + (parseFloat(getComputedStyle(dot).strokeWidth) || 0) / 2;
+    /* The rim's width as the dot was drawn with it: asking the computed style
+       here would lay out the page on every frame of a carry. */
+    const reach = r + (borderStyleOf(n) === 'double' ? dblLineOf(n) : borderWOf(n)) / 2;
     const joins = (n.children || []).map(id=>{
       const route = drawnRoutes.get(calloutEdgeKey(n.id, id));
       return {ink: solidInk(edgeEndColor(n.id, id, 'in')), at: route && route.pts ? side(route.pts) : null};
@@ -476,7 +478,6 @@ function amalgamLayout(geo, list, ports){
   /* Where the bar hangs (amalgamGeometry). */
   const {cx, cy} = geo;
   /* The junction lies on the bar, straight; the bar does not sag towards it. */
-
 
   /* The bar runs from the first lineage's line to the last; each member owns
      the stretch to the midpoints with its neighbours. */
@@ -1118,7 +1119,6 @@ function beadGround(at, r, carried){
 }
 redrawEdges();
 
-
 /* Places on a merge's bar, shown with Shift while carrying an amalgam or a
    parent: the middle, halfway between lineages, and under any lineage. */
 function amalgamsFedBy(id){
@@ -1169,7 +1169,6 @@ function positionSwapButton(){
   swapParentsBtn.style.left = (sr.left - host.left + cx * vs + vx) + 'px';
   swapParentsBtn.style.top = (sr.top - host.top + top * vs + vy - 34) + 'px';
 }
-
 
 /* Taking hold of a merge's bar: a click picks it, and it is carried along the
    merged arrow's axis. */
@@ -1232,12 +1231,6 @@ function drawJunctionGrip(id, at, ux){
   hit.addEventListener('click', ev=>{ ev.stopPropagation(); setBarFocus(id); });
 }
 var barPressedPicked = null;
-function openBarStretch(id, ev){
-  const s = barStretchAt(id, ev.clientX, ev.clientY);
-  if(!s || readOnlyView) return;
-  setBarFocus(null);
-  openEdgeStylePopover(s.from, id, ev);
-}
 function setBarFocus(id){
   const next = (id && !readOnlyView) ? id : null;
   if(next === amalgamBarFocus) return;
@@ -1265,29 +1258,6 @@ function writeBarSpec(id, spec){
   }
   else delete opts.bar;
   putEntry(found.index, found.entry, opts);
-}
-/* Every merge a carried set touches has its bar fixed in the same undo step;
-   answers what was fixed, so a drag back can undo it. */
-function fixAmalgamBars(ids){
-  const carried = new Set(ids);
-  const fixed = [];
-  nodes.forEach(b=>{
-    if(!isMergeNode(b) || b.bar) return;
-    if(!carried.has(b.id) && !mergeMembersOf(b).some(p=> carried.has(p))) return;
-    const spec = barSpecFor(b.id);
-    if(!spec) return;
-    b.bar = spec;
-    writeBarSpec(b.id, spec);
-    fixed.push(b.id);
-  });
-  return fixed;
-}
-function unfixAmalgamBars(list){
-  (list || []).forEach(id=>{
-    const b = nodes.get(id);
-    if(b) b.bar = null;
-    writeBarSpec(id, null);
-  });
 }
 let barDragFrame = 0;
 window.addEventListener('mousemove', ev=>{
