@@ -1,10 +1,10 @@
 # The chart's write service. See index.js for what it does and why.
 #
 # Deployed from CI on every push to main (the "Deploy the write service" job),
-# once the repository has CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
-# secrets. Its own three secrets — GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and
-# SESSION_SECRET — are set once in the Cloudflare dashboard (Worker →
-# Settings → Variables and Secrets) and a deploy leaves them alone.
+# once the repository has a CLOUDFLARE_API_TOKEN secret. SESSION_SECRET is
+# made by the first deploy; GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET come
+# from the app /setup makes, or are set once in the Cloudflare dashboard
+# (Worker → Settings → Variables and Secrets) and a deploy leaves them alone.
 #
 # Cloudflare builds this from the repository on every push (Workers Builds,
 # root directory `worker`), and a connected build refuses a config whose name
@@ -90,3 +90,8 @@ binding = "FAULTS"
 # worker/media.js), made by CI after each deploy. No id, as above.
 [[kv_namespaces]]
 binding = "COPIES"
+
+# The GitHub App's keys when /setup made the app (setup.js), sealed with
+# SESSION_SECRET; Secrets of the same names win over them. No id, as above.
+[[kv_namespaces]]
+binding = "APP_KEYS"

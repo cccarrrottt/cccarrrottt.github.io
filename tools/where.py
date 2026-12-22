@@ -22,8 +22,10 @@ here instead, and a fork changes no file of ours:
            other — or the variable RIZOMATICA_SITE, for a domain of one's own
   api      the write service on the copy's own Cloudflare account,
            https://<worker>.<subdomain>.workers.dev, the subdomain asked of
-           Cloudflare with the copy's own token — or RIZOMATICA_API. With no
-           Cloudflare secrets there is no service: '' (read-only for all)
+           Cloudflare with the copy's own token (and its account, asked of
+           Cloudflare too when CLOUDFLARE_ACCOUNT_ID is not set) — or
+           RIZOMATICA_API. With no Cloudflare token there is no service: ''
+           (read-only for all)
   data     where the chart is kept, owner/name/path/chart.json@branch — the
            variable RIZOMATICA_DATA, or data/chart.json in this repository (in
            the original, src/chart.json, as 00-config.js says). Not there
@@ -84,13 +86,35 @@ def workers_subdomain(token, account):
         return None
 
 
+def cloudflare_account(token):
+    """The one Cloudflare account the token reaches, so CLOUDFLARE_ACCOUNT_ID
+    need not be copied by hand. None when it reaches none, or several."""
+    req = urllib.request.Request('https://api.cloudflare.com/client/v4/accounts?per_page=5',
+                                 headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as res:
+            got = json.load(res).get('result') or []
+    except Exception as e:  # noqa: BLE001 — any failure means "not known"
+        print(f'::warning::Cloudflare did not list the token\'s account ({e}); set the secret CLOUDFLARE_ACCOUNT_ID',
+              file=sys.stderr)
+        return None
+    if len(got) != 1:
+        print(f'::warning::the Cloudflare token reaches {len(got)} accounts; set the secret CLOUDFLARE_ACCOUNT_ID '
+              'to the one the service goes on', file=sys.stderr)
+        return None
+    return got[0].get('id') or None
+
+
 def where(env):
     var = lambda name: (env.get(name) or '').strip()
     repo = var('GITHUB_REPOSITORY')
     if not re.fullmatch(r'[\w.-]+/[\w.-]+', repo):
         sys.exit('where: GITHUB_REPOSITORY does not name a repository')
     branch = var('DEFAULT_BRANCH') or 'main'
-    cf = bool(var('CLOUDFLARE_API_TOKEN') and var('CLOUDFLARE_ACCOUNT_ID'))
+    account, found_account = var('CLOUDFLARE_ACCOUNT_ID'), ''
+    if var('CLOUDFLARE_API_TOKEN') and not account:
+        account = found_account = cloudflare_account(var('CLOUDFLARE_API_TOKEN')) or ''
+    cf = bool(var('CLOUDFLARE_API_TOKEN') and account)
     file = config_file()
     upstream = file.get('repo', '').lower() == repo.lower()
 
@@ -102,7 +126,7 @@ def where(env):
         site = pages_address(repo)
         api = ''
         if cf:
-            sub = workers_subdomain(var('CLOUDFLARE_API_TOKEN'), var('CLOUDFLARE_ACCOUNT_ID'))
+            sub = workers_subdomain(var('CLOUDFLARE_API_TOKEN'), account)
             if sub:
                 api = f"https://{toml_var_name()}.{sub}.workers.dev"
         # Not src/chart.json, which is the chart of the repository forked:
@@ -135,6 +159,11 @@ def where(env):
         # The pictures sit in media/ beside the chart.
         'media_dir': (data_path.rsplit('/', 1)[0] + '/' if '/' in data_path else '') + 'media',
         'deploy': str(bool(api) and cf).lower(),
+        # Where a copy's owner makes its GitHub App by one button (worker/setup.js).
+        'setup': f'{api}/setup' if api and not upstream else '',
+        # Only when worked out here: an output equal to a secret is dropped
+        # by GitHub, and the deploy reads the secret itself then.
+        'cf_account': found_account,
     }
 
 
@@ -147,7 +176,7 @@ def toml_var_name():
 if __name__ == '__main__':
     found = where(os.environ)
     lines = ''.join(f'{k}={v}\n' for k, v in found.items())
-    sys.stdout.write(lines)
+    sys.stdout.write(''.join(f'{k}={v}\n' for k, v in found.items() if k != 'cf_account'))
     out = os.environ.get('GITHUB_OUTPUT')
     if out:
         with open(out, 'a', encoding='utf-8') as f:
