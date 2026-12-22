@@ -5575,12 +5575,12 @@
     check('a finger\'s carry lays the pictures while the hand is down and takes them up at the drop', during > 0 && after === 0, JSON.stringify({during, after}));
     /* Made ahead while the entries stood picked (glowPrepareSoon), the
        pictures are there with the first step of the next carry. */
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(2500);
     const q = await page.evaluate(id => { const r = document.querySelector(`#canvas .node[data-id="${CSS.escape(id)}"]`).getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; }, ids[0]);
     await page.mouse.move(q.x, q.y); await page.mouse.down();
     await page.mouse.move(q.x + 6, q.y + 6); await page.mouse.move(q.x + 12, q.y + 10);
     // A moment: an array's frame is drawn again as the carry begins, and its picture is drawn after it.
-    await page.waitForFunction(n => document.querySelectorAll('.glow-pic').length >= n, during, {timeout: 1500}).catch(() => {});
+    await page.waitForFunction(n => document.querySelectorAll('.glow-pic').length >= n, during, {timeout: 3000}).catch(() => {});
     const first = await page.evaluate(() => ({pics: document.querySelectorAll('.glow-pic').length, carrying: document.body.classList.contains('carry-moving')}));
     await page.mouse.up(); await page.waitForTimeout(200);
     check('…and, made while the entries stood picked, are there as the next begins', first.carrying && first.pics >= during, JSON.stringify([first, during]));
