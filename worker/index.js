@@ -8,12 +8,17 @@
      GET  /places       where the chart could be kept (place.js)
      POST /place        moves it, as the owner
      GET  /suggestions  open suggestions, read from the issues
+     GET  /suggestions/open  the same, for anybody (reading.js)
+     GET  /history      the chart file's commits, for anybody
+     GET  /chart-at     the chart file at one commit, for anybody
      POST /suggest      opens an issue, as the signed-in reader
      POST /resolve      closes one, as the owner
      POST /report       a reader's fault, logged and counted
      GET  /faults       that count, for the owner
      POST /faults/clear clears one or all, as the owner
      GET  /media/…      a picture beside the chart, to the site's pages only
+     GET  /setup        makes the GitHub App by one button (setup.js)
+     GET  /setup/back   back from GitHub with the app's keys, kept in APP_KEYS
      /cloud/…           the owner's drives (CLOUDS, clouds/index.js)
 
    The commit is the publish: CI builds the site from it.
@@ -36,7 +41,8 @@
    unused.
 
    Configuration (Cloudflare dashboard or wrangler.toml):
-     GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET   the GitHub App's, secret
+     GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET   the GitHub App's, secret; or
+                                              made by /setup and kept in APP_KEYS
      SESSION_SECRET                           any long random string, secret
      REPO                                     owner/name, the site's repository
      BRANCH                                   the branch the site is built from
@@ -59,14 +65,17 @@ import {megaFile, megaLink, megaOpen, megaPickerPage, megaPickerTicket, megaSeal
 import {missingConfig} from './config.js';
 import {clearFaults, faults, report} from './faults.js';
 import {fromTheSite, mediaFile, NOT_HERE} from './media.js';
+import {chartAt, history, openSuggestions} from './reading.js';
 import {cors, json} from './http.js';
 import {place, places} from './place.js';
 import {save} from './save.js';
+import {setupBack, setupPage, withKeptApp} from './setup.js';
 import {resolve, suggest, suggestions} from './suggestions.js';
 
 
 export default {
   async fetch(request, env){
+    env = await withKeptApp(env);
     const url = new URL(request.url);
     const h = cors(env, request);
     const ctx = {};
@@ -74,13 +83,21 @@ export default {
     try{
       if(request.method === 'OPTIONS') return new Response(null, {status: 204, headers: h});
       const missing = missingConfig(env);
-      if(missing.length) return json({error: 'the save service is not set up: ' + missing.join(', ') + '. Set it in Cloudflare, Worker → Settings → Variables and Secrets, as a Secret.'}, 503, h);
+      const setup = request.method === 'GET' && (url.pathname === '/setup' || url.pathname === '/setup/back');
+      const onlyApp = missing.every(k => /^GITHUB_CLIENT_/.test(k));
+      if(setup && onlyApp) return url.pathname === '/setup' ? await setupPage(env, url) : await setupBack(env, url);
+      if(missing.length) return json({error: onlyApp
+        ? `sign-in is not set up yet. The owner opens ${url.origin}/setup to set it up.`
+        : 'the save service is not set up: ' + missing.join(', ') + '. Set it in Cloudflare, Worker → Settings → Variables and Secrets, as a Secret.'}, 503, h);
       if(request.method === 'GET' && url.pathname === '/login') return await login(env, url);
       if(request.method === 'GET' && url.pathname === '/callback') return await callback(env, url);
       if(request.method === 'GET' && url.pathname === '/me') return json(withSession(await me(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/save') return json(withSession(await save(env, request, ctx)), 200, h);
       if(request.method === 'GET' && url.pathname === '/places') return json(withSession(await places(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/place') return json(withSession(await place(env, request, ctx)), 200, h);
+      if(request.method === 'GET' && url.pathname === '/history') return json(await history(env, url), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=60'}));
+      if(request.method === 'GET' && url.pathname === '/chart-at') return new Response(await chartAt(env, url), {status: 200, headers: Object.assign({'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600'}, h)});
+      if(request.method === 'GET' && url.pathname === '/suggestions/open') return json(await openSuggestions(env), 200, h);
       if(request.method === 'GET' && url.pathname === '/suggestions') return json(withSession(await suggestions(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/suggest') return json(withSession(await suggest(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/report'){ await report(env, request); return new Response(null, {status: 204, headers: h}); }
@@ -128,12 +145,14 @@ export * from './chart.js';
 export * from './merge.js';
 export * from './http.js';
 export * from './github.js';
+export * from './reading.js';
 export * from './auth.js';
 export * from './save.js';
 export * from './place.js';
 export * from './suggestions.js';
 export * from './faults.js';
 export * from './media.js';
+export * from './setup.js';
 export * from './clouds/index.js';
 export * from './clouds/dropbox.js';
 export * from './clouds/mega.js';

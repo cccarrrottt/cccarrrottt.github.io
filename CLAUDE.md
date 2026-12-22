@@ -92,10 +92,13 @@ from before 0.23.0 (`chartOfText`), and a page from then still opens.
 
 ## Where the chart's contents actually live
 
-**In `src/chart.json`, and only there.** Save on the published site commits
-the chart to the repository through the write service (`worker/`), so the
-repository is current by construction, and `build.py` makes the page from
-`src/` and nothing else.
+**In one file: the `chart.json` at `data`** (see "Where the chart is kept"
+below) — for a copy whose `data` is this repository, `src/chart.json`.
+Save on the published site commits it through the write service
+(`worker/`), so that file is current by construction, and `build.py` makes
+the page from `src/` and that file and nothing else. When `data` names
+another repository, `src/chart.json` here is only what the suite and a
+fresh checkout draw, not the chart the site publishes.
 
 It goes into the page as JSON in a `<script type="application/json"
 id="chart-data">`, which a browser does not run; `CHART_IN` (`01-store.js`)
@@ -155,7 +158,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 228 named scenarios, and they do not depend on one another —
+The suite is 229 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -389,7 +392,12 @@ site") and `build_guard`:
   (`COPIES`): a picture ≤1600 px as WebP, a clip ≤720p as H.264, without
   metadata; until it is made, the file itself, briefly cached. The owner's
   and an editor's page asks for the file with `?original` and the session
-  (`mediaRefData`). The chart still names `media/…`. The service refuses a file whose
+  (`mediaRefData`). One address may ask for `MEDIA_LIMIT` files a minute
+  (a Cloudflare rate limit; a clip's later parts are not counted). The
+  service reads the files, like the history and the open suggestions, with
+  the app's token (`appReading`), so the chart's repository may be private;
+  a reader's suggestion is then opened by the app and names them in its
+  marker (`by`, believed only of an issue a bot opened). The chart still names `media/…`. The service refuses a file whose
   bytes are not its name and a chart naming a path nobody sent. Anything
   that leaves the site (Export, Export the contents, the PNG/SVG picture) inlines
   them again with `inlineMediaRefs` — but a reader's Export on the site
@@ -454,7 +462,9 @@ field's pages and a double line's gap (`--field`), the picture lies on
 the field, filling it or repeated (`syncBackdrop`, `10-decor.js`); it is
 set from Background in the menu over open paper (`49-background.js`).
 About's "History of edits" lists the commits of `src/chart.json` from
-GitHub's API (`48-history.js`), with links to each change on GitHub,
+GitHub's API (`48-history.js`) — on the site through the service
+(`/history`, `/chart-at`, `worker/reading.js`, with the app's token, so the
+chart's repository may be private) — with links to each change on GitHub,
 and "look" opens a save as the chart it was (`openLookBack`): the page
 with `#at=<commit>`, in a tab of its own so the owner's page is never the
 one looking back, read-only for everybody (`lookBackSha` stops
@@ -480,8 +490,8 @@ the page (`FontFace`) the first time something is set in it.
 
 ## The owner's cloud drives
 
-Google Drive and Yandex Disk, through the write service (`CLOUDS` in
-`worker/clouds/`, `45-clouds.js`). The owner's grant to a drive lives in
+Google Drive, Yandex Disk and Dropbox, through the write service (`CLOUDS` in
+`worker/clouds/`, `45-clouds.js`), and MEGA (below). The owner's grant to a drive lives in
 the owner's session beside the GitHub token, and a GitHub renewal carries
 it on. A picked file is shared by link and named by the service's address
 (`/cloud/<drive>/file…`), which answers readers without the owner's

@@ -850,3 +850,351 @@ function tidyNoteLists(surface){
     sel.removeAllRanges(); sel.addRange(back);
   }
 }
+
+/* A written field read back into markup, and the caret moved in it: only
+   the one writing does either. */
+// HTML → markup: `state` tracks open bold/italic so nesting emits one wrapper;
+// the outermost wins.
+function isBoldEl(el){
+  if(el.tagName==='B' || el.tagName==='STRONG') return true;
+  const w = el.style && el.style.fontWeight;
+  return w === 'bold' || (parseInt(w,10) >= 600);
+}
+function isItalicEl(el){
+  if(el.tagName==='I' || el.tagName==='EM') return true;
+  return el.style && el.style.fontStyle === 'italic';
+}
+/* Which chart face an element is set in: the editor's data attribute, else the
+   family string. */
+function fontKeyOfEl(el){
+  const k = el.dataset && el.dataset.font;
+  if(k && fontOptions().some(f=> f.key === k)) return k;
+  const fam = el.style && el.style.fontFamily;
+  if(!fam) return null;
+  const norm = fam.replace(/["']/g, '').toLowerCase();
+  const hit = fontOptions().find(f=> f.family.replace(/["']/g, '').toLowerCase() === norm);
+  return hit ? hit.key : null;
+}
+/* A run's own size in px: the data attribute, else the inline style. */
+function sizeOfEl(el){
+  const raw = (el.dataset && el.dataset.size) || (el.style && el.style.fontSize) || '';
+  const v = parseFloat(raw);
+  if(!Number.isFinite(v) || v < 6 || v > 40) return null;
+  return Math.round(v * 10) / 10;
+}
+function colorOfEl(el){
+  const raw = (el.style && el.style.color) || (el.tagName==='FONT' ? el.getAttribute('color') : '');
+  if(!raw) return null;
+  if(/^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(raw)) return raw;
+  return rgbToHex(raw);
+}
+/* A rule under or through a run: its key is on a data attribute, since browsers
+   normalise `wavy` and `double`. */
+function underOfEl(el){
+  const k = el.getAttribute && el.getAttribute('data-under');
+  return (k && LINE_STYLES[k]) ? k : null;
+}
+function capsOfEl(el){
+  return !!(el.getAttribute && el.getAttribute('data-caps'));
+}
+function strikeOfEl(el){
+  const k = el.getAttribute && el.getAttribute('data-strike');
+  return (k && LINE_STYLES[k]) ? k : null;
+}
+/* A newline at the very end of a block is not content: in pre-wrap the browser
+   writes two at the caret. */
+function withoutBlockTailNewlines(root){
+  const copy = root.cloneNode(true);
+  const blocks = [copy].concat([...copy.querySelectorAll('div,p,li')]);
+  blocks.forEach(b=>{
+    let node = b.lastChild;
+    while(node && node.nodeType === 1 &&
+          !/^(DIV|P|LI|UL|OL)$/.test(node.tagName) && node.lastChild){
+      node = node.lastChild;
+    }
+    if(node && node.nodeType === 3 && node.nodeValue.slice(-1) === '\n'){
+      node.nodeValue = node.nodeValue.slice(0, -1);
+    }
+  });
+  return copy;
+}
+/* Typing at the start of a reading's half goes into that half, which
+   contenteditable cannot tell apart from just before it. */
+function insertIntoReading(surface, data){
+  const sel = window.getSelection && window.getSelection();
+  if(!sel || !sel.rangeCount) return false;
+  const r = sel.getRangeAt(0);
+  if(!r.collapsed) return false;
+  let node = r.startContainer;
+  /* Typing just after a reading goes after it, not onto the annotation. */
+  if(node.nodeType === 1 && surface.contains(node)){
+    const before = node.childNodes[r.startOffset - 1];
+    if(before && before.nodeName === 'RUBY'){
+      const t = document.createTextNode(data);
+      node.insertBefore(t, before.nextSibling);
+      const nr = document.createRange();
+      nr.setStart(t, data.length); nr.collapse(true);
+      sel.removeAllRanges(); sel.addRange(nr);
+      return true;
+    }
+  }
+  const host = node.nodeType === 1 ? node : node.parentElement;
+  if(!host || !host.closest) return false;
+  const ruby = host.closest('ruby');
+  if(!ruby || !surface.contains(ruby)) return false;
+  let off = r.startOffset;
+  if(node.nodeType !== 3){
+    /* An empty half — an annotation nobody has written yet — has no text
+       node for the character to go into, so it is given one. */
+    const t = document.createTextNode('');
+    node.insertBefore(t, node.childNodes[off] || null);
+    node = t; off = 0;
+  }
+  node.insertData(off, data);
+  const nr = document.createRange();
+  nr.setStart(node, off + data.length);
+  nr.collapse(true);
+  sel.removeAllRanges(); sel.addRange(nr);
+  return true;
+}
+function keysAreOnScreen(){
+  return document.body.classList.contains('touch-input') &&
+         !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+}
+// Turns one textarea into a rich field. The textarea stays in the DOM
+// (hidden) so nothing that reads or writes `.value` has to change.
+/* A word picked inside a reading is that word alone, not merged with the text
+   either side. */
+function readingWordAt(surface, x, y){
+  let r = null;
+  try{
+    if(document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
+    else if(document.caretPositionFromPoint){
+      const p = document.caretPositionFromPoint(x, y);
+      if(p){ r = document.createRange(); r.setStart(p.offsetNode, p.offset); }
+    }
+  }catch(e){ r = null; }
+  const node = r && r.startContainer;
+  if(!node || node.nodeType !== 3 || !surface.contains(node)) return null;
+  const host = node.parentElement && node.parentElement.closest('ruby');
+  if(!host || !surface.contains(host)) return null;
+  const text = node.data, at = Math.min(r.startOffset, text.length);
+  let a = 0, b = text.length;
+  if(typeof Intl !== 'undefined' && Intl.Segmenter){
+    for(const seg of new Intl.Segmenter(undefined, {granularity: 'word'}).segment(text)){
+      const end = seg.index + seg.segment.length;
+      if(at >= seg.index && (at < end || end === text.length)){
+        if(seg.isWordLike !== false){ a = seg.index; b = end; }
+        break;
+      }
+    }
+  }
+  const out = document.createRange();
+  out.setStart(node, a); out.setEnd(node, b);
+  return out;
+}
+function noteLineOf(surface, node){
+  let n = node;
+  while(n && n.parentNode !== surface) n = n.parentNode;
+  return n && n.parentNode === surface ? n : null;
+}
+/* Bare words in the surface, with their inline neighbours, put into a <div>
+   like every other line. */
+function gatherNoteLine(surface, node){
+  const isBreak = n=> n.nodeType === 1 && (/^(DIV|P|UL|OL)$/.test(n.tagName) || n.tagName === 'BR');
+  let first = node, last = node;
+  while(first.previousSibling && !isBreak(first.previousSibling)) first = first.previousSibling;
+  while(last.nextSibling && !isBreak(last.nextSibling)) last = last.nextSibling;
+  const div = document.createElement('div');
+  surface.insertBefore(div, first);
+  let n = first;
+  for(;;){ const next = n.nextSibling; div.appendChild(n); if(n === last) break; n = next; }
+  if(div.nextSibling && div.nextSibling.nodeName === 'BR') div.nextSibling.remove();
+  return div;
+}
+/* Whether nothing stands between the start of a line and the caret. */
+function caretAtLineStart(line, range){
+  const r = document.createRange();
+  r.selectNodeContents(line);
+  r.setEnd(range.startContainer, range.startOffset);
+  if(r.toString().replace(/[​﻿]/g, '') !== '') return false;
+  const bits = r.cloneContents();
+  return !bits.querySelector || !bits.querySelector('img,[data-media],[data-ref],[data-sticker]');
+}
+function placeCaret(node, atEnd){
+  const sel = window.getSelection();
+  const r = document.createRange();
+  r.selectNodeContents(node);
+  r.collapse(!atEnd);
+  sel.removeAllRanges(); sel.addRange(r);
+}
+function removeNoteRule(surface, rule){
+  closeRulePanel();
+  const next = rule.nextElementSibling;
+  rule.remove();
+  if(next) placeCaret(next, false);
+  surface.focus();
+  surface.dispatchEvent(new Event('input', {bubbles:true}));
+}
+function richHtmlToMarkup(root, opts){
+  const rubyHalf = !!(opts && opts.rubyHalf);
+  if(root && root.nodeType === 1 && !(opts && opts.raw)) root = withoutBlockTailNewlines(root);
+  let out = '';
+  const pending = [];   // opened, nothing written inside yet
+  const active = [];    // opened and committed
+  /* Closed but not yet written: each run has its own wrappers, so closes are
+     deferred and cancelled against a matching re-open. */
+  const closing = [];   // in the order the closes must be written
+
+  function settle(){
+    while(closing.length) out += closing.shift().close;
+  }
+  function flushPending(){
+    /* Only the last close due, the outermost, can cancel. */
+    while(pending.length && closing.length){
+      const open = pending[0], shut = closing[closing.length - 1];
+      if(open.open !== shut.open || open.close !== shut.close) break;
+      closing.pop();
+      pending.shift();
+      active.push(shut);
+    }
+    settle();
+    while(pending.length){
+      const f = pending.shift();
+      out += f.open;
+      active.push(f);
+    }
+  }
+  function writeText(t){
+    if(t === '') return;
+    flushPending();
+    out += t;
+  }
+  function pushFmt(open, close){ pending.push({open, close}); }
+  function popFmt(){
+    // Closing the innermost wrapper: if it never got any text, it simply
+    // never existed.
+    if(pending.length){ pending.pop(); return; }
+    const f = active.pop();
+    if(f) closing.push(f);
+  }
+  function writeAtomic(tok){
+    /* A sticker or citation sits inside the wrappers open around it:
+       `{{z:20|…}}` is how either grows. */
+    flushPending();
+    out += tok;
+  }
+
+  function walk(node, state){
+    node.childNodes.forEach(child=>{
+      /* Typed text is data: anything the markup would read as a mark is
+         escaped. */
+      if(child.nodeType === 3){
+        let t = escapeMarkup(child.nodeValue);
+        if(rubyHalf) t = t.replace(/([|\]])/g, '\\$1');
+        writeText(t);
+        return;
+      }
+      if(child.nodeType !== 1) return;
+      const tag = child.tagName;
+      if(tag === 'BR'){ writeText('\n'); return; }
+      /* A sticker is an <img> with its key, or a placeholder with the same key;
+         the key round-trips. */
+      if(child.dataset && child.dataset.sticker){
+        writeAtomic(`{{s:${child.dataset.sticker}}}`);
+        return;
+      }
+      if(tag === 'IMG') return;         // any other picture is not ours
+      /* A citation is an atomic chip carrying its key, not its displayed
+         number. */
+      if(child.dataset && child.dataset.ref){
+        writeAtomic(`{{r:${child.dataset.ref}}}`);
+        return;
+      }
+      /* A figure, or its placeholder, is an atomic token with its key and any
+         dragged width. */
+      if(child.dataset && child.dataset.media){
+        const w = clampFigureWidth(child.dataset.w);
+        writeAtomic(`{{m:${child.dataset.media}${w ? '@' + w : ''}}}`);
+        return;
+      }
+      if(tag === 'RUBY'){
+        /* Both halves of a reading are serialised by the same writer:
+           `[[base|annotation]]`, each with its own formatting. */
+        const rt = child.querySelector('rt');
+        const holder = document.createElement('span');
+        Array.from(child.childNodes).forEach(c=>{
+          if(c.nodeType === 1 && c.tagName === 'RT') return;
+          holder.appendChild(c.cloneNode(true));
+        });
+        const base = richHtmlToMarkup(holder, {rubyHalf:true}).trim();
+        const anno = rt ? richHtmlToMarkup(rt, {rubyHalf:true}).replace(/[\u200b\ufeff]/g, '').trim() : '';
+        /* A new empty reading is written with a zero-width space while typed,
+           so the entry makes room at once. */
+        const waiting = !anno && rt && rt.dataset && rt.dataset.fresh;
+        if(base) writeText(anno ? `[[${base}|${anno}]]` : waiting ? `[[${base}|\u200b]]` : base);
+        return;
+      }
+      if(tag === 'RT') return;               // handled by its <ruby>
+      /* A divider is a line of its own, and what follows it starts the
+         next one. */
+      if(child.classList && child.classList.contains('note-rule')){
+        if(out !== '' && !out.endsWith('\n')) writeText('\n');
+        const kind = LINE_STYLES[child.dataset.line] ? child.dataset.line : 'solid';
+        const title = String(child.dataset.title || '').replace(/\n/g, ' ').trim();
+        writeAtomic(`{{hr:${kind}${title ? '|' + escapeMarkup(title) : ''}}}`);
+        writeText('\n');
+        return;
+      }
+      // Block-level children start a new line, except the very first one.
+      // An item of a list is a line that starts with its list's mark.
+      const isBlock = /^(DIV|P|LI|UL|OL)$/.test(tag);
+      if(isBlock && out !== '' && !out.endsWith('\n')) writeText('\n');
+      if(tag === 'LI'){
+        const owner = child.parentElement && child.parentElement.closest('ul,ol');
+        writeAtomic(owner && owner.tagName === 'OL' ? '{{ol}}' : '{{ul}}');
+      }
+      const bold = !state.bold && isBoldEl(child);
+      const italic = !state.italic && isItalicEl(child);
+      const color = !state.color && colorOfEl(child);
+      const font = !state.font && fontKeyOfEl(child);
+      const size = !state.size && sizeOfEl(child);
+      const under = !state.under && underOfEl(child);
+      const strike = !state.strike && strikeOfEl(child);
+      const caps = !state.caps && capsOfEl(child);
+      if(bold) pushFmt('**', '**');
+      if(italic) pushFmt('*', '*');
+      if(color) pushFmt(`{{${color}|`, '}}');
+      if(font) pushFmt(`{{f:${font}|`, '}}');
+      if(size) pushFmt(`{{z:${size}|`, '}}');
+      if(under) pushFmt(`{{u:${under}|`, '}}');
+      if(strike) pushFmt(`{{t:${strike}|`, '}}');
+      if(caps) pushFmt('{{c|', '}}');
+      walk(child, {caps: state.caps || caps, bold: state.bold || bold, italic: state.italic || italic,
+                   color: state.color || !!color, font: state.font || !!font,
+                   size: state.size || !!size,
+                   under: state.under || !!under, strike: state.strike || !!strike});
+      if(caps) popFmt();
+      if(strike) popFmt();
+      if(under) popFmt();
+      if(size) popFmt();
+      if(font) popFmt();
+      if(color) popFmt();
+      if(italic) popFmt();
+      if(bold) popFmt();
+    });
+  }
+  walk(root, {bold:false, italic:false, color:false, font:false, size:false,
+              under:false, strike:false, caps:false});
+  settle();
+  // Anything still open never received text.
+  for(let i = active.length - 1; i >= 0; i--) out += active[i].close;
+  /* The browser's bookkeeping blocks are not saved as blank lines. */
+  /* …including those inside a run wrapping the whole field. */
+  out = out.replace(/^\n+/, '');
+  for(let was = null; was !== out; ){
+    was = out;
+    out = out.replace(/(?:\n|\{\{(?!hr)[^{}|\n]+\|\}\})+((?:\}\})*)$/, '$1');
+  }
+  return out;
+}

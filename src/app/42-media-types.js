@@ -78,32 +78,6 @@ function cardMediumOf(n){
 }
 
 /* ---- the drawer ---------------------------------------------------- */
-/* A kind's id, from its name where the name will make one. */
-function newMediaTypeId(name){
-  const base = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const stem = /^[a-z]/.test(base) ? base.slice(0, 30) : 'kind' + (base ? '-' + base.slice(0, 24) : '');
-  const taken = new Set(mediaTypesOf().map(t=> t.id));
-  let id = stem, k = 2;
-  while(taken.has(id)) id = stem + '-' + (k++);
-  return id;
-}
-function nextFieldId(kind){
-  let k = 1;
-  const taken = new Set(kind.fields.map(f=> f.id));
-  while(taken.has('f' + k)) k++;
-  return 'f' + k;
-}
-/* Every change is one edit of SETTINGS, undone as one. */
-function editMediaTypes(fn){
-  if(readOnlyView) return;
-  applyEdit(()=>{
-    const list = mediaTypesOf();
-    fn(list);
-    const clean = cleanMediaTypes(list);
-    if(clean.length) SETTINGS.mediaTypes = clean; else delete SETTINGS.mediaTypes;
-  });
-  buildMediaTab();
-}
 function mediaUses(id){
   let k = 0;
   nodes.forEach(n=>{ if(n.mediaType === id) k++; });
@@ -309,88 +283,6 @@ function buildMediaTab(){
   });
   mediaList.scrollTop = scroll;
 }
-/* A field added goes at the end of the line, after a comma; the words
-   after the last fact stay after the last fact. */
-function addMediaField(t, fid){
-  const joins = joinsOf(t);
-  t.fields.push({id: fid, label: ''});
-  if(t.fields.length === 1) t.joins = [joins[0], ''];
-  else { joins.splice(joins.length - 1, 0, ', '); t.joins = joins; }
-}
-/* A field taken out takes the words after it, or — the last one — the
-   words before it, so the words round the whole line stay round it. */
-function dropMediaField(t, fid){
-  const i = t.fields.findIndex(x=> x.id === fid);
-  if(i < 0) return;
-  const joins = joinsOf(t);
-  t.fields.splice(i, 1);
-  if(!t.fields.length){ t.joins = [joins[0] + joins[joins.length - 1]]; return; }
-  joins.splice(i < t.fields.length ? i + 1 : i, 1);
-  t.joins = joins;
-}
-/* The line as it will be drawn: each fact a chip carried along it, the words
-   between typed over. */
-function mediaLinePreview(kind){
-  const wrap = document.createElement('div');
-  wrap.className = 'media-written';
-  const cap = document.createElement('div');
-  cap.className = 'media-written-label';
-  cap.textContent = 'Written as';
-  wrap.appendChild(cap);
-  const line = document.createElement('div');
-  line.className = 'media-line';
-  const joins = joinsOf(kind);
-  const join = (i)=>{
-    const j = document.createElement('span');
-    j.className = 'media-join';
-    j.dataset.at = String(i);
-    j.textContent = joins[i];
-    j.title = i === 0 ? 'Words before the first fact'
-            : i === joins.length - 1 ? 'Words after the last fact'
-            : 'Words between these two facts';
-    if(!readOnlyView){
-      j.contentEditable = 'plaintext-only';
-      j.spellcheck = false;
-      j.addEventListener('keydown', ev=>{
-        if(ev.key === 'Enter'){ ev.preventDefault(); j.blur(); }
-        else if(ev.key === 'Escape'){ ev.preventDefault(); j.textContent = joins[i]; j.blur(); }
-        ev.stopPropagation();
-      });
-      j.addEventListener('blur', ()=>{
-        const v = j.textContent.replace(/[\r\n]+/g, ' ').slice(0, 24);
-        if(v === joins[i]) return;
-        editMediaTypes(list=>{
-          const t = list.find(x=> x.id === kind.id);
-          if(!t) return;
-          const js = joinsOf(t);
-          js[i] = v;
-          t.joins = js;
-        });
-      });
-    }
-    return j;
-  };
-  line.appendChild(join(0));
-  kind.fields.forEach((f, k)=>{
-    const chip = document.createElement('span');
-    chip.className = 'media-chip' + (f.label ? '' : ' unnamed');
-    chip.dataset.field = f.id;
-    chip.dataset.kind = kind.id;
-    chip.textContent = f.label || 'Field';
-    if(!readOnlyView){
-      chip.title = 'Drag to another place in the line';
-      chip.addEventListener('mousedown', ev=> beginListDrag(ev, 'mediaField', kind.id + '\u0000' + f.id, f.label || 'Field'));
-      chip.addEventListener('pointerdown', ev=>{ if(ev.pointerType !== 'mouse') beginListDrag(ev, 'mediaField', kind.id + '\u0000' + f.id, f.label || 'Field'); });
-    }
-    line.appendChild(chip);
-    line.appendChild(join(k + 1));
-  });
-  wrap.appendChild(line);
-  return wrap;
-}
-/* A name in the drawer, typed over at once: what a kind just made or a
-   field just added wants first. */
-function startMediaRename(t){ if(t && t._rename) t._rename(); }
 
 /* ---- the card's panel ---------------------------------------------- */
 const editMediaTypeSelect = document.getElementById('editMediaTypeSelect');
@@ -398,12 +290,6 @@ const editMediaFields = document.getElementById('editMediaFields');
 /* What the panel holds for the card: its kind and the facts of every kind it
    has been, filed by field id, so switching back loses nothing. */
 let editMediaState = {type: '', data: {}, byKind: {}};
-function fillMediaTypeForm(n){
-  const type = (n && n.mediaType) || '';
-  const data = Object.assign({}, (n && n.mediaData) || {});
-  editMediaState = {type, data, byKind: type ? {[type]: data} : {}};
-  paintMediaTypeForm();
-}
 if(editMediaTypeSelect){
   editMediaTypeSelect.addEventListener('change', ()=>{
     const st = editMediaState;

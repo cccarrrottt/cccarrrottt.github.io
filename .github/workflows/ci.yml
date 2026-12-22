@@ -92,6 +92,7 @@ jobs:
       data_here: ${{ steps.where.outputs.data_here }}
       media_dir: ${{ steps.where.outputs.media_dir }}
       deploy: ${{ steps.where.outputs.deploy }}
+      cf_account: ${{ steps.where.outputs.cf_account }}
     steps:
       - uses: actions/checkout@v5
       - id: where
@@ -439,6 +440,7 @@ jobs:
     # write in place of 00-config.js's lines, and the chart it draws:
     # src/chart.json, or the file fetched below from another repository.
     env:
+      APP_ID: ${{ secrets.RIZOMATICA_GITHUB_APP_ID || secrets.RHIZOME_GITHUB_APP_ID }}
       RIZOMATICA_SITE: ${{ needs.where.outputs.site }}
       RIZOMATICA_API: ${{ needs.where.outputs.api }}
       RIZOMATICA_REPO: ${{ needs.where.outputs.repo }}
@@ -450,16 +452,33 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # The chart, when it is kept in another repository. A public one is
-      # read with this run's own token; a private one needs DATA_TOKEN, a
-      # token that may read it. Only the chart and its pictures are taken.
+      # The chart, when it is kept in another repository. Only the chart
+      # and its pictures are taken.
+      # A private repository is read with the app's token, when the app's
+      # key is kept here, or with DATA_TOKEN.
+      - id: whose
+        if: needs.where.outputs.data_here != 'true' && env.APP_ID != ''
+        run: |
+          r='${{ needs.where.outputs.data_repo }}'
+          echo "owner=${r%%/*}" >> "$GITHUB_OUTPUT"
+          echo "name=${r#*/}" >> "$GITHUB_OUTPUT"
+      - id: app
+        if: steps.whose.outcome == 'success'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ env.APP_ID }}
+          private-key: ${{ secrets.RIZOMATICA_GITHUB_APP_PRIVATE_KEY || secrets.RHIZOME_GITHUB_APP_PRIVATE_KEY }}
+          owner: ${{ steps.whose.outputs.owner }}
+          repositories: ${{ steps.whose.outputs.name }}
+          permission-contents: read
+
       - name: Fetch the chart
         if: needs.where.outputs.data_here != 'true'
         uses: actions/checkout@v5
         with:
           repository: ${{ needs.where.outputs.data_repo }}
           ref: ${{ needs.where.outputs.data_branch }}
-          token: ${{ secrets.DATA_TOKEN || github.token }}
+          token: ${{ steps.app.outputs.token || secrets.DATA_TOKEN || github.token }}
           path: _data
           persist-credentials: false
 
@@ -601,7 +620,7 @@ jobs:
         working-directory: worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || needs.where.outputs.cf_account }}
           API: ${{ needs.where.outputs.api }}
           UPSTREAM: ${{ needs.where.outputs.upstream }}
           REPO: ${{ needs.where.outputs.repo }}
@@ -635,7 +654,7 @@ jobs:
             # before 0.23.0 — reading a data.js that was gone — while every
             # check stayed green and the owner could no longer edit.
             if [ "$UPSTREAM" = true ]; then
-              echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set, so the write service cannot be deployed and the site would talk to an old one. Add them under Settings, Secrets and variables, Actions."
+              echo "::error::CLOUDFLARE_API_TOKEN (or the account it reaches) is not set, so the write service cannot be deployed and the site would talk to an old one. Add it under Settings, Secrets and variables, Actions."
               exit 1
             fi
             echo "No Cloudflare secrets in this repository; the write service is not deployed."
@@ -650,6 +669,9 @@ jobs:
           args=(--var "REPO:$REPO" --var "DATA:$DATA" --var "OWNERS:$OWNERS" --var "ALLOWED_ORIGINS:$ORIGINS")
           if [ -n "$EDITORS" ]; then args+=(--var "EDITORS:$EDITORS"); fi
           $W deploy "${args[@]}"
+          if [ "$UPSTREAM" != true ]; then
+            echo "Sign-in for this copy is set up at $API/setup (once, by its owner)." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
           # The secrets kept here, handed over in one go.
           python3 - > "$RUNNER_TEMP/secrets.json" <<'PY'
@@ -684,8 +706,28 @@ jobs:
       && (needs.worker.result == 'success' || needs.worker.result == 'skipped')
     runs-on: ubuntu-latest
     needs: [where, pages, worker]
+    env:
+      APP_ID: ${{ secrets.RIZOMATICA_GITHUB_APP_ID || secrets.RHIZOME_GITHUB_APP_ID }}
     steps:
       - uses: actions/checkout@v5
+
+      # A private repository is read with the app's token, when the app's
+      # key is kept here, or with DATA_TOKEN.
+      - id: whose
+        if: needs.where.outputs.data_here != 'true' && env.APP_ID != ''
+        run: |
+          r='${{ needs.where.outputs.data_repo }}'
+          echo "owner=${r%%/*}" >> "$GITHUB_OUTPUT"
+          echo "name=${r#*/}" >> "$GITHUB_OUTPUT"
+      - id: app
+        if: steps.whose.outcome == 'success'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ env.APP_ID }}
+          private-key: ${{ secrets.RIZOMATICA_GITHUB_APP_PRIVATE_KEY || secrets.RHIZOME_GITHUB_APP_PRIVATE_KEY }}
+          owner: ${{ steps.whose.outputs.owner }}
+          repositories: ${{ steps.whose.outputs.name }}
+          permission-contents: read
 
       - name: Fetch the chart
         if: needs.where.outputs.data_here != 'true'
@@ -693,7 +735,7 @@ jobs:
         with:
           repository: ${{ needs.where.outputs.data_repo }}
           ref: ${{ needs.where.outputs.data_branch }}
-          token: ${{ secrets.DATA_TOKEN || github.token }}
+          token: ${{ steps.app.outputs.token || secrets.DATA_TOKEN || github.token }}
           path: _data
           persist-credentials: false
 
@@ -704,7 +746,7 @@ jobs:
       - name: Make what is missing
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || needs.where.outputs.cf_account }}
           MEDIA: ${{ needs.where.outputs.data_here == 'true' && needs.where.outputs.media_dir || format('_data/{0}', needs.where.outputs.media_dir) }}
         run: |
           pip install --quiet pillow==12.3.0

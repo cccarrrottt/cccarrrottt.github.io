@@ -598,6 +598,7 @@ def main():
         if 'node_modules' in f.parts: continue
         read |= set(re.findall(r'\benv\.([A-Z][A-Z0-9_]+)', f.read_text(encoding='utf-8')))
     handed = set(wrangler) | set(re.findall(r'^binding = "(\w+)"', toml_text, re.M)) \
+        | set(re.findall(r'^\[\[ratelimits\]\]\s*\nname = "(\w+)"', toml_text, re.M)) \
         | set(re.findall(r'--var "([A-Z0-9_]+):', ci)) | set(re.findall(r'^\s+S_([A-Z0-9_]+):', ci, re.M))
     check('everything the write service reads of its env is handed to it on deploy',
           read and not (read - handed), ', '.join(sorted(read - handed)))
@@ -774,6 +775,31 @@ def main():
           code == 0 and told.get('site') == 'https://charts.example' and told.get('api') == 'https://api.charts.example'
           and told.get('data_repo') == 'alice/charts' and told.get('data_here') == 'false' and told.get('media_dir') == 'media'
           and told.get('editors') == 'carol' and told.get('data') == 'alice/charts/chart.json@main', str(told) + err)
+    # A fork gives CI one Cloudflare token; the account and the workers.dev
+    # subdomain are asked of Cloudflare (answered here from memory).
+    import importlib.util, io, json as _json
+    spec = importlib.util.spec_from_file_location('where_mod', ROOT / 'tools' / 'where.py')
+    wm = importlib.util.module_from_spec(spec); spec.loader.exec_module(wm)
+    asked = []
+    def cf_answer(req, timeout=None):
+        asked.append(req.full_url)
+        if '/workers/subdomain' in req.full_url:
+            body = {'result': {'subdomain': 'alice-sub'}} if '/accounts/acc-1/' in req.full_url else {'result': None}
+        else:
+            body = {'result': [{'id': 'acc-1'}]}
+        return io.BytesIO(_json.dumps(body).encode())
+    real_open, wm.urllib.request.urlopen = wm.urllib.request.urlopen, cf_answer
+    try:
+        one = wm.where({'GITHUB_REPOSITORY': 'Alice/rhizome', 'GITHUB_REPOSITORY_OWNER': 'Alice', 'CLOUDFLARE_API_TOKEN': 't'})
+        both = wm.where({'GITHUB_REPOSITORY': 'Alice/rhizome', 'CLOUDFLARE_API_TOKEN': 't', 'CLOUDFLARE_ACCOUNT_ID': 'acc-1'})
+    finally:
+        wm.urllib.request.urlopen = real_open
+    check('a fork with only a Cloudflare token finds its account, deploys its service, and is told where to set sign-in up',
+          one['api'] == 'https://rizomatica-api.alice-sub.workers.dev' and one['deploy'] == 'true' and one['cf_account'] == 'acc-1'
+          and one['setup'] == 'https://rizomatica-api.alice-sub.workers.dev/setup', str(one))
+    check('and with the account given as a secret, it is not asked, nor handed on as an output',
+          both['deploy'] == 'true' and both['cf_account'] == '' and sum('/accounts?' in u for u in asked) == 1, str(asked))
+    check('our own copy has no setup link to show', own.get('setup') == '', str(own))
     code, _, err = where(GITHUB_REPOSITORY='Alice/rhizome', RIZOMATICA_DATA='alice/charts')
     check('a place for the chart with no file in it is refused', code != 0 and 'RIZOMATICA_DATA' in err, err)
 

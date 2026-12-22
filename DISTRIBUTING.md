@@ -17,11 +17,12 @@ What you end up with is what the original has:
 | cloud drives | optional; your own Google and Yandex apps |
 
 The README explains each part; this file is the order to do them in. It
-takes an evening, most of it waiting for pages in other people's dashboards.
+takes under an hour, most of it waiting for CI: you copy one value, a
+Cloudflare token, and press two buttons on GitHub.
 
 **Or the short way:** a site that everybody reads and nobody edits on it,
 with no Cloudflare and no GitHub App, the chart changed by committing a
-file. Steps 1, 2 and 6, about ten minutes; see "Without the service" below.
+file. Steps 1, 2 and 5, about ten minutes; see "Without the service" below.
 
 ## 1. The repository
 
@@ -67,7 +68,7 @@ values, and are used only by the repository they name.
 links in `src/index.html`). Put yours there, or take them out, then run
 `node tools/i18n.js` so the translation files follow. What the chart is
 called and what it is about are not in that file: they are the chart's (step
-6).
+5).
 
 **The preview picture** a link to your site shows is `src/site/og-image.png`,
 the original's card, with its wordmark and tagline. Put any 1200×630 PNG of
@@ -80,11 +81,13 @@ card, and can be edited to draw yours).
    gives the account its `*.workers.dev` subdomain; your service will be
    `https://rizomatica-api.<subdomain>.workers.dev`, which CI asks Cloudflare
    for itself (step 2).
-2. Let CI deploy it: a Cloudflare API token made from the *Edit Cloudflare
-   Workers* template, and your account id, as the repository's Actions
-   secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (*Settings →
-   Secrets and variables → Actions*). Without them there is no service:
-   the site is published read-only for everybody (see "Without the
+2. *My Profile → API Tokens → Create Token*, the *Edit Cloudflare Workers*
+   template, *Continue*, *Create*. Put the token in your repository as the
+   Actions secret `CLOUDFLARE_API_TOKEN` (*Settings → Secrets and variables
+   → Actions*). That is the only value you copy. CI asks Cloudflare which
+   account the token belongs to; only if it reaches several, add the one the
+   service goes on as `CLOUDFLARE_ACCOUNT_ID`. Without a token there is no
+   service: the site is published read-only for everybody (see "Without the
    service").
 
    (The README's "Setting up the write service" describes the other way,
@@ -93,51 +96,52 @@ card, and can be edited to draw yours).
 Your free plan allows 100,000 requests a day. They are yours: readers of
 your site never touch anyone else's service.
 
-## 4. GitHub: who may sign in
+## 4. Push, and set up sign-in
 
-1. *GitHub → Settings → Developer settings → GitHub Apps → New*.
-   - Homepage: your site.
-   - Callback URL: `https://rizomatica-api.<subdomain>.workers.dev/callback`.
-   - Keep *Expire user authorization tokens* on. Webhook off.
-   - Repository permissions: **Contents**, **Issues**, **Variables** and
-     **Actions**, each **Read and write**, nothing else. Contents and Issues
-     are the chart and the suggestions; Variables is where the site keeps
-     where the chart is (`RIZOMATICA_DATA`), which the page sets when you
-     choose; Actions lets the service ask the site to publish again after
-     a Save to another repository.
-   - Installable only on your account.
-2. Generate a client secret, then **Install** the app on your repository,
-   and on any other repository you mean to keep the chart in (it can be
-   let into more later, from the page).
+1. Push to `main` (or *Actions → CI → Run workflow*). CI builds, runs the
+   checks, deploys the service and publishes the site. `SESSION_SECRET`,
+   the key sessions are sealed with, is made by the first deploy.
+2. Open the run's summary: it names your service's setup page,
+   `https://rizomatica-api.<subdomain>.workers.dev/setup`. Open it signed in
+   to GitHub as the repository's owner and press **Create the app on
+   GitHub**. GitHub shows a GitHub App with everything filled in — the
+   callback address, *Contents*, *Issues*, *Variables* and *Actions* read
+   and write, no webhook — and you press *Create GitHub App*.
+3. GitHub hands the app's keys back to the service, which keeps them (in its
+   own KV, sealed with `SESSION_SECRET`), and sends you to install the app.
+   Install it on your repository, and on any other repository you mean to
+   keep the chart in (more can be added later, from the page).
+4. Open your site and press **Sign in**. The page becomes the editor for
+   the repository's owner (or the logins in `RIZOMATICA_OWNERS`).
 
-   An app made before 0.32.0 has only Contents and Issues: add Variables
-   and Actions (*Read and write*) on its page, then accept the new
-   permissions where it is installed (*Settings → Applications →
-   Installed GitHub Apps → the app*, the banner at the top). Until then
-   choosing a place from the page is refused, with a word naming the
-   permission.
-3. Give the service the app's client id and secret, in either place:
-   - in GitHub, as Actions **secrets** `RIZOMATICA_GITHUB_CLIENT_ID` and
-     `RIZOMATICA_GITHUB_CLIENT_SECRET` (GitHub refuses secret names that begin
-     `GITHUB_`, hence the prefix): CI hands them to the service on every
-     deploy. Every secret below can be kept this way, as `RIZOMATICA_` and its
-     name;
-   - or in Cloudflare, *your Worker → Settings → Variables and Secrets*, as
-     **Secrets** `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` (not plain
-     text, which a deploy wipes).
+Anybody can open `/setup` before you do, but an app is kept only if the
+repository's owner or a listed owner made it; any other is deleted at once.
+Once an app is kept, `/setup` only says so. Editors (`RIZOMATICA_EDITORS`)
+need nothing more: the app's own key came with it.
 
-   `SESSION_SECRET`, the key sessions are sealed with, is made by the first
-   deploy, at random, if neither place has one; never again after that.
+### Making the app by hand
+
+Instead of `/setup`, as before 0.37.2: *GitHub → Settings → Developer
+settings → GitHub Apps → New*, homepage your site, callback
+`https://rizomatica-api.<subdomain>.workers.dev/callback`, *Expire user
+authorization tokens* on, webhook off, the four permissions above, then
+generate a client secret and install it. Give the service the client id and
+secret either as Actions **secrets** `RIZOMATICA_GITHUB_CLIENT_ID` and
+`RIZOMATICA_GITHUB_CLIENT_SECRET` (GitHub refuses secret names that begin
+`GITHUB_`; every secret below can be kept this way, as `RIZOMATICA_` and its
+name), or in Cloudflare, *your Worker → Settings → Variables and Secrets*, as
+**Secrets** `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. For editors add
+`GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` (the whole `.pem`) the same
+way. Keys set like this win over an app `/setup` made.
 
 Never write any of these into `worker/wrangler.toml`: that file is public,
 and `tests/worker.js` refuses it if one appears there.
 
-4. Only if you will have editors (`EDITORS`): on the app's page, note the
-   *App ID* and *Generate a private key*, and add `GITHUB_APP_ID` and
-   `GITHUB_APP_PRIVATE_KEY` (the whole `.pem`) as two more Secrets. Editors'
-   saves are then the app's commits, and editors need no access to the
-   repository. Without them an editor must be a collaborator with *Write*,
-   which lets them change your code and workflows as well.
+An app made before 0.32.0 has only Contents and Issues: add Variables and
+Actions (*Read and write*) on its page, then accept the new permissions
+where it is installed (*Settings → Applications → Installed GitHub Apps →
+the app*, the banner at the top). Until then choosing a place from the page
+is refused, with a word naming the permission.
 
 ### Keep `main` for reviewed code
 
@@ -150,13 +154,7 @@ commits straight to `main`, goes on working. A one-line edit in GitHub's
 web editor then becomes a pull request whose checks run before it lands,
 rather than a red `main` that the site cannot publish.
 
-## 5. Push, and sign in
-
-Commit steps 2–4 and push to `main`. CI builds, runs the checks, deploys the
-service and publishes the site. Open your site, press **Sign in**, and the
-page becomes the editor for the login in `OWNERS`.
-
-## 6. Your own chart
+## 5. Your own chart
 
 A fork does not carry the original's chart: yours is kept in
 `data/chart.json`, which is not there yet, so your site opens empty.
@@ -186,7 +184,7 @@ sentence under it; the text below is the top of About. They are saved with
 the chart (`settings.title`, `settings.description`, `settings.about`),
 and a link's preview follows them at the next publish.
 
-## 7. Optional: cloud drives
+## 6. Optional: cloud drives
 
 Google Drive and Yandex Disk in *My files* need apps of **your own**, on
 your service. Follow the README's "The owner's cloud drives" with your
@@ -211,7 +209,7 @@ service's address in each redirect URI:
 A drive whose Secrets are missing is simply not offered. Pictures picked
 from a drive are shown to your readers by your service, from your quota.
 
-## 8. Optional: counting visitors
+## 7. Optional: counting visitors
 
 A Cloudflare Web Analytics token as the repository **variable**
 `CF_WEB_ANALYTICS_TOKEN` (README, "What the site counts"). Without it your
@@ -234,7 +232,7 @@ opens from a disk and edits into that browser. When it is as you want it,
 *Export the contents* gives a `chart.json`; commit it as
 `data/chart.json` (on GitHub, *Add file → Upload files* into `data/`). A
 commit that changes only the chart is published without waiting for the
-checks. To add the service later, follow steps 3–5.
+checks. To add the service later, follow steps 3 and 4.
 
 ## Where the chart is kept
 
@@ -275,9 +273,8 @@ chart and everything it names or carries; rewrite it for your own chart.
 - [ ] fork (any name), Actions on, Pages from GitHub Actions
 - [ ] (only if they differ from what CI works out) variables `RIZOMATICA_SITE`, `RIZOMATICA_API`, `RIZOMATICA_OWNERS`, `RIZOMATICA_EDITORS`, `RIZOMATICA_DATA`
 - [ ] About contacts changed, `node tools/i18n.js` run
-- [ ] Actions secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
-- [ ] GitHub App with Contents, Issues, Variables and Actions (read and write), installed on your repository and wherever the chart is to be kept
-- [ ] the app's id and secret: Actions secrets `RIZOMATICA_GITHUB_CLIENT_ID`, `RIZOMATICA_GITHUB_CLIENT_SECRET`, or Worker Secrets without the prefix (and, with editors, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`)
-- [ ] pushed, signed in, a place chosen at the first Save, the chart named in About
+- [ ] Actions secret `CLOUDFLARE_API_TOKEN` (and `CLOUDFLARE_ACCOUNT_ID` only if the token reaches several accounts)
+- [ ] pushed; `/setup` from the run's summary: the app created and installed on your repository and wherever the chart is to be kept
+- [ ] signed in, a place chosen at the first Save, the chart named in About
 - [ ] your own `src/site/og-image.png`
 - [ ] (optional) drives' Secrets, analytics variable
