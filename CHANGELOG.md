@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.36.0 — "Shown, not handed over" (2026-12-22)
+
+- On the published site readers are shown a copy of each picture and clip, made by CI once the file is saved: a picture at most 1600 pixels on its long side, as WebP; a clip at most 720p, as H.264 with AAC sound, which every browser plays. Neither carries the original's metadata, such as where a photo was taken, and neither is ever made larger. Until its copy is made, a file is shown as it is.
+- The owner's and an editor's Export carries the files themselves, not the copies.
+
 ## 0.35.0 — "Whose it is" (2026-12-21)
 
 - In My files every picture and clip has a © in its corner, for whose it is and on what ground the chart shows it: fair use (17 U.S.C. § 107), quotation under Article 32 of the Copyright Act of Japan, a Creative Commons licence, the public domain, or the owner's own words. Opened, a file says it under its name, as a wiki's page of a file does, with a link to the text of the law or the licence.

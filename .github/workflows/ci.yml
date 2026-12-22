@@ -218,6 +218,13 @@ jobs:
       - name: Reckoner
         run: node tests/reckon.js
 
+      # The copies readers are shown, made of made-up files and looked at.
+      - name: Copies for showing
+        run: |
+          pip install --quiet pillow==12.3.0
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          python3 tools/bake.py --check
+
       - name: Keep the built page with the run
         uses: actions/upload-artifact@v6
         with:
@@ -620,3 +627,42 @@ jobs:
               openssl rand -hex 32 | $W secret put SESSION_SECRET
             fi
           fi
+
+  # The copies of the chart's pictures and clips that readers are shown
+  # (tools/bake.py), kept in the service's KV namespace, which the deploy
+  # makes. After every publish, a Save's too, so a new file has its copy
+  # minutes after it is saved; until then the service passes on the file.
+  copies:
+    name: Copies for showing
+    if: >-
+      always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      && needs.where.outputs.api != '' && needs.pages.result == 'success'
+      && (needs.worker.result == 'success' || needs.worker.result == 'skipped')
+    runs-on: ubuntu-latest
+    needs: [where, pages, worker]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Fetch the chart
+        if: needs.where.outputs.data_here != 'true'
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ needs.where.outputs.data_repo }}
+          ref: ${{ needs.where.outputs.data_branch }}
+          token: ${{ secrets.DATA_TOKEN || github.token }}
+          path: _data
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Make what is missing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MEDIA: ${{ needs.where.outputs.data_here == 'true' && needs.where.outputs.media_dir || format('_data/{0}', needs.where.outputs.media_dir) }}
+        run: |
+          pip install --quiet pillow==12.3.0
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          python3 tools/bake.py "$MEDIA"
