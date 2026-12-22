@@ -1097,7 +1097,7 @@
        an edit, and is kept with it. */
     document.getElementById('hopsToggle').click(); await wait(120);
     out.offButton = SETTINGS.hops === false && document.getElementById('hopsToggle').getAttribute('aria-pressed') === 'false' &&
-                    !lineTo('hpR').dataset.hops && /hops: false/.test(serializeSettings(SETTINGS));
+                    !lineTo('hpR').dataset.hops && /"hops":false/.test(JSON.stringify(fileSettings(SETTINGS)));
     undoLastEdit(); await wait(120);
     out.undone = SETTINGS.hops === undefined && document.getElementById('hopsToggle').getAttribute('aria-pressed') === 'true' &&
                  lineTo('hpR').dataset.hops === '1';
@@ -1605,7 +1605,7 @@
         const items = [...document.querySelectorAll('#historyList .history-item')];
         const links = items[0] ? [...items[0].querySelectorAll('.history-links a, .history-version')].map(a=> a.getAttribute('href')) : [];
         out.history = {open: historyOverlay.classList.contains('open'), n: items.length,
-                       asks: asked.length === 1 && asked[0].includes('/repos/' + SITE_REPO + '/commits?path=src/chart.json'),
+                       asks: asked.length === 1 && asked[0].includes('/repos/' + DATA_PLACE.repo + '/commits?path=' + DATA_PLACE.path),
                        first: items[0] && items[0].querySelector('.history-what').textContent,
                        who: items[0] && items[0].querySelector('.history-who').textContent,
                        links: links.join(' '), more: document.getElementById('historyMore').hidden,
@@ -1616,7 +1616,7 @@
         document.getElementById('historyToggle').click();
         await wait(80);
         out.offline = document.getElementById('historyNote').hidden === false && !document.querySelectorAll('#historyList li').length &&
-                      document.getElementById('historyAll').getAttribute('href') === 'https://github.com/' + SITE_REPO + '/commits/main/src/chart.json';
+                      document.getElementById('historyAll').getAttribute('href') === 'https://github.com/' + DATA_PLACE.repo + '/commits/' + DATA_PLACE.branch + '/' + DATA_PLACE.path;
         closeHistory();
         /* …and past a move (the fourth review, 14.12): the file's first
            commit at its place says where it came from, and the history
@@ -1652,7 +1652,7 @@
       setBackground({color: '#fdf3d7'}); await wait(60);
       out.bgColor = getComputedStyle(fieldRect).fill === 'rgb(253, 243, 215)' &&
                     getComputedStyle(svg).getPropertyValue('--field').trim() === '#fdf3d7' &&
-                    /background: \{color:'#fdf3d7'\}/.test(serializeSettings(SETTINGS));
+                    /"background":\{"color":"#fdf3d7"\}/.test(JSON.stringify(fileSettings(SETTINGS)));
       const c = document.createElement('canvas'); c.width = c.height = 8;
       c.getContext('2d').fillRect(0, 0, 4, 4);
       const pic = c.toDataURL('image/png');
@@ -2981,7 +2981,7 @@
           EDGE_STYLES[0].from === op && EDGE_STYLES[0].to === um &&
           SETTINGS.scenarios[0].when.node === op && SETTINGS.scenarios[0].then[0].node === um &&
           SETTINGS.formerIds['optimus-prime'] === op && entryFromHash('#entry=optimus-prime').id === op &&
-          SETTINGS.format === DATA_FORMAT && chartDataOnly().includes('formerIds');
+          SETTINGS.format === DATA_FORMAT && chartFileText().includes('formerIds');
         applyEdit(()=> putChartData(kept));
       }
 

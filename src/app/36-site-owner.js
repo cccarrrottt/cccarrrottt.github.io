@@ -103,7 +103,7 @@ function keptChart(kept){
   if(typeof kept.chart === 'string') return kept.chart;
   if(kept.parts && typeof kept.parts === 'object'){
     try{
-      return chartText(chartJsonOf(REGION_NAMES.map(name=>
+      return chartText(chartJsonOf(Object.keys(kept.parts).map(name=>
         `/* @@EDIT:${name}:START@@ */\n${kept.parts[name] || ''}\n/* @@EDIT:${name}:END@@ */`).join('\n')));
     }catch(e){ return null; }
   }

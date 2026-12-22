@@ -24,14 +24,6 @@ function saveViaLink(text, name){
   setTimeout(()=> URL.revokeObjectURL(url), 30000);
 }
 
-/* The chart's regions as the serializers write them; chartJsonOf reads them
-   into the JSON Save sends. */
-function chartDataOnly(){
-  const parts = writeChartParts();
-  return REGION_NAMES.map(name=>
-    `/* @@EDIT:${name}:START@@ */\n${parts[name]}\n/* @@EDIT:${name}:END@@ */`
-  ).join('\n\n') + '\n';
-}
 /* The chart's contents without the page: src/chart.json with pictures inlined. */
 async function exportChartData(){
   clearFileStatus();
@@ -196,8 +188,8 @@ function chartOfText(text){
           comments: readRegionArray(text, 'COMMENTS'), tagCats: readRegionArray(text, 'TAGCATS'),
           refs: readRegionArray(text, 'REFS'), settings: readRegionObject(text, 'SETTINGS')};
 }
-/* The chart as JSON with every item a record (chart.schema.json), made from the
-   regions as written, so it carries what a Save would. */
+/* A chart in a file of any form as the file this page writes: a Save an
+   older page kept in its outbox as regions. */
 function chartJsonOf(text){
   const c = chartOfText(text);
   const settings = Object.assign({}, c.settings || {});
@@ -512,13 +504,14 @@ function markReadOnly(){
   document.body.classList.add('read-only');
   if(inkTool) setInkTool(null);   // a reader holds no pencil
   setSaveState(null);
-  // May run during load before these panels exist; each is tried separately.
-  try{ closeEditForm(); }catch(e){ caughtFault('closeEditForm', e); }
-  try{ closeEdgePopover(); }catch(e){ caughtFault('closeEdgePopover', e); }
-  /* …and drawn again, as markEditable does: some controls ask readOnlyView
-     while they are built. Once the script has run, since at load the parts
-     after this one (the card's layer among them) are not there yet. */
-  if(nodes.size) Promise.resolve().then(()=> rebuildChart());
+  /* What was open closes, and the chart is drawn again, as markEditable
+     does: some controls ask readOnlyView while they are built. Once the
+     script has run, since at load the parts after this one are not there. */
+  Promise.resolve().then(()=>{
+    closeEditForm();
+    closeEdgePopover();
+    if(nodes.size) rebuildChart();
+  });
 }
 /* On the site every visitor starts as a reader from the first frame; the owner
    is let back in by markEditable once the service confirms them (SITE_API,

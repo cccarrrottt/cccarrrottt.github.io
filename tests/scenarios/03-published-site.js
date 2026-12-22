@@ -560,8 +560,17 @@
      as data.js's regions, which the service no longer takes. The page that
      finds it sends it as the file it now is. */
   const oldKept = await phone.evaluate(async () => {
+    /* The regions a page before 0.23 wrote the chart in, each a JS literal
+       (JSON is one), as the page still reads them. */
+    const oldParts = ()=>{
+      const f = chartFileOf(), rows = (n, l)=> `const ${n} = [\n` + l.map(x=> '  ' + JSON.stringify(x) + ',').join('\n') + '\n];';
+      return {NODES: rows('NODES', fileNodes(workingNodes)), EDGESTYLES: rows('EDGE_STYLES', f.edgeStyles),
+              STICKERS: rows('STICKERS', f.stickers), MEDIA: rows('MEDIA', f.media), COMMENTS: rows('COMMENTS', f.comments),
+              TAGCATS: rows('TAG_CATS', f.tagCats), REFS: rows('REFS', f.refs),
+              SETTINGS: 'const SETTINGS = ' + JSON.stringify(Object.assign({format: DATA_FORMAT}, f.settings)) + ';'};
+    };
     applyEdit(() => { workingNodes[0][1] = 'KEPT BY AN OLDER PAGE'; });
-    await putOutbox({at: Date.now(), base: siteBase, parts: writeChartParts(), data: JSON.parse(JSON.stringify(chartData()))});
+    await putOutbox({at: Date.now(), base: siteBase, parts: oldParts(), data: JSON.parse(JSON.stringify(chartData()))});
     sitePending = true;
     savedParts = snapshotParts();
     return {sent: await flushOutbox(), left: !!(await readOutbox())};

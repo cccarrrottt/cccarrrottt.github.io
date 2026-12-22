@@ -1224,23 +1224,21 @@ function chartData(){
           stickers: STICKERS, media: MEDIA, comments: COMMENTS,
           tagCats: TAG_CATS, refs: REFS, settings: SETTINGS};
 }
-/* The regions and what each is written as, one list kept in step with
-   SAVED_REGIONS. The serializers decide what a chart says; chartJsonOf turns it
-   into the file. */
-const REGION_NAMES = ['NODES','EDGESTYLES','STICKERS','MEDIA','COMMENTS','TAGCATS','REFS','SETTINGS'];
-function writeChartParts(){
+/* The chart as its file holds it (chart.schema.json), made from the values
+   the page holds: what Save sends and Export writes. */
+function chartFileOf(){
+  const records = fileNodes(workingNodes);
   return {
-    NODES:      serializeNodes(workingNodes),
-    EDGESTYLES: serializeEdgeStyles(EDGE_STYLES),
-    STICKERS:   serializeStickers(STICKERS),
-    MEDIA:      serializeMedia(MEDIA),
-    COMMENTS:   serializeComments(COMMENTS),
-    TAGCATS:    serializeTagCats(TAG_CATS),
-    REFS:       serializeRefs(REFS),
-    SETTINGS:   serializeSettings(SETTINGS)
+    $schema: SITE_BASE + '/chart.schema.json',
+    format: DATA_FORMAT,
+    nodes: records.filter(r=> r.shape !== 'split'),
+    // A split is a point on a line, kept apart from the entries (see chartOfJson).
+    splits: records.filter(r=> r.shape === 'split').map(splitRecordOf),
+    edgeStyles: EDGE_STYLES.map(fileEdgeStyle), stickers: fileStickers(STICKERS), media: fileMedia(MEDIA),
+    comments: fileComments(COMMENTS), tagCats: fileTagCats(TAG_CATS), refs: fileRefs(REFS), settings: fileSettings(SETTINGS)
   };
 }
-function chartFileText(){ return chartText(chartJsonOf(chartDataOnly())); }
+function chartFileText(){ return chartText(chartFileOf()); }
 /* Where the chart stands in a page: its one JSON script element. Written in
    pieces, like PAGE_BEGIN_MARK. */
 const CHART_OPEN_TAG = '<script type="application/json" id="' + CHART_ELEMENT_ID + '">';

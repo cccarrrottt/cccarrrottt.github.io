@@ -1054,7 +1054,7 @@
     if(btn) btn.click();
     await new Promise(ok=> setTimeout(ok, 200));
     out.stored = !!edgeStyleFor('cn_a', 'cn_b').noteAlong &&
-                 /noteAlong:true/.test(serializeEdgeStyles(EDGE_STYLES));
+                 /"noteAlong":true/.test(JSON.stringify(EDGE_STYLES.map(fileEdgeStyle)));
     // Its frame is offered there too, now that a band can frame it (0.16.0).
     out.framesGreyed = !document.querySelector('#styleBar [data-group="frame"] button:disabled');
     closeStyleBar();
@@ -1619,7 +1619,7 @@
     const beforeStyles = EDGE_STYLES.map(x=> JSON.parse(JSON.stringify(x)));
     const out = {};
     try{
-      out.owners = chartText(chartJsonOf(chartDataOnly()));
+      out.owners = chartFileText();
       applyEdit(()=>{
         workingNodes.push(['js_a', 'A {{u:solid|thing}}', null, 'from', 'A note', null,
           {pos:[4000, 3000], tags:['x'], colors:['#cc2222'], bg:['#ffffff'], border:'dashed', square:true,
@@ -1636,14 +1636,14 @@
                           note:'on it', notePos:'on', noteAt:0.3, bends:[[4100, 2950]], bendSides:['right', 'left'],
                           color:'#123456', fromSide:'right', toSide:'left', fromRing:1, square:false});
       });
-      const text = chartText(chartJsonOf(chartDataOnly()));
+      const text = chartFileText();
       out.full = text;
       out.oneToALine = text.split('\n').filter(l=> /^    \{"id":/.test(l)).length === workingNodes.length;
       // As the page would write it: the same chart is the same file.
       /* The file, not the page's own list: since 8.12 a split is kept in a
          list of its own, so it comes back after the entries, and the file
          it writes is the same. */
-      const norm = ()=> chartText(chartJsonOf(chartDataOnly()));
+      const norm = ()=> chartFileText();
       const wanted = norm();
       applyEdit(()=>{ workingNodes.length = 0; workingNodes.push(['zz', 'Empty']); EDGE_STYLES.length = 0; });
       importChartFromText(text);
@@ -1755,13 +1755,10 @@
         EDGE_STYLES.splice(EDGE_STYLES.findIndex(st=> st.from === 'hx_a' && st.to === 'hx_b'), 1);
       });
 
-      // A note that quotes a region's marker is written so it cannot end the region.
+      // A note that quotes an older file's region marker is only words.
       const quote = 'see /* @@EDIT:NODES:END@@ */ and @@@ too';
       applyEdit(()=>{ workingNodes.push(['hx_d', quote]); });
-      const file = chartDataOnly();
-      out.markers = (file.match(/@@EDIT:NODES:END@@/g) || []).length;
-      const parts = writeChartParts();
-      out.partsClean = Object.keys(parts).every(k=> parts[k].indexOf('@@EDIT:') < 0);
+      const file = chartFileText();
       applyEdit(()=>{ workingNodes.length = 0; workingNodes.push(['zz', 'Empty']); });
       importChartFromText(file);
       const back = workingNodes.find(it=> it[0] === 'hx_d');
@@ -1791,7 +1788,7 @@
       startEdgeNote('hx_a', 'hx_b');
       const raw = EDGE_STYLES.find(st=> st.from === 'hx_a' && st.to === 'hx_b');
       raw.note = 'A remark';
-      out.plainNote = serializeEdgeStyles(EDGE_STYLES).split('\n').find(l=> l.includes("from:'hx_a', to:'hx_b'"));
+      out.plainNote = JSON.stringify(fileEdgeStyle(EDGE_STYLES.find(st=> st.from === 'hx_a' && st.to === 'hx_b')));
       try{ closeNodeEditor(true); }catch(e){}
     } finally {
       console.warn = warn;
@@ -1806,10 +1803,9 @@
   check('a bend that is not a pair of numbers is left out, and the route stays on the chart',
         r.bendsKept === '[[3150,1950]]' && r.routeFinite, r.bendsKept);
   check('a position that is not a number is no position', r.posDropped);
-  check('a note quoting a region\'s marker is written without one, and reads back as typed',
-        r.markers === 1 && r.partsClean && r.quoteBack, JSON.stringify({markers: r.markers, clean: r.partsClean, back: r.quoteBack}));
+  check('a note quoting an older file\'s region marker reads back as typed', r.quoteBack);
   check('a note started on a plain connector keeps the connector\'s line and arrow when written',
-        !!r.plainNote && /routing:'orthogonal', dash:'solid', arrow:true/.test(r.plainNote) && !/undefined|arrow:null/.test(r.plainNote), r.plainNote);
+        !!r.plainNote && /"routing":"orthogonal","dash":"solid","arrow":true/.test(r.plainNote) && !/undefined|"arrow":null/.test(r.plainNote), r.plainNote);
   check('a note\'s ground typed into, then another note\'s, is two steps of undo, not one',
         r.afterUndo[0] === '#ffeebb' && r.afterUndo[1] === null, JSON.stringify(r.afterUndo));
   });
@@ -1977,7 +1973,7 @@
     if(ab) ab.click();
     await wait(300);
     const srec = STICKERS.find(x=> x.key === 'tw-moving');
-    out.stickerStored = srec && srec.anim === 'still' && /anim:'still'/.test(serializeStickers(STICKERS));
+    out.stickerStored = srec && srec.anim === 'still' && /"anim":"still"/.test(JSON.stringify(fileStickers(STICKERS)));
     const glyph = document.querySelector('.node[data-id="tw_t"] image.sticker-glyph');
     out.stickerStill = !!glyph && glyph.dataset.anim === 'still' && /^data:image\/png/.test(glyph.getAttribute('href') || '');
     out.sanitized = JSON.stringify(sanitizeStickers([{key:'a', src: WEBP, anim:'hover'}, {key:'b', src: WEBP, anim:'sometimes'}]).map(x=> x.anim || null));
@@ -2214,7 +2210,7 @@
       await wait(250);
       const bare = edgeStyleFor('ev_a','ev_b').noteFrame === false &&
                    !document.querySelector('.edge-note[data-from="ev_a"] .edge-note-along-frame');
-      out.savedBare = /noteFrame:false/.test(serializeEdgeStyles ? serializeEdgeStyles(EDGE_STYLES) : chartDataOnly());
+      out.savedBare = /"noteFrame":false/.test(JSON.stringify(EDGE_STYLES.map(fileEdgeStyle)));
       if(frameBtn) frameBtn.click();
       await wait(250);
       out.frameStored = bare && edgeStyleFor('ev_a','ev_b').noteFrame !== false;
@@ -2382,7 +2378,7 @@
       await wait(250);
       /* An open head: drawn as a stroke, saved as such, and the line
          reaches into it rather than stopping at a filled head's base. */
-      out.openStored = edgeStyleFor('tf_a','tf_b').openOut === true && /openOut:true/.test(chartDataOnly());
+      out.openStored = edgeStyleFor('tf_a','tf_b').openOut === true && /"openOut":true/.test(chartFileText());
       const head = document.querySelector('.edge-arrow.edge-open[data-from="tf_a"][data-to="tf_b"]');
       out.openDrawn = !!head && head.querySelector('path') && head.querySelector('path').getAttribute('fill') === 'none';
       closeStyleBar();
