@@ -82,7 +82,8 @@
     if(api.offline) return r.abort('internetdisconnected');
     /* A picture is passed on by the service, to the site's own pages. */
     const media = /^\/(media\/[0-9a-f]{64}\.([a-z0-9]+))$/.exec(u.pathname);
-    if(media){
+    if(media && q.method() !== 'OPTIONS'){
+      if(u.searchParams.has('original')) api.originalBy = q.headers()['authorization'] || 'nobody';
       api.mediaAsked = (api.mediaAsked || 0) + 1;
       api.mediaFrom = q.headers()['referer'] || q.headers()['origin'] || '';
       const files = api.files || {};
@@ -389,6 +390,7 @@
         fromPath.drawn && fromPath.onChart && api.mediaAsked > 0 && api.mediaFrom.indexOf(SITE_ORIGIN) === 0 && !api.mediaOnSite,
         JSON.stringify({fromPath, from: api.mediaFrom, onSite: api.mediaOnSite}));
   check('an exported chart carries the picture inside it, not its path', fromPath.exportInlined);
+  check('and what the owner takes away is the file itself, asked for with the session', SESSIONS.indexOf(api.originalBy) >= 0, api.originalBy);
 
   /* The site's page keeps its program and stylesheet beside it; a copy of
      it is one file, opened where they are not. */
@@ -1024,7 +1026,7 @@
   // A picture beside the page, as a Save puts one in src/media.
   const PICTURE = '/media/' + 'b'.repeat(64) + '.png';
   files[PICTURE] = Buffer.from('a picture kept for a day with no signal');
-  const TYPES = {'.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png'};
+  const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png'};
   let up = true;
   const srv = http.createServer((q, r) => {
     if(!up){ r.destroy(); return; }
@@ -1042,6 +1044,7 @@
   await c.route('https://fonts.gstatic.com/**', quiet);
   await c.route(/^https:\/\/github\.com\/[^/]+\.png/, r => r.fulfill({status: 200, contentType: 'image/png', body: TINY_PNG}));
   const errs = [];
+  let apiSrv = null;
   try{
     const manifest = JSON.parse(files['/manifest.webmanifest'].toString('utf8'));
     const icons = (manifest.icons || []).map(i => i.src);
@@ -1064,6 +1067,23 @@
     check('the worker installs, keeping everything it lists, and takes the open page', reg === 'ready' && controlled,
           JSON.stringify({reg, controlled}));
     const seen = await p.evaluate(async src => (await fetch(src)).text(), PICTURE.slice(1));
+    /* The service's files: a copy is kept, one passed on only for now is not. */
+    apiSrv = http.createServer((q, r) => {
+      if(!up){ r.destroy(); return; }
+      r.writeHead(200, {'Content-Type': 'image/png', 'Access-Control-Allow-Origin': '*',
+                        'Cache-Control': q.url.indexOf('c'.repeat(64)) >= 0 ? 'public, max-age=31536000, immutable' : 'public, max-age=300'});
+      r.end('from the service');
+    });
+    await new Promise(res => apiSrv.listen(0, '127.0.0.1', res));
+    const apiAt = `http://localhost:${apiSrv.address().port}/media/`;
+    const FROM_API = {final: apiAt + 'c'.repeat(64) + '.png', now: apiAt + 'd'.repeat(64) + '.png'};
+    // From a page of the site without its policy, which names only the real service.
+    files['/plain.html'] = Buffer.from('<!doctype html><title>plain</title>');
+    const plain = await c.newPage();
+    await plain.goto(at + 'plain.html');
+    await plain.waitForFunction(() => !!navigator.serviceWorker.controller, null, {timeout: 5000}).catch(() => {});
+    await plain.evaluate(async a => { await (await fetch(a.final, {mode: 'cors'})).text(); await (await fetch(a.now, {mode: 'cors'})).text(); }, FROM_API);
+    await wait(300);
 
     up = false;
     await p.reload({waitUntil: 'load'}).catch(e => errs.push('reload: ' + e.message));
@@ -1076,6 +1096,12 @@
     const kept = await p.evaluate(async src => { try{ return await (await fetch(src)).text(); }catch(e){ return 'failed: ' + e.message; } },
                                   PICTURE.slice(1)).catch(e => 'failed: ' + e.message);
     check('and a picture it has shown before is still there', seen === files[PICTURE].toString() && kept === seen, kept);
+    const fromApi = await plain.evaluate(async a => {
+      const get = async u => { try{ return await (await fetch(u, {mode: 'cors'})).text(); }catch(e){ return 'failed'; } };
+      return {final: await get(a.final), now: await get(a.now)};
+    }, FROM_API).catch(e => ({error: e.message}));
+    check('of the service\'s files, a copy shown before is kept, and one passed on only for now is not',
+          fromApi.final === 'from the service' && fromApi.now === 'failed', JSON.stringify(fromApi));
     /* A clip is played by Range. Answered from the kept file, a piece is
        a 206 with its bytes — the whole file with a 200 is what Safari
        will not play. */
@@ -1172,5 +1198,6 @@
   } finally {
     await c.close();
     await new Promise(res => srv.close(res));
+    if(apiSrv) apiSrv.close();
   }
   });

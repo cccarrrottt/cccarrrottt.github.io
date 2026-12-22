@@ -6,13 +6,18 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
-## 0.35.1 — "Turned about itself" (2026-12-22)
+## 0.36.1 — "Turned about itself" (2026-12-22)
 
 - A character's card glows as its portrait does: at a heavier border the light round the card is thinned as the portrait's is, and a flat card's glow is no longer cut short by its edge. Entries with language tabs, links or templates glow the same way.
 - A lever with a wavy border keeps a straight frame when it is picked. It is drawn in the middle of its box, so a lever turned a quarter turns about itself. Its value stands left or right when the entry is aligned so.
 - On a phone, the entry's sheet stands on the keyboard while a field in it is written in, and is never taller than the room above the keys.
 - A split is drawn in the colour its line arrives in, and each line leaving in another colour tints it from the side it joins. It changes as soon as a line does.
 - Any box can have a pop-up card, as a character has: turned on in its drawer or in a template of the node manager, with words of its own, kept open or not, on the side chosen.
+
+## 0.36.0 — "Shown, not handed over" (2026-12-22)
+
+- On the published site readers are shown a copy of each picture and clip, made by CI once the file is saved: a picture at most 1600 pixels on its long side, as WebP; a clip at most 720p, as H.264 with AAC sound, which every browser plays. Neither carries the original's metadata, such as where a photo was taken, and neither is ever made larger. Until its copy is made, a file is shown as it is.
+- The owner's and an editor's Export carries the files themselves, not the copies.
 
 ## 0.35.0 — "Whose it is" (2026-12-21)
 

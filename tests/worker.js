@@ -1951,6 +1951,58 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('and nothing but a picture, a clip or a face named by its bytes is passed on', r.status === 404, String(r.status));
     r = await svc.fetch(new Request(SVC + '/cloud/gdrive/file/pic1?mark=x', {headers: {Referer: 'https://elsewhere.example/'}}), ENV);
     check('a drive\'s file asked for from another site is refused before anything else', r.status === 403, String(r.status));
+    r = await mcall('/media/' + H + '.png', {Referer: SITE + '/'});
+    check('with nowhere to keep copies, the file is passed on as final', /immutable/.test(r.headers.get('Cache-Control')));
+
+    /* The copies made for showing (tools/bake.py), in KV. */
+    const P = w.COPY_PART;
+    const store = new Map();
+    const COPIES = {
+      getWithMetadata: async k => store.has(k) ? {value: store.get(k).value, metadata: store.get(k).metadata} : {value: null, metadata: null},
+      get: async k => store.has(k) ? store.get(k).value : null
+    };
+    const CENV = {...ENV, COPIES};
+    const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+    store.set('copy:' + H + '.png', {value: ab(Buffer.from('webp-copy')), metadata: {type: 'image/webp', size: 9, parts: 1}});
+    const ccall = (p, headers, env) => svc.fetch(new Request(SVC + p, {headers: headers || {}}), env || CENV);
+    let n = seen.length;
+    r = await ccall('/media/' + H + '.png', {Referer: SITE + '/'});
+    check('a file with a copy is shown as its copy, kept for good, and the repository is not asked',
+          r.status === 200 && await r.text() === 'webp-copy' && r.headers.get('Content-Type') === 'image/webp'
+          && /immutable/.test(r.headers.get('Cache-Control')) && seen.length === n, r.status + ' ' + r.headers.get('Content-Type'));
+    r = await ccall('/media/' + 'b'.repeat(64) + '.png', {Referer: SITE + '/'});
+    check('one with no copy yet is passed on as it is, and only for a while',
+          r.status === 200 && await r.text() === 'png-bytes' && r.headers.get('Cache-Control') === 'public, max-age=300');
+    const big = Buffer.alloc(P + 10);
+    for(let i = 0; i < big.length; i += 4096) big[i] = (i / 4096) & 255;
+    store.set('copy:' + H + '.mp4:1', {value: ab(big.subarray(P))});
+    store.set('copy:' + H + '.mp4', {value: ab(big.subarray(0, P)), metadata: {type: 'video/mp4', size: big.length, parts: 2}});
+    r = await ccall('/media/' + H + '.mp4', {Referer: SITE + '/', Range: 'bytes=' + (P + 2) + '-'});
+    let part = Buffer.from(await r.arrayBuffer());
+    check('a part of a copy kept in parts comes from the part it is in',
+          r.status === 206 && r.headers.get('Content-Range') === `bytes ${P + 2}-${P + 9}/${P + 10}` && part.equals(big.subarray(P + 2)),
+          r.status + ' ' + r.headers.get('Content-Range'));
+    r = await ccall('/media/' + H + '.mp4', {Referer: SITE + '/', Range: 'bytes=' + (P - 4) + '-' + (P + 4)});
+    part = Buffer.from(await r.arrayBuffer());
+    check('and a range across two parts is answered up to the end of the first',
+          r.status === 206 && r.headers.get('Content-Range') === `bytes ${P - 4}-${P - 1}/${P + 10}` && part.equals(big.subarray(P - 4, P)),
+          r.headers.get('Content-Range'));
+    r = await ccall('/media/' + H + '.mp4', {Referer: SITE + '/'});
+    check('the whole of it is the parts one after the other',
+          r.status === 200 && Buffer.from(await r.arrayBuffer()).equals(big) && r.headers.get('Content-Length') === String(P + 10));
+    r = await ccall('/media/' + H + '.mp4', {Referer: SITE + '/', Range: 'bytes=' + (P + 20) + '-'});
+    check('and past its end is a 416', r.status === 416 && r.headers.get('Content-Range') === `bytes */${P + 10}`, String(r.status));
+
+    n = seen.length;
+    r = await ccall('/media/' + H + '.png?original', {Referer: SITE + '/'});
+    const none = r.status;
+    r = await ccall('/media/' + H + '.png?original', {Referer: SITE + '/', Authorization: 'Bearer ' + await session('Someone')});
+    check('the original is not for a reader, signed in or not, and the repository is not asked',
+          none === 403 && r.status === 403 && seen.length === n, none + ' ' + r.status);
+    r = await ccall('/media/' + H + '.png?original', {Referer: SITE + '/', Authorization: 'Bearer ' + await session('TheOwner')});
+    check('the owner has it, from the repository, and it is not kept on the way',
+          r.status === 200 && await r.text() === 'png-bytes' && r.headers.get('Content-Type') === 'image/png'
+          && /no-store/.test(r.headers.get('Cache-Control')) && seen.length === n + 1, r.status + ' ' + r.headers.get('Cache-Control'));
     globalThis.fetch = before;
   }
 
