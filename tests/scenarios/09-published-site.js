@@ -103,7 +103,7 @@
       // and its "Remember me" page, ticked unless api.remember says not.
       (api.logins = api.logins || []).push(u.searchParams.get('remember'));
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>opener.postMessage({rizomaticaSession:'good-session', rizomaticaRemember:${api.remember !== false}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
+        `<script>opener.postMessage({rizomaticaSession:'good-session', rizomaticaRemember:${api.remember !== false}, rizomaticaNonce:${JSON.stringify(u.searchParams.get('nonce'))}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
     }
     api.asked++;
     if(SESSIONS.indexOf(q.headers()['authorization']) < 0) return reply(401, {error: 'not signed in.'});
@@ -227,6 +227,16 @@
   });
   check('a session offered by anyone but the write service is ignored',
         forged.readOnly && forged.stored === null, JSON.stringify(forged));
+  /* A link may carry somebody's session in its address; the page takes one
+     only with the word of a sign-in it began itself (siteSignIn). */
+  const linked = await c.newPage();
+  await linked.goto(SITE_ORIGIN + '/#rizomatica-session=good-session&rizomatica-nonce=AAAAAAAAAAAAAAAAAAAAAAAA', {waitUntil: 'load'});
+  await linked.waitForTimeout(400);
+  const fixed = await linked.evaluate(() => ({readOnly: readOnlyView,
+    stored: localStorage.getItem('rizomatica.site.session') || sessionStorage.getItem('rizomatica.site.session'), hash: location.hash}));
+  await linked.close();
+  check('a session in a link\'s address, from a sign-in this page did not begin, is not taken',
+        fixed.readOnly && fixed.stored === null && !/session/.test(fixed.hash), JSON.stringify(fixed));
   /* The editing parts are a file of their own on the site (LAZY_PARTS,
      build.py), and a reader reading has no use for them. */
   const readerStubs = await site.evaluate(() => ({named: !!window.RIZOMATICA_EDITOR,
@@ -796,7 +806,7 @@
          through the one Sign in a reader uses still gets the owner's. */
       const token = api.account === 'owner' ? 'good-session' : 'reader-session';
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>opener.postMessage({rizomaticaSession:${JSON.stringify(token)}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
+        `<script>opener.postMessage({rizomaticaSession:${JSON.stringify(token)}, rizomaticaNonce:${JSON.stringify(u.searchParams.get('nonce'))}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
     }
     // What anybody sees, read by the service from the issues (worker/reading.js).
     if(u.pathname === '/suggestions/open'){ api.openAsked++; return reply(200, {suggestions: api.list}); }

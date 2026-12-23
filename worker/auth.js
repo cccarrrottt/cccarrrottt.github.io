@@ -35,6 +35,8 @@ export async function renew(env, s, ctx){
   return next;
 }
 
+export const SIGN_IN_NONCE = /^[A-Za-z0-9_-]{16,64}$/;
+
 export function listed(names, login){
   return list(names).map(x => x.toLowerCase()).indexOf(String(login).toLowerCase()) >= 0;
 }
@@ -76,7 +78,12 @@ export async function login(env, url){
   const said = url.searchParams.getAll('remember');
   if(!said.length) return rememberPage(url);
   const remember = said.includes('1');
-  const state = await seal(env, 'state', {origin, back, as, remember, exp: Date.now() + STATE_MINUTES * 60000});
+  /* The page's own random word, handed back with the session: a page takes
+     a session only with the word it sent, so a link carrying someone
+     else's session, or the end of someone else's sign-in, signs nobody in. */
+  const nonce = url.searchParams.get('nonce') || '';
+  if(nonce && !SIGN_IN_NONCE.test(nonce)) return page('<p>That sign-in link is not the chart\'s.</p>', 400);
+  const state = await seal(env, 'state', {origin, back, as, remember, nonce, exp: Date.now() + STATE_MINUTES * 60000});
   const to = new URL('https://github.com/login/oauth/authorize');
   to.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
   to.searchParams.set('redirect_uri', url.origin + '/callback');
@@ -122,9 +129,12 @@ export async function callback(env, url){
   const token = await seal(env, 'session', sessionValue(user.login, got, role === 'owner' ? undefined : 'reader'));
   // Popup: post the session to the opener, if it is the site. Redirect: back to
   // the site with the session in the fragment, which never reaches a server.
-  const payload = JSON.stringify({rizomaticaSession: token, rizomaticaRemember: !!state.remember}).replace(/</g, '\\u003c');
+  const nonce = typeof state.nonce === 'string' && SIGN_IN_NONCE.test(state.nonce) ? state.nonce : '';
+  const payload = JSON.stringify(Object.assign({rizomaticaSession: token, rizomaticaRemember: !!state.remember},
+                                               nonce ? {rizomaticaNonce: nonce} : {})).replace(/</g, '\\u003c');
   const target = JSON.stringify(state.origin).replace(/</g, '\\u003c');
-  const back = JSON.stringify((state.back || state.origin) + '#rizomatica-session=' + encodeURIComponent(token) + (state.remember ? '&rizomatica-remember=1' : '')).replace(/</g, '\\u003c');
+  const back = JSON.stringify((state.back || state.origin) + '#rizomatica-session=' + encodeURIComponent(token) + (state.remember ? '&rizomatica-remember=1' : '')
+                              + (nonce ? '&rizomatica-nonce=' + nonce : '')).replace(/</g, '\\u003c');
   return page(`<p>Signed in. You can close this window.</p><script>
     if(window.opener){ window.opener.postMessage(${payload}, ${target}); window.close(); }
     else { location.replace(${back}); }

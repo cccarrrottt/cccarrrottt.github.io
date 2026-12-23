@@ -10,6 +10,11 @@ const VERSION_LOG = [
 'The suite\'s scenarios are filed by subject — connectors, entries and their words, tags and references, pictures and media, the chart as a file, the panels and tools, the reckoner, the published site, the speed of drawing — instead of by the weeks they were written in, and every scenario is named by what it checks: none is "this round" or a date any more. The bodies are unchanged.',
 'The program\'s comments say what is so rather than on which day it was asked for, and tools/names.js, run with the lint, refuses a file, a scenario or a comment named by a date.'
   ]},
+  {v:'0.38.1', date:'2026-12-23', title:'Locked', notes:[
+'Signing in is bound to the page that began it: the page sends a random word with the sign-in and takes a session only when the same word comes back with it.',
+'What anybody may read through the write service (the history of edits, a save as it was, the open suggestions) is kept briefly and limited per address, and reads only the chart\'s own file; the history no longer carries anybody\'s e-mail address.',
+'The suite\'s build tools are brought up to date where an advisory named them.'
+  ]},
   {v:'0.38.0', date:'2026-12-22', title:'At once', notes:[
 'A Save shows to every reader at once. The site\'s page asks the write service for the chart as the repository has it now and draws that, rather than the chart the site was last published with; a Save no longer waits minutes for the publish, and the owner\'s page that was behind becomes an editor on the chart it then shows instead of asking to be reloaded.',
 'The platform\'s repository keeps no chart of its own: the chart lives where `data` says, and a checkout draws an empty one. The lists of what a chart file holds (its parts, their names, its settings, a template\'s keys) are written from the file\'s schema, so a field is added in one place.',
