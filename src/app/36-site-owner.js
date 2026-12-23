@@ -30,13 +30,28 @@ let siteEditor = false;
    session opens nothing else; see worker/index.js. */
 let siteReader = null;
 
+/* "Remember me", as the service's sign-in page last said it: '1' kept, and
+   the next sign-in goes straight through; '0' the session lives only as long
+   as the browser does. */
+const SITE_REMEMBER_KEY = 'rizomatica.site.remember';
+function siteRememberSaid(){
+  try{ return localStorage.getItem(SITE_REMEMBER_KEY); }catch(e){ return null; }
+}
+function setSiteRemember(said){
+  try{
+    if(said === null) localStorage.removeItem(SITE_REMEMBER_KEY);
+    else localStorage.setItem(SITE_REMEMBER_KEY, said ? '1' : '0');
+  }catch(e){}
+}
 function siteSession(){
-  try{ return localStorage.getItem(SITE_SESSION_KEY) || null; }catch(e){ return null; }
+  try{ return localStorage.getItem(SITE_SESSION_KEY) || sessionStorage.getItem(SITE_SESSION_KEY) || null; }catch(e){ return null; }
 }
 function setSiteSession(token){
   try{
-    if(token) localStorage.setItem(SITE_SESSION_KEY, token);
-    else localStorage.removeItem(SITE_SESSION_KEY);
+    const brief = siteRememberSaid() === '0';
+    localStorage.removeItem(SITE_SESSION_KEY);
+    sessionStorage.removeItem(SITE_SESSION_KEY);
+    if(token) (brief ? sessionStorage : localStorage).setItem(SITE_SESSION_KEY, token);
   }catch(e){}
 }
 function rememberedOwner(){
@@ -256,13 +271,15 @@ async function workOffline(){
 /* A popup, so unsaved work stays in this tab; a browser refusing it gets the
    redirect. */
 function siteSignIn(as){
-  const base = SITE_API + '/login?origin=' + encodeURIComponent(location.origin) + (as === 'reader' ? '&as=reader' : '');
+  const base = SITE_API + '/login?origin=' + encodeURIComponent(location.origin) + (as === 'reader' ? '&as=reader' : '')
+    + (siteRememberSaid() === '1' ? '&remember=1' : '');
   const w = window.open(base, 'rizomatica-sign-in', 'width=520,height=720');
   if(w) return;
   location.href = base + '&return=' + encodeURIComponent(location.origin + location.pathname);
 }
 function siteSignOut(){
   forgetSiteSession();
+  setSiteRemember(null);
   siteSuggestions = null;
   paintSuggestionMarks();
   markReadOnly();
@@ -276,6 +293,7 @@ window.addEventListener('message', ev=>{
   if(!ON_SITE || ev.origin !== siteApiOrigin()) return;
   const token = ev.data && ev.data.rizomaticaSession;
   if(typeof token !== 'string' || !token) return;
+  if(typeof ev.data.rizomaticaRemember === 'boolean') setSiteRemember(ev.data.rizomaticaRemember);
   setSiteSession(token);
   checkSiteOwner().then(()=>{ if(suggestionsOpen()){ paintSuggestForm(); loadSuggestions(); } });
 });
@@ -330,6 +348,7 @@ updateOwnerBtn();
 if(ON_SITE){
   const m = /(?:^#|&)rizomatica-session=([^&]+)/.exec(location.hash || '');
   if(m){
+    setSiteRemember(/(?:^#|&)rizomatica-remember=1(?:&|$)/.test(location.hash));
     setSiteSession(decodeURIComponent(m[1]));
     try{ window.history.replaceState(null, '', location.pathname + location.search); }catch(e){}
   }

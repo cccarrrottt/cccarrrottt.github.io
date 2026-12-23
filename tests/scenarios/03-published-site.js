@@ -96,9 +96,11 @@
     if(u.pathname === '/suggestions/open') return reply(200, {suggestions: []});
     if(u.pathname === '/chart-at'){ api.chartAtAsked = u.search; return r.fulfill({status: 200, headers: cors, contentType: 'application/json', body: '{"nodes": [{"id": "a", "label": "Then"}]}'}); }
     if(u.pathname === '/login'){
-      // What the real service does at the end of a sign-in, minus GitHub.
+      // What the real service does at the end of a sign-in, minus GitHub
+      // and its "Remember me" page, ticked unless api.remember says not.
+      (api.logins = api.logins || []).push(u.searchParams.get('remember'));
       return r.fulfill({status: 200, contentType: 'text/html', body:
-        `<script>opener.postMessage({rizomaticaSession:'good-session'}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
+        `<script>opener.postMessage({rizomaticaSession:'good-session', rizomaticaRemember:${api.remember !== false}}, ${JSON.stringify(SITE_ORIGIN)}); close();</script>`});
     }
     api.asked++;
     if(SESSIONS.indexOf(q.headers()['authorization']) < 0) return reply(401, {error: 'not signed in.'});
@@ -668,6 +670,32 @@
   await site.evaluate(() => document.getElementById('ownerBtn').click());
   const out = await site.evaluate(() => ({readOnly: readOnlyView, stored: localStorage.getItem('rizomatica.site.session')}));
   check('signing out makes the tab a reader again', out.readOnly && out.stored === null, JSON.stringify(out));
+
+  /* "Remember me": not ticked, the session lasts as long as the browser and
+     the next sign-in asks again; ticked, it is kept and goes straight through. */
+  const signInAgain = async () => {
+    const p = c.waitForEvent('page');
+    await site.evaluate(() => document.getElementById('ownerBtn').click());
+    await p;
+    await site.waitForFunction(() => !readOnlyView, null, {timeout: 5000}).catch(() => {});
+    return site.evaluate(() => ({kept: localStorage.getItem('rizomatica.site.session'), brief: sessionStorage.getItem('rizomatica.site.session'),
+                                 said: localStorage.getItem('rizomatica.site.remember'), readOnly: readOnlyView}));
+  };
+  api.remember = false;
+  const rmBrief = await signInAgain();
+  check('signed in without "Remember me", the session is kept only for this browser session',
+        rmBrief.brief === 'good-session' && rmBrief.kept === null && rmBrief.said === '0', JSON.stringify(rmBrief));
+  api.remember = true;
+  await site.evaluate(() => document.getElementById('ownerBtn').click());
+  const rmKept = await signInAgain();
+  check('and with it, it is kept, and so is the choice',
+        rmKept.kept === 'good-session' && rmKept.brief === null && rmKept.said === '1', JSON.stringify(rmKept));
+  await site.evaluate(() => forgetSiteSession());
+  await signInAgain();
+  check('a remembered sign-in that ran out signs in again without asking, and one after Sign out asks',
+        api.logins.slice(-3).join() === ',,1', JSON.stringify(api.logins));
+  await site.evaluate(() => document.getElementById('ownerBtn').click());
+  check('Sign out forgets the choice', await site.evaluate(() => localStorage.getItem('rizomatica.site.remember')) === null);
   check('and none of it raised an error', errs.length === 0, errs.join(' | '));
   await c.close();
   });
