@@ -2767,7 +2767,7 @@
   /* ---- 27l. section 51: contained animations, a crossbar that stays put
        whichever end moves, a panel you can search and fold, a comment read
        at full size, and a callout that behaves like everything else ---- */
-  await scenario("animations that stay inside their drawing, a crossbar that stays put, the Management panel searched", async () => {
+  await scenario("animations that stay inside their drawing, a crossbar that stays put, a Management panel that filters and folds", async () => {
   const r31 = await page.evaluate(async ()=>{
     const beforeNodes = workingNodes.slice();
     const beforeStyles = EDGE_STYLES.slice();
