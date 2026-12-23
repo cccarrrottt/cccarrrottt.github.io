@@ -49,8 +49,9 @@ export const CLOUDS = {
          scope may share a file the app did not make. */
       u.searchParams.set('scope', pickerReady(env) ? DRIVE_FILE_SCOPE : DRIVE_SCOPE);
       u.searchParams.set('access_type', 'offline');
-      // Which account, every time: connecting again is how it is changed.
-      u.searchParams.set('prompt', 'select_account consent');
+      // The account the browser is signed in to, with no choosing; consent,
+      // or a connection made again comes back with no refresh token.
+      u.searchParams.set('prompt', 'consent');
       u.searchParams.set('state', state);
       return u.toString();
     },
@@ -65,7 +66,6 @@ export const CLOUDS = {
       u.searchParams.set('response_type', 'code');
       u.searchParams.set('client_id', env.YANDEX_CLIENT_ID);
       u.searchParams.set('redirect_uri', back);
-      u.searchParams.set('force_confirm', 'yes');
       u.searchParams.set('state', state);
       return u.toString();
     },
@@ -83,7 +83,6 @@ export const CLOUDS = {
       u.searchParams.set('redirect_uri', back);
       u.searchParams.set('response_type', 'code');
       u.searchParams.set('token_access_type', 'offline');
-      u.searchParams.set('force_reapprove', 'true');
       u.searchParams.set('state', state);
       return u.toString();
     },

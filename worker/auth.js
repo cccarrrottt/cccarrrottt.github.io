@@ -69,15 +69,31 @@ export async function login(env, url){
   // deliver it elsewhere.
   if(list(env.ALLOWED_ORIGINS).indexOf(origin) < 0) return page('<p>This sign-in is only for the chart\'s own site.</p>', 400);
   if(back && back !== origin && back.indexOf(origin + '/') !== 0) return page('<p>That return address is not the chart\'s site.</p>', 400);
-  const state = await seal(env, 'state', {origin, back, as, exp: Date.now() + STATE_MINUTES * 60000});
+  /* "Remember me" is asked here, once: the page passes remember=1 while it
+     keeps a remembered sign-in. Remembered, GitHub signs in the browser's
+     account at once; not, it asks which, and the page keeps the session only
+     until the browser is closed. */
+  const said = url.searchParams.getAll('remember');
+  if(!said.length) return rememberPage(url);
+  const remember = said.includes('1');
+  const state = await seal(env, 'state', {origin, back, as, remember, exp: Date.now() + STATE_MINUTES * 60000});
   const to = new URL('https://github.com/login/oauth/authorize');
   to.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
   to.searchParams.set('redirect_uri', url.origin + '/callback');
   to.searchParams.set('state', state);
-  /* A reader is asked which account to use; otherwise GitHub silently signs in
-     whoever the browser already knows. The owner's sign-in stays one click. */
-  if(as === 'reader') to.searchParams.set('prompt', 'select_account');
+  if(!remember) to.searchParams.set('prompt', 'select_account');
   return Response.redirect(to.toString(), 302);
+}
+
+function rememberPage(url){
+  const kept = [...url.searchParams].filter(([k]) => k !== 'remember')
+    .map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+  return page(`<style>body{font:16px/1.5 system-ui,sans-serif;max-width:22em;margin:3em auto;padding:0 1em}button{font:inherit;padding:.5em 1.2em;margin-top:1em}label{display:flex;gap:.5em;align-items:center}</style>
+    <form method="get" action="/login">${kept}<input type="hidden" name="remember" value="0">
+    <label><input type="checkbox" name="remember" value="1" checked> Remember me on this device</label>
+    <button>Sign in with GitHub</button></form>
+    <p><small>Remembered, the next sign-in uses this GitHub account without asking, and you stay signed in after the browser is closed.</small></p>`,
+    200, "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://github.com; frame-ancestors 'none'");
 }
 
 export async function callback(env, url){
@@ -106,9 +122,9 @@ export async function callback(env, url){
   const token = await seal(env, 'session', sessionValue(user.login, got, role === 'owner' ? undefined : 'reader'));
   // Popup: post the session to the opener, if it is the site. Redirect: back to
   // the site with the session in the fragment, which never reaches a server.
-  const payload = JSON.stringify({rizomaticaSession: token}).replace(/</g, '\\u003c');
+  const payload = JSON.stringify({rizomaticaSession: token, rizomaticaRemember: !!state.remember}).replace(/</g, '\\u003c');
   const target = JSON.stringify(state.origin).replace(/</g, '\\u003c');
-  const back = JSON.stringify((state.back || state.origin) + '#rizomatica-session=' + encodeURIComponent(token)).replace(/</g, '\\u003c');
+  const back = JSON.stringify((state.back || state.origin) + '#rizomatica-session=' + encodeURIComponent(token) + (state.remember ? '&rizomatica-remember=1' : '')).replace(/</g, '\\u003c');
   return page(`<p>Signed in. You can close this window.</p><script>
     if(window.opener){ window.opener.postMessage(${payload}, ${target}); window.close(); }
     else { location.replace(${back}); }
