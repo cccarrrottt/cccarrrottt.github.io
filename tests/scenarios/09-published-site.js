@@ -1,7 +1,8 @@
-/* tests/scenarios/03-published-site.js — scenarios 73 to 76 of the suite.
+/* tests/scenarios/09-published-site.js
  *
- * The page on the published site: who it is for, the suggestions readers
- * leave, the faults it reports, and the owner on a phone with no signal.
+ * The page on the published site: the reader and the owner, suggestions,
+ * faults, a phone with no signal, a fork with no chart yet, and a page told
+ * late that it is read-only. The write service is stood in for here.
  *
  * Run by tests/regression.js, inside its main(), which is why the names
  * here are free: see SCENARIO_FILES there. */
@@ -166,7 +167,6 @@
   }, [SITE_ORIGIN]);
   const errs = [];
 
-  /* ---- a reader ---- */
   const site = await c.newPage();
   site.on('pageerror', e => errs.push(e.message));
   // Anything the site's policy refuses is the page broken by its own guard.
@@ -302,7 +302,6 @@
         JSON.stringify({site: r.drew, taken: r2 && r2.drew}));
   check('and offers no sign-in, having no site to sign in to', !!r2 && !r2.signIn);
 
-  /* ---- the owner signs in ---- */
   const popup = c.waitForEvent('page');
   await site.click('#ownerBtn');
   await popup;
@@ -471,7 +470,6 @@
   }
   check('and so does a picture of the chart', fromPath.pictureInlined);
 
-  /* ---- the owner, when the site is behind the repository ---- */
   api.sha = 'a-newer-data-js';
   const behind = await c.newPage();
   await behind.goto(SITE_ORIGIN + '/', {waitUntil: 'load'});
@@ -513,7 +511,6 @@
         rf.readOnly && rf.shown && /write service failed \(500: src\/data\.js/.test(rf.said), JSON.stringify(rf));
   await failing.close();
 
-  /* ---- and when the session has run out ---- */
   api.sha = dataSha;
   const stale = await c.newPage();
   await stale.addInitScript(() => { try{ localStorage.setItem('rizomatica.site.session', 'expired-session'); }catch(e){} });
@@ -524,7 +521,6 @@
   check('an expired session leaves a reader, and is forgotten', rs.readOnly && rs.stored === null, JSON.stringify(rs));
   await stale.close();
 
-  /* ---- the owner with no signal: a phone with the site on its home screen ---- */
   api.sha = dataSha;
   api.renewNext = true;
   // A service from before pictures went beside the chart: it is not sent paths.
@@ -844,7 +840,6 @@
   api.list = [{number: 7, kind: 'deletion', entry: ids[0], login: 'someone-else', at: '2026-10-16',
                text: 'Not canon. <img src=x onerror="window.__owned=1">', url: 'https://github.com/x/y/issues/7', mine: false}];
 
-  /* ---- signed out ---- */
   const r0 = await site.evaluate(async (id) => {
     const shown = el => !!el && !el.hidden && getComputedStyle(el).display !== 'none';
     const out = {toolbar: shown(document.getElementById('commentsToggle'))};
@@ -877,7 +872,6 @@
   check('and what GitHub hands back is still shown as text', r0.imgs === 0, JSON.stringify(r0));
   check('signed out, the entry a suggestion is about wears its mark', r0.marks.join() === ids[0], JSON.stringify(r0.marks));
 
-  /* ---- a reader signs in ---- */
   const popup = c.waitForEvent('page');
   await site.click('#suggestSignIn');
   await popup;
@@ -938,7 +932,6 @@
         !!sent && sent.title === 'A sequel' && r2.titleLeft === '' && r2.titles.join() === 'A sequel', JSON.stringify(r2));
   check('the list scrolls on its own, with a bar, under the form', r2.scroll === 'scroll', r2.scroll);
 
-  /* ---- the reader leaves ---- */
   const openBefore = api.openAsked;
   const r3 = await site.evaluate(async () => {
     document.getElementById('commentsClose').click();
@@ -959,7 +952,6 @@
   check('read from GitHub, a suggestion\'s own title comes back without its kind, and an untitled one has none',
         Array.isArray(r3.ghTitles) && r3.ghTitles.join('|') === 'A sequel|', JSON.stringify(r3.ghTitles));
 
-  /* ---- the owner closes one ---- */
   api.account = 'owner';
   const popup2 = c.waitForEvent('page');
   await site.click('#ownerBtn');
@@ -973,7 +965,7 @@
     const item = [...document.querySelectorAll('#commentList .comment-item')].find(x => x.textContent.includes('Not canon'));
     const done = item && [...item.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'Done');
     /* Done a green circle with a tick, Decline a red square with a cross,
-       the issue a GitHub mark with an arrow (the owner's ask, 23.10). */
+       the issue a GitHub mark with an arrow (the owner's ask). */
     const decline = item && item.querySelector('button.suggest-decline');
     const gh = item && item.querySelector('a.suggest-gh');
     const look = b => b && {radius: getComputedStyle(b).borderRadius, w: b.getBoundingClientRect().width,
@@ -1003,7 +995,7 @@
   /* ---- one way to sign in ----
      The form used to offer another GitHub account as well, which let go
      of this one and asked again. The owner found it redundant beside the
-     bar's own button, which signs out (23.10). */
+     bar's own button, which signs out. */
   const r5a = await site.evaluate(() => ({gone: !document.getElementById('suggestSwitch') &&
     ![...document.querySelectorAll('.comments-card button')].some(b => /another GitHub account/i.test(b.textContent)),
     bar: document.getElementById('ownerBtn').getAttribute('aria-label')}));
@@ -1269,7 +1261,7 @@
           namedStill && sparedOnce && letGo, JSON.stringify({namedStill, sparedOnce, letGo}));
     /* The editor's file and the version log are named by the program, not
        the page, so they go by age: the newest two of each are kept, and
-       a release's leaves no third behind (7.12). */
+       a release's leaves no third behind. */
     const editors = [5, 6, 7].map(n => 'editor.' + String(n).repeat(16) + '.js');
     editors.forEach(n => { files['/' + n] = Buffer.from('/* ' + n + ' */'); });
     for(const n of editors){ await p.evaluate(src => fetch(src).then(r => r.text()), n); await wait(150); }
@@ -1287,4 +1279,201 @@
     await new Promise(res => srv.close(res));
     if(apiSrv) apiSrv.close();
   }
+  });
+
+  await scenario("a page told late that it is read-only", async () => {
+  /* An answer to "may this viewer write?" that arrives after the first
+     draw (on claude.ai it always did) finds everything left out by asking
+     readOnlyView already built for an editor. The owner found the side
+     tabs' + buttons that way: a tag, a category, a reference. */
+  const late = await page.evaluate(async ()=>{
+    const wait = (ms)=> new Promise(r=> setTimeout(r, ms));
+    document.querySelectorAll('.side-tab').forEach(p=> setSideTab(p, true));
+    const shown = sel=> [...document.querySelectorAll(sel)].filter(e=>{
+      const s = getComputedStyle(e); return s.display !== 'none' && e.getBoundingClientRect().width > 0; }).length;
+    const ask = ()=> ({plus: shown('#sideTabs .plus-mini'), refTools: shown('#sideTabs .ref-tools button'),
+                       refColour: shown('#refColorRow'), tagDel: shown('.legend-tag-del')});
+    const before = ask();
+    markReadOnly();
+    await wait(250);
+    const after = ask();
+    /* And refused, not only hidden: a stale button or a key path still
+       reaches the functions. */
+    const refsBefore = REFS.length;
+    startNewTagEntry(); startNewCategoryEntry(); startNewRefEntry();
+    const pending = pendingNewTag || pendingNewCat || pendingNewRef;
+    if(REFS.length) await deleteRef(REFS[0].key);
+    const refsAfter = REFS.length;
+    markEditable();
+    await wait(250);
+    const back = ask();
+    document.querySelectorAll('.side-tab').forEach(p=> setSideTab(p, false));
+    return {before, after, back, pending, refsBefore, refsAfter};
+  });
+  // Four since 0.12.0: the legend has a + of its own for the rows it shows;
+  // five since 0.25.0, with the Media drawer's.
+  check('an editor has the + buttons to begin with', late.before.plus === 5 && late.before.refColour === 1, JSON.stringify(late.before));
+  check('a page told late that it is read-only offers no + for a tag, a category or a reference, nor a reference\'s ✎ ✕ or the citation colour',
+        late.after.plus === 0 && late.after.refTools === 0 && late.after.refColour === 0 && late.after.tagDel === 0, JSON.stringify(late.after));
+  check('and the functions behind them refuse a reader', !late.pending && late.refsBefore === late.refsAfter, JSON.stringify(late));
+  check('the way back gives them back', late.back.plus === 5 && late.back.refColour === 1, JSON.stringify(late.back));
+  });
+
+  /* ---- a fork's own site, before its first Save (0.32.0) ----
+   *
+   * The platform is forked, and the fork has no chart: tools/where.py
+   * keeps it in data/chart.json, which is not there yet, and build.py
+   * draws the empty chart and names it as nothing (NO_CHART). The owner
+   * signs in, edits, and Save first asks where the chart is to be kept —
+   * the fork, or any repository the app may write to (36c-place.js) — and
+   * then saves on top of nothing. Later, About moves the chart, or opens
+   * one kept somewhere else. Driven at the site's address, as "the page on
+   * the published site" is, with the write service answered from here. */
+  await scenario("a fork with no chart yet", async () => {
+  if(MODE === 'src'){
+    check('the site serves the built file, so there is nothing to check from src', true);
+    return;
+  }
+  const NONE = '0'.repeat(40);
+  const config = fs.readFileSync(path.join(ROOT, 'src', 'app', '00-config.js'), 'utf8');
+  const SITE_ORIGIN = /^\s*site: '([^']+)'/m.exec(config)[1];
+  const SITE_API = /^\s*api: '([^']*)'/m.exec(config)[1];
+  const SITE_BUILT = path.join(DIR, 'site');
+  const built = fs.readFileSync(path.join(SITE_BUILT, 'index.html'), 'utf8');
+  const open = '<script type="application/json" id="chart-data">\n';
+  const a = built.indexOf(open), b = built.indexOf('\n</script>', a + open.length);
+  /* What build.py writes for a chart that is not there yet. */
+  const html = (built.slice(0, a + open.length) + '{\n  "nodes": []\n}' + built.slice(b))
+    .replace(/(<meta name="rizomatica-data-sha" content=")[0-9a-f]*(")/, `$1${NONE}$2`);
+  const siteFile = name => /^[\w.-]+$/.test(name) && fs.existsSync(path.join(SITE_BUILT, name)) ? fs.readFileSync(path.join(SITE_BUILT, name)) : null;
+  // Written in the page's own form, as the service hands over the file it keeps.
+  let kept = null;
+  const {chartText} = await import(require('url').pathToFileURL(path.join(ROOT, 'worker', 'node.mjs')).href).then(m => m.default);
+  const api = {sha: NONE, data: 'alice/rhizome/data/chart.json@main', saves: [], places: []};
+  const c = await browser.newContext({viewport: {width: 1400, height: 900}, serviceWorkers: 'block'});
+  const quiet = r => r.fulfill({status: 200, contentType: 'text/css', body: ''});
+  await c.route('https://fonts.googleapis.com/**', quiet);
+  await c.route('https://fonts.gstatic.com/**', quiet);
+  await c.route(/^https:\/\/github\.com\/[^/]+\.png/, r => r.fulfill({status: 200, contentType: 'image/png', body: TINY_PNG}));
+  await c.route('https://api.github.com/**', r => r.fulfill({status: 200, headers: {'Access-Control-Allow-Origin': '*'},
+    contentType: 'application/json', body: '[]'}));
+  await c.route(SITE_ORIGIN + '/**', r => {
+    const u = new URL(r.request().url());
+    const beside = /\.(js|css)$/.exec(u.pathname) && siteFile(u.pathname.slice(1));
+    if(beside) return r.fulfill({status: 200, contentType: u.pathname.endsWith('.css') ? 'text/css' : 'text/javascript', body: beside});
+    return r.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: html});
+  });
+  await c.route(SITE_API + '/**', async r => {
+    const q = r.request(), u = new URL(q.url());
+    const cors = {'Access-Control-Allow-Origin': SITE_ORIGIN, 'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+                  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'};
+    const reply = (status, body) => r.fulfill({status, headers: cors, contentType: 'application/json', body: JSON.stringify(body)});
+    if(q.method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
+    if(q.headers()['authorization'] !== 'Bearer good-session') return reply(401, {error: 'not signed in.'});
+    if(u.pathname === '/me') return reply(200, {owner: true, login: 'alice', sha: api.sha, media: true, data: api.data});
+    if(u.pathname === '/faults') return reply(200, {kept: true, faults: []});
+    if(u.pathname === '/places') return reply(200, {data: api.data, site: 'alice/rhizome', manage: 'https://github.com/settings/installations/7',
+      places: [{repo: 'alice/rhizome', branch: 'main'}, {repo: 'alice/charts', branch: 'trunk', private: true}]});
+    if(u.pathname === '/place'){
+      const body = JSON.parse(q.postData());
+      api.places.push(body);
+      if(/taken/.test(body.data)) return reply(409, {error: 'data/taken.json in alice/charts already holds a chart. Open the chart kept there, or choose another place.'});
+      api.data = body.data;
+      if(body.mode === 'use'){ api.sha = 'sha-of-kept'; return reply(200, {data: body.data, sha: api.sha, published: true, chart: kept}); }
+      return reply(200, {data: body.data, sha: api.sha, published: true});
+    }
+    if(u.pathname === '/save'){
+      const body = JSON.parse(q.postData());
+      api.saves.push({base: body.base, chart: body.chart, data: api.data});
+      if(body.base !== api.sha) return reply(409, {error: 'the repository has a newer chart.'});
+      api.sha = 'sha-after-save-' + api.saves.length;
+      return reply(200, {sha: api.sha, published: !/alice\/rhizome\//.test(api.data)});
+    }
+    return reply(404, {error: 'not found'});
+  });
+  await c.addInitScript(() => { try{ localStorage.setItem('rizomatica.site.session', 'good-session'); }catch(e){} });
+  const site = await c.newPage();
+  const errors = [];
+  site.on('pageerror', e => errors.push(e.message));
+  await site.goto(SITE_ORIGIN + '/');
+  await site.waitForFunction(() => typeof readOnlyView !== 'undefined' && !readOnlyView, null, {timeout: 15000}).catch(() => {});
+  const first = await site.evaluate(() => ({readOnly: readOnlyView, nodes: NODES.length, base: siteBase,
+    place: DATA_PLACE.repo + '/' + DATA_PLACE.path + '@' + DATA_PLACE.branch}));
+  check('a fork\'s site with no chart opens empty, built from nothing, and its owner gets the editor',
+        !first.readOnly && first.nodes === 0 && first.base === NONE, JSON.stringify(first));
+  kept = chartText({format: await site.evaluate(() => DATA_FORMAT), nodes: [{id: 'k1', label: 'Kept elsewhere'}]});
+  check('and the page learns where the chart is to be kept from the service', first.place === 'alice/rhizome/data/chart.json@main', first.place);
+
+  /* The first Save asks where. */
+  const asked = await site.evaluate(async () => {
+    applyEdit(()=>{ workingNodes.push(entryInMemory({id: 'n1', label: 'The first entry'})); });
+    await saveNow();
+    await new Promise(r => setTimeout(r, 400));
+    const box = document.getElementById('aboutPlace');
+    return {open: document.getElementById('aboutOverlay').classList.contains('open'), shown: !box.hidden,
+            text: box.textContent, options: [...box.querySelectorAll('option')].map(o => o.value + '@' + o.dataset.branch),
+            path: box.querySelector('input').value, state: document.getElementById('saveState').textContent,
+            dirty: isDirty()};
+  });
+  check('the first Save of a chart with no home sends nothing and opens About on where it is to be kept',
+        api.saves.length === 0 && asked.open && asked.shown && /no home yet/.test(asked.text) && asked.dirty
+        && /Choose where the chart is kept/.test(asked.state), JSON.stringify(asked));
+  check('offering the fork and every repository the app may write to, with the file it would be',
+        asked.options.join() === 'alice/rhizome@main,alice/charts@trunk' && asked.path === 'data/chart.json', JSON.stringify(asked.options));
+
+  /* A place already holding a chart is refused, and said. */
+  const refused = await site.evaluate(async () => {
+    const box = document.getElementById('aboutPlace');
+    box.querySelector('select').value = 'alice/charts';
+    box.querySelector('input').value = 'data/taken.json';
+    box.querySelector('.place-buttons .editor-btn').click();
+    await new Promise(r => setTimeout(r, 400));
+    return {said: box.querySelector('.place-said').textContent, place: DATA_PLACE.repo};
+  });
+  check('a place that already holds a chart is refused, and the refusal is said', /already holds a chart/.test(refused.said)
+        && refused.place === 'alice/rhizome' && api.saves.length === 0, JSON.stringify(refused));
+
+  /* Another repository, chosen: the place is set, then the save is sent. */
+  const saved = await site.evaluate(async () => {
+    const box = document.getElementById('aboutPlace');
+    box.querySelector('select').value = 'alice/charts';
+    box.querySelector('input').value = 'chart.json';
+    box.querySelector('.place-buttons .editor-btn').click();
+    for(let i = 0; i < 40 && isDirty(); i++) await new Promise(r => setTimeout(r, 100));
+    return {dirty: isDirty(), place: DATA_PLACE.repo + '/' + DATA_PLACE.path + '@' + DATA_PLACE.branch, base: siteBase,
+            open: document.getElementById('aboutOverlay').classList.contains('open')};
+  });
+  const last = api.places[api.places.length - 1];
+  check('choosing another repository keeps the chart there, on its own branch, and then saves it there, on top of nothing',
+        last.data === 'alice/charts/chart.json@trunk' && last.mode === 'move' && api.saves.length === 1 && api.saves[0].base === NONE
+        && api.saves[0].data === 'alice/charts/chart.json@trunk' && /The first entry/.test(api.saves[0].chart)
+        && !saved.dirty && saved.place === 'alice/charts/chart.json@trunk' && !saved.open,
+        JSON.stringify({last, saves: api.saves.map(s => s.base + ' ' + s.data), saved}));
+
+  /* Saved, About says where it is and offers to move it or open another. */
+  const later = await site.evaluate(async () => {
+    document.getElementById('aboutToggle').click();
+    await new Promise(r => setTimeout(r, 400));
+    const box = document.getElementById('aboutPlace');
+    return {text: box.textContent, buttons: [...box.querySelectorAll('.place-buttons button')].map(b => b.textContent),
+            link: box.querySelector('p a').href};
+  });
+  check('once saved, About names the file, links it, and offers to move the chart or open another',
+        /chart\.json in alice\/charts, on trunk/.test(later.text) && later.buttons.join() === 'Move the chart there,Open the chart kept there'
+        && later.link === 'https://github.com/alice/charts/blob/trunk/chart.json', JSON.stringify(later));
+
+  const opened = await site.evaluate(async () => {
+    const box = document.getElementById('aboutPlace');
+    box.querySelector('select').value = 'alice/rhizome';
+    box.querySelector('input').value = 'data/other.json';
+    box.querySelectorAll('.place-buttons button')[1].click();
+    await new Promise(r => setTimeout(r, 500));
+    return {labels: workingNodes.map(n => labelOf(n)), drawn: !!document.querySelector('#nodeLayer .node[data-id="k1"]'), all: [...document.querySelectorAll('#nodeLayer .node')].map(n => n.dataset.id).join(), base: siteBase, dirty: isDirty(), said: box.querySelector('.place-said').textContent,
+            place: DATA_PLACE.repo + '/' + DATA_PLACE.path};
+  });
+  check('opening the chart kept elsewhere shows it, as saved, and saves go on top of it',
+        opened.labels.join() === 'Kept elsewhere' && opened.drawn && opened.base === 'sha-of-kept' && !opened.dirty
+        && opened.place === 'alice/rhizome/data/other.json' && /^Done/.test(opened.said), JSON.stringify(opened));
+  check('no uncaught page errors on a fork\'s site', errors.length === 0, errors.join(' | '));
+  await c.close();
   });

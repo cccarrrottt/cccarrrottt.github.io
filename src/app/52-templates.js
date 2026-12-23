@@ -97,8 +97,7 @@ function saveAsTemplate(id){
   const taken = new Set(list.map(t=> t.id));
   let k = list.length + 1;
   while(taken.has('tpl' + k)) k++;
-  /* Named Custom and the number it was made as (the owner's list of
-     29.11, evening), until it is given a name in the "..." card. */
+  /* Named Custom and the number it was made as, until it is given a name in the "..." card. */
   const name = 'Custom ' + k;
   applyEdit(()=>{ SETTINGS.nodeTemplates = list.concat([{id: 'tpl' + k, name, opts: look}]); });
   flashStatus(`Saved as a template: “${name}” — it is under ... in the + menu`);
@@ -191,7 +190,7 @@ const MAKER_SIZE = [120, 48];
 const MAKER_COLOURS_MAX = 4;
 let makerDraft = null;
 /* `seed`, with no template, is a look to start the new one from: the
-   Default preset's, from its card (the owner's list of 4.12). */
+   Default preset's, from its card. */
 function openMaker(tid, seed){
   if(readOnlyView) return;
   const t = tid ? nodeTemplates().find(x=> x.id === tid) : null;
@@ -302,7 +301,7 @@ function buildMaker(){
   const curFig = typeof fig === 'string' && isBuiltinFigure(fig) ? fig : '';
   const curD = fig && typeof fig === 'object' ? fig.d : null;
   /* …and after them the chart's own shapes, the ones My shapes in the
-     figure card offers (the owner's list of 1.12, evening). */
+     figure card offers. */
   const mine = figureTemplatesOffered().map(t=> ({
     value: Object.assign({name: t.name, d: t.d}, t.ar ? {ar: t.ar} : {}), label: t.name, icon: t, mine: true,
   }));

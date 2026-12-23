@@ -110,8 +110,7 @@ function buildMediaTab(){
     head.appendChild(add);
   }
   mediaList.appendChild(head);
-  /* A search, as the tags and the references have (the owner's list of
-     1.12, evening): a kind is found by its name or by any of its fields. */
+  /* A search, as the tags and the references have: a kind is found by its name or by any of its fields. */
   if(kinds.length){
     const row = document.createElement('div');
     row.className = 'legend-filter';
@@ -141,7 +140,7 @@ function buildMediaTab(){
     empty.textContent = 'No kinds yet. A kind is a template for a card’s middle line: a film with its studio, director and year, written in the order its fields stand.';
     mediaList.appendChild(empty);
   }
-  /* A name is text, not a field (the owner's list of 11.11): it reads as
+  /* A name is text, not a field: it reads as
      the other panels' names do, and a double click types over it where
      it stands. */
   const nameText = (cls, value, placeholder, title, onDone)=>{
@@ -177,7 +176,7 @@ function buildMediaTab(){
     box.className = 'media-kind';
     box.dataset.kind = kind.id;
     /* A reader is shown the kinds and their eyes, not their insides: no
-       ▸ and no fold on the heading (the owner's list of 15.11). */
+       ▸ and no fold on the heading. */
     const open = !readOnlyView && mediaKindsOpen().has(kind.id);
     box.classList.toggle('shut', !open);
     const top = document.createElement('div');
@@ -186,7 +185,7 @@ function buildMediaTab(){
     const toggle = ()=>{
       const set = mediaKindsOpen();
       const shutting = set.has(kind.id);
-      /* Folding moves, as a tag category's does (the owner's list of 24.11). */
+      /* Folding moves, as a tag category's does. */
       foldWithMotion(box, shutting, ()=>{
         if(shutting) set.delete(kind.id); else set.add(kind.id);
         buildMediaTab();
@@ -265,8 +264,7 @@ function buildMediaTab(){
       box.appendChild(row);
     });
     if(!readOnlyView){
-      /* The + every other list on the page adds with (the owner's list of
-         11.11, afternoon), not a dashed "+ field" of its own. */
+      /* The + every other list on the page adds with, not a dashed "+ field" of its own. */
       const addField = makePlusButton('Add a field to this kind');
       addField.classList.add('media-add-field');
       addField.addEventListener('click', ev=>{

@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.38.2 — "Named by what" (2026-12-23)
+
+- The suite's scenarios are filed by subject — connectors, entries and their words, tags and references, pictures and media, the chart as a file, the panels and tools, the reckoner, the published site, the speed of drawing — instead of by the weeks they were written in, and every scenario is named by what it checks: none is "this round" or a date any more. The bodies are unchanged.
+- The program's comments say what is so rather than on which day it was asked for, and tools/names.js, run with the lint, refuses a file, a scenario or a comment named by a date.
+
 ## 0.38.0 — "At once" (2026-12-22)
 
 - A Save shows to every reader at once. The site's page asks the write service for the chart as the repository has it now and draws that, rather than the chart the site was last published with; a Save no longer waits minutes for the publish, and the owner's page that was behind becomes an editor on the chart it then shows instead of asking to be reloaded.

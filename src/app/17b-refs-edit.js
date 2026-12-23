@@ -1,5 +1,5 @@
 /* Making tags, categories and references: moved from 17-ask-refs.js out
-   of a reader's program (8.12). Lazy on the site. */
+   of a reader's program. Lazy on the site. */
 /* A category is renamed on its heading: double click, type, Enter. */
 function startCategoryRename(head, oldName){
   const el0 = head && head.querySelector('.legend-group-name');

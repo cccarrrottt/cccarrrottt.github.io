@@ -248,8 +248,7 @@ function beginPortMove(ev, target, end){
   ev.preventDefault();
   const id = end === 'from' ? target.from : target.to;
   nodeControlsOn(id);
-  /* The connector keeps the focus once the end has landed (the owner's
-     list of 4.12): see the drop below. */
+  /* The connector keeps the focus once the end has landed: see the drop below. */
   portMove = {from: target.from, to: target.to, end, id, hit: null,
               picked: edgeSelection.has(calloutEdgeKey(target.from, target.to))};
   if(ev.currentTarget && ev.currentTarget.classList) ev.currentTarget.classList.add('carried');

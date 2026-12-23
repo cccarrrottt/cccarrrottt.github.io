@@ -307,8 +307,7 @@ function edgeStyleFor(from, to){
        'oout'. Its own field, because `arrow` defaults on and lineages are bare. */
     barEnd: ['out', 'tout', 'oout'].includes(o.barEnd) ? o.barEnd : null,
     sinusoid: !!o.sinusoid,
-    /* How heavy the line is, as times the stock weight (the owner's list
-       of 5.12); 1 is the absence of the field. */
+    /* How heavy the line is, as times the stock weight; 1 is the absence of the field. */
     weight: EDGE_WEIGHTS.includes(+o.weight) ? +o.weight : 1,
     note: typeof o.note === 'string' ? o.note : '',
     // 'above' | 'on' | 'below'. 'on' lays the note across the line.

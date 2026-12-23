@@ -79,7 +79,7 @@ function renderCloudRow(){
     pair.appendChild(b);
     row.appendChild(pair);
     if(name === 'mega' && !cloudHasPicker('mega')){
-      /* A service from before 5.12 has no picker of its own for MEGA;
+      /* An older service has no picker of its own for MEGA;
          a file is put in by its public link (megaLink, worker/index.js). */
       if(!siteClouds.mega){ b.classList.add('unready'); b.title = 'MEGA needs a newer write service.'; return; }
       b.title = 'MEGA: put a picture or a clip in My files by its public link';
@@ -97,7 +97,7 @@ function renderCloudRow(){
     const who = cloudAccountText(name);
     b.title = on ? `${CLOUD_NAMES[name]}${who ? ' — ' + who : ''}: pick a picture or a clip`
                  : `Connect ${CLOUD_NAMES[name]}, to pick pictures and clips from it. A file picked is shared by link, so that readers can see it.`;
-    /* MEGA is signed in to inside its own picker (5.12): there is no
+    /* MEGA is signed in to inside its own picker: there is no
        window of MEGA's to send the owner to. */
     const go = ()=> (on || name === 'mega') ? openCloudPick(name) : connectCloud(name);
     b.addEventListener('click', ev=>{ ev.stopPropagation(); go(); });
@@ -554,7 +554,7 @@ function cloudItemCell(item){
      stays. Not lazy: it is added only once loaded. */
   if(item.thumb && /^https:\/\//.test(item.thumb)){
     /* While it comes, the ring MEGA's window shows turns over the drawn
-       mark (the owner's list of 15.12), and goes either way. */
+       mark, and goes either way. */
     const ring = cloudRing('cloud-ring');
     pic.classList.add('coming');
     pic.appendChild(ring);

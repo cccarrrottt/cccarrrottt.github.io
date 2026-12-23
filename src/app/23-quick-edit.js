@@ -474,8 +474,7 @@ function endLabelPreview(commit){
 /* Select the entry and open its settings: what a double click on something with
    no words of its own asks for. */
 function openEntrySettings(id){
-  /* A link node has no drawer: everything it is is on its bar (the
-     owner's list of 28.10), wherever it is asked to be opened from. */
+  /* A link node has no drawer: everything it is is on its bar, wherever it is asked to be opened from. */
   if(isLinkNode(nodes.get(id))){
     if(selectedId !== id){ selectNode(id); paintMultiSelection(); }
     askWhereLinkGoes(id);

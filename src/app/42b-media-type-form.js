@@ -1,5 +1,5 @@
 /* The form a kind of medium is set up in: moved from 42-media-types.js
-   out of a reader's program (8.12). Lazy on the site. */
+   out of a reader's program. Lazy on the site. */
 /* The list is made fresh each time; a kind the chart no longer has stays, named
    so, while the card holds it. */
 function paintMediaTypeForm(){

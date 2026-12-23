@@ -7,7 +7,7 @@ const UI_GLYPHS = {
   '✎': '<path d="M3.2 12.8l.7-3 6.6-6.6 2.3 2.3-6.6 6.6z"/><path d="M9.3 4.4l2.3 2.3"/>',
   '▸': '<path d="M6.3 4.3L10 8l-3.7 3.7"/>',
   '▾': '<path d="M4.3 6.3L8 10l3.7-3.7"/>',
-  // And the last two that were letters on a control (the list of 15.12, evening).
+  // And the last two that were letters on a control.
   '...': '<path d="M3.4 8.6v.1M8 8.6v.1M12.6 8.6v.1"/>',
   '←': '<path d="M13 8H3.2M7 4.2L3.2 8 7 11.8"/>'
 };

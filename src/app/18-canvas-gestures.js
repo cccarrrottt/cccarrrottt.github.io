@@ -713,7 +713,7 @@ window.addEventListener('mousemove', e=>{
        every redraw of the drag draws it so (see drawAmalgam). */
     if(st.alongBar) qEdges(`.amalgam-junction[data-to="${CSS.escape(st.node.id)}"]`).forEach(c=> c.classList.add('bead-carried'));
     /* Carried as a parent, the bead where its line meets a merge's bar
-       swells the same way (20.11). */
+       swells the same way. */
     else st.members.forEach(m=> qEdges(`.amalgam-joint[data-lands="${CSS.escape(m.id)}"]`).forEach(c=> c.classList.add('bead-carried')));
   }
   /* Screen pixels to world units. The snap is applied to the dragged node and
@@ -957,8 +957,7 @@ window.addEventListener('mousemove', e=>{
       snapToGrid(st.originW + Math.max(dx*c.sx, dy*c.sy)));
     w = h = side;
   }
-  /* A switch is square, whichever way its corner is pulled (the owner's
-     list of 8.12): the same rule, its own floor. */
+  /* A switch is square, whichever way its corner is pulled: the same rule, its own floor. */
   else if(st.node.lever){
     w = h = Math.max(GRID, snapToGrid(st.originW + Math.max(dx*c.sx, dy*c.sy)));
   }

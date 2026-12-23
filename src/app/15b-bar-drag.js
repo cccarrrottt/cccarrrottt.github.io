@@ -1,5 +1,5 @@
 /* Carrying a merge's bar, and the guides and leash it is carried by:
-   moved from 15-amalgam.js out of a reader's program (8.12). Lazy on the
+   moved from 15-amalgam.js out of a reader's program. Lazy on the
    site. */
 /* Levels a carried bar can line up with, and the guide that shows it, as for an
    entry or a corner. */
