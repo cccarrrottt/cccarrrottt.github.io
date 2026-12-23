@@ -30,6 +30,13 @@ const CLOUD_FOLDER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M
 const CLOUD_CLIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>';
 const CLOUD_PICTURE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 17l4.5-5 3.5 3.5 2-2 3 3.5z" fill="currentColor"/><circle cx="15.5" cy="9.5" r="1.6" fill="currentColor"/></svg>';
 
+/* Another account: a person and the arrows of a turn, drawn as the door
+   beside the account's picture is (SIGN_OUT_DOOR_SVG). */
+const CLOUD_SWITCH_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" ' +
+  'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+  '<circle cx="8.5" cy="8.5" r="3"/><path d="M3 19.5a5.5 5.5 0 0 1 11 0"/>' +
+  '<path d="M16.5 7.5a4 4 0 0 1 4 4"/><path d="M20.5 11.5l1.6-1.8M20.5 11.5l-1.9-1.5"/>' +
+  '<path d="M20.5 15.5a4 4 0 0 1-4 4"/><path d="M16.5 19.5l1.8 1.6M16.5 19.5l1.6-1.9"/></svg>';
 /* Which drive a picture's address is on, if any. */
 function cloudOfSrc(src){
   if(typeof src !== 'string' || !SITE_API) return null;
@@ -288,9 +295,10 @@ function cloudModalHead(name){
   acct.append(face, words);
   title.appendChild(acct);
   const sw = document.createElement('button');
-  sw.type = 'button'; sw.className = 'editor-btn cloud-switch';
-  sw.textContent = 'Switch account';
-  sw.title = 'Sign in to another account of this drive';
+  sw.type = 'button'; sw.className = 'owner-btn cloud-switch';
+  sw.innerHTML = CLOUD_SWITCH_SVG;
+  sw.title = 'Switch account: sign in to another account of this drive';
+  sw.setAttribute('aria-label', 'Switch account');
   /* MEGA's other account is signed in to in its own picker, once this
      one is let go of. */
   sw.addEventListener('click', ev=>{
@@ -299,9 +307,10 @@ function cloudModalHead(name){
     else connectCloud(name);
   });
   const out = document.createElement('button');
-  out.type = 'button'; out.className = 'editor-btn cloud-signout';
-  out.textContent = 'Sign out';
-  out.title = `Let go of ${CLOUD_NAMES[name]}: what was picked from it stays on the chart`;
+  out.type = 'button'; out.className = 'owner-btn signed-in cloud-signout';
+  out.innerHTML = SIGN_OUT_DOOR_SVG;
+  out.title = `Sign out: let go of ${CLOUD_NAMES[name]}; what was picked from it stays on the chart`;
+  out.setAttribute('aria-label', 'Sign out');
   out.addEventListener('click', ev=>{ ev.stopPropagation(); closeCloudModal(); forgetCloud(name); });
   const x = document.createElement('button');
   x.className = 'detail-close';

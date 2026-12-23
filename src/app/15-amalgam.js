@@ -102,12 +102,13 @@ function paintSplitDots(){
     };
     const own = (n.colors && n.colors.length) ? n.colors[0] : null;
     const base = solidInk(((n.parents && n.parents.length) ? splitArriving(n) : null) || own || splitInks(n)[0]);
+    /* One disc of colour, no rim: its radius takes in the rim it was drawn
+       with (the stylesheet's 2 unless the drawing set its own), so the tints
+       below cover all of it and no edge of the arriving colour shows. */
+    const reach = r + (parseFloat(dot.style.strokeWidth) || 2) / 2;
+    dot.setAttribute('r', reach.toFixed(2));
     dot.style.fill = base;
-    dot.style.stroke = base;
-    /* Over the rim too; lines leaving together show the one drawn last. */
-    /* The rim's width as the dot was drawn with it: asking the computed style
-       here would lay out the page on every frame of a carry. */
-    const reach = r + (borderStyleOf(n) === 'double' ? dblLineOf(n) : borderWOf(n)) / 2;
+    dot.style.stroke = 'none';
     const joins = (n.children || []).map(id=>{
       const route = drawnRoutes.get(calloutEdgeKey(n.id, id));
       return {ink: solidInk(edgeEndColor(n.id, id, 'in')), at: route && route.pts ? side(route.pts) : null};

@@ -3,9 +3,19 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.38.0';
+const APP_VERSION = '0.38.1';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.38.1', date:'2026-12-23', title:'Drawn over', notes:[
+'A split\'s dot is one disc of colour: the rim it was drawn with no longer shows as a thin ring round a gradient.',
+'An entry\'s glow starts at its border as drawn, so a heavier border keeps the same glow beyond it; the stickers in its words no longer glow with it.',
+'Where one line hops another, the hop is drawn over the line it crosses. An end of a connector carried from its port may be let go on a port of any other entry, which then takes it. A lever\'s connectors meet the block with its value, not the square round it.',
+'A sum\'s sign has its sign chosen on its own bar, which no longer offers the side of the line or writing along it; its square is one grid cell whatever the sign.',
+'The drop-down lists of the text toolbars unfold as the style bar\'s do. The connector\'s panel uses the page\'s own drop-downs instead of the browser\'s, and its button that routes the line again is the reset drawn everywhere else. The + of the add button and its ... are drawn like the page\'s other symbols, the dots in the middle.',
+'Moving from one kind\'s gear to another\'s in the add menu opens its card again as it rises.',
+'MEGA\'s window draws its folders, pictures, clips and rings as the other drives\' window does.',
+'Signing in asks to remember the account first, then offers the accounts signed in from this device to pick from, or another. The drives\' Switch account and Sign out are buttons with symbols, like the one beside the avatar.'
+  ]},
   {v:'0.38.0', date:'2026-12-22', title:'At once', notes:[
 'A Save shows to every reader at once. The site\'s page asks the write service for the chart as the repository has it now and draws that, rather than the chart the site was last published with; a Save no longer waits minutes for the publish, and the owner\'s page that was behind becomes an editor on the chart it then shows instead of asking to be reloaded.',
 'The platform\'s repository keeps no chart of its own: the chart lives where `data` says, and a checkout draws an empty one. The lists of what a chart file holds (its parts, their names, its settings, a template\'s keys) are written from the file\'s schema, so a field is added in one place.',

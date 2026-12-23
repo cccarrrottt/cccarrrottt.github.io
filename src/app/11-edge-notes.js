@@ -559,7 +559,7 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
      from entries. */
   const g = el('g', {class:'edge-note', 'data-from':from, 'data-to':to}, arrowLayer);
   /* Written along the line when asked (noteAlong), except while being edited. */
-  if(styleNow.noteAlong && text && !writing){
+  if(styleNow.noteAlong && text && !writing && !sum){
     wireNoteEditing(g, from, to, pts);
     drawNoteAlong(g, text, pts, f, m, px, py, pos, paint, bg, styleNow);
     return;
@@ -600,7 +600,13 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
   const emptyW = EDGE_NOTE_FS * 4, emptyH = EDGE_NOTE_LINE_H;
   const tw = bb.width || emptyW, th = bb.height || emptyH;
   const tx = bb.width ? bb.x : (x - emptyW/2), ty = bb.height ? bb.y : (y - emptyH*0.75);
-  const px2 = tx - inset, py2 = ty - inset, pw = tw + inset*2, ph = th + inset*2;
+  let px2 = tx - inset, py2 = ty - inset, pw = tw + inset*2, ph = th + inset*2;
+  /* A sum's sign is one grid cell, the smallest entry, whatever the sign. */
+  if(sum){
+    const cx = tx + tw / 2, cy = ty + th / 2;
+    pw = ph = Math.max(GRID, tw, th);
+    px2 = cx - pw / 2; py2 = cy - ph / 2;
+  }
   /* Rounded no more than its inset (see inkCornerR). */
   if(!noteStyle.noteSquare) plate.setAttribute('rx', inset.toFixed(2));
   plate.setAttribute('x', px2.toFixed(2));

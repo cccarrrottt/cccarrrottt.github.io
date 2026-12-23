@@ -76,24 +76,37 @@ export async function login(env, url){
   const said = url.searchParams.getAll('remember');
   if(!said.length) return rememberPage(url);
   const remember = said.includes('1');
+  /* An account picked on that page is named to GitHub; "another" is chosen there. */
+  const named = url.searchParams.has('login') ? url.searchParams.get('login') : null;
   const state = await seal(env, 'state', {origin, back, as, remember, exp: Date.now() + STATE_MINUTES * 60000});
   const to = new URL('https://github.com/login/oauth/authorize');
   to.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
   to.searchParams.set('redirect_uri', url.origin + '/callback');
   to.searchParams.set('state', state);
-  if(!remember) to.searchParams.set('prompt', 'select_account');
+  if(named && GITHUB_LOGIN.test(named)) to.searchParams.set('login', named);
+  else if(!remember || named !== null) to.searchParams.set('prompt', 'select_account');
   return Response.redirect(to.toString(), 302);
 }
 
+const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+/* Asked before an account is: the box is ticked first, then the account the
+   page has seen on this device picked, or another chosen at GitHub. */
 function rememberPage(url){
-  const kept = [...url.searchParams].filter(([k]) => k !== 'remember')
+  const accounts = String(url.searchParams.get('accounts') || '').split(',').filter(a => GITHUB_LOGIN.test(a)).slice(0, 6);
+  const kept = [...url.searchParams].filter(([k]) => k !== 'remember' && k !== 'accounts' && k !== 'login')
     .map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
-  return page(`<style>body{font:16px/1.5 system-ui,sans-serif;max-width:22em;margin:3em auto;padding:0 1em}button{font:inherit;padding:.5em 1.2em;margin-top:1em}label{display:flex;gap:.5em;align-items:center}</style>
+  const picks = accounts.map(a => `<button name="login" value="${esc(a)}"><img src="https://github.com/${esc(a)}.png?size=64" alt="" width="28" height="28">${esc(a)}</button>`).join('');
+  return page(`<style>body{font:16px/1.5 system-ui,sans-serif;max-width:22em;margin:3em auto;padding:0 1em}
+    label{display:flex;gap:.5em;align-items:center;margin-bottom:1em}
+    button{font:inherit;display:flex;gap:.6em;align-items:center;width:100%;padding:.45em .8em;margin-top:.5em;
+      border:1px solid #ccc;border-radius:8px;background:#f6f6f6;cursor:pointer;text-align:left}
+    button:hover{border-color:#c23b22}img{border-radius:50%}</style>
     <form method="get" action="/login">${kept}<input type="hidden" name="remember" value="0">
-    <label><input type="checkbox" name="remember" value="1" checked> Remember me on this device</label>
-    <button>Sign in with GitHub</button></form>
-    <p><small>Remembered, the next sign-in uses this GitHub account without asking, and you stay signed in after the browser is closed.</small></p>`,
-    200, "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://github.com; frame-ancestors 'none'");
+    <label><input type="checkbox" name="remember" value="1"> Remember this account</label>
+    ${picks}<button name="login" value="">${accounts.length ? 'Another account' : 'Sign in with GitHub'}</button></form>
+    <p><small>Remembered, the next sign-in uses this account without asking, and you stay signed in after the browser is closed.</small></p>`,
+    200, "default-src 'none'; style-src 'unsafe-inline'; img-src https://github.com https://avatars.githubusercontent.com; " +
+    "form-action 'self' https://github.com; frame-ancestors 'none'");
 }
 
 export async function callback(env, url){

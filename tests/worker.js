@@ -584,9 +584,20 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   r = await call('/login?as=reader&origin=' + encodeURIComponent(SITE));
   let rmhtml = await r.text();
   check('a sign-in that has not said whether to remember asks, on a page that keeps where it is going',
-        r.status === 200 && /name="remember" value="1" checked/.test(rmhtml) && /name="remember" value="0"/.test(rmhtml)
+        r.status === 200 && /name="remember" value="1"/.test(rmhtml) && /name="remember" value="0"/.test(rmhtml)
         && /name="as" value="reader"/.test(rmhtml) && new RegExp('name="origin" value="' + SITE.replace(/[.]/g, '\\.')).test(rmhtml),
         r.status + ' ' + rmhtml.slice(0, 300));
+  r = await call('/login?as=reader&accounts=' + encodeURIComponent('one-reader,bad name,two-reader') + '&origin=' + encodeURIComponent(SITE));
+  rmhtml = await r.text();
+  check('the box is asked with the accounts this device has seen, each a choice, and another beside them',
+        /name="login" value="one-reader"/.test(rmhtml) && /name="login" value="two-reader"/.test(rmhtml) && !/bad name/.test(rmhtml)
+        && /name="login" value=""/.test(rmhtml) && !/ checked/.test(rmhtml), rmhtml.slice(0, 400));
+  r = await call('/login?as=reader&remember=0&remember=1&login=one-reader&origin=' + encodeURIComponent(SITE));
+  const nto = r.status === 302 ? new URL(r.headers.get('Location')) : null;
+  check('an account picked is named to GitHub, which then does not ask', !!nto && nto.searchParams.get('login') === 'one-reader' && !nto.searchParams.has('prompt'), String(r.status));
+  r = await call('/login?as=reader&remember=0&remember=1&login=&origin=' + encodeURIComponent(SITE));
+  const ato = r.status === 302 ? new URL(r.headers.get('Location')) : null;
+  check('another account, remembered or not, is chosen at GitHub', !!ato && ato.searchParams.get('prompt') === 'select_account' && !ato.searchParams.has('login'), String(r.status));
   r = await call('/login?as=reader&remember=0&origin=' + encodeURIComponent(SITE));
   const fto = r.status === 302 ? new URL(r.headers.get('Location')) : null;
   check('not remembered, GitHub asks which account', !!fto && fto.searchParams.get('prompt') === 'select_account', String(r.status));

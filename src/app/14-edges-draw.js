@@ -274,6 +274,7 @@ function keepEdgeDrawings(pass){
     let cur = L.firstChild;
     want.forEach(p=>{ if(p === cur) cur = cur.nextSibling; else L.insertBefore(p, cur); });
   });
+  hopsOverTheirLines();
   // What this pass did to its own drawings is what they are now.
   touchedEdgeDrawings.clear();
   watchEdgeDrawings(true);
@@ -744,6 +745,28 @@ function seatHops(line, hops, r){
   const rec = {line, list, build, shown: null};
   hoppedLines.push(rec);
   showHops(rec, list);
+}
+/* The arch is over the line it crosses, so a line with hops is drawn just
+   after the last line it crosses; once the layers stand in their order
+   (keepEdgeDrawings), so a kept drawing and a fresh one stand alike. */
+function hopsOverTheirLines(){
+  hoppedLines.forEach(rec=>{
+    const line = rec.line, parent = line.el && line.el.parentNode;
+    if(!parent) return;
+    const mine = [line.el, line.inner].filter(Boolean);
+    let after = null;
+    rec.list.forEach(h=>{
+      const tos = h.overTo.split('\u0001');
+      h.overFrom.split('\u0001').forEach((fr, i)=>{
+        parent.querySelectorAll(`:scope > .edge[data-from="${cssEscape(fr)}"][data-to="${cssEscape(tos[i])}"]`).forEach(o=>{
+          const last = o.classList.contains('dbl-outer') && o.nextElementSibling ? o.nextElementSibling : o;
+          if(!after || (after.compareDocumentPosition(last) & 4 /* following */)) after = last;
+        });
+      });
+    });
+    if(after && !mine.includes(after) && !(line.el.compareDocumentPosition(after) & 2 /* preceding */))
+      mine.reduce((at, e)=>{ parent.insertBefore(e, at.nextSibling); return e; }, after);
+  });
 }
 function showHops(rec, shown){
   const key = shown.map(h=> rec.list.indexOf(h)).join(',');

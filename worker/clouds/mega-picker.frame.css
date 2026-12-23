@@ -10,16 +10,17 @@ button.go{background:#d9272e;border-color:#d9272e;color:#fff}button:disabled{opa
 .trail button{border:none;background:none;padding:2px 4px;color:#555}
 .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:12px;align-content:start}
 .cell{border:1px solid #e3e3e3;border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;cursor:pointer;background:#fff;text-align:left}
-.cell.on{border-color:#d9272e;box-shadow:0 0 0 2px rgba(217,39,46,.25)}
-.pic{height:84px;border-radius:5px;background:#f2f2f2 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#999;font-size:26px}
+.cell.on{border-color:#c23b22;box-shadow:0 0 0 2px rgba(194,59,34,.3)}
+.pic{height:84px;border-radius:5px;background:#f2f2f2 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#5b6472}
+.pic.folder{color:#c23b22}.pic>svg:not(.ring){width:34px;height:34px}.pic.coming>svg:not(.ring){display:none}
 .nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .foot{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid #eee}
-.foot input{flex:1;font:inherit;padding:6px 8px;border:1px solid #ccc;border-radius:6px;min-width:0}.pic{position:relative}.pic.none{color:#c8c8c8;font-size:20px}.pic.none::before{content:'⊘'}
+.foot input{flex:1;font:inherit;padding:6px 8px;border:1px solid #ccc;border-radius:6px;min-width:0}.pic{position:relative}.pic.none{color:#c8c8c8}
 .ring{position:absolute;width:30px;height:30px;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:3}.ring .track{stroke:#dcdcdc}
 .ring .arc{stroke:#d9272e;stroke-linecap:round;transition:stroke-dashoffset .2s}
 .ring.wait{animation:ring-turn 1s linear infinite}.ring.wait .arc{transition:none;stroke:#aaa}
 @keyframes ring-turn{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
 @media (prefers-reduced-motion:reduce){.ring.wait{animation-duration:3s}}
-.pic .again{position:absolute;right:4px;bottom:2px;font-size:16px;color:#888;padding:2px 5px;border-radius:4px;cursor:pointer}
-.pic .again:hover{background:#e6e6e6;color:#d9272e}
+.pic .again{position:absolute;right:4px;bottom:2px;color:#888;padding:2px 4px;border-radius:4px;cursor:pointer;display:flex}.pic .again svg{width:14px;height:14px}
+.pic .again:hover{background:#e6e6e6;color:#c23b22}

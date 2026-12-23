@@ -947,7 +947,9 @@ function openTbDrop(anchor, items, current, pick){
   const w = tbDrop.offsetWidth, h = tbDrop.offsetHeight;
   const below = window.innerHeight - r.bottom - 8;
   tbDrop.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.left)) + 'px';
-  tbDrop.style.top = (below >= h || below >= r.top ? r.bottom + 3 : Math.max(6, r.top - h - 3)) + 'px';
+  const down = below >= h || below >= r.top;
+  tbDrop.style.top = (down ? r.bottom + 3 : Math.max(6, r.top - h - 3)) + 'px';
+  tbDrop.classList.toggle('up', !down);
   const on = tbDrop.querySelector('.on');
   if(on) on.scrollIntoView({block: 'nearest'});
 }
@@ -964,6 +966,36 @@ document.addEventListener('pointerdown', ev=>{
 }, true);
 document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && !tbDrop.hidden){ ev.stopPropagation(); closeTbDrop(); } }, true);
 window.addEventListener('resize', closeTbDrop);
+/* A <select> dressed as the page's own drop-down: the native one stays,
+   hidden, holding the value and its events; the face shows its choice. */
+function dressSelect(sel){
+  if(!sel || sel.dataset.dressed) return;
+  sel.dataset.dressed = '1';
+  const face = document.createElement('button');
+  face.type = 'button';
+  face.className = sel.className + ' select-face';
+  face.title = sel.title || '';
+  sel.classList.add('tb-native');
+  const show = ()=>{
+    const o = sel.options[sel.selectedIndex];
+    face.innerHTML = '<span class="select-face-text"></span>' + CARET_SVG;
+    face.firstChild.textContent = o ? o.textContent : '';
+    face.disabled = sel.disabled;
+  };
+  /* Set from code too, as the panels do on opening. */
+  const own = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(sel, 'value', {configurable: true, get(){ return own.get.call(this); },
+                                       set(v){ own.set.call(this, v); show(); }});
+  sel.addEventListener('change', show);
+  face.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    openTbDrop(face, [...sel.options].filter(o=> !o.hidden).map(o=>({value: o.value, html: escapeHtml(o.textContent)})),
+               sel.value, v=>{ if(v === sel.value) return; sel.value = v; sel.dispatchEvent(new Event('change', {bubbles: true})); });
+  });
+  sel.after(face);
+  show();
+  return face;
+}
 /* A face's name as the list shows it: the name only. */
 function faceName(f){ return String(f.label || f.key).replace(/\s*\([^)]*\)\s*$/, ''); }
 const CARET_SVG = '<svg class="tb-caret" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1.4L5 5.4L9 1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';

@@ -207,7 +207,8 @@ function show(dir){
   kids.forEach(k => {
     const c = document.createElement('button');
     c.type = 'button'; c.className = 'cell' + (picked.has(k.nodeId) ? ' on' : '');
-    const pic = document.createElement('div'); pic.className = 'pic'; pic.textContent = k.directory ? '📁' : PICS.test(k.name) ? '' : '▶';
+    const pic = document.createElement('div'); pic.className = 'pic' + (k.directory ? ' folder' : '');
+    pic.innerHTML = k.directory ? FOLDER_SVG : PICS.test(k.name) ? PICTURE_SVG : CLIP_SVG;
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = k.name; c.title = k.name;
     c.append(pic, nm);
     c.addEventListener('click', () => {
@@ -232,11 +233,12 @@ function show(dir){
       ring.done();
       if(u === LEFT) return;
       if(u){ pic.style.backgroundImage = 'url(' + u + ')'; pic.textContent = ''; return; }
+      pic.classList.remove('coming');
       if(!PICS.test(k.name || '')) return;
       /* An empty cell says why, and is asked again by its ↻. */
       pic.classList.add('none'); pic.title = 'No preview: ' + (whyNot.get(k.nodeId) || 'MEGA gave none');
       const again = document.createElement('span');
-      again.className = 'again'; again.textContent = '↻'; again.title = 'Try again';
+      again.className = 'again'; again.innerHTML = AGAIN_SVG; again.title = 'Try again';
       again.addEventListener('click', ev => {
         ev.stopPropagation(); again.remove(); pic.classList.remove('none'); pic.removeAttribute('title');
         previews.delete(k.nodeId); whyNot.delete(k.nodeId); ask(c);
@@ -401,6 +403,12 @@ async function keepPreview(k, blob){
 /* The ring a cell shows while its preview comes: turning while it waits
    or MEGA's own preview is asked for, and filling as the file comes. */
 const SVG = 'http://www.w3.org/2000/svg', RING_R = 10, RING_LEN = 2 * Math.PI * RING_R;
+/* The marks the page's own drive window draws (45-clouds.js), so every
+   drive's window looks alike. */
+const FOLDER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+const CLIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>';
+const PICTURE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 17l4.5-5 3.5 3.5 2-2 3 3.5z" fill="currentColor"/><circle cx="15.5" cy="9.5" r="1.6" fill="currentColor"/></svg>';
+const AGAIN_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.1 5.6A4.6 4.6 0 1 1 3.4 9.4"/><path d="M3.6 2.6l.5 3 3-.4"/></svg>';
 function ringIn(pic){
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'ring wait');
@@ -412,6 +420,7 @@ function ringIn(pic){
   arc.style.strokeDashoffset = RING_LEN * 0.75;
   svg.append(track, arc);
   pic.appendChild(svg);
+  pic.classList.add('coming');
   return {
     spin(){ svg.setAttribute('class', 'ring wait'); arc.style.strokeDashoffset = RING_LEN * 0.75; svg.removeAttribute('aria-valuenow'); },
     at(f){
@@ -420,7 +429,7 @@ function ringIn(pic){
       arc.style.strokeDashoffset = RING_LEN * (1 - Math.max(f, 0.03));
       svg.setAttribute('aria-valuenow', Math.round(f * 100));
     },
-    done(){ svg.remove(); }
+    done(){ svg.remove(); pic.classList.remove('coming'); }
   };
 }
 async function thumbOf(k){

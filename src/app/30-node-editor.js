@@ -580,22 +580,10 @@ function openNodeEditor(id, opts){
   return openTextEditorOn({kind:'entry', id, tab: shownTabOf(id)}, opts);
 }
 /* And the same field on a connector's note. */
-/* A sum's connector note is picked from the operators, not written. */
-const MATH_OP_PICKS = ['+', '−', '×', '÷', '^', '%'];
-const MATH_OP_TITLES = {'+': 'Add', '−': 'Take away', '×': 'Multiply', '÷': 'Divide', '^': 'Raise to the power', '%': 'The remainder'};
-function openMathOpDrop(from, to){
-  const g = document.querySelector(`.edge-note[data-from="${CSS.escape(from)}"][data-to="${CSS.escape(to)}"]`);
-  if(!g) return false;
-  const now = mathOpOf(edgeStyleFor(from, to).note) || '+';
-  openBarDrop(g, MATH_OP_PICKS.map(v=> [v, strokeLabel(v), MATH_OP_TITLES[v]]), now, v=>{
-    if(v === now) return;
-    applyEdit(()=> setEdgeStyleOverride(from, to, Object.assign({}, edgeStyleFor(from, to), {note: v})));
-  });
-  return true;
-}
+/* A sum's connector note is picked on its bar (mathOp), not written. */
 function openEdgeNoteEditor(from, to, opts){
   if(readOnlyView) return false;
-  if(isMathEdge(from, to)) return openMathOpDrop(from, to);
+  if(isMathEdge(from, to)) return false;
   const st = edgeStyleFor(from, to);
   /* Words, or a note just asked for: every edge carries an empty `note`, so
      emptiness alone means nothing. */

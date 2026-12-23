@@ -54,6 +54,19 @@ function setSiteSession(token){
     if(token) (brief ? sessionStorage : localStorage).setItem(SITE_SESSION_KEY, token);
   }catch(e){}
 }
+/* The GitHub accounts signed in from this browser, newest first: the
+   service's sign-in page offers them to pick from. */
+const SITE_ACCOUNTS_KEY = 'rizomatica.site.accounts';
+function accountsSeenHere(){
+  try{
+    const v = JSON.parse(localStorage.getItem(SITE_ACCOUNTS_KEY) || '[]');
+    return Array.isArray(v) ? v.filter(a=> typeof a === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(a)).slice(0, 6) : [];
+  }catch(e){ return []; }
+}
+function accountSeenHere(login){
+  if(!/^[A-Za-z0-9-]{1,39}$/.test(login || '')) return;
+  try{ localStorage.setItem(SITE_ACCOUNTS_KEY, JSON.stringify([login].concat(accountsSeenHere().filter(a=> a !== login)).slice(0, 6))); }catch(e){}
+}
 function rememberedOwner(){
   try{ return localStorage.getItem(SITE_OWNER_KEY) || null; }catch(e){ return null; }
 }
@@ -247,6 +260,7 @@ async function checkSiteOwner(){
     if(sitePending) setSaveState('err', SITE_SIGN_IN_TO_SEND);
     return false;
   }
+  if(res.ok && me && me.login) accountSeenHere(me.login);
   if(res.ok && me && me.owner === false && !me.editor && me.login){
     siteReader = me.login;
     updateOwnerBtn();
@@ -297,8 +311,9 @@ async function workOffline(){
 /* A popup, so unsaved work stays in this tab; a browser refusing it gets the
    redirect. */
 function siteSignIn(as){
+  const seen = accountsSeenHere();
   const base = SITE_API + '/login?origin=' + encodeURIComponent(location.origin) + (as === 'reader' ? '&as=reader' : '')
-    + (siteRememberSaid() === '1' ? '&remember=1' : '');
+    + (siteRememberSaid() === '1' ? '&remember=1' : seen.length ? '&accounts=' + encodeURIComponent(seen.join(',')) : '');
   const w = window.open(base, 'rizomatica-sign-in', 'width=520,height=720');
   if(w) return;
   location.href = base + '&return=' + encodeURIComponent(location.origin + location.pathname);

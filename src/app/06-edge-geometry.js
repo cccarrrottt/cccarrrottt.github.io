@@ -249,6 +249,16 @@ function portOnSide(n, side, i, count, ring){
   // Upright only: a turned card's words are met through its profile.
   const bodyTop = n.card && n.cardBodyRun && !quarterTurnOf(n) ? n.y + n.cardBodyRun[0].y * n.h + inset : y;
   const sideY = bodyTop + (y + h - bodyTop) * t;
+  /* A lever is met at its block, the part with words. */
+  if(n.lever && !ring && !n.rot){
+    const b = leverBaseOf(n);
+    const p = {top: {x: b.x + b.w * t, y: b.y}, bottom: {x: b.x + b.w * t, y: b.y + b.h},
+               left: {x: b.x, y: b.y + b.h * t}, right: {x: b.x + b.w, y: b.y + b.h * t}}[side] || {x: b.x + b.w, y: b.y + b.h * t};
+    const sunk = side === 'top' ? p.y - n.y : side === 'bottom' ? n.y + n.h - p.y
+               : side === 'left' ? p.x - n.x : n.x + n.w - p.x;
+    return {x: p.x, y: p.y, side, ring: 0, step, wavy: false, rings: ringCountOf(n), drop: 0, sunk: Math.max(0, sunk),
+            band: 0, owner: n.id, span: sideIsVertical(side) ? b.w : b.h, slot: i, slots: count};
+  }
   /* Carried on the port so a cap and a run-out both know how much of the
      entry's own border still stands OUTSIDE this ring. */
   const rings = ringCountOf(n);

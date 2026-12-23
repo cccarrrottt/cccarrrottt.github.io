@@ -77,7 +77,7 @@ function seatCardHalo(g, on){
     ['class', 'style', 'id', 'filter'].forEach(a=> c.removeAttribute(a));
     halo.appendChild(c);
   });
-  haloLight(halo, weightK(nodes.get(g.dataset.id)), g, 'card:' + g.dataset.id);
+  haloLight(halo, g, 'card:' + g.dataset.id);
   g.insertBefore(halo, g.firstChild);
 }
 // Builds the card with the node renderer's own primitives.

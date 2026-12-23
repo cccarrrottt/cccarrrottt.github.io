@@ -287,14 +287,17 @@ function drawingSig(pieces){
 }
 /* The trace an entry with tabs glows by when picked: its outline's pieces
    and its tabs' grounds, stroked only, behind everything else it draws. */
-const HALO_SKIP = /(^|\s)(local-sheet|hub-echo|array-hit|array-hatch|card-rule|card-outline|figure-mark|link-node-arrow|border-inner|node-hover-pad|node-halo)(\s|$)/;
-function drawSelectionHalo(g, isBio, gw){
+const HALO_SKIP = /(^|\s)(local-sheet|hub-echo|array-hit|array-hatch|card-rule|card-outline|figure-mark|link-node-arrow|border-inner|node-hover-pad|node-halo|sticker-missing)(\s|$)/;
+/* `rim`: the border's width as drawn, so the light starts at its outer edge
+   and reaches as far past it whatever the weight. */
+function drawSelectionHalo(g, isBio, rim){
   const halo = document.createElementNS(NS, 'g');
   halo.setAttribute('class', 'node-halo');
   halo.setAttribute('aria-hidden', 'true');
   const bare = (c)=>{
     c.removeAttribute('id'); c.removeAttribute('class'); c.removeAttribute('style');
     c.removeAttribute('filter');
+    c.style.strokeWidth = rim;
     return c;
   };
   [...g.children].forEach(p=>{
@@ -319,27 +322,23 @@ function drawSelectionHalo(g, isBio, gw){
     if(copy.firstChild) halo.appendChild(copy);
   });
   if(!halo.firstChild) return;
-  haloLight(halo, gw, g, 'node:' + g.dataset.id);
+  haloLight(halo, g, 'node:' + g.dataset.id);
   g.insertBefore(halo, g.firstChild);
 }
-/* A halo's own filter: #sel-halo's light thinned at the entry's weight as a
-   drop-shadow's is (--gw), over a region a fixed reach round what it lights
-   (`g`), so a flat shape's glow is not cut short by a share of its size. */
+/* A halo's own filter: #sel-halo over a region a fixed reach round what it
+   lights (`g`), so a flat shape's glow is not cut short by a share of its size. */
 const HALO_ROOM = 24;
-function haloLight(halo, gw, g, key){
+function haloLight(halo, g, key){
   let b = null;
   try{ b = g.getBBox(); }catch(e){}
   const base = document.getElementById('sel-halo'), defs = base && base.parentNode;
   if(!defs || !b || !(b.width || b.height)) return;
-  const k = gw > 0 ? gw : 1, id = defId('sel-halo-', key);
+  const id = defId('sel-halo-', key);
   let f = document.getElementById(id);
   if(!f){ f = base.cloneNode(true); f.id = id; defs.appendChild(f); }
   Object.entries({filterUnits: 'userSpaceOnUse', x: b.x - HALO_ROOM, y: b.y - HALO_ROOM,
                   width: b.width + 2 * HALO_ROOM, height: b.height + 2 * HALO_ROOM})
     .forEach(([a, v])=> f.setAttribute(a, typeof v === 'number' ? v.toFixed(1) : v));
-  const floods = f.querySelectorAll('feFlood');
-  floods[0].setAttribute('flood-opacity', Math.min(0.95, 0.95 / Math.pow(k, 0.25)).toFixed(3));
-  floods[1].setAttribute('flood-opacity', Math.min(1, 0.5 / Math.sqrt(k)).toFixed(3));
   halo.style.setProperty('--halo', `url(#${id})`);
 }
 /* Filters no halo names any more (an entry deleted, a card closed), so the
@@ -466,6 +465,19 @@ function flipSwitch(id){
     putEntry(w.index, w.entry, opts);
   });
 }
+/* The block a lever stands on, where its value is written and its
+   connectors meet it (portOnSide). Set so that everywhere the stick can lean
+   is centred in the box: a turned lever turns about its own middle. */
+function leverBaseOf(n){
+  const L = n.lever, s = Math.min(n.w, n.h), h = n.h;
+  const bw = Math.min(n.w * 0.7, s * 0.8), bh = Math.max(9, h * 0.2);
+  const lean = L.count > 2 ? 60 : 45;
+  const len = Math.max(8, h * 0.94 - bh - s * 0.12), knobR = s * 0.085 * Math.sqrt(weightK(n));
+  const rise = Math.max(...Array.from({length: Math.max(2, L.count)}, (_, i)=>
+    Math.cos(lean * (i / (Math.max(2, L.count) - 1) * 2 - 1) * Math.PI / 180))) * len + knobR;
+  const by = n.y + (h - bh - rise) / 2 + rise;
+  return {x: n.x + n.w / 2 - bw / 2, y: by, w: bw, h: bh, bw, bh, by, lean, len, knobR};
+}
 /* A lever drawn inside its box in the box's colour: marks for each position,
    the current one filled. A press advances it (wrapping); for a reader at once
    and only for them, in the editor by double press, which sets the starting
@@ -485,14 +497,8 @@ function drawLever(g, n, liveN){
   /* One look: a thin stick with a ball on a low block showing its value. It
      travels left to right: first position leans left, last right, 45° either
      way for two positions, 60° for more. Slider and dial are drawn as this. */
-  const h = n.h, bw = Math.min(n.w * 0.7, s * 0.8), bh = Math.max(9, h * 0.2);
-  const lean = L.count > 2 ? 60 : 45, a = lean * (frac * 2 - 1) * Math.PI / 180;
-  const len = Math.max(8, h * 0.94 - bh - s * 0.12), knobR = s * 0.085 * Math.sqrt(weightK(n));
-  /* Set so that everywhere the stick can lean is centred in the box: a
-     turned lever turns about its own middle. */
-  const rise = Math.max(...Array.from({length: Math.max(2, L.count)}, (_, i)=>
-    Math.cos(lean * (i / (Math.max(2, L.count) - 1) * 2 - 1) * Math.PI / 180))) * len + knobR;
-  const by = n.y + (h - bh - rise) / 2 + rise, px = cx, py = by;
+  const {bw, bh, by, lean, len, knobR} = leverBaseOf(n);
+  const a = lean * (frac * 2 - 1) * Math.PI / 180, px = cx, py = by;
   const tip = [px + Math.sin(a) * len, py - Math.cos(a) * len];
   /* It wears the entry's look: border style, weight and corners for its base,
      fill for the base's ground. */
@@ -1142,9 +1148,7 @@ const drawOne = (n)=>{
     const split = borderKey === 'double';
     const a = Object.assign({}, make(split ? -dblOffOf(n) : 0), {stroke: colour});
     const weight = split ? `stroke-width:${dblLineOf(n).toFixed(3)};`
-                 : borderWOf(n) !== NODE_BORDER_W
-                 // …and its glow, picked, thinned by its weight (see .edge's --gw).
-                 ? `stroke-width:${borderWOf(n)};--gw:${(borderWOf(n) / NODE_BORDER_W).toFixed(3)};` : '';
+                 : borderWOf(n) !== NODE_BORDER_W ? `stroke-width:${borderWOf(n)};` : '';
     if(fillStyle || weight) a.style = (fillStyle || '') + weight;
     if(borderDash) a['stroke-dasharray'] = borderDash;
     const first = el(tag, a, g);
@@ -2055,7 +2059,8 @@ const drawOne = (n)=>{
   /* A template of several shapes glows as one, as an entry with tabs
      does: each shape lit on its own laid its glow over its neighbours'
      lines. */
-  if((chipGroup || linkWrap || g.querySelector(':scope > .figure-part')) && !isFree) drawSelectionHalo(g, isBio, weightK(n));
+  if((chipGroup || linkWrap || g.querySelector(':scope > .figure-part')) && !isFree) drawSelectionHalo(g, isBio,
+    isBio ? bioRimWOf(n) : borderStyleOf(n) === 'double' ? dblLineOf(n) : borderWOf(n));
   /* Every dashed line of the entry starts and ends on a whole dash
      (fittedDash). */
   if(borderDash) fitDashesIn(g, borderDash);
