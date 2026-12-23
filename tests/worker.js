@@ -255,7 +255,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   check('sign-in refuses to hand a session to another site', r.status === 400);
   r = await call('/login?origin=' + encodeURIComponent(SITE) + '&return=' + encodeURIComponent('https://owner.github.io.evil.example/'));
   check('or to return anywhere but the site', r.status === 400);
-  r = await call('/login?origin=' + encodeURIComponent(SITE));
+  r = await call('/login?remember=1&origin=' + encodeURIComponent(SITE));
   const to = r.status === 302 ? new URL(r.headers.get('Location')) : null;
   check('sign-in goes to GitHub with a state', !!to && to.host === 'github.com' && !!to.searchParams.get('state'),
         r.status + ' ' + r.headers.get('Location'));
@@ -273,7 +273,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   const html = await r.text();
   const handed = /"rizomaticaSession":"([^"]+)"/.exec(html);
   check('the owner gets a session, handed only to the site',
-        r.status === 200 && !!handed && html.includes(`postMessage({"rizomaticaSession":"${handed[1]}"}, "${SITE}")`), html.slice(0, 300));
+        r.status === 200 && !!handed && html.includes(`postMessage({"rizomaticaSession":"${handed[1]}","rizomaticaRemember":true}, "${SITE}")`), html.slice(0, 300));
   check('and the page it arrives on cannot run anything else, or be framed',
         /frame-ancestors 'none'/.test(r.headers.get('Content-Security-Policy') || ''));
   const real = handed ? await w.unseal(ENV, 'session', handed[1]) : null;
@@ -574,11 +574,30 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
 
   /* Suggestions. A reader signs in by asking to; the same account through
      Owner sign-in is still turned away above. */
-  r = await call('/login?as=reader&origin=' + encodeURIComponent(SITE));
+  r = await call('/login?remember=1&as=reader&origin=' + encodeURIComponent(SITE));
   const rto = r.status === 302 ? new URL(r.headers.get('Location')) : null;
   check('a reader is signed in as the browser\'s GitHub account, not asked to choose one', !!rto && !rto.searchParams.has('prompt'),
         rto && rto.toString());
   check('and so is the owner', !!to && !to.searchParams.has('prompt'), to && to.toString());
+  /* "Remember me": asked once on the service's own page, then carried. */
+  r = await call('/login?as=reader&origin=' + encodeURIComponent(SITE));
+  let rmhtml = await r.text();
+  check('a sign-in that has not said whether to remember asks, on a page that keeps where it is going',
+        r.status === 200 && /name="remember" value="1" checked/.test(rmhtml) && /name="remember" value="0"/.test(rmhtml)
+        && /name="as" value="reader"/.test(rmhtml) && new RegExp('name="origin" value="' + SITE.replace(/[.]/g, '\\.')).test(rmhtml),
+        r.status + ' ' + rmhtml.slice(0, 300));
+  r = await call('/login?as=reader&remember=0&origin=' + encodeURIComponent(SITE));
+  const fto = r.status === 302 ? new URL(r.headers.get('Location')) : null;
+  check('not remembered, GitHub asks which account', !!fto && fto.searchParams.get('prompt') === 'select_account', String(r.status));
+  r = await call(`/callback?code=code-reader&state=${fto && fto.searchParams.get('state')}`);
+  rmhtml = await r.text();
+  check('and the page is told not to keep the session past the browser', /"rizomaticaRemember":false/.test(rmhtml) && !/rizomatica-remember=1/.test(rmhtml));
+  r = await call('/login?as=reader&remember=0&remember=1&origin=' + encodeURIComponent(SITE));
+  const kto = r.status === 302 ? new URL(r.headers.get('Location')) : null;
+  r = await call(`/callback?code=code-reader&state=${kto && kto.searchParams.get('state')}`);
+  rmhtml = await r.text();
+  check('ticked, it is remembered, by the window and by the redirect alike',
+        !!kto && !kto.searchParams.has('prompt') && /"rizomaticaRemember":true/.test(html) && /rizomatica-remember=1/.test(html));
   r = await call(`/callback?code=code-reader&state=${rto && rto.searchParams.get('state')}`);
   const rhtml = await r.text();
   const rhanded = /"rizomaticaSession":"([^"]+)"/.exec(rhtml);
@@ -586,7 +605,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   const rreal = reader ? await w.unseal(ENV, 'session', reader) : null;
   check('a reader who asks to sign in gets a session marked as a reader\'s',
         r.status === 200 && !!rreal && rreal.login === 'a-reader' && rreal.as === 'reader', r.status + ' ' + rhtml.slice(0, 200));
-  r = await call('/login?as=reader&origin=' + encodeURIComponent(SITE));
+  r = await call('/login?remember=1&as=reader&origin=' + encodeURIComponent(SITE));
   const oto = new URL(r.headers.get('Location'));
   r = await call(`/callback?code=code-owner&state=${oto.searchParams.get('state')}`);
   const ohanded = /"rizomaticaSession":"([^"]+)"/.exec(await r.text());
@@ -1601,7 +1620,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   check('an editor cannot close a suggestion', r.status === 403, r.status);
   r = await asEditor('/faults', auth(ed));
   check('nor read the faults', r.status === 403, r.status);
-  r = await asEditor('/login?origin=' + encodeURIComponent(SITE));
+  r = await asEditor('/login?remember=1&origin=' + encodeURIComponent(SITE));
   const st2 = new URL(r.headers.get('Location')).searchParams.get('state');
   r = await asEditor(`/callback?code=code-other&state=${st2}`);
   const edHtml = await r.text();
@@ -2086,7 +2105,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
       return before(input, init);
     };
     const scall = (p, env) => svc.fetch(new Request(SVC + p), env || SENV);
-    r = await scall('/login?origin=' + encodeURIComponent(SITE));
+    r = await scall('/login?remember=1&origin=' + encodeURIComponent(SITE));
     body = await r.json();
     check('a service with no app says where to set sign-in up', r.status === 503 && body.error.includes(SVC + '/setup'), JSON.stringify(body));
     r = await scall('/setup');
@@ -2114,7 +2133,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           r.status === 302 && r.headers.get('Location') === 'https://github.com/apps/rizomatica-code-mine/installations/new'
           && typeof kept === 'string' && !kept.includes('made-secret') && !kept.includes('PRIVATE KEY'),
           r.status + ' ' + r.headers.get('Location'));
-    r = await scall('/login?origin=' + encodeURIComponent(SITE));
+    r = await scall('/login?remember=1&origin=' + encodeURIComponent(SITE));
     const loginTo = r.status === 302 ? new URL(r.headers.get('Location')) : null;
     check('and sign-in then goes to GitHub as that app', !!loginTo && loginTo.searchParams.get('client_id') === 'Iv1.made', String(r.status));
     const full = await w.withKeptApp(SENV);

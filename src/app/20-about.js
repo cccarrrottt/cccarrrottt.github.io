@@ -7,7 +7,8 @@ const APP_VERSION = '0.37.3';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
   {v:'0.37.3', date:'2026-12-22', title:'Without asking which', notes:[
-'Signing in takes the account the browser is already signed in to, without asking which: on GitHub, as the owner and as a reader who suggests, and when Google Drive, Yandex Disk or Dropbox is connected. To use another account, sign out of it at the service first. Google still asks for its consent, without which a drive connected again would not stay connected.'
+'Signing in asks once whether to remember you on this device. Remembered, the next sign-in takes the GitHub account the browser is signed in to without asking which, and the sign-in outlasts the browser being closed; not remembered, GitHub asks which account each time, and the sign-in ends with the browser. Sign out forgets the choice.',
+'Connecting Google Drive, Yandex Disk or Dropbox takes the account the browser is signed in to there, without asking which. Google still asks for its consent, without which a drive connected again would not stay connected.'
   ]},
   {v:'0.37.2', date:'2026-12-22', title:'Set up by one button', notes:[
 'A copy of the platform made from a fork sets up its sign-in with one button: its write service has a page, /setup, that asks GitHub to make the GitHub App with the service\'s addresses and permissions already filled in, and takes the app\'s keys back itself. Nobody copies a client id, a secret or a private key by hand, and editors\' saves work from the start. Only an app made by the repository\'s owner or a listed owner is kept; one made by anybody else is deleted. Keys set as Secrets by hand still win.',

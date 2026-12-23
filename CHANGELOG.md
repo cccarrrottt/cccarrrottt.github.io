@@ -8,7 +8,8 @@ Releases before 0.9.0 were not numbered.
 
 ## 0.37.3 — "Without asking which" (2026-12-22)
 
-- Signing in takes the account the browser is already signed in to, without asking which: on GitHub, as the owner and as a reader who suggests, and when Google Drive, Yandex Disk or Dropbox is connected. To use another account, sign out of it at the service first. Google still asks for its consent, without which a drive connected again would not stay connected.
+- Signing in asks once whether to remember you on this device. Remembered, the next sign-in takes the GitHub account the browser is signed in to without asking which, and the sign-in outlasts the browser being closed; not remembered, GitHub asks which account each time, and the sign-in ends with the browser. Sign out forgets the choice.
+- Connecting Google Drive, Yandex Disk or Dropbox takes the account the browser is signed in to there, without asking which. Google still asks for its consent, without which a drive connected again would not stay connected.
 
 ## 0.37.2 — "Set up by one button" (2026-12-22)
 
