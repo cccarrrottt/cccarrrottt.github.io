@@ -104,11 +104,6 @@ function siteError(code, message, body){
   if(body && Array.isArray(body.conflicts)) e.conflicts = body.conflicts;
   return e;
 }
-/* What collided, in words: entries by name, otherwise the part (as chart.json
-   names them). */
-const SITE_REGION_WORDS = {nodes: 'entries', edgeStyles: 'connector styles', stickers: 'stickers', media: 'pictures',
-                           comments: 'comments', tagCats: 'tag categories', refs: 'references', settings: 'the chart\u2019s settings',
-                           format: 'the chart\u2019s form'};
 /* The chart as the service merged it, through applyEdit: one undo step.
    Pictures the save lifted get their bytes back until the site serves them. */
 function takeMergedChart(chart, uris){
@@ -123,7 +118,7 @@ function keptChart(kept){
   if(typeof kept.chart === 'string') return kept.chart;
   if(kept.parts && typeof kept.parts === 'object'){
     try{
-      return chartText(chartJsonOf(REGION_NAMES.map(name=>
+      return chartText(chartJsonOf(Object.keys(kept.parts).map(name=>
         `/* @@EDIT:${name}:START@@ */\n${kept.parts[name] || ''}\n/* @@EDIT:${name}:END@@ */`).join('\n')));
     }catch(e){ return null; }
   }
@@ -203,15 +198,46 @@ function loadEditorParts(){
   return editorPartsLoading;
 }
 
+/* The chart as the repository has it now (the service's /chart), taken in
+   place of the one the page was built with when they differ, so a Save shows
+   to every reader at once rather than once the site is published again.
+   Asked once a load; never into a page with work of its own unsent. */
+let liveChartAsked = null;
+function takeLiveChart(){
+  if(!liveChartAsked) liveChartAsked = (async ()=>{
+    if(!ON_SITE || !SITE_API || lookBackSha() || siteOffline()) return false;
+    let body = null;
+    try{
+      const res = await fetch(SITE_API + '/chart');
+      if(res.ok) body = await res.json();
+    }catch(e){ return false; }
+    if(!body || typeof body.chart !== 'string' || !/^[0-9a-f]{40}$/.test(String(body.sha))) return false;
+    if(body.sha === siteBase || siteSavedOver.has(body.sha) || sitePending || isDirty()) return false;
+    let c = null;
+    try{ c = chartOfJson(JSON.parse(body.chart)); }catch(e){ caughtFault('takeLiveChart', e); }
+    if(!c || chartFormatOf(c.settings) > DATA_FORMAT) return false;
+    putChartData({nodes: c.nodes, edgeStyles: c.edgeStyles || [], stickers: c.stickers || [], media: c.media || [],
+                  comments: c.comments || [], tagCats: c.tagCats || [], refs: c.refs || [], settings: c.settings});
+    siteBase = body.sha;
+    if(savedParts) savedParts = snapshotParts();
+    rebuildChart();
+    return true;
+  })();
+  return liveChartAsked;
+}
+
 /* Asked at load and after each sign-in. Anything short of "the owner, and your
    page is current" leaves the page a reader. */
 async function checkSiteOwner(){
   /* A tab looking back at an older version is nobody's editor, and the
      owner's page beside it is the one with the session's business. */
   if(lookBackSha()) return false;
-  if(!ON_SITE || !SITE_API || !siteSession()) return false;
-  const kept = await readOutbox();
+  if(!ON_SITE || !SITE_API) return false;
+  const kept = siteSession() ? await readOutbox() : null;
+  // A Save kept on this device is the newer work: it is not drawn over.
   if(kept && kept.data && keptChart(kept)) takeOutbox(kept);
+  await takeLiveChart();
+  if(!siteSession()) return false;
   let answer = null;
   if(!siteOffline()){ try{ answer = await siteRequest('/me'); }catch(e){} }
   if(!answer) return workOffline();
@@ -319,7 +345,7 @@ function takeOutbox(kept){
     savedParts = snapshotParts();
     rebuildChart();
     buildSideTabs();
-  }catch(e){}
+  }catch(e){ caughtFault('outbox', e); }
   refreshSaveUI();
 }
 

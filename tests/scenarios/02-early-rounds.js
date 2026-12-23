@@ -3028,7 +3028,7 @@
     out.chosenKept = !!cfStyle.colorFixed && cfStyle.color === '#ff00ff';
     out.chosenDrawn = (document.querySelector('#edgeLayer .edge.struct[data-to="cf_b"]:not(.edge-cap)')
       || {getAttribute:()=>''}).getAttribute('stroke');
-    out.chosenWritten = /colorFixed:true/.test(serializeEdgeStyles(EDGE_STYLES));
+    out.chosenWritten = /"colorFixed":true/.test(JSON.stringify(EDGE_STYLES.map(fileEdgeStyle)));
     /* Fill is a choice of inherited or custom; custom shows two squares,
        the second greyed until the gradient's switch turns it on. */
     {
@@ -4838,7 +4838,7 @@
       // A figure is for the document, never for the drawing.
       out.svgText = (document.querySelector('.node[data-id="cmn"] text') || {}).textContent;
       out.stripped = stripMarkup('a{{m:figA}}b');
-      out.mediaSerialises = /key:'figA'/.test(serializeMedia(MEDIA));
+      out.mediaSerialises = /"key":"figA"/.test(JSON.stringify(fileMedia(MEDIA)));
       out.buttonOnNote = !!document.querySelector('#detailNoteToolbar .tb-media-btn');
       out.buttonNowhereElse = document.querySelectorAll('.mini-toolbar .tb-media-btn').length;
       out.linkRefused = !mediaSrcOk('javascript:alert(1)') && mediaSrcOk('https://example.com/a.png');
@@ -7528,7 +7528,7 @@
       });
       out.routePasses = !!list.length && list.every(onRoute);
       /* It is written down with the chart, and comes back with it. */
-      out.bendSerialised = /bends:\s*\[\[/.test(serializeEdgeStyles(EDGE_STYLES));
+      out.bendSerialised = /"bends":\[\[/.test(JSON.stringify(EDGE_STYLES.map(fileEdgeStyle)));
       /* Shift lines a bend up with the OTHER connectors, and with nothing
          else — the boxes have no say in where a corner goes. */
       const al = bendAlignments(calloutEdgeKey('bnA','bnB'));

@@ -264,15 +264,24 @@
         workingNodes.push(['fc', 'Third', ['fa', 'fb'], null, null, null, {merge:true}]);
         workingNodes.push(['fd', 'Fourth']);
       });
-      const text = serializeNodes(workingNodes);
-      out.lines = text.split('\n').slice(1, -1);
-      out.records = out.lines.every(l=> /^  \{id:'/.test(l));
+      /* The regions a page before 0.23 wrote the chart in, each a JS literal
+         (JSON is one), as the page still reads them. */
+      const oldParts = ()=>{
+        const f = chartFileOf(), rows = (n, l)=> `const ${n} = [\n` + l.map(x=> '  ' + JSON.stringify(x) + ',').join('\n') + '\n];';
+        return {NODES: rows('NODES', fileNodes(workingNodes)), EDGESTYLES: rows('EDGE_STYLES', f.edgeStyles),
+                STICKERS: rows('STICKERS', f.stickers), MEDIA: rows('MEDIA', f.media), COMMENTS: rows('COMMENTS', f.comments),
+                TAGCATS: rows('TAG_CATS', f.tagCats), REFS: rows('REFS', f.refs),
+                SETTINGS: 'const SETTINGS = ' + JSON.stringify(Object.assign({format: DATA_FORMAT}, f.settings)) + ';'};
+      };
+      out.lines = chartFileText().split('\n').filter(l=> /^    \{"id":/.test(l));
+      out.records = out.lines.length === workingNodes.length;
       const norm = it=> { const a = Array.from({length: 6}, (_, i)=> it[i] === undefined ? null : it[i]); if(it[6] && Object.keys(it[6]).length) a.push(it[6]); return JSON.stringify(a); };
       out.roundTrip = workingNodes.every(it=> norm(entryInMemory(recordOfEntry(it))) === norm(it));
       out.trips = workingNodes.filter(it=> norm(entryInMemory(recordOfEntry(it))) !== norm(it)).map(it=> [norm(it), norm(entryInMemory(recordOfEntry(it)))]);
-      out.named = out.lines[1] === "  {id:'fb', label:'Second', parent:'fa', edgeLabel:'via', shape:'callout', pos:[200, 0], leader:{from:'fa', to:'fc', at:0.5}},";
-      const file = chartDataOnly();
-      out.settingsSay = file.includes('const SETTINGS = {format: ' + DATA_FORMAT + ',');
+      out.named = out.lines[1] === '    {"id":"fb","label":"Second","parent":"fa","edgeLabel":"via","shape":"callout","pos":[200,0],"leader":{"from":"fa","to":"fc","at":0.5}},';
+      const regions = oldParts();
+      const file = Object.keys(regions).map(k=> `/* @@EDIT:${k}:START@@ */\n${regions[k]}\n/* @@EDIT:${k}:END@@ */`).join('\n\n') + '\n';
+      out.settingsSay = JSON.parse(chartFileText()).format === DATA_FORMAT && file.includes('const SETTINGS = {"format":' + DATA_FORMAT + ',');
       // Read back as this file, as the list form older pages wrote, and from a newer page.
       const listForm = file.replace(/(@@EDIT:NODES:START@@ \*\/\n)[\s\S]*?(\n\/\* @@EDIT:NODES:END)/,
         (m0, a, b)=> a + 'const NODES = [\n' + workingNodes.map(it=> '  ' + JSON.stringify(it.slice(0, 7)) + ',').join('\n') + '\n];' + b)
@@ -280,7 +289,7 @@
            short as it opens (migrateShortIds), and this asks only that a
            list is read as a record is. */
         ;
-      const newer = file.replace('{format: ' + DATA_FORMAT + ',', '{format: ' + (DATA_FORMAT + 1) + ',');
+      const newer = file.replace('{"format":' + DATA_FORMAT + ',', '{"format":' + (DATA_FORMAT + 1) + ',');
       const wanted = JSON.stringify(workingNodes.map(norm));
       applyEdit(()=>{ workingNodes.length = 0; workingNodes.push(['zz', 'Empty']); });
       importChartFromText(file);

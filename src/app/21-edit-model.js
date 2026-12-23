@@ -200,10 +200,6 @@ function readClipboard(){
   try{ const raw = localStorage.getItem(CLIP_KEY); return raw ? JSON.parse(raw) : null; }
   catch(e){ return null; }
 }
-/* ---------------------------------------------------------------------
-   Pretty-printer for NODES — turns the working entries back into the JS
-   source the region is written in.
-   ------------------------------------------------------------------ */
 /* What an entry's border is drawn in, as the colours field writes it:
    its own colours, its tags', or the default ink. */
 function drawnColorText(n){
@@ -214,62 +210,46 @@ function drawnColorText(n){
   }
   return (n.colors && n.colors.length) ? n.colors.join(', ') : (n.color || DEFAULT_NODE_COLOR);
 }
-// Newlines and U+2028/2029 are escaped: a JS string literal cannot span lines.
-/* A string as JavaScript source, safe inside this page's own script element: no
-   closing script tag survives. */
-function jsStr(s){
-  return "'" + String(s)
-    .replace(/\\/g,'\\\\')
-    .replace(/'/g,"\\'")
-    .replace(/</g,'\\x3c')
-    /* "@@" is escaped so a note quoting a region marker cannot end the region. */
-    .replace(/@@/g,'@\\x40')
-    .replace(/\n/g,'\\n')
-    .replace(/\r/g,'\\r')
-    .replace(/\u2028/g,'\\u2028')
-    .replace(/\u2029/g,'\\u2029') + "'";
+/* The chart's lists as the file writes them: plain values (what JSON keeps
+   of them), each record with only the fields the file has, in its order. */
+const plainOf = v=> v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+function fileNodes(list){
+  return list.map(it=> recordOfEntry(entryInMemory(plainOf(recordOfEntry(it)))));
 }
-function jsVal(v){
-  if(v===null || v===undefined) return 'null';
-  if(typeof v==='string') return jsStr(v);
-  if(typeof v==='number' || typeof v==='boolean') return String(v);
-  if(Array.isArray(v)) return '[' + v.map(jsVal).join(', ') + ']';
-  if(typeof v==='object'){
-    const keys = Object.keys(v).filter(k=>v[k]!==undefined);
-    return '{' + keys.map(k=>`${k}:${jsVal(v[k])}`).join(', ') + '}';
-  }
-  return JSON.stringify(v);
+/* A connector's look: line, routing and arrow always (with the defaults),
+   the rest only when it says something, a note's own fields only with one. */
+function fileEdgeStyle(s){
+  const o = {from: String(s.from), to: String(s.to), routing: String(s.routing || DEFAULT_EDGE_STYLE.routing),
+             dash: String(s.dash || DEFAULT_EDGE_STYLE.dash), arrow: plainOf(s.arrow === undefined ? DEFAULT_EDGE_STYLE.arrow : s.arrow)};
+  const yes = (k, when)=>{ if(when) o[k] = true; };
+  const put = (k, when, v)=>{ if(when) o[k] = plainOf(v); };
+  yes('arrowIn', s.arrowIn); yes('teeOut', s.teeOut); yes('teeIn', s.teeIn);
+  yes('openOut', s.openOut); yes('openIn', s.openIn);
+  put('barEnd', s.barEnd, String(s.barEnd)); yes('sinusoid', s.sinusoid);
+  put('note', s.note, String(s.note));
+  put('notePos', s.note && s.notePos && s.notePos !== 'above', String(s.notePos));
+  put('noteAt', s.note && typeof s.noteAt === 'number' && s.noteAt !== 0.5, +Number(s.noteAt).toFixed(4));
+  put('noteSnap', s.note && validSnap(s.noteSnap), s.noteSnap);
+  put('noteBg', s.noteBg, String(s.noteBg));
+  const bent = !!(s.bends && s.bends.length);
+  put('bends', bent, s.bends); put('bendSides', bent && s.bendSides, s.bendSides);
+  put('color', s.color, String(s.color)); yes('colorFixed', s.color && s.colorFixed);
+  put('gradient', s.gradient, s.gradient);
+  put('fromSide', s.fromSide, String(s.fromSide)); put('toSide', s.toSide, String(s.toSide));
+  put('fromRing', s.fromRing, s.fromRing); put('toRing', s.toRing, s.toRing);
+  if(s.square === false || s.square === true) o.square = s.square;
+  if(s.note && s.noteFrame === false) o.noteFrame = false;
+  if(s.note && (s.noteSquare === false || s.noteSquare === true)) o.noteSquare = s.noteSquare;
+  yes('noteAlong', s.note && s.noteAlong); yes('noteAlongFrame', s.note && s.noteAlongFrame);
+  return o;
 }
-/* The region, one entry to a line, each as a record with its fields named
-   (recordOfEntry, the chart's core). */
-function serializeNodes(nodesVal){
-  let out = 'const NODES = [\n';
-  nodesVal.forEach(it=>{ out += '  ' + jsVal(recordOfEntry(it)) + ',\n'; });
-  out += '];';
-  return out;
+function fileComments(list){
+  return list.map(c=> Object.assign({id: String(c.id), nick: String(c.nick), kind: String(c.kind), at: String(c.at), text: String(c.text)},
+                                    c.done ? {done: true} : {}));
 }
-
-/* A record missing line, routing or arrow is written with the defaults, not
-   'undefined' or null. */
-function serializeEdgeStyles(list){
-  if(!list.length) return 'const EDGE_STYLES = [];';
-  return 'const EDGE_STYLES = [\n' + list.map(s=>
-    `  {from:${jsStr(s.from)}, to:${jsStr(s.to)}, routing:${jsStr(s.routing || DEFAULT_EDGE_STYLE.routing)}, dash:${jsStr(s.dash || DEFAULT_EDGE_STYLE.dash)}, arrow:${jsVal(s.arrow === undefined ? DEFAULT_EDGE_STYLE.arrow : s.arrow)}${s.arrowIn ? `, arrowIn:true` : ''}${s.teeOut ? `, teeOut:true` : ''}${s.teeIn ? `, teeIn:true` : ''}${s.openOut ? `, openOut:true` : ''}${s.openIn ? `, openIn:true` : ''}${s.barEnd ? `, barEnd:${jsStr(s.barEnd)}` : ''}${s.sinusoid ? `, sinusoid:true` : ''}${s.note ? `, note:${jsStr(s.note)}` : ''}${s.note && s.notePos && s.notePos !== 'above' ? `, notePos:${jsStr(s.notePos)}` : ''}${s.note && typeof s.noteAt === 'number' && s.noteAt !== 0.5 ? `, noteAt:${+s.noteAt.toFixed(4)}` : ''}${s.note && validSnap(s.noteSnap) ? `, noteSnap:${jsStr(s.noteSnap)}` : ''}${s.noteBg ? `, noteBg:${jsStr(s.noteBg)}` : ''}${(s.bends && s.bends.length) ? `, bends:${jsVal(s.bends)}` : ''}${(s.bends && s.bends.length && s.bendSides) ? `, bendSides:${jsVal(s.bendSides)}` : ''}${s.color ? `, color:${jsStr(s.color)}` : ''}${s.color && s.colorFixed ? `, colorFixed:true` : ''}${s.gradient ? `, gradient:${jsVal(s.gradient)}` : ''}${s.fromSide ? `, fromSide:${jsStr(s.fromSide)}` : ''}${s.toSide ? `, toSide:${jsStr(s.toSide)}` : ''}${s.fromRing ? `, fromRing:${s.fromRing}` : ''}${s.toRing ? `, toRing:${s.toRing}` : ''}${s.square === false ? `, square:false` : s.square === true ? `, square:true` : ''}${s.note && s.noteFrame === false ? `, noteFrame:false` : ''}${s.note && s.noteSquare === false ? `, noteSquare:false` : s.note && s.noteSquare === true ? `, noteSquare:true` : ''}${s.note && s.noteAlong ? `, noteAlong:true` : ''}${s.note && s.noteAlongFrame ? `, noteAlongFrame:true` : ''}},`
-  ).join('\n') + '\n];';
-}
-
-function serializeComments(list){
-  if(!list.length) return 'const COMMENTS = [\n];';
-  return 'const COMMENTS = [\n' + list.map(c=>
-    `  {id:${jsStr(c.id)}, nick:${jsStr(c.nick)}, kind:${jsStr(c.kind)}, at:${jsStr(c.at)}, text:${jsStr(c.text)}${c.done ? ', done:true' : ''}},`
-  ).join('\n') + '\n];';
-}
-/* Every setting a chart file carries, besides its format. Import, Save and
-   Export all go through cleanSettings, so a setting is carried by all three
-   or by none; build_guard holds this list to the schema. */
-const SETTINGS_FILE_KEYS = ['refColor', 'legend', 'legendNames', 'legendHidden', 'legendAdded', 'legendOwn', 'legendIcons',
-  'tagColors', 'groundColors', 'figures', 'mediaTypes', 'ink', 'fonts', 'refStyle', 'refBold', 'refItalic', 'presets',
-  'scenarios', 'hops', 'background', 'nodeTemplates', 'formerIds', 'title', 'description', 'tagline', 'about'];
+/* Import, Save and Export all go through cleanSettings, so a setting the
+   schema names (SETTINGS_FILE_KEYS, the core) is carried by all three or by
+   none. */
 /* A chart's settings as its file holds them: each only when it says
    something, in the file's order. */
 function cleanSettings(o){
@@ -318,16 +298,12 @@ function takeSettings(o){
   SETTINGS_FILE_KEYS.forEach(k=> delete SETTINGS[k]);
   Object.assign(SETTINGS, clean);
 }
-function serializeSettings(o){
-  const clean = cleanSettings(o);
-  /* Keyed by a mark's key, which has a colon in it, so these are written
-     quoted. */
-  const quoted = obj=> `{${Object.keys(obj).map(k=> `${jsStr(k)}: ${jsStr(obj[k])}`).join(', ')}}`;
-  const QUOTED = ['legend', 'legendNames', 'tagColors', 'legendIcons', 'formerIds'];
-  const rest = Object.keys(clean).filter(k=> k !== 'refColor')
-    .map(k=> `, ${k}: ${QUOTED.includes(k) ? quoted(clean[k]) : jsVal(clean[k])}`).join('');
-  // Which form the file's entries are written in: see DATA_FORMAT.
-  return `const SETTINGS = {format: ${DATA_FORMAT}, refColor: ${jsStr(clean.refColor)}${rest}};`;
+/* The settings as the file holds them, its form apart (it heads the file). */
+function fileSettings(o){
+  const clean = plainOf(cleanSettings(o));
+  const out = {refColor: String(clean.refColor)};
+  Object.keys(clean).forEach(k=>{ if(k !== 'refColor') out[k] = clean[k]; });
+  return out;
 }
 /* The field's ground: a colour, a picture and how it is laid, each only
    when it is one; nothing at all when neither is set. */
@@ -352,8 +328,6 @@ function cleanBackground(v){
 }
 /* A template is an entry's look under a name: colours, size, fixed ports —
    never words, place, tags or link. */
-const TEMPLATE_KEYS = ['colors', 'bg', 'border', 'decor', 'square', 'font', 'fontSize', 'align', 'size', 'card', 'figure', 'ports', 'switch', 'math', 'multi', 'popCard'];
-const NODE_TEMPLATES_MAX = 60;
 function templateLookOf(opts){
   const out = {};
   TEMPLATE_KEYS.forEach(k=>{ if(opts && opts[k] !== undefined) out[k] = JSON.parse(JSON.stringify(opts[k])); });
@@ -418,35 +392,35 @@ function cleanLegend(v){
   });
   return out;
 }
-function serializeRefs(list){
-  if(!list.length) return 'const REFS = [\n];';
-  return 'const REFS = [\n' + list.map(r=>
-    `  {key:${jsStr(r.key)}, title:${jsStr(r.title||'')}${r.detail ? `, detail:${jsStr(r.detail)}` : ''}${r.url ? `, url:${jsStr(r.url)}` : ''}},`
-  ).join('\n') + '\n];';
+function fileRefs(list){
+  return list.map(r=>{
+    const o = {key: String(r.key), title: String(r.title || '')};
+    if(r.detail) o.detail = String(r.detail);
+    if(r.url) o.url = String(r.url);
+    return o;
+  });
 }
-function serializeTagCats(list){
-  if(!list.length) return 'const TAG_CATS = [\n];';
-  return 'const TAG_CATS = [\n' + list.map(c=>
-    `  {name:${jsStr(c.name)}, tags:[${(c.tags||[]).map(jsStr).join(', ')}]},`
-  ).join('\n') + '\n];';
+function fileTagCats(list){
+  return list.map(c=> ({name: String(c.name), tags: (c.tags || []).map(String)}));
 }
-/* An embedded figure, written the way a sticker is: one line per item,
-   the source last because it is the long part. */
+/* A picture or film: its name and kind, what is known of it, the source last
+   because it is the long part. */
 const MEDIA_EXTRA = ['original', 'poster', 'holder', 'basis'];
-function serializeMedia(list){
-  if(!list.length) return 'const MEDIA = [\n];';
-  return 'const MEDIA = [\n' + list.map(m=>
-    `  {key:${jsStr(m.key)}, name:${jsStr(m.name || m.key)}, kind:${jsStr(m.kind || 'image')}, ` +
-    MEDIA_EXTRA.filter(k=> typeof m[k] === 'string' && m[k]).map(k=> `${k}:${jsStr(m[k])}, `).join('') +
-    `src:${jsStr(m.src)}},`
-  ).join('\n') + '\n];';
+function fileMedia(list){
+  return list.map(m=>{
+    const o = {key: String(m.key), name: String(m.name || m.key), kind: String(m.kind || 'image')};
+    MEDIA_EXTRA.forEach(k=>{ if(typeof m[k] === 'string' && m[k]) o[k] = m[k]; });
+    o.src = String(m.src);
+    return o;
+  });
 }
-function serializeStickers(list){
-  if(!list.length) return 'const STICKERS = [\n];';
-  return 'const STICKERS = [\n' + list.map(s=>
-    `  {key:${jsStr(s.key)}, name:${jsStr(s.name || s.key)}, ` +
-    (pictureAnimOf(s.anim) ? `anim:${jsStr(s.anim)}, ` : '') + `src:${jsStr(s.src)}},`
-  ).join('\n') + '\n];';
+function fileStickers(list){
+  return list.map(s=>{
+    const o = {key: String(s.key), name: String(s.name || s.key)};
+    if(pictureAnimOf(s.anim)) o.anim = String(s.anim);
+    o.src = String(s.src);
+    return o;
+  });
 }
 
 /* ---- Presets: what the + menu puts down (set in 46-hand-tools.js)

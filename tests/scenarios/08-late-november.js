@@ -1097,7 +1097,7 @@
        an edit, and is kept with it. */
     document.getElementById('hopsToggle').click(); await wait(120);
     out.offButton = SETTINGS.hops === false && document.getElementById('hopsToggle').getAttribute('aria-pressed') === 'false' &&
-                    !lineTo('hpR').dataset.hops && /hops: false/.test(serializeSettings(SETTINGS));
+                    !lineTo('hpR').dataset.hops && /"hops":false/.test(JSON.stringify(fileSettings(SETTINGS)));
     undoLastEdit(); await wait(120);
     out.undone = SETTINGS.hops === undefined && document.getElementById('hopsToggle').getAttribute('aria-pressed') === 'true' &&
                  lineTo('hpR').dataset.hops === '1';
@@ -1605,7 +1605,7 @@
         const items = [...document.querySelectorAll('#historyList .history-item')];
         const links = items[0] ? [...items[0].querySelectorAll('.history-links a, .history-version')].map(a=> a.getAttribute('href')) : [];
         out.history = {open: historyOverlay.classList.contains('open'), n: items.length,
-                       asks: asked.length === 1 && asked[0].includes('/repos/' + SITE_REPO + '/commits?path=src/chart.json'),
+                       asks: asked.length === 1 && asked[0].includes('/repos/' + DATA_PLACE.repo + '/commits?path=' + DATA_PLACE.path),
                        first: items[0] && items[0].querySelector('.history-what').textContent,
                        who: items[0] && items[0].querySelector('.history-who').textContent,
                        links: links.join(' '), more: document.getElementById('historyMore').hidden,
@@ -1616,7 +1616,7 @@
         document.getElementById('historyToggle').click();
         await wait(80);
         out.offline = document.getElementById('historyNote').hidden === false && !document.querySelectorAll('#historyList li').length &&
-                      document.getElementById('historyAll').getAttribute('href') === 'https://github.com/' + SITE_REPO + '/commits/main/src/chart.json';
+                      document.getElementById('historyAll').getAttribute('href') === 'https://github.com/' + DATA_PLACE.repo + '/commits/' + DATA_PLACE.branch + '/' + DATA_PLACE.path;
         closeHistory();
         /* …and past a move (the fourth review, 14.12): the file's first
            commit at its place says where it came from, and the history
@@ -1652,7 +1652,7 @@
       setBackground({color: '#fdf3d7'}); await wait(60);
       out.bgColor = getComputedStyle(fieldRect).fill === 'rgb(253, 243, 215)' &&
                     getComputedStyle(svg).getPropertyValue('--field').trim() === '#fdf3d7' &&
-                    /background: \{color:'#fdf3d7'\}/.test(serializeSettings(SETTINGS));
+                    /"background":\{"color":"#fdf3d7"\}/.test(JSON.stringify(fileSettings(SETTINGS)));
       const c = document.createElement('canvas'); c.width = c.height = 8;
       c.getContext('2d').fillRect(0, 0, 4, 4);
       const pic = c.toDataURL('image/png');
@@ -2981,7 +2981,7 @@
           EDGE_STYLES[0].from === op && EDGE_STYLES[0].to === um &&
           SETTINGS.scenarios[0].when.node === op && SETTINGS.scenarios[0].then[0].node === um &&
           SETTINGS.formerIds['optimus-prime'] === op && entryFromHash('#entry=optimus-prime').id === op &&
-          SETTINGS.format === DATA_FORMAT && chartDataOnly().includes('formerIds');
+          SETTINGS.format === DATA_FORMAT && chartFileText().includes('formerIds');
         applyEdit(()=> putChartData(kept));
       }
 
@@ -5998,4 +5998,35 @@
     check('Import takes the line under the wordmark from the file', out.tagline === 'A line under the name', String(out.tagline));
     check('…and a file without one leaves none from the chart it replaced', out.taglineGone, String(out.taglineGone));
     check('the settings a file carries are the ones its schema names', !out.unknownToPage.length && !out.unknownToSchema.length, JSON.stringify(out));
+  });
+
+  await scenario("22.12, the fifth review's proposals: halos that go with their entries, throws that are told, a file made from values", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const out = {};
+      /* A halo's filter goes once its entry does, so the defs do not keep every entry ever lit. */
+      applyEdit(() => { workingNodes.push(['h5a', 'Lit', null, null, null, null, {pos: [9800, 9600], link: 'https://example.org/'}]); });
+      await wait(150);
+      const id = defId('sel-halo-', 'node:h5a');
+      out.lit = !!document.getElementById(id);
+      applyEdit(() => { workingNodes = workingNodes.filter(it => idOf(it) !== 'h5a'); });
+      await wait(80);
+      out.gone = !document.getElementById(id);
+      out.othersKept = [...document.querySelectorAll('filter[id^="sel-halo-"]')].every(f =>
+        document.querySelector(`[style*="${f.id}"]`));
+      /* A throw the page catches to go on is told: a warning off the site. */
+      const warn = console.warn, said = [];
+      console.warn = m => said.push(String(m));
+      try{ caughtFault('rebuildChart', new Error('a test')); }finally{ console.warn = warn; }
+      out.told = said.length === 1 && said[0] === 'rebuildChart: a test';
+      /* The file is made from the values: what it says is what the page holds, and it reads back the same. */
+      const text = chartFileText(), file = JSON.parse(text);
+      out.fromValues = file.nodes.length + file.splits.length === workingNodes.length && file.format === DATA_FORMAT
+        && file.edgeStyles.length === EDGE_STYLES.length && JSON.stringify(file) === JSON.stringify(chartFileOf());
+      out.noRegions = !/@@EDIT/.test(text) && typeof chartDataOnly === 'undefined' && typeof serializeNodes === 'undefined';
+      return out;
+    });
+    check('a halo\'s filter is there while its entry is lit, and goes with the entry', out.lit && out.gone && out.othersKept, JSON.stringify(out));
+    check('a throw the page catches to go on is told, as a warning off the site', out.told, JSON.stringify(out));
+    check('the chart\'s file is made from the page\'s values, with no JavaScript written on the way', out.fromValues && out.noRegions, JSON.stringify(out));
   });

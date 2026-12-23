@@ -24,14 +24,6 @@ function saveViaLink(text, name){
   setTimeout(()=> URL.revokeObjectURL(url), 30000);
 }
 
-/* The chart's regions as the serializers write them; chartJsonOf reads them
-   into the JSON Save sends. */
-function chartDataOnly(){
-  const parts = writeChartParts();
-  return REGION_NAMES.map(name=>
-    `/* @@EDIT:${name}:START@@ */\n${parts[name]}\n/* @@EDIT:${name}:END@@ */`
-  ).join('\n\n') + '\n';
-}
 /* The chart's contents without the page: src/chart.json with pictures inlined. */
 async function exportChartData(){
   clearFileStatus();
@@ -196,8 +188,8 @@ function chartOfText(text){
           comments: readRegionArray(text, 'COMMENTS'), tagCats: readRegionArray(text, 'TAGCATS'),
           refs: readRegionArray(text, 'REFS'), settings: readRegionObject(text, 'SETTINGS')};
 }
-/* The chart as JSON with every item a record (chart.schema.json), made from the
-   regions as written, so it carries what a Save would. */
+/* A chart in a file of any form as the file this page writes: a Save an
+   older page kept in its outbox as regions. */
 function chartJsonOf(text){
   const c = chartOfText(text);
   const settings = Object.assign({}, c.settings || {});
@@ -512,12 +504,14 @@ function markReadOnly(){
   document.body.classList.add('read-only');
   if(inkTool) setInkTool(null);   // a reader holds no pencil
   setSaveState(null);
-  // May run during load before these panels exist; each is tried separately.
-  try{ closeEditForm(); }catch(e){}
-  try{ closeEdgePopover(); }catch(e){}
-  /* …and drawn again, as markEditable does: some controls ask readOnlyView
-     while they are built. */
-  try{ if(nodes.size) rebuildChart(); }catch(e){}
+  /* What was open closes, and the chart is drawn again, as markEditable
+     does: some controls ask readOnlyView while they are built. Once the
+     script has run, since at load the parts after this one are not there. */
+  Promise.resolve().then(()=>{
+    closeEditForm();
+    closeEdgePopover();
+    if(nodes.size) rebuildChart();
+  });
 }
 /* On the site every visitor starts as a reader from the first frame; the owner
    is let back in by markEditable once the service confirms them (SITE_API,
@@ -895,7 +889,7 @@ function scheduleDraft(){
     clearTimeout(draftTimer); draftTimer = 0;
     /* Clean again — just saved, or undone back to what was saved. This
        is the chart a draft written from here on is made on top of. */
-    try{ draftBase = chartPrint(chartData()); }catch(e){}
+    try{ draftBase = chartPrint(chartData()); }catch(e){ caughtFault('chartPrint', e); }
     /* …unless it is the one being offered back, which is the reader's to
        keep or throw away. */
     if(!draftOffer) dropDraft();
@@ -913,7 +907,7 @@ document.addEventListener('visibilitychange', ()=>{
    then simply dirty, and Save publishes it the usual way. */
 function restoreChartData(data){
   applyEdit(()=> putChartData(data));
-  try{ buildSideTabs(); }catch(e){}
+  try{ buildSideTabs(); }catch(e){ caughtFault('buildSideTabs', e); }
 }
 let draftOffer = null;
 function hideDraftBar(){
@@ -926,11 +920,11 @@ async function lookForDraft(){
   if(draftLooked) return;
   if(readOnlyView || lookBackSha()) return;
   draftLooked = true;
-  try{ draftBase = chartPrint(chartData()); }catch(e){}
+  try{ draftBase = chartPrint(chartData()); }catch(e){ caughtFault('chartPrint', e); }
   const draft = await readDraft();
   if(!draft || !draft.data || !Array.isArray(draft.data.nodes)) return;
   let same = false;
-  try{ same = JSON.stringify(draft.data) === JSON.stringify(chartData()); }catch(e){}
+  try{ same = JSON.stringify(draft.data) === JSON.stringify(chartData()); }catch(e){ caughtFault('chartData', e); }
   if(same){ if(!isDirty()) dropDraft(); return; }
   if(readOnlyView) return;
   showDraftBar(draft, !!draft.base && draft.base !== draftBase);
@@ -986,7 +980,7 @@ function markEditable(){
     readerPreview = false;
     document.body.classList.remove('reader-preview');
   }
-  try{ rebuildChart(); }catch(e){}
-  try{ refreshSaveUI(); }catch(e){}
-  try{ lookForDraft(); }catch(e){}
+  try{ rebuildChart(); }catch(e){ caughtFault('rebuildChart', e); }
+  try{ refreshSaveUI(); }catch(e){ caughtFault('refreshSaveUI', e); }
+  try{ lookForDraft(); }catch(e){ caughtFault('lookForDraft', e); }
 }

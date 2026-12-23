@@ -196,7 +196,7 @@ function imageAspect(src){
         ? probe.naturalHeight / probe.naturalWidth : 0;
       if(!r || imgAspects.get(src) === r) return;
       imgAspects.set(src, r);
-      requestAnimationFrame(()=>{ try{ rebuildChart(); }catch(e){} });
+      requestAnimationFrame(()=>{ try{ rebuildChart(); }catch(e){ caughtFault('rebuildChart', e); } });
     };
     probe.onerror = ()=>{};
     probe.src = shownSrc(src);
@@ -341,6 +341,18 @@ function haloLight(halo, gw, g, key){
   floods[0].setAttribute('flood-opacity', Math.min(0.95, 0.95 / Math.pow(k, 0.25)).toFixed(3));
   floods[1].setAttribute('flood-opacity', Math.min(1, 0.5 / Math.sqrt(k)).toFixed(3));
   halo.style.setProperty('--halo', `url(#${id})`);
+}
+/* Filters no halo names any more (an entry deleted, a card closed), so the
+   defs do not grow with every entry ever lit. */
+function dropUnusedHalos(){
+  const base = document.getElementById('sel-halo'), defs = base && base.parentNode;
+  if(!defs) return;
+  const used = new Set();
+  document.querySelectorAll('[style*="--halo"]').forEach(e=>{
+    const m = /url\(#([^)]+)\)/.exec(e.style.getPropertyValue('--halo'));
+    if(m) used.add(m[1]);
+  });
+  defs.querySelectorAll('filter[id^="sel-halo-"]').forEach(f=>{ if(!used.has(f.id)) f.remove(); });
 }
 /* The outline of any shape an entry draws, as a path, for fittedDash. */
 function outlineDOf(elm){

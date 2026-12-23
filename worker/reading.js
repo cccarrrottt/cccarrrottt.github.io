@@ -1,6 +1,7 @@
 import {appReady, appTokenFor} from './github.js';
 import {httpError} from './http.js';
-import {dataOf, parseDataPlace, sameRepo} from './place.js';
+import {blobSha} from './chart.js';
+import {EMPTY_CHART_TEXT, NO_CHART, dataOf, livePlace, parseDataPlace, sameRepo} from './place.js';
 import {readSuggestion} from './suggestions.js';
 import {SUGGESTION_PAGES} from './config.js';
 
@@ -67,6 +68,21 @@ export async function chartAt(env, url){
                         p.token, 'application/vnd.github.raw+json');
   if(!res.ok) throw httpError(res.status === 404 ? 404 : 502, `GitHub answered ${res.status}.`);
   return res.text();
+}
+
+/* GET /chart: the chart as the repository has it now, and git's id for it,
+   so a page shows a Save at once rather than when the site is published
+   again. Where the chart is kept is read as the app, as for any reader. */
+export async function chartNow(env){
+  env = await livePlace(env, null, true);
+  const d = dataOf(env);
+  const token = await appReading(env, d.repo, 'contents');
+  const res = await ask(`https://api.github.com/repos/${d.repo}/contents/${path(d.path)}?ref=${encodeURIComponent(d.branch)}`,
+                        token, 'application/vnd.github.raw+json');
+  if(res.status === 404) return {sha: NO_CHART, chart: EMPTY_CHART_TEXT};
+  if(!res.ok) throw httpError(502, `GitHub answered ${res.status}.`);
+  const chart = await res.text();
+  return {sha: await blobSha(chart), chart};
 }
 
 /* GET /suggestions/open: what a reader who is not signed in sees. */

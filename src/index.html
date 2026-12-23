@@ -955,8 +955,10 @@
   }
   /* The chart is fetched with the parts and put where the build puts it,
      in a JSON script element a browser does not run, so the program reads
-     it the one way it reads it in the built page (CHART_IN, 01-store.js). */
-  Promise.all([get('chart.json'), get('i18n/ru.json')].concat(PARTS.map(function(p){
+     it the one way it reads it in the built page (CHART_IN, 01-store.js).
+     With none beside the sources, the empty chart, as build.py draws it. */
+  var noChart = function(){ return '{\n  "nodes": []\n}\n'; };
+  Promise.all([get('chart.json').catch(noChart), get('i18n/ru.json')].concat(PARTS.map(function(p){
     /* The chart's core is a module the write service imports; in the page
        its `export`s are taken off, as build.py takes them off. */
     return get('app/' + p).then(function(t){

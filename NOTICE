@@ -17,9 +17,10 @@ THE CONTENT -- not covered by LICENSE
   "Encyclopedia Rizomatica" is one chart made on this platform, Rizomatica API, and what it shows
   belongs to its own authors, not to the platform:
 
-    src/chart.json       the chart: its entries, notes, tags and references
-    src/media/           pictures, video and fonts the chart carries
-    tests/fixtures/      a copy of that chart and its files, used by the tests
+    the chart's repository (00-config.js, `data`): its entries, notes,
+                         tags and references, and the pictures, video and
+                         fonts in media/ beside it
+    tests/fixtures/      a chart and its files, used by the tests
 
   - Franchises, titles, characters and brands named in the chart, among them
     Transformers and every related name, are trademarks and works of their

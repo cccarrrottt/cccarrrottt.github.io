@@ -238,10 +238,8 @@
     deselect();
 
     /* ---- a note's place survives a save ---- */
-    out.noteAtSaved = /noteAt:0\.25/.test(serializeEdgeStyles([{from:'a', to:'b', routing:'orthogonal',
-      dash:'solid', arrow:true, note:'n', noteAt:0.25, noteSnap:'leg:1'}])) &&
-      /noteSnap:'leg:1'/.test(serializeEdgeStyles([{from:'a', to:'b', routing:'orthogonal',
-      dash:'solid', arrow:true, note:'n', noteAt:0.25, noteSnap:'leg:1'}]));
+    { const w = fileEdgeStyle({from:'a', to:'b', routing:'orthogonal', dash:'solid', arrow:true, note:'n', noteAt:0.25, noteSnap:'leg:1'});
+      out.noteAtSaved = w.noteAt === 0.25 && w.noteSnap === 'leg:1'; }
 
     /* ---- a remark on a leg moves with that leg ---- */
     applyEdit(()=>{
@@ -1564,9 +1562,9 @@
          never said writes nothing about its corners at all (and an old
          square:true is written back as it was, so an untouched region is
          untouched). */
-      const one = (sq)=> serializeEdgeStyles([{from:'a', to:'b', routing:'orthogonal', dash:'solid',
-                                               arrow:true, square:sq}]);
-      out.serialized = /square:false/.test(one(false)) && !/square:/.test(one(undefined));
+      const one = (sq)=> JSON.stringify(fileEdgeStyle({from:'a', to:'b', routing:'orthogonal', dash:'solid',
+                                                        arrow:true, square:sq}));
+      out.serialized = /"square":false/.test(one(false)) && !/"square":/.test(one(undefined));
       /* …and the bar over a hovered entry sets them. */
       const bar = document.getElementById('styleBar');
       const press = (group, value)=> bar.querySelector(
@@ -1607,8 +1605,8 @@
       await wait(150);
       out.noteBare = out.frameOneButton && !!plate() && plate().classList.contains('bare') && !plate().style.stroke &&
         +plate().getAttribute('rx') > 0 &&
-        /noteFrame:false/.test(serializeEdgeStyles(EDGE_STYLES)) &&
-        /noteSquare:false/.test(serializeEdgeStyles(EDGE_STYLES));
+        /"noteFrame":false/.test(JSON.stringify(EDGE_STYLES.map(fileEdgeStyle))) &&
+        /"noteSquare":false/.test(JSON.stringify(EDGE_STYLES.map(fileEdgeStyle)));
       // A portrait's corners are its card's.
       applyEdit(()=> workingNodes.push(['sqP', 'Portrait', null, null, null, 'ellipse',
                                         {pos:[X + 500, Y], square:true}]));
@@ -2674,7 +2672,7 @@
       document.querySelector('#styleBar [data-group="corners"] button[data-value="round"]').click();
       await wait(150);
       out.roundWritten = entryOpts(workingEntry('feS').entry).square === false &&
-        /square:false/.test(serializeNodes([workingEntry('feS').entry])) &&
+        fileNodes([workingEntry('feS').entry])[0].square === false &&
         !hasSquareCorners(nodes.get('feS'));
       closeStyleBar();
     }
@@ -2904,9 +2902,8 @@
       box.dispatchEvent(new Event('change'));
       await wait(60);
       out.keySaved = SETTINGS.legend && SETTINGS.legend['border:dashdot'] === 'Not yet confirmed';
-      out.keyWritten = /legend: \{'border:dashdot': 'Not yet confirmed'\}/.test(serializeSettings(SETTINGS));
-      out.keyRead = cleanLegend(readRegionObject('/* @@EDIT:SETTINGS:START@@ */\n' + serializeSettings(SETTINGS) +
-        '\n/* @@EDIT:SETTINGS:END@@ */', 'SETTINGS').legend)['border:dashdot'] === 'Not yet confirmed';
+      out.keyWritten = /"legend":\{"border:dashdot":"Not yet confirmed"\}/.test(JSON.stringify(fileSettings(SETTINGS)));
+      out.keyRead = cleanLegend(JSON.parse(chartFileText()).settings.legend)['border:dashdot'] === 'Not yet confirmed';
       /* Saying what the program already says is no setting at all. */
       const am = KEY_MARKS.find(m=> m.key === 'shape:amalgam');
       setKeyMeaning('shape:amalgam', am.meaning);
@@ -2943,7 +2940,7 @@
       /* The words stand inside the turned box. */
       const tb = tText.getBoundingClientRect(), bb = tRect.getBoundingClientRect();
       out.turnTextInside = tb.height > tb.width && tb.top >= bb.top - 1 && tb.bottom <= bb.bottom + 1;
-      out.turnStored = /rot:90/.test(serializeNodes(workingNodes.filter(it=> it[0] === 'bq3')));
+      out.turnStored = /"rot":90/.test(JSON.stringify(fileNodes(workingNodes.filter(it=> it[0] === 'bq3'))));
       /* A connector meets the turned box, not the one it used to be. */
       const r = routeOf('bq3', 'bq4');
       const last = r && r[0];
@@ -3216,7 +3213,7 @@
            the sides are written down with the points, and go with them. */
         const st = EDGE_STYLES.find(s=> s.from === 'hm1' && s.to === 'hm2');
         out.sidesKept = !!st && Array.isArray(st.bendSides) && st.bendSides.length === 2 &&
-          /bendSides:\s*\[/.test(serializeEdgeStyles(EDGE_STYLES));
+          /"bendSides":\[/.test(JSON.stringify(EDGE_STYLES.map(fileEdgeStyle)));
         applyEdit(()=>{ setBendList('hm1', 'hm2', []); });
         const st2 = EDGE_STYLES.find(s=> s.from === 'hm1' && s.to === 'hm2');
         out.sidesCleared = !st2 || !st2.bendSides;
@@ -4943,9 +4940,9 @@
     out.tagColour = JSON.stringify(['tgA','tgB','tgC'].map(id=> nodes.get(id).colors));
     out.tagColourTaken = nodes.get('tgA').colors[0] === '#3a6fd8' && nodes.get('tgB').colors[0] === '#3a6fd8' &&
                          nodes.get('tgC').colors[0] === '#22cc22';
-    out.tagColourSaved = /tagColors: \{'work-a': '#3a6fd8'\}/.test(serializeSettings(SETTINGS));
+    out.tagColourSaved = /"tagColors":\{"work-a":"#3a6fd8"\}/.test(JSON.stringify(fileSettings(SETTINGS)));
     SETTINGS.tagColors = Object.assign({}, SETTINGS.tagColors, {'fan-fiction': '#ff0000'});
-    out.specialRefused = !/fan-fiction/.test(serializeSettings(SETTINGS)) && tagColorOf('fan-fiction') === null;
+    out.specialRefused = !/fan-fiction/.test(JSON.stringify(fileSettings(SETTINGS))) && tagColorOf('fan-fiction') === null;
     setSideTab(document.getElementById('tagsPanel'), true);
     await wait(250);
     const ffRow = document.querySelector('#tagsList .legend-item[data-tag="fan-fiction"] .swatch:not(.ground-swatch)');
@@ -4987,13 +4984,13 @@
       box.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}));
       await wait(250);
       g.inkSet = ink();
-      g.saved = /groundColors: \{fanfic:\{base:'#2e86de'\}\}/.test(serializeSettings(SETTINGS));
+      g.saved = /"groundColors":\{"fanfic":\{"base":"#2e86de"\}\}/.test(JSON.stringify(fileSettings(SETTINGS)));
       g.squareShows = squares()[0].style.background;
       g.glowKept = squares()[1].classList.contains('ground-default');
       row().querySelector('.ground-reset').click();
       await wait(250);
       g.inkBack = ink();
-      g.cleared = !SETTINGS.groundColors && !/groundColors/.test(serializeSettings(SETTINGS));
+      g.cleared = !SETTINGS.groundColors && !/groundColors/.test(JSON.stringify(fileSettings(SETTINGS)));
       undoLastEdit(); await wait(250);
       g.undone = ink();
       redoLastEdit(); await wait(250);
@@ -5086,7 +5083,7 @@
                   .querySelector('.key-name-input');
     own.value = 'Entity'; own.dispatchEvent(new Event('change')); await wait(200);
     out.legendOwnRow = (SETTINGS.legendOwn || []).some(r=> r.name === 'Entity') &&
-                       /legendOwn:/.test(serializeSettings(SETTINGS));
+                       /"legendOwn":/.test(JSON.stringify(fileSettings(SETTINGS)));
     setSideTab(document.getElementById('keyPanel'), false);
     markReadOnly(); await wait(200);
     // Since 20.11 the reader reads the legend too, and only reads it.

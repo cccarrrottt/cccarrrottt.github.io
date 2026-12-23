@@ -66,8 +66,24 @@ function partText(n){
   return n.startsWith('../core/') ? t.replace(/^export (?=(?:async )?function[ *]|const |let |class )/gm, '') : t;
 }
 
+/* The suite's chart in place of the one built in (the platform keeps none),
+   written as build.py's chart_script writes it. */
+const FIXTURE = path.join(ROOT, 'tests', 'fixtures');
+function withFixture(html){
+  const open = '<script type="application/json" id="chart-data">\n';
+  const a = html.indexOf(open), b = a < 0 ? -1 : html.indexOf('\n</script>', a + open.length);
+  if(b < 0) return html;
+  const body = fs.readFileSync(path.join(FIXTURE, 'chart.json'), 'utf8').replace(/\n+$/, '')
+    .replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  return html.slice(0, a + open.length) + body + html.slice(b);
+}
+function mediaOf(pathname){
+  const own = path.join(FIXTURE, pathname), built = path.join(ROOT, 'dist', pathname);
+  return fs.existsSync(own) ? own : fs.existsSync(built) ? built : null;
+}
+
 (async () => {
-  const html = fs.readFileSync(path.join(ROOT, 'dist', 'rizomatica.html'), 'utf8');
+  const html = withFixture(fs.readFileSync(path.join(ROOT, 'dist', 'rizomatica.html'), 'utf8'));
   const program = PARTS.map(partText).join('');
   const browser = await chromium.launch();
   const ctx = await browser.newContext({viewport: {width: 1500, height: 950}, serviceWorkers: 'block'});
@@ -78,8 +94,8 @@ function partText(n){
   await ctx.route(API + '/**', r => r.fulfill({status: 401, headers: {'Access-Control-Allow-Origin': SITE}, contentType: 'application/json', body: '{"error":"not signed in."}'}));
   await ctx.route(SITE + '/**', r => {
     const u = new URL(r.request().url());
-    const file = path.join(ROOT, 'dist', u.pathname);
-    if(u.pathname.startsWith('/media/') && fs.existsSync(file)) return r.fulfill({status: 200, body: fs.readFileSync(file)});
+    const file = u.pathname.startsWith('/media/') && mediaOf(u.pathname);
+    if(file) return r.fulfill({status: 200, body: fs.readFileSync(file)});
     return r.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: html});
   });
   const page = await ctx.newPage();
@@ -114,7 +130,7 @@ function partText(n){
      what a reader downloads: what share of those bytes ran. The parts
      cannot be told apart in it, so this is the total only. */
   const SITE_DIR = path.join(ROOT, 'dist', 'site');
-  const siteHtml = fs.readFileSync(path.join(SITE_DIR, 'index.html'), 'utf8');
+  const siteHtml = withFixture(fs.readFileSync(path.join(SITE_DIR, 'index.html'), 'utf8'));
   const ctx2 = await browser.newContext({viewport: {width: 1500, height: 950}, serviceWorkers: 'block'});
   await ctx2.route('https://fonts.googleapis.com/**', quiet);
   await ctx2.route('https://fonts.gstatic.com/**', quiet);
@@ -125,8 +141,8 @@ function partText(n){
     const name = u.pathname.slice(1);
     if(/^[\w.-]+\.(js|css)$/.test(name) && fs.existsSync(path.join(SITE_DIR, name)))
       return r.fulfill({status: 200, contentType: name.endsWith('.css') ? 'text/css' : 'text/javascript', body: fs.readFileSync(path.join(SITE_DIR, name))});
-    const file = path.join(ROOT, 'dist', u.pathname);
-    if(u.pathname.startsWith('/media/') && fs.existsSync(file)) return r.fulfill({status: 200, body: fs.readFileSync(file)});
+    const file = u.pathname.startsWith('/media/') && mediaOf(u.pathname);
+    if(file) return r.fulfill({status: 200, body: fs.readFileSync(file)});
     return r.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: siteHtml});
   });
   const p2 = await ctx2.newPage();
@@ -140,6 +156,7 @@ function partText(n){
   await p2.goto(SITE + '/');
   await p2.waitForFunction(() => document.querySelector('#nodeLayer .node') && document.body.classList.contains('read-only'));
   await readAsAReader(p2);
+  const reached = await p2.evaluate(() => [...new Set(window.stubsReached || [])]);
   const cov2 = await p2.coverage.stopJSCoverage();
   const app = cov2.find(s => /\/app\.[0-9a-f]+\.js$/.test(s.url));
   const ran2 = ranBytes(app.functions, app.source.length);
@@ -157,6 +174,8 @@ function partText(n){
   }
   console.log(`  the reader's page threw ${faults.length} time(s), and asked for the editor ${asked.length}`);
   for(const f of faults) console.log('    ' + f);
-  if(faults.length || asked.length) process.exitCode = 1;
+  /* A stand-in tools/lazy.js promises a reader never asks for (stubReached). */
+  console.log(`  and asked ${reached.length} stand-in(s) promised never to be asked${reached.length ? ': ' + reached.join(', ') : ''}`);
+  if(faults.length || asked.length || reached.length) process.exitCode = 1;
   await browser.close();
 })();

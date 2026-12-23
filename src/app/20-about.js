@@ -3,9 +3,16 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.37.3';
+const APP_VERSION = '0.38.0';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.38.0', date:'2026-12-22', title:'At once', notes:[
+'A Save shows to every reader at once. The site\'s page asks the write service for the chart as the repository has it now and draws that, rather than the chart the site was last published with; a Save no longer waits minutes for the publish, and the owner\'s page that was behind becomes an editor on the chart it then shows instead of asking to be reloaded.',
+'The platform\'s repository keeps no chart of its own: the chart lives where `data` says, and a checkout draws an empty one. The lists of what a chart file holds (its parts, their names, its settings, a template\'s keys) are written from the file\'s schema, so a field is added in one place.',
+'The chart\'s file is made from the values the page holds, not written as JavaScript and read back; it is the same file, byte for byte.',
+'Faults that were swallowed are told: a throw of the page\'s own that it catches to go on, and an editing function asked for on a reader\'s page before the editor came, now reach the list of faults in About. The first one found: on the site the page\'s first redraw as a reader stopped half way.',
+'A halo\'s filter goes with its entry, so the drawing no longer keeps one for every entry ever drawn.'
+  ]},
   {v:'0.37.3', date:'2026-12-22', title:'Without asking which', notes:[
 'Signing in asks once whether to remember you on this device. Remembered, the next sign-in takes the GitHub account the browser is signed in to without asking which, and the sign-in outlasts the browser being closed; not remembered, GitHub asks which account each time, and the sign-in ends with the browser. Sign out forgets the choice.',
 'Connecting Google Drive, Yandex Disk or Dropbox takes the account the browser is signed in to there, without asking which. Google still asks for its consent, without which a drive connected again would not stay connected.'
@@ -1228,23 +1235,21 @@ function chartData(){
           stickers: STICKERS, media: MEDIA, comments: COMMENTS,
           tagCats: TAG_CATS, refs: REFS, settings: SETTINGS};
 }
-/* The regions and what each is written as, one list kept in step with
-   SAVED_REGIONS. The serializers decide what a chart says; chartJsonOf turns it
-   into the file. */
-const REGION_NAMES = ['NODES','EDGESTYLES','STICKERS','MEDIA','COMMENTS','TAGCATS','REFS','SETTINGS'];
-function writeChartParts(){
+/* The chart as its file holds it (chart.schema.json), made from the values
+   the page holds: what Save sends and Export writes. */
+function chartFileOf(){
+  const records = fileNodes(workingNodes);
   return {
-    NODES:      serializeNodes(workingNodes),
-    EDGESTYLES: serializeEdgeStyles(EDGE_STYLES),
-    STICKERS:   serializeStickers(STICKERS),
-    MEDIA:      serializeMedia(MEDIA),
-    COMMENTS:   serializeComments(COMMENTS),
-    TAGCATS:    serializeTagCats(TAG_CATS),
-    REFS:       serializeRefs(REFS),
-    SETTINGS:   serializeSettings(SETTINGS)
+    $schema: SITE_BASE + '/chart.schema.json',
+    format: DATA_FORMAT,
+    nodes: records.filter(r=> r.shape !== 'split'),
+    // A split is a point on a line, kept apart from the entries (see chartOfJson).
+    splits: records.filter(r=> r.shape === 'split').map(splitRecordOf),
+    edgeStyles: EDGE_STYLES.map(fileEdgeStyle), stickers: fileStickers(STICKERS), media: fileMedia(MEDIA),
+    comments: fileComments(COMMENTS), tagCats: fileTagCats(TAG_CATS), refs: fileRefs(REFS), settings: fileSettings(SETTINGS)
   };
 }
-function chartFileText(){ return chartText(chartJsonOf(chartDataOnly())); }
+function chartFileText(){ return chartText(chartFileOf()); }
 /* Where the chart stands in a page: its one JSON script element. Written in
    pieces, like PAGE_BEGIN_MARK. */
 const CHART_OPEN_TAG = '<script type="application/json" id="' + CHART_ELEMENT_ID + '">';

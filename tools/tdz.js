@@ -44,6 +44,8 @@ const KNOWN = {
     why: 'returns from the catch at its top while bendLayer is not declared yet, which it is not on the first draw'},
   scheduleDraft: {names: ['DRAFT_DELAY', 'draftOffer', 'draftDbPromise'],
     why: 'returns at once until the draft store has been looked at (draftLooked), which happens after start-up'},
+  takeLiveChart: {names: ['INK_WIDTH', 'textViewBody'],
+    why: 'draws only once the service has answered (after an await), which is after start-up'},
   showTagline: {names: ['richFields'],
     why: 'returns before the field until part 25 has made it rich (taglineFieldReady), which is after richFields exists'}
 };

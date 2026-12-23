@@ -37,16 +37,16 @@ function setReaderPreview(on){
     if(readOnlyView) return;
     readerPreview = true;
     document.body.classList.add('reader-preview');
-    try{ closeNodeEditor(); }catch(e){}
-    try{ deselect(); }catch(e){}
+    try{ closeNodeEditor(); }catch(e){ caughtFault('closeNodeEditor', e); }
+    try{ deselect(); }catch(e){ caughtFault('deselect', e); }
     markReadOnly();
   } else {
     readerPreview = false;
     document.body.classList.remove('reader-preview');
     readOnlyView = false;
     document.body.classList.remove('read-only');
-    try{ rebuildChart(); }catch(e){}
-    try{ refreshSaveUI(); }catch(e){}
+    try{ rebuildChart(); }catch(e){ caughtFault('rebuildChart', e); }
+    try{ refreshSaveUI(); }catch(e){ caughtFault('refreshSaveUI', e); }
   }
   const b = document.getElementById('readerToggle');
   if(b){

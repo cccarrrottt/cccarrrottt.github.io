@@ -85,9 +85,14 @@ settings}`, one record to a line — and the same file is what "Export the
 contents" writes and Import reads; `src/site/chart.schema.json` (published
 at the site's root) describes it. A field added to an entry or a connector
 belongs in the schema too; `tools/chart_check.js` holds the owner's chart to
-it and the suite a chart of every kind. A new part at the top of the file
-also belongs in `CHART_KEYS` (`worker/chart.js`), which refuses a save with
-a part it does not know. Import still reads the `@@EDIT@@` regions of a file
+it and the suite a chart of every kind. The lists a program needs of
+it — the parts in their order (`CHART_KEYS`, which the service refuses a
+save beyond), what each is called (`CHART_PART_WORDS`), the settings a
+file carries (`SETTINGS_FILE_KEYS`), a template's keys (`TEMPLATE_KEYS`)
+— are the schema's: `node tools/fields.js` writes them into the core
+between its marks, and `build_guard` fails when they are behind. A new
+part at the top also wants its way of naming records in `CHART_LISTS`
+(`worker/chart.js`), which `tests/worker.js` holds to the schema's lists. Import still reads the `@@EDIT@@` regions of a file
 from before 0.23.0 (`chartOfText`), and a page from then still opens.
 
 ## Where the chart's contents actually live
@@ -96,9 +101,11 @@ from before 0.23.0 (`chartOfText`), and a page from then still opens.
 below) — for a copy whose `data` is this repository, `src/chart.json`.
 Save on the published site commits it through the write service
 (`worker/`), so that file is current by construction, and `build.py` makes
-the page from `src/` and that file and nothing else. When `data` names
-another repository, `src/chart.json` here is only what the suite and a
-fresh checkout draw, not the chart the site publishes.
+the page from `src/` and that file and nothing else. This repository's
+`data` names another, so it holds no `src/chart.json`: a checkout builds
+the empty chart (`EMPTY_CHART_TEXT`), `src/index.html` draws it too, the
+build guard and `tools/chart_check.js` take the suite's fixture, and CI
+fetches the real one to publish.
 
 It goes into the page as JSON in a `<script type="application/json"
 id="chart-data">`, which a browser does not run; `CHART_IN` (`01-store.js`)
@@ -158,7 +165,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 229 named scenarios, and they do not depend on one another —
+The suite is 230 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -294,7 +301,10 @@ site") and `build_guard`:
   by wrangler on deploy), listed for the owner at the top of About. At
   most `MAX_FAULT_COUNTS_A_DAY` are counted a day (`withinFaultBudget`):
   the Origin it checks is one a script can write, and a flood must not
-  bury the list or spend the namespace's writes.
+  bury the list or spend the namespace's writes. A throw of the page's own
+  that it catches to go on is told too (`caughtFault`: a fault on the site,
+  a warning elsewhere); an empty `catch` is for what the browser may refuse
+  (storage, a pointer's capture, the clipboard), never for the program.
 - **Where the site lives is said once**, in `src/app/00-config.js`
   (`SITE_CONFIG`: `site`, `api`, `repo`, one quoted string to a line, so
   `build.py` and the suite read it as text). `SITE_BASE`, `SITE_API` and
@@ -374,7 +384,13 @@ site") and `build_guard`:
   save whose base is not the file on `main`, and the owner's page refuses to
   become an editor when `/me` reports a different id. Moving to the next
   base after a save is what lets two saves in a row work before the site
-  has rebuilt.
+  has rebuilt. And a page on the site asks the service for the chart as
+  the repository has it now (`GET /chart`, `chartNow` in
+  `worker/reading.js`, kept by Cloudflare `CHART_NOW_KEPT_S`) as it opens,
+  and takes it in place of the one built in when they differ
+  (`takeLiveChart`, `36-site-owner.js`) — never over a Save of its own
+  still unsent — so a Save shows to every reader at once, and the owner's
+  page that was behind becomes an editor on the chart it now shows.
 - **What the page sends is the file, as the service writes it** —
   both write it with the core's `chartText`, one item to a line — but
   for each embedded picture past 2 KB, which goes as its path,
@@ -642,7 +658,11 @@ How it holds together, since the page is still one scope:
   A function a reader needs an ANSWER from must not live in a lazy part —
   a stand-in answers `undefined`. `tools/lazy.js` reports every call from
   another part whose answer is used; its `KNOWN` says, name by name, why
-  `undefined` is harmless there.
+  `undefined` is harmless there — and those of them it does not list in
+  `ASKED_BY_READERS` are promises that a reader never asks at all, so their
+  stand-ins report themselves when called (`stubReached`, a fault in
+  About's list); `tools/bench-reader-code.js` and the published-site
+  scenario fail on one.
 - **Listeners in a lazy part are registered when it arrives**, after
   every other part's, on the owner's page only. One that must run before
   another's on the same target does not belong in a lazy part.
