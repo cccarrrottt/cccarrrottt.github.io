@@ -77,18 +77,29 @@ import {resolve, suggest, suggestions} from './suggestions.js';
 /* Every reader's page asks /chart as it opens; Cloudflare keeps the answer a
    few seconds, so a crowd costs GitHub one read, and a Save shows that soon. */
 export const CHART_NOW_KEPT_S = 15;
-async function keptBriefly(request, answer){
+/* What anybody may read (/history, /chart-at, /suggestions/open) is kept as
+   briefly, and an address may ask READ_LIMIT of it a minute: each miss spends
+   the app's GitHub allowance, which Save and the pictures share. */
+export const READ_KEPT_S = 30;
+export const TOO_MANY_READS = 'too many requests at once; wait a minute.';
+async function keptBriefly(request, answer, key){
   const cache = typeof caches !== 'undefined' && caches.default;
-  const key = new Request(new URL(request.url).origin + '/chart', {method: 'GET'});
+  const at = new Request(new URL(request.url).origin + (key || '/chart'), {method: 'GET'});
   const origin = request.headers.get('Origin') || '';
   if(cache){
-    const hit = await cache.match(key);
+    const hit = await cache.match(at);
     if(hit && hit.headers.get('Access-Control-Allow-Origin') === origin) return hit;
   }
   const res = await answer();
-  if(cache && res.ok) await cache.put(key, res.clone());
+  if(cache && res.ok) await cache.put(at, res.clone());
   return res;
 }
+export async function tooManyReads(env, request){
+  if(!env.READ_LIMIT) return false;
+  const who = request.headers.get('CF-Connecting-IP') || 'nobody';
+  try{ return !(await env.READ_LIMIT.limit({key: who})).success; }catch(e){ return false; }
+}
+const READS = new Set(['/history', '/chart-at', '/suggestions/open']);
 
 export default {
   async fetch(request, env){
@@ -112,11 +123,17 @@ export default {
       if(request.method === 'POST' && url.pathname === '/save') return json(withSession(await save(env, request, ctx)), 200, h);
       if(request.method === 'GET' && url.pathname === '/places') return json(withSession(await places(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/place') return json(withSession(await place(env, request, ctx)), 200, h);
-      if(request.method === 'GET' && url.pathname === '/history') return json(await history(env, url), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=60'}));
+      if(request.method === 'GET' && READS.has(url.pathname) && await tooManyReads(env, request))
+        return json({error: TOO_MANY_READS}, 429, Object.assign({}, h, {'Retry-After': '60'}));
+      const readKey = url.pathname + url.search;
+      if(request.method === 'GET' && url.pathname === '/history') return await keptBriefly(request, async () =>
+        json(await history(env, url), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=' + READ_KEPT_S})), readKey);
       if(request.method === 'GET' && url.pathname === '/chart') return await keptBriefly(request, async () =>
         json(await chartNow(env), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=' + CHART_NOW_KEPT_S})));
-      if(request.method === 'GET' && url.pathname === '/chart-at') return new Response(await chartAt(env, url), {status: 200, headers: Object.assign({'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600'}, h)});
-      if(request.method === 'GET' && url.pathname === '/suggestions/open') return json(await openSuggestions(env), 200, h);
+      if(request.method === 'GET' && url.pathname === '/chart-at') return await keptBriefly(request, async () =>
+        new Response(await chartAt(env, url), {status: 200, headers: Object.assign({'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600'}, h)}), readKey);
+      if(request.method === 'GET' && url.pathname === '/suggestions/open') return await keptBriefly(request, async () =>
+        json(await openSuggestions(env), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=' + READ_KEPT_S})), readKey);
       if(request.method === 'GET' && url.pathname === '/suggestions') return json(withSession(await suggestions(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/suggest') return json(withSession(await suggest(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/report'){ await report(env, request); return new Response(null, {status: 204, headers: h}); }
