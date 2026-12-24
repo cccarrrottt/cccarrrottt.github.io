@@ -8,11 +8,7 @@ chart. *Encyclopedia Rizomatica*, a continuity map of the Transformers G1
 "OG World", is the chart it publishes at <https://encyclopediarizomatica.github.io>.
 The repository is the only place the chart lives.
 
-Formerly *Rhizome Project*, before that *Axiom Nexus*. Older names are still
-read: `RHIZOME_*` variables and secrets when no `RIZOMATICA_*` one exists,
-`rhizome.*` browser keys (copied once by `carryOverRhizome`), the IndexedDB
-names, the `rhizome-suggestion:` issue mark, and the old `rhizome-api`
-service for drive pictures picked before the rename.
+Formerly *Axiom Nexus*; browser keys kept under that name are still read.
 
 How the code is worked on, and what has already been decided, is in
 [CLAUDE.md](CLAUDE.md). To run a copy of your own, see

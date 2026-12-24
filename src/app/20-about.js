@@ -13,6 +13,9 @@ const VERSION_LOG = [
 'An empty figure is its outline round one grid cell, as an empty box is that cell, and none may be made smaller.',
 'A merge\'s straight drop offers a corner to take a quarter in from either end as well as in its middle.'
   ]},
+  {v:'0.38.4', date:'2026-12-24', title:'One name', notes:[
+'The old name is gone from what the platform reads: CI and the write service read only RIZOMATICA_ variables and secrets, the browser keys kept as rhizome.* are no longer copied, and the drafts, the outbox, the drives\' previews and the mark in a suggestion\'s issue are kept under rizomatica names. What was kept under the old ones is left behind.'
+  ]},
   {v:'0.38.3', date:'2026-12-24', title:'Drawn over', notes:[
 'A split\'s dot is one disc of colour: the rim it was drawn with no longer shows as a thin ring round a gradient.',
 'An entry\'s glow starts at its border as drawn, so a heavier border keeps the same glow beyond it; the stickers in its words no longer glow with it.',
