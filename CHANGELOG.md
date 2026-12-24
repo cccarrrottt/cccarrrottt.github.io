@@ -1,10 +1,14 @@
 # Changelog
 
-All notable changes to Rizomatica API (formerly the Rhizome Project), the platform that draws Encyclopedia Rizomatica. The same list is shown in the
+All notable changes to Rizomatica API, the platform that draws Encyclopedia Rizomatica. The same list is shown in the
 chart's own About panel; both are generated from `VERSION_LOG` in
-`src/app.js`, so this file and the page can never disagree.
+`src/app/20-about.js`, so this file and the page can never disagree.
 
 Releases before 0.9.0 were not numbered.
+
+## 0.38.4 — "One name" (2026-12-24)
+
+- The old name is gone from what the platform reads: CI and the write service read only RIZOMATICA_ variables and secrets, the browser keys kept as rhizome.* are no longer copied, and the drafts, the outbox, the drives' previews and the mark in a suggestion's issue are kept under rizomatica names. What was kept under the old ones is left behind.
 
 ## 0.38.3 — "Drawn over" (2026-12-24)
 

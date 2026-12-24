@@ -618,7 +618,7 @@ async function loadSuggestions(){
 
 /* Signed out, the list is read from GitHub directly: the issues are public,
    within GitHub's sixty reads an hour. */
-const SUGGESTION_MARK = 'rhizome-suggestion:';
+const SUGGESTION_MARK = 'rizomatica-suggestion:';
 const SUGGESTION_PAGES = 3;
 function readSuggestionIssue(issue){
   if(!issue || issue.pull_request || typeof issue.body !== 'string') return null;
@@ -856,7 +856,7 @@ window.addEventListener('beforeunload', e=>{
 
 /* The draft: unsaved work kept in this browser while it lasts, so a crash or
    power cut loses nothing. */
-const DRAFT_DB_NAME = 'rhizome.drafts', DRAFT_STORE = 'drafts';
+const DRAFT_DB_NAME = 'rizomatica.drafts', DRAFT_STORE = 'drafts';
 /* Long enough for a burst of typing to be one write, short enough that a
    power cut takes no more than the last few keystrokes. */
 const DRAFT_DELAY = 700;
