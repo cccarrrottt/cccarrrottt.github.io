@@ -148,7 +148,7 @@ function fakeGitHub(){
     if(/^\/contents\//.test(p) && method === 'GET'){
       (gh.contentsBy = gh.contentsBy || []).push([p, gh.users[auth]]);
       const ref = u.searchParams.get('ref');
-      const text = gh.dataAt(ref === 'main' ? gh.head : ref);
+      const text = gh.dataAt(ref === 'main' ? gh.head : ref, decodeURIComponent(p.slice('/contents/'.length)));
       return text == null ? new Response('{}', {status: 404}) : new Response(text, {status: 200});
     }
     let m;
@@ -1796,6 +1796,68 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           r.status === 200 && /kept-place/.test(gh.dataAt(gh.head, 'moved/chart.json')) && placeAsks().length === 0, r.status + ' ' + JSON.stringify(asked));
     gh.variables.delete('RIZOMATICA_DATA');
     w.forgetPlaces();
+
+    /* The owner's other charts: a list in RIZOMATICA_CHARTS, each named by
+       `?c=` on any request, and kept beside the main one until its first
+       Save makes it. */
+    const asOwner = (p, payload) => svc.fetch(new Request(SVC + p, {method: 'POST', headers: {Authorization: 'Bearer ' + s, Origin: SITE,
+      'Content-Type': 'application/json'}, body: JSON.stringify(payload)}), AENV);
+    const read = p => svc.fetch(new Request(SVC + p, {headers: {Origin: SITE}}), AENV);
+    w.forgetCharts();
+    r = await asOwner('/charts', {add: {slug: 'second', title: 'The second chart'}});
+    body = await r.json();
+    const listed = JSON.parse(gh.variables.get('RIZOMATICA_CHARTS') || '[]');
+    check('the owner adds a chart, kept beside the main one until its first Save',
+          r.status === 200 && body.charts.length === 1 && listed[0].data === 'owner/site/src/charts/second/chart.json@main',
+          r.status + ' ' + JSON.stringify(body) + ' ' + JSON.stringify(listed));
+    r = await svc.fetch(new Request(SVC + '/charts', {method: 'POST', headers: {Authorization: 'Bearer ' + ed, Origin: SITE,
+      'Content-Type': 'application/json'}, body: JSON.stringify({add: {slug: 'mine', title: 'An editor\'s'}})}), AENV);
+    check('an editor may not add one', r.status === 403);
+    r = await asOwner('/charts', {add: {slug: 'second', title: 'Again'}});
+    check('nor may an address be taken twice', r.status === 409);
+    r = await asOwner('/charts', {add: {slug: 'Not An Address', title: 'x'}});
+    check('and an address is lower-case letters, digits and dashes', r.status === 400);
+    w.forgetCharts();
+    r = await read('/charts');
+    body = await r.json();
+    check('anybody may read the list, names and addresses only, read as the app',
+          r.status === 200 && JSON.stringify(body.charts) === JSON.stringify([{slug: 'second', title: 'The second chart'}]), JSON.stringify(body));
+    r = await read('/chart?c=second');
+    body = await r.json();
+    check('a chart not saved yet reads as empty, and says where it will be',
+          r.status === 200 && body.sha === w.NO_CHART && body.data === 'owner/site/src/charts/second/chart.json@main', JSON.stringify(body));
+    r = await read('/chart?c=nothing-here');
+    check('a chart not on the list is not there', r.status === 404);
+    r = await read('/chart?c=../x');
+    check('and an address that is not one is refused', r.status === 400);
+    const mainBefore = gh.dataAt(gh.head);
+    r = await svc.fetch(new Request(SVC + '/save?c=second', {method: 'POST', headers: {Authorization: 'Bearer ' + ed, Origin: SITE,
+      'Content-Type': 'application/json'}, body: JSON.stringify({base: w.NO_CHART, chart: edit(mainBefore, c => { for(const k of Object.keys(c)) if(Array.isArray(c[k])) c[k] = []; c.settings = {}; c.refs = [{key: 'second', title: 'Only in the second'}]; })})}), AENV);
+    body = await r.json();
+    const second = gh.dataAt(gh.head, 'src/charts/second/chart.json');
+    check('an editor\'s first Save of it makes its file, and the main chart is as it was',
+          r.status === 200 && /Only in the second/.test(second || '') && gh.dataAt(gh.head) === mainBefore, r.status + ' ' + JSON.stringify(body).slice(0, 200));
+    r = await svc.fetch(new Request(SVC + '/me?c=second', {headers: {Authorization: 'Bearer ' + s, Origin: SITE}}), AENV);
+    body = await r.json();
+    check('the owner\'s page on it is told its file and its id', body.sha === gitSha(second) && /charts\/second/.test(body.data), JSON.stringify(body).slice(0, 200));
+    r = await svc.fetch(new Request(SVC + '/places?c=second', {headers: {Authorization: 'Bearer ' + s, Origin: SITE}}), AENV);
+    check('only the main chart is moved from the page', r.status === 400);
+    gh.issues.length = 0;
+    r = await svc.fetch(new Request(SVC + '/suggest?c=second', {method: 'POST', headers: {Authorization: 'Bearer ' + aReader, Origin: SITE,
+      'Content-Type': 'application/json'}, body: JSON.stringify({kind: 'correction', text: 'About the second.'})}), AENV);
+    const inSecond = await (await read('/suggestions/open?c=second')).json();
+    const inMain = await (await read('/suggestions/open')).json();
+    check('a suggestion is the chart\'s it was made on, not the main one\'s',
+          r.status === 200 && inSecond.suggestions.length === 1 && inMain.suggestions.length === 0, JSON.stringify({inSecond, inMain}));
+    r = await asOwner('/charts', {rename: {slug: 'second', title: 'Renamed'}});
+    body = await r.json();
+    check('the owner renames it', r.status === 200 && body.charts[0].title === 'Renamed');
+    r = await asOwner('/charts', {remove: 'second'});
+    body = await r.json();
+    check('and takes it off the list, leaving its file and history where they are',
+          r.status === 200 && body.charts.length === 0 && /Only in the second/.test(gh.dataAt(gh.head, 'src/charts/second/chart.json') || ''));
+    gh.variables.delete('RIZOMATICA_CHARTS');
+    w.forgetCharts();
     globalThis.fetch = plain;
   }
 

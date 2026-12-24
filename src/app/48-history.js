@@ -19,7 +19,7 @@ function historyThroughService(place){
 async function fetchChartHistory(page, place){
   place = place || DATA_PLACE;
   const via = historyThroughService(place);
-  const url = via !== null ? SITE_API + '/history?page=' + page + via
+  const url = via !== null ? siteUrl('/history?page=' + page + via)
     : 'https://api.github.com/repos/' + place.repo + '/commits?path=' + place.path +
       '&sha=' + place.branch + '&per_page=' + HISTORY_PER_PAGE + '&page=' + page;
   const res = await fetch(url, {headers: {Accept: 'application/vnd.github+json'}});
@@ -263,7 +263,9 @@ function lookBackSha(){
 /* A save made before a move is in the file at the place it was moved
    from, which the address then names too (`in`). */
 function lookBackHref(sha, place){
-  const elsewhere = place && (place.repo !== DATA_PLACE.repo || place.path !== DATA_PLACE.path);
+  // A tab opened on another chart knows only the main one's place until it asks.
+  const elsewhere = CHART_SLUG || (place && (place.repo !== DATA_PLACE.repo || place.path !== DATA_PLACE.path));
+  place = place || DATA_PLACE;
   return location.href.split('#')[0] + '#at=' + sha +
     (elsewhere ? '&in=' + encodeURIComponent(place.repo + '/' + place.path + '@' + place.branch) : '');
 }
@@ -279,7 +281,7 @@ const lookBack = {sha: null, data: {then: null, now: null}, geo: {then: null, no
 async function fetchChartAt(sha){
   const place = lookBackPlace();
   const via = historyThroughService(place);
-  const url = via !== null ? SITE_API + '/chart-at?sha=' + encodeURIComponent(sha) + via
+  const url = via !== null ? siteUrl('/chart-at?sha=' + encodeURIComponent(sha) + via)
     : 'https://api.github.com/repos/' + place.repo + '/contents/' + place.path + '?ref=' + encodeURIComponent(sha);
   const res = await fetch(url, {headers: {Accept: 'application/vnd.github.raw+json'}});
   if(!res.ok) throw new Error('GitHub answered ' + res.status);
@@ -424,6 +426,14 @@ async function openLookBack(){
   lookBack.bar = lookBackBar(sha);
   lookBack.data.now = JSON.parse(JSON.stringify(chartData()));
   lookBack.geo.now = lookBackGeometry();
+  // The page was built with the main chart; another one's now is the service's.
+  if(CHART_SLUG){
+    try{
+      const body = await (await fetch(siteUrl('/chart'))).json();
+      lookBack.data.now = lookBackDataOf(body.chart);
+      lookBack.geo.now = null;
+    }catch(e){ caughtFault('openLookBack', e); }
+  }
   try{
     lookBack.data.then = lookBackDataOf(await fetchChartAt(sha));
   }catch(e){

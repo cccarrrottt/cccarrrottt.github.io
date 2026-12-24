@@ -6,7 +6,7 @@ been had.
 
 ## The one rule that everything else follows from
 
-`src/app/` holds 74 files. **They are not modules.** The page is a single
+`src/app/` holds 75 files. **They are not modules.** The page is a single
 scope, and `build.py` assembles it by writing those files out one after
 another in the order `APP_PARTS` declares. Nothing imports anything. A name
 defined in part 32 is visible in part 07.
@@ -165,7 +165,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 238 named scenarios, and they do not depend on one another —
+The suite is 239 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -354,6 +354,19 @@ site") and `build_guard`:
   the chart last; within one repository it names the pictures' blobs.
   A Save to another repository dispatches CI too; a dispatch with no
   code changed is a data-only run.
+- **The owner may keep more than one chart.** The main one is where
+  `data` says; the others are listed in the site repository's variable
+  `RIZOMATICA_CHARTS` (`worker/charts.js`: `{slug, title, data}` each, a
+  new one at `charts/<slug>/chart.json` beside the main one, made by its
+  first Save). A page at `?c=<slug>` is that chart (`CHART_SLUG`,
+  `01-store.js`): it starts empty rather than with the chart built in,
+  takes its own from `/chart`, and names it on every request to the
+  service (`siteUrl`), which resolves it in `livePlace` — so a Save, the
+  history, a suggestion (its marker's `chart`) and a picture are that
+  chart's. The owner and `EDITORS` edit all of them; only the main one is
+  moved from the page. About lists them (`loadCharts`); the owner adds,
+  renames and takes them off the list there (`36e-charts.js`, lazy). The
+  copies job bakes every chart's `media/`.
 - **What the chart is called is the chart's**, not the platform's:
   `settings.title`, `settings.description`, `settings.tagline` (the line
   under the wordmark: none when the chart has none) and `settings.about`, written in

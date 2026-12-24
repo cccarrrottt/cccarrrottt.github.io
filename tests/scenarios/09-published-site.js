@@ -1487,3 +1487,126 @@
   check('no uncaught page errors on a fork\'s site', errors.length === 0, errors.join(' | '));
   await c.close();
   });
+
+  /* Another of the owner's charts, at ?c=<slug>: the page drawn with the
+   * main chart takes the other one from the service, names it on every
+   * request, saves it apart, and About lists both. */
+  await scenario("another of the owner's charts on the published site", async () => {
+  if(MODE === 'src'){
+    check('the site serves the built file, so there is nothing to check from src', true);
+    return;
+  }
+  const config = fs.readFileSync(path.join(ROOT, 'src', 'app', '00-config.js'), 'utf8');
+  const SITE_ORIGIN = /^\s*site: '([^']+)'/m.exec(config)[1];
+  const SITE_API = /^\s*api: '([^']*)'/m.exec(config)[1];
+  const SITE_BUILT = path.join(DIR, 'site');
+  const html = fs.readFileSync(path.join(SITE_BUILT, 'index.html'), 'utf8');
+  const siteFile = name => /^[\w.-]+$/.test(name) && fs.existsSync(path.join(SITE_BUILT, name)) ? fs.readFileSync(path.join(SITE_BUILT, name)) : null;
+  const {chartText} = await import(require('url').pathToFileURL(path.join(ROOT, 'worker', 'node.mjs')).href).then(m => m.default);
+  const SECOND = 'alice/rizomatica/data/charts/second/chart.json@main';
+  const api = {sha: 'a'.repeat(40), asked: [], saves: [], changes: [], chart: null};
+  const open = async session => {
+    const c = await browser.newContext({viewport: {width: 1400, height: 900}, serviceWorkers: 'block'});
+    const quiet = r => r.fulfill({status: 200, contentType: 'text/css', body: ''});
+    await c.route('https://fonts.googleapis.com/**', quiet);
+    await c.route('https://fonts.gstatic.com/**', quiet);
+    await c.route(SITE_ORIGIN + '/**', r => {
+      const u = new URL(r.request().url());
+      const beside = /\.(js|css)$/.exec(u.pathname) && siteFile(u.pathname.slice(1));
+      if(beside) return r.fulfill({status: 200, contentType: u.pathname.endsWith('.css') ? 'text/css' : 'text/javascript', body: beside});
+      return r.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: html});
+    });
+    await c.route(SITE_API + '/**', async r => {
+      const q = r.request(), u = new URL(q.url());
+      const cors = {'Access-Control-Allow-Origin': SITE_ORIGIN, 'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+                    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'};
+      const reply = (status, body) => r.fulfill({status, headers: cors, contentType: 'application/json', body: JSON.stringify(body)});
+      if(q.method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
+      api.asked.push(q.method() + ' ' + u.pathname + u.search);
+      const slug = u.searchParams.get('c');
+      if(u.pathname === '/charts' && q.method() === 'GET') return reply(200, {charts: [{slug: 'second', title: 'The second chart'}]});
+      if(u.pathname === '/chart') return slug === 'second' ? reply(200, {sha: api.sha, chart: api.chart, data: SECOND}) : reply(404, {error: 'not here.'});
+      if(u.pathname === '/suggestions/open') return reply(200, {suggestions: []});
+      if(q.headers()['authorization'] !== 'Bearer good-session') return reply(401, {error: 'not signed in.'});
+      if(u.pathname === '/me') return reply(200, {owner: true, login: 'alice', sha: api.sha, media: true, data: slug === 'second' ? SECOND : 'alice/rizomatica/data/chart.json@main'});
+      if(u.pathname === '/faults') return reply(200, {kept: true, faults: []});
+      if(u.pathname === '/suggestions') return reply(200, {suggestions: []});
+      if(u.pathname === '/charts'){ api.changes.push(JSON.parse(q.postData())); return reply(200, {charts: [{slug: 'second', title: 'The second chart'}]}); }
+      if(u.pathname === '/save'){
+        const body = JSON.parse(q.postData());
+        api.saves.push({slug, base: body.base, chart: body.chart});
+        api.sha = 'b'.repeat(40);
+        return reply(200, {sha: api.sha});
+      }
+      return reply(404, {error: 'not found'});
+    });
+    if(session) await c.addInitScript(() => { try{ localStorage.setItem('rizomatica.site.session', 'good-session'); }catch(e){} });
+    const page = await c.newPage();
+    page.errors = [];
+    page.on('pageerror', e => page.errors.push(e.message));
+    return {c, page};
+  };
+
+  const reader = await open(false);
+  const format = Number(/const DATA_FORMAT = (\d+)/.exec(fs.readFileSync(path.join(ROOT, 'src', 'app', '02-model.js'), 'utf8'))[1]);
+  api.chart = chartText({format, nodes: [{id: 's1', label: 'Only in the second'}]});
+  await reader.page.goto(SITE_ORIGIN + '/?c=second');
+  await reader.page.waitForFunction(() => typeof siteBase !== 'undefined' && siteBase && siteBase !== DATA_SHA, null, {timeout: 15000}).catch(() => {});
+  await reader.page.waitForTimeout(300);
+  const seen = await reader.page.evaluate(() => ({slug: CHART_SLUG, ids: workingNodes.map(n => idOf(n)), drawn: [...document.querySelectorAll('#nodeLayer .node')].map(n => n.dataset.id),
+    pre: !!document.getElementById('prerendered'), base: siteBase, place: DATA_PLACE.repo + '/' + DATA_PLACE.path + '@' + DATA_PLACE.branch,
+    media: shownSrc('media/x.png'), back: chartSrcOf(shownSrc('media/x.png'))}));
+  check('a reader at ?c= is shown that chart, taken from the service, and none of the main one the page was built with',
+        seen.slug === 'second' && seen.ids.join() === 's1' && seen.drawn.join() === 's1' && !seen.pre && seen.base === 'a'.repeat(40),
+        JSON.stringify(seen));
+  check('and its place, so its history is its own', seen.place === SECOND, seen.place);
+  check('its pictures are asked of the service by that chart, and named in the chart as before',
+        /\/media\/x\.png\?c=second$/.test(seen.media) && seen.back === 'media/x.png', JSON.stringify(seen));
+  check('what it asks of the service names the chart', api.asked.filter(a => /\/(chart|suggestions\/open)\b/.test(a)).every(a => /[?&]c=second/.test(a)),
+        api.asked.join(' | '));
+  const listed = await reader.page.evaluate(async () => {
+    document.getElementById('aboutToggle').click();
+    await new Promise(r => setTimeout(r, 500));
+    const box = document.getElementById('aboutCharts');
+    return {hidden: box.hidden, links: [...box.querySelectorAll('a')].map(a => a.textContent + ' ' + a.getAttribute('href') + (a.getAttribute('aria-current') ? ' *' : '')),
+            form: !!box.querySelector('form')};
+  });
+  check('About lists the main chart and the others, this one marked, and offers a reader nothing to change',
+        !listed.hidden && listed.links.length === 2 && /\/\?c=second \*$/.test(listed.links[1]) && /^The main chart /.test(listed.links[0]) && !listed.form,
+        JSON.stringify(listed));
+  check('no uncaught page errors for a reader of another chart', reader.page.errors.length === 0, reader.page.errors.join(' | '));
+  await reader.c.close();
+
+  api.asked.length = 0;
+  const owner = await open(true);
+  await owner.page.goto(SITE_ORIGIN + '/?c=second');
+  await owner.page.waitForFunction(() => typeof readOnlyView !== 'undefined' && !readOnlyView, null, {timeout: 15000}).catch(() => {});
+  const saved = await owner.page.evaluate(async () => {
+    applyEdit(()=>{ workingNodes.push(entryInMemory({id: 's2', label: 'Added to the second'})); });
+    await saveNow();
+    for(let i = 0; i < 40 && isDirty(); i++) await new Promise(r => setTimeout(r, 100));
+    return {readOnly: readOnlyView, dirty: isDirty(), outbox: SITE_OUTBOX_KEY, base: siteBase};
+  });
+  check('the owner edits it, and Save goes to that chart, on top of its own file',
+        !saved.readOnly && !saved.dirty && api.saves.length === 1 && api.saves[0].slug === 'second' && api.saves[0].base === 'a'.repeat(40)
+        && /Added to the second/.test(api.saves[0].chart) && !/Beast Wars/.test(api.saves[0].chart) && saved.base === 'b'.repeat(40),
+        JSON.stringify({saved, saves: api.saves.map(s => s.slug + ' ' + s.base)}));
+  check('and keeps a Save it cannot send apart from the main chart\'s', saved.outbox === 'rizomatica.site.outbox:second', saved.outbox);
+  const added = await owner.page.evaluate(async () => {
+    document.getElementById('aboutToggle').click();
+    for(let i = 0; i < 40 && !document.querySelector('#aboutCharts form'); i++) await new Promise(r => setTimeout(r, 100));
+    const box = document.getElementById('aboutCharts');
+    const [title, slug] = box.querySelectorAll('form input');
+    title.value = 'A third chart'; title.dispatchEvent(new Event('input'));
+    const proposed = slug.value;
+    box.querySelector('form button[type=submit]').click();
+    await new Promise(r => setTimeout(r, 500));
+    return {proposed, buttons: [...box.querySelectorAll('li .editor-btn')].map(b => b.textContent)};
+  });
+  check('the owner adds a chart from About, its address made from its name',
+        added.proposed === 'a-third-chart' && JSON.stringify(api.changes[0]) === JSON.stringify({add: {slug: 'a-third-chart', title: 'A third chart'}}),
+        JSON.stringify({added, changes: api.changes}));
+  check('and may rename the others or take them off the list', added.buttons.join() === 'Rename,Take off the list', JSON.stringify(added));
+  check('no uncaught page errors for the owner on another chart', owner.page.errors.length === 0, owner.page.errors.join(' | '));
+  await owner.c.close();
+  });

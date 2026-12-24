@@ -3,9 +3,14 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.38.9';
+const APP_VERSION = '0.39.0';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.39.0', date:'2026-12-24', title:'More than one', notes:[
+'The owner keeps more than one chart on the site. About lists them, and the owner adds a chart there by its name and an address, renames one, or takes it off the list. Each opens at the site\'s address with ?c= and its own address after it; the main chart stays where it was.',
+'Each chart has its own file, kept beside the main one in charts/ and made by its first Save, with its own history of edits, its own suggestions and its own pictures. The owner and the editors edit every chart; a chart taken off the list keeps its file and its history.',
+'The write service keeps the list in the site repository\'s variable RIZOMATICA_CHARTS, and every request about a chart names it, so a Save, a suggestion or a picture goes to the chart it was made on.'
+  ]},
   {v:'0.38.9', date:'2026-12-24', title:'Held where it stands', notes:[
 'A merge carried away leaves its junction where it stands on the bar, as a sum leaves its operator, and the line routes freely after it.',
 'A sum\'s result carried clear across its bar is met from its own side: the line leaves the operator towards it instead of going up and round.',

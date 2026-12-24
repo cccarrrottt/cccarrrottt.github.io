@@ -55,8 +55,9 @@ async function saveNow(){
 async function saveToSite(){
   if(!siteSession()) throw siteError('signed_out', 'you are not signed in.');
   /* A chart with no home yet (a fork's) is given one first (36c-place.js); an
-     editor's save goes where the owner keeps it. */
-  if(siteBase === NO_CHART && !siteEditor && !sitePlaceChosen && !siteOffline()){
+     editor's save goes where the owner keeps it, and another chart of the
+     owner's is kept where its list says. */
+  if(siteBase === NO_CHART && !siteEditor && !sitePlaceChosen && !CHART_SLUG && !siteOffline()){
     openPlaceChooser(true);
     throw siteError('no_place', 'choose where the chart is kept.');
   }

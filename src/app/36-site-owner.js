@@ -8,7 +8,7 @@ const SITE_SESSION_KEY = 'rizomatica.site.session';
    connection to ask. Forgotten with the session. */
 const SITE_OWNER_KEY = 'rizomatica.site.owner';
 /* The key of the kept Save in the draft store (22-file-comments). */
-const SITE_OUTBOX_KEY = 'rizomatica.site.outbox';
+const SITE_OUTBOX_KEY = 'rizomatica.site.outbox' + (CHART_SLUG ? ':' + CHART_SLUG : '');
 const ownerBtn = document.getElementById('ownerBtn');
 /* The chart.json this page's next save replaces; moves with every save, so a
    second save before the site catches up still works. */
@@ -97,7 +97,7 @@ function siteRequest(path, init){
     const token = siteSession();
     const headers = Object.assign({}, (init && init.headers) || {});
     if(token) headers.Authorization = 'Bearer ' + token;
-    const res = await fetch(SITE_API + path, Object.assign({}, init || {}, {headers, cache:'no-store'}));
+    const res = await fetch(siteUrl(path), Object.assign({}, init || {}, {headers, cache:'no-store'}));
     let body = null;
     try{ body = await res.json(); }catch(e){}
     if(body && typeof body.session === 'string' && body.session) setSiteSession(body.session);
@@ -221,10 +221,11 @@ function takeLiveChart(){
     if(!ON_SITE || !SITE_API || lookBackSha() || siteOffline()) return false;
     let body = null;
     try{
-      const res = await fetch(SITE_API + '/chart');
+      const res = await fetch(siteUrl('/chart'));
       if(res.ok) body = await res.json();
     }catch(e){ return false; }
     if(!body || typeof body.chart !== 'string' || !/^[0-9a-f]{40}$/.test(String(body.sha))) return false;
+    if(typeof body.data === 'string') setDataPlace(body.data);
     if(body.sha === siteBase || siteSavedOver.has(body.sha) || sitePending || isDirty()) return false;
     let c = null;
     try{ c = chartOfJson(JSON.parse(body.chart)); }catch(e){ caughtFault('takeLiveChart', e); }
@@ -467,4 +468,39 @@ async function dropFaults(what){
   loadFaults();
 }
 document.getElementById('aboutToggle').addEventListener('click', loadFaults);
+
+/* The owner's charts, in About: a link to each for anybody once there is
+   more than the main one, and the owner's way to add them (36e-charts.js). */
+const aboutCharts = document.getElementById('aboutCharts');
+async function loadCharts(){
+  if(!aboutCharts) return;
+  if(!ON_SITE || !SITE_API || siteOffline()){ aboutCharts.hidden = true; return; }
+  let list = null;
+  try{
+    const res = await fetch(SITE_API + '/charts');
+    if(res.ok) list = (await res.json()).charts;
+  }catch(e){}
+  const owner = siteOwner && !siteEditor;
+  if(!Array.isArray(list) || (!list.length && !owner)){ aboutCharts.hidden = true; return; }
+  aboutCharts.textContent = '';
+  const head = document.createElement('h3');
+  head.textContent = 'Charts';
+  const ul = document.createElement('ul');
+  const item = (slug, title)=>{
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = SITE_BASE + '/' + (slug ? '?c=' + slug : '');
+    a.textContent = title || slug || 'The main chart';
+    if(slug === CHART_SLUG) a.setAttribute('aria-current', 'page');
+    li.appendChild(a);
+    li.dataset.slug = slug;
+    ul.appendChild(li);
+  };
+  item('', '');
+  list.forEach(c=> item(c.slug, c.title));
+  aboutCharts.append(head, ul);
+  aboutCharts.hidden = false;
+  if(owner) paintChartsEditing(list);
+}
+document.getElementById('aboutToggle').addEventListener('click', loadCharts);
 

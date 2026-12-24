@@ -2,6 +2,7 @@ import {session} from './auth.js';
 import {MAX_SMALL_BODY, MEDIA_REF_IN_TEXT} from './config.js';
 import {appReady, appTokenFor, commitData, currentData, gh, readBlob} from './github.js';
 import {httpError, readJson} from './http.js';
+import {chartPlace} from './charts.js';
 
 /* Where the chart is kept, one string in DATA:
    `owner/name/path/chart.json@branch`; src/chart.json in REPO on BRANCH without
@@ -31,7 +32,7 @@ const placeKept = new Map();
 export function keepPlace(env, value){ placeKept.set(String(env.REPO), {value, until: Date.now() + PLACE_KEPT_MS}); }
 export function forgetPlaces(){ placeKept.clear(); }
 const withPlace = (env, value) => value && parseDataPlace(value) ? Object.assign({}, env, {DATA: value}) : env;
-async function readPlaceVariable(env, token, name = PLACE_VARIABLE){
+export async function readPlaceVariable(env, token, name = PLACE_VARIABLE){
   const res = await fetch(`https://api.github.com/repos/${env.REPO}/actions/variables/${name}`, {
     headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token, 'User-Agent': 'rizomatica-edit'}});
   // Not there is an answer: the chart is where the service was deployed to.
@@ -40,7 +41,14 @@ async function readPlaceVariable(env, token, name = PLACE_VARIABLE){
   const v = await res.json();
   return v && typeof v.value === 'string' ? v.value.trim() : '';
 }
+/* A chart of the list (env.chart, the page's `?c=`) is where the list says;
+   the main chart is where RIZOMATICA_DATA says. */
 export async function livePlace(env, token, asTheApp){
+  if(env.chartFound) return env;
+  const main = await mainPlace(env, token, asTheApp);
+  return env.chart ? chartPlace(main, token, asTheApp) : main;
+}
+async function mainPlace(env, token, asTheApp){
   if(!env.REPO) return env;
   try{
     if(asTheApp && appReady(env)){
@@ -80,12 +88,12 @@ export async function askToPublish(env, token, service){
 
 /* The site repository's RIZOMATICA_DATA, written: what CI publishes from and
    what livePlace reads. Made when it is not there yet. */
-export async function setPlaceVariable(env, token, value){
+export async function setPlaceVariable(env, token, value, name = PLACE_VARIABLE){
   const base = `https://api.github.com/repos/${env.REPO}/actions/variables`;
-  let res = await fetch(`${base}/${PLACE_VARIABLE}`, {method: 'PATCH', headers: GH_HEADERS(token),
-                        body: JSON.stringify({name: PLACE_VARIABLE, value})});
+  let res = await fetch(`${base}/${name}`, {method: 'PATCH', headers: GH_HEADERS(token),
+                        body: JSON.stringify({name, value})});
   if(res.status === 404) res = await fetch(base, {method: 'POST', headers: GH_HEADERS(token),
-                                                  body: JSON.stringify({name: PLACE_VARIABLE, value})});
+                                                  body: JSON.stringify({name, value})});
   if(!res.ok) throw httpError(res.status === 403 || res.status === 404 ? 403 : 502,
     'GitHub would not let the app write the site repository\'s variables. Give the GitHub App the Variables permission (Read and write), and accept it on the installation.');
 }
@@ -94,6 +102,7 @@ export async function setPlaceVariable(env, token, value){
    alone. */
 export async function places(env, request, ctx){
   const s = await session(env, request, ctx, 'owner');
+  if(env.chart) throw httpError(400, 'only the main chart is moved from here.');
   const live = await livePlace(env, s.gh);
   const got = await gh(s.gh, '/user/installations?per_page=100');
   const out = [];
@@ -121,6 +130,7 @@ export const MOVE_PICTURES = 8;
 export const MOVE_BYTES = 3 * 1024 * 1024;
 export async function place(env, request, ctx){
   const s = await session(env, request, ctx, 'owner');
+  if(env.chart) throw httpError(400, 'only the main chart is moved from here.');
   const body = await readJson(request, MAX_SMALL_BODY, 'the place');
   const to = body && parseDataPlace(body.data);
   if(!to) throw httpError(400, 'a place is owner/name/path/chart.json@branch.');

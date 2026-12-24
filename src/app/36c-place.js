@@ -14,7 +14,7 @@ function placeHref(d){
 
 async function loadPlaces(){
   if(!aboutPlace) return;
-  if(!ON_SITE || !SITE_API || !siteOwner || siteEditor || siteOffline()){ aboutPlace.hidden = true; return; }
+  if(!ON_SITE || !SITE_API || !siteOwner || siteEditor || CHART_SLUG || siteOffline()){ aboutPlace.hidden = true; return; }
   paintPlace();
   let answer = null;
   try{ answer = await siteRequest('/places'); }catch(e){}
