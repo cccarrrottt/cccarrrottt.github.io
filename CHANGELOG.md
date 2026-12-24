@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.38.5 — "Two looks" (2026-12-24)
+
+- The owner's tool row ends in a Fluent key that lays the proposed look over the page and takes it off again: Fluent 2's greys, type and keys, the bar in two rows with words on its keys, the drawers' tabs as a rail, and Microsoft's Fluent UI System Icons in place of the page's own. The choice is kept in this browser; the chart is drawn as before either way.
+
 ## 0.38.3 — "Drawn over" (2026-12-24)
 
 - A split's dot is one disc of colour: the rim it was drawn with no longer shows as a thin ring round a gradient.

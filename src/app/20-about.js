@@ -3,9 +3,12 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.38.3';
+const APP_VERSION = '0.38.5';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.38.5', date:'2026-12-24', title:'Two looks', notes:[
+'The owner\'s tool row ends in a Fluent key that lays the proposed look over the page and takes it off again: Fluent 2\'s greys, type and keys, the bar in two rows with words on its keys, the drawers\' tabs as a rail, and Microsoft\'s Fluent UI System Icons in place of the page\'s own. The choice is kept in this browser; the chart is drawn as before either way.'
+  ]},
   {v:'0.38.3', date:'2026-12-24', title:'Drawn over', notes:[
 'A split\'s dot is one disc of colour: the rim it was drawn with no longer shows as a thin ring round a gradient.',
 'An entry\'s glow starts at its border as drawn, so a heavier border keeps the same glow beyond it; the stickers in its words no longer glow with it.',
