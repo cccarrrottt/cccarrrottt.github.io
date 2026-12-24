@@ -105,7 +105,7 @@ jobs:
           RIZOMATICA_EDITORS: ${{ vars.RIZOMATICA_EDITORS || vars.RHIZOME_EDITORS }}
           # Cloudflare is asked only for the service's address, which only a
           # publish needs; a pull request's run is handed no account token
-          # (the fourth review, 14.12), and works out the rest without it.
+          # (the fourth review), and works out the rest without it.
           CLOUDFLARE_API_TOKEN: ${{ github.event_name != 'pull_request' && secrets.CLOUDFLARE_API_TOKEN || '' }}
           CLOUDFLARE_ACCOUNT_ID: ${{ github.event_name != 'pull_request' && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
         run: python3 tools/where.py | tee -a "$GITHUB_STEP_SUMMARY"
@@ -147,7 +147,7 @@ jobs:
           # What was last published is a run of a push or a dispatch made in
           # this repository. A pull request from a fork whose branch is
           # also called main is a run "on main" that succeeded too (the
-          # fourth review, 14.12), and its head is nothing this site was
+          # fourth review), and its head is nothing this site was
           # ever published from.
           if [ "$EVENT" = push ] || [ "$EVENT" = workflow_dispatch ]; then
             BASE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=30" \
@@ -377,7 +377,7 @@ jobs:
           npm ci --no-audit --no-fund
           # A try cut off by its timeout leaves its apt-get running, holding
           # dpkg's lock, and the next try then fails at once on the lock
-          # rather than on whatever was slow (1.12: the first try ran out of
+          # rather than on whatever was slow (once the first try ran out of
           # time and the two after it never got started). So each try waits
           # for the lock to be let go before it begins.
           for i in 1 2 3; do
@@ -555,7 +555,7 @@ jobs:
         with:
           path: _site
 
-      # GitHub's own side of a publish can miss: on 20.11 deploy-pages found
+      # GitHub's own side of a publish can miss: once deploy-pages found
       # no artifact named github-pages a moment after it was uploaded, and a
       # re-run of the job then found two, so the site stayed behind main for
       # half a day until the whole run was started again by hand. A miss is

@@ -1,5 +1,5 @@
 /* Cropping a portrait and shrinking a picture to keep: the editor's,
-   moved from 26-bio-crop.js out of a reader's program (8.12). Lazy on the
+   moved from 26-bio-crop.js out of a reader's program. Lazy on the
    site. */
 /* `shape` is 'circle' for a bio, 'square' for a sticker, 'rect' for a card's
    picture or picture element. It changes only the drawing; a bio and sticker

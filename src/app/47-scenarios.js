@@ -22,7 +22,7 @@ var SCN_VALUED = ['switchAt', 'mathIs'];
 /* What each mathIs scenario's entry was holding when last asked, so it
    fires on coming to the number, not on every pass while it holds it. */
 var scnMathWas = new Map();
-/* `set` puts a number into a number entry (the owner's list of 4.12):
+/* `set` puts a number into a number entry:
    for the reader, as their own presses of a lever are, never saved. */
 var SCN_ACTIONS = ['show', 'hide', 'fly', 'anim', 'set'];
 var SCN_ANIMS = ['pulse', 'glow', 'shake'];

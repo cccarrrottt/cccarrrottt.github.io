@@ -243,7 +243,7 @@ function fileFormatOf(src, name){
   const m = /^data:[a-z]+\/([^;,]+)/i.exec(s);
   if(m){ const t = m[1].toLowerCase(); return FILE_FORMAT_NAMES[t] || t.replace(/^x-/, '').replace(/\+xml$/, ''); }
   const ext = str=>{ const e = /\.([a-z0-9]{2,5})$/i.exec(String(str || '').split(/[?#]/)[0]); return e ? e[1].toLowerCase() : ''; };
-  /* …and a file from a drive carries it in its address since 4.12. */
+  /* …and a file from a drive carries it in its address. */
   const fmt = cloudOfSrc(s) && /[?&]fmt=([a-z0-9]{2,5})\b/i.exec(s);
   if(fmt) return fmt[1].toLowerCase();
   return (!/^data:/.test(s) && !cloudOfSrc(s) && ext(s)) || ext(name);
@@ -1318,7 +1318,7 @@ function addLineButtons(bar){
     /* Changing the kind restyles a rule already there. */
     const surface = restoreToolbarSelection(bar) || surfaceForToolbar(bar);
     if(!surface) return;
-    /* It is the underline's kind: each rule keeps its own (25.11), and
+    /* It is the underline's kind: each rule keeps its own, and
        restyling one never touches the other. */
     const ub = bar.querySelector('.tb-line-under');
     if(ub) ub.dataset.rule = pick.value;
@@ -1374,8 +1374,7 @@ function addLineButtons(bar){
   group.className = 'tb-line-group';
   group.appendChild(mk('under', '<span class="tb-rule-glyph">U</span>', 'Rule under the selected text'));
   group.appendChild(mk('strike', '<span class="tb-rule-glyph">ab</span>', 'Rule through the selected text'));
-  /* Small capitals, after the strike (the owner's list of 29.11,
-     evening): drawn as a capital beside a smaller one. */
+  /* Small capitals, after the strike: drawn as a capital beside a smaller one. */
   const caps = document.createElement('button');
   caps.type = 'button';
   caps.className = 'tb-caps-btn';

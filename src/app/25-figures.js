@@ -581,7 +581,7 @@ document.querySelectorAll('[data-hex-reset]').forEach(btn=>{
     showTagline();
   }
 }
-/* The note is a document (the owner's list of 19.11): Enter starts the
+/* The note is a document: Enter starts the
    next line, as in any editor, and the note is settled as it is written. */
 makeRichDocument(document.getElementById('detailNoteInput'));
 /* Typing redraws the element on the next frame. Captions, callouts and

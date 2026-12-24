@@ -240,8 +240,7 @@ function drawCalloutLeaders(from, to, pts, paint, route){
     /* …in the colour the connector has at the anchor. */
     const own = !!(n.colors && n.colors.length);
     const ink = own ? n.colors[0] : (sweepColourAt(paint, m) || paint || 'var(--line)');
-    /* The card wears the line's colours across itself, its own sweep
-       (1.12); the leader stays the colour the line has where it leaves. */
+    /* The card wears the line's colours across itself, its own sweep; the leader stays the colour the line has where it leaves. */
     if(!own) recolourCalloutCard(n, ink, ownGradientOf(paint));
     /* A drafting leader: no card, words on a shelf as wide as they are, the
        leader meeting the shelf's near end (or straight up when under it). The
@@ -628,7 +627,7 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
   let cxT = x, cyT = y;
   if(joint){
     /* It stood over the joint by the plate's own size, clear of the bar
-       and to one side of the arrow (the owner's word on 30.11)… */
+       and to one side of the arrow… */
     /* A sum's operator stands on the joint where the arrow leaves the bar. */
     const J = joint.at;
     cxT = J.x;

@@ -176,7 +176,7 @@ function parseMarkupInto(src, st, out){
           if(tag[0] === '#') next.color = tag;
           else if(tag[0] === 'f') next.font = tag.slice(2);
           else if(tag[0] === 'z') next.size = +tag.slice(2);
-          // Small capitals (the owner's list of 29.11, evening).
+          // Small capitals.
           else if(tag === 'c') next.caps = true;
           // A line UNDER the words or THROUGH them, in one of the same
           // kinds of line a connector can be drawn in. See LINE_STYLES.
@@ -308,7 +308,7 @@ const REF_STYLES = ['square', 'round', 'bare'];
 function refStyle(){
   return (SETTINGS && REF_STYLES.includes(SETTINGS.refStyle)) ? SETTINGS.refStyle : 'square';
 }
-/* …and in what face (the owner's list of 23.11): bold, italic, both or
+/* …and in what face: bold, italic, both or
    neither, beside the colour and the brackets. Absent is neither. */
 function refBold(){ return !!(SETTINGS && SETTINGS.refBold === true); }
 function refItalic(){ return !!(SETTINGS && SETTINGS.refItalic === true); }

@@ -27,16 +27,15 @@
       <div class="mark" id="wordmark">Rizomatica<span>·</span><wbr>API</div>
       <div class="sub" id="brandTagline" translate="no" hidden></div>
     </div>
-    <!-- The bar as the owner sketched it on 22.11: the view and the
+    <!-- The bar: the view and the
          panels on the left, the search, the counts and the account on the
          right, and under it a thin row of the tools that change the chart. -->
     <button class="icon-btn" id="themeToggle" title="Dark background">
       <svg class="theme-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M6 6l1.5 1.5m9 9L18 18M6 18l1.5-1.5m9-9L18 6"/></svg>
       <svg class="theme-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
     </button>
-    <!-- The patches: a key of its own, as large as the rest (the owner's
-         word of 22.11). The alignment grid went down to the tools that
-         change the chart, beside the guides and the hops (13.12). -->
+    <!-- The patches: a key of its own, as large as the rest. The alignment grid went down to the tools that
+         change the chart, beside the guides and the hops. -->
     <button class="icon-btn" id="lodToggle" title="Patches from far away — past a point, entries are drawn as a patch per tag, then per category">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3.5 3.5 8 12 12.5 20.5 8z"/><path d="M3.5 12 12 16.5 20.5 12"/><path d="M3.5 16 12 20.5 20.5 16"/></svg>
     </button>
@@ -46,7 +45,7 @@
     <button class="icon-btn" id="readerToggle" title="See the chart as a reader sees it" aria-pressed="false">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M6.6 8.6s2.2-3.2 5.4-3.2 5.4 3.2 5.4 3.2-2.2 3.2-5.4 3.2-5.4-3.2-5.4-3.2z"/><circle cx="12" cy="8.6" r="1.3" fill="currentColor" stroke="none"/><path d="M12 1.4v1.5M7.7 2.5l.8 1.2M16.3 2.5l-.8 1.2"/><path d="M12 15.4c-2.4-1.5-5.5-1.9-8.7-1.4v6.4c3.2-.5 6.3-.1 8.7 1.4 2.4-1.5 5.5-1.9 8.7-1.4V14c-3.2-.5-6.3-.1-8.7 1.4zM12 15.4v6.4"/></svg>
     </button>
-    <!-- The scenario studio (the owner's list of 22.11): "when this, then
+    <!-- The scenario studio: "when this, then
          that", kept as the chart's data. The author's only. -->
     <button class="icon-btn" id="studioToggle" title="Scenarios — what happens as the chart is read: an entry pressed, coming into view or set off by another, after so many seconds" aria-pressed="false">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15"/></svg>
@@ -76,7 +75,7 @@
     <button class="save-btn" id="saveBtn" disabled title="Publish your changes to this page (Ctrl+S)">Save</button>
     <div class="view-badge" title="You are viewing this chart; only its owner can change it">View only</div>
     
-    <!-- The account's face, and over its corner the way out (28.11). -->
+    <!-- The account's face, and over its corner the way out. -->
     <span class="owner-face" id="ownerFace" hidden><img class="owner-avatar" id="ownerAvatar" hidden alt=""></span>
     <!-- The language over the way in or out of the account. -->
     <div class="tb-account">
@@ -114,13 +113,13 @@
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 19.5L3.8 14.8a1.8 1.8 0 0 1 0-2.6l8.4-8.4a1.8 1.8 0 0 1 2.6 0l5.4 5.4a1.8 1.8 0 0 1 0 2.6l-8.2 8.2"/><path d="M8.5 19.5H20M8.6 9.4l6 6"/></svg>
     </button>
       <!-- A dropper as one is drawn: the bulb, the collar, a thin glass and
-           a drop under it (the owner's list of 29.11) — the old one, a
+           a drop under it — the old one, a
            slanted barrel with a cap, was the pencil beside it. -->
       <button class="tool-btn" id="pipetteTool" title="Eyedropper: press anything on the chart to copy its colour" aria-pressed="false">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><circle cx="17.6" cy="6.4" r="3.1" fill="currentColor"/><path d="M12.1 7.9l4 4" stroke-width="2.2"/><path d="M13.1 10.1l.8.8-7.1 7.1-1.9.6.6-1.9z"/><path d="M4.1 19.9c.8 1 1.1 1.6 1.1 2a1.1 1.1 0 0 1-2.2 0c0-.4.3-1 1.1-2z" fill="currentColor" stroke-width="1"/></svg>
         <span class="pipette-swatch" id="pipetteSwatch" hidden></span>
       </button>
-      <!-- Back to the pencil's own ink (the owner's list of 1.12, evening). -->
+      <!-- Back to the pencil's own ink. -->
       <button class="tool-btn pipette-reset" id="pipetteReset" hidden title="Forget the colour the eyedropper took: the pencil writes in its own ink again" aria-label="Forget the taken colour">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9a7.5 7.5 0 1 1-.6 6.4"/><path d="M4.5 4v5h5"/></svg>
       </button>
@@ -321,8 +320,7 @@
             </div>
           </div>
           <!-- What kind of entry it is, kept for the code that reads it and not
-               shown: a kind is chosen when the entry is made (the owner's list
-               of 1.12, evening). -->
+               shown: a kind is chosen when the entry is made. -->
           <div class="editor-field" id="editShapeField" hidden>
             <label for="editShapeInput">Node style</label>
             <select id="editShapeInput">
@@ -380,8 +378,7 @@
 
     <!-- The whole chart, small, with a frame for the view; press or drag on
          it to go there. Shown by its button on the bar, in the corner over
-         the coordinates, and carried by its grip (the owner's list of 22.11:
-         it was the fifth drawer on the left). -->
+         the coordinates, and carried by its grip (it was the fifth drawer on the left). -->
     <div class="minimap-float" id="minimapPanel" hidden>
       <div class="minimap-grip" id="minimapGrip" title="Drag to move the overview — it goes back to its corner when shown again"><svg viewBox="0 0 12 8" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="2" r="1"/><circle cx="6" cy="2" r="1"/><circle cx="10" cy="2" r="1"/><circle cx="2" cy="6" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="10" cy="6" r="1"/></g></svg></div>
       <canvas id="minimapCanvas" class="minimap-canvas"></canvas>
@@ -431,7 +428,7 @@
         </div>
         <div class="about-body">
           <p class="about-version" id="aboutVersion"></p>
-          <!-- Where the owner can be reached (the owner's list of 9.11): the
+          <!-- Where the owner can be reached: the
                marks of the four, under the version line. Discord has no
                address a link can open by name, so its mark copies the name. -->
           <p class="about-contacts" id="aboutContacts">
@@ -441,13 +438,12 @@
             <a class="about-contact c-boosty" href="https://boosty.to/lil_cccarrrottt" target="_blank" rel="noopener" title="Boosty: lil_cccarrrottt" aria-label="Boosty: lil_cccarrrottt"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2.661 14.337 6.801 0h6.362L11.88 4.444l-.038.077-3.378 11.733h3.15c-1.321 3.289-2.35 5.867-3.086 7.733-5.816-.063-7.442-4.228-6.02-9.155M8.554 24l7.67-11.035h-3.25l2.83-7.073c4.852.508 7.137 4.33 5.791 8.952C20.16 19.81 14.344 24 8.68 24h-.127z"/></svg></a>
           </p>
           <!-- The chart as text lives here rather than in the top bar (the
-               owner's ask, 22.10): it is a way of reading the chart, which
+               owner's ask): it is a way of reading the chart, which
                is what this panel is about, and the bar is for working on it. -->
           <p class="about-actions"><button type="button" class="editor-btn" id="textViewToggle"
                title="The chart as text — every entry, under the one it comes from"
                aria-expanded="false" aria-controls="textViewOverlay"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="9" y1="6" x2="20" y2="6"/><line x1="12" y1="12" x2="20" y2="12"/><line x1="12" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="7.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="7.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg><span>The chart as text</span></button>
-             <!-- Every edit made to the chart, as a wiki's page history
-                  (the owner's list of 22.11, night): 48-history.js. -->
+             <!-- Every edit made to the chart, as a wiki's page history: 48-history.js. -->
              <button type="button" class="editor-btn" id="historyToggle"
                title="Every edit made to the chart: when, by whom, and what changed"
                aria-expanded="false" aria-controls="historyOverlay"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 3.5V8h4.5"/><path d="M12 7.5V12l3 2"/></svg><span>History of edits</span></button></p>
@@ -467,7 +463,7 @@
             <summary>The chart's name and description</summary>
             <label>Name<input type="text" id="chartTitleField" maxlength="120" placeholder="Rizomatica API" autocomplete="off"></label>
             <label>One sentence, shown with a link to the chart<input type="text" id="chartDescField" maxlength="300" autocomplete="off"></label>
-            <!-- The line under the wordmark (the owner's list of 14.12): the
+            <!-- The line under the wordmark: the
                  chart's own words, written and dressed like an entry's. -->
             <div class="about-tagline-field">
               <span>The line under the name</span>
@@ -600,7 +596,7 @@
         <p class="crop-hint" id="cropHint">Drag inside the square to move it, or a corner to resize.</p>
         <div class="crop-actions">
           <!-- A cross and a tick, as everywhere else on the page that keeps
-               or drops a choice (the owner's list of 11.11). "Whole image"
+               or drops a choice. "Whole image"
                went: a picture's cropper starts on the whole of it. -->
           <span class="crop-spacer"></span>
           <button type="button" class="suggest-decline" id="cropCancel" title="Cancel" aria-label="Cancel"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
@@ -612,11 +608,9 @@
     <!-- The sticker library: a menu dropped from its button, like
          Export/Import, rather than a window in the middle of the chart. +
          adds; each tile's ✕ removes it, and Replace swaps its picture. -->
-    <!-- A menu of the languages, each by its flag (the owner's list of
-         21.11: English by the American one) and its name in its own words,
+    <!-- A menu of the languages, each by its flag (English by the American one) and its name in its own words,
          so the menu is never translated. A row of bare flags read as a
-         drop-down list rather than a menu (the owner's list of 22.11,
-         night). -->
+         drop-down list rather than a menu. -->
     <div class="file-popover lang-menu" id="langMenu" role="menu" translate="no">
       <button type="button" class="lang-option" role="menuitemradio" data-lang="en"><span class="lang-flag" aria-hidden="true"></span><span class="lang-name">English</span></button>
       <button type="button" class="lang-option" role="menuitemradio" data-lang="ru"><span class="lang-flag" aria-hidden="true"></span><span class="lang-name">Русский</span></button>
@@ -624,8 +618,7 @@
     <div class="file-popover sticker-pop" id="stickerOverlay">
       <div class="edge-popover-head">
         <span>My files</span>
-        <!-- Adding is the window's, beside its ✕, not one kind's heading
-             (the owner's list of 20.11). -->
+        <!-- Adding is the window's, beside its ✕, not one kind's heading. -->
         <button type="button" class="sticker-plus icon-action add-plus" id="stickerUpload" aria-label="Add stickers or fonts" title="Add stickers or fonts. A sticker is a square picture or an animated GIF: a still picture is shrunk to fit, a GIF is kept as it is, so it keeps moving. A font is a .ttf, .otf, .woff or .woff2 file, and is offered wherever a face is chosen."></button>
         <button class="detail-close" aria-label="Close" id="stickerClose">✕</button>
       </div>
@@ -634,7 +627,7 @@
       <div class="files-clouds" id="filesClouds" hidden></div>
       <div class="files-body">
         <!-- Each kind of file folds away under its heading, as a category
-             of tags does (the owner's note of 19.11). -->
+             of tags does. -->
         <div class="files-section" data-kind="stickers">
           <div class="files-head" title="Fold this kind away">
             <svg class="files-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8.5 14a4 4 0 0 0 7 0"/></svg><span>Stickers</span><span class="legend-group-fold">▸</span><span class="files-count" id="stickerCount"></span>
@@ -652,14 +645,12 @@
           <div class="files-head" title="Fold this kind away"><svg class="files-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 8.6 15.4 12 10 15.4z" fill="currentColor"/></svg><span>Video</span><span class="legend-group-fold">▸</span><span class="files-count" id="videoCount"></span></div>
           <div class="files-fold"><div class="files-grid" id="videoGrid"></div></div>
         </div>
-        <!-- The chart's own shapes, each an outline read from an .svg file
-             (the owner's list of 1.12, evening). -->
+        <!-- The chart's own shapes, each an outline read from an .svg file. -->
         <div class="files-section" data-kind="shapes">
           <div class="files-head" title="Fold this kind away"><svg class="files-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 18 9 5l5 9 3-4 3 8z"/></svg><span>Shapes</span><span class="legend-group-fold">▸</span><span class="files-count" id="shapeCount"></span></div>
           <div class="files-fold"><div class="files-grid" id="shapeGrid"></div></div>
         </div>
-        <!-- The chart's own faces, brought in by the same + (the owner's
-             word of 20.11). -->
+        <!-- The chart's own faces, brought in by the same +. -->
         <div class="files-section" data-kind="fonts">
           <div class="files-head" title="Fold this kind away"><svg class="files-ico" aria-hidden="true" viewBox="0 0 24 24"><text x="12" y="17.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="15" font-weight="600" fill="currentColor">Aa</text></svg><span>Fonts</span><span class="legend-group-fold">▸</span><span class="files-count" id="fontCount"></span></div>
           <div class="files-fold">
@@ -763,7 +754,7 @@
         <button class="detail-close" aria-label="Close" id="fileClose">✕</button>
       </div>
       <div class="editor-status" id="fileStatus"></div>
-      <!-- As the owner drew it (22.10, the second sketch): a row of file
+      <!-- A row of file
            icons, one per thing the chart can be written out as, and Import
            across the bottom. The icons are one family, a sheet with its
            corner turned and a band naming the format, so the tiles read as

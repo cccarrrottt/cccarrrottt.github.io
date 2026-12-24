@@ -203,15 +203,16 @@ takes about six minutes; the shards are for when you want the answer now. CI
 runs the shards.
 
 `tests/regression.js` is the harness — the server, the browser, `check`,
-the flags — and the scenarios are in `tests/scenarios/`, nine files by
-the stretch of the suite's history they come from, run in the order
-`SCENARIO_FILES` gives (the order they always ran in). Each is run by a
-direct `eval` inside the harness's `main()`, so it sees the one scope the
-scenarios were written against; they were moved there without a byte of
-a body changed (24.11.2026), and a file the list does not name stops the
-suite. Adding behaviour means adding a named check inside the scenario it
-belongs to, in its file, or a new scenario at the end of
-`08-late-november.js`. The ninth, `09-by-hand.js`, is of another kind:
+the flags — and the scenarios are in `tests/scenarios/`, eleven files by
+subject (`02-connectors.js`, `03-entries-and-text.js`, `06-chart-file.js`,
+`09-published-site.js`, `10-drawing-speed.js` …), run in the order
+`SCENARIO_FILES` gives. A scenario that checks several things is filed by
+its first. Each file is run by a direct `eval` inside the harness's
+`main()`, so it sees the one scope the scenarios were written against, and
+a file the list does not name stops the suite. Adding behaviour means
+adding a named check inside the scenario it belongs to, or a new scenario
+at the end of the file of its subject, named by what it checks — never by
+a date or "this round". The last, `11-by-hand.js`, is of another kind:
 its scenarios (`--only=hands-on`) work the page only as a person does —
 locators, clicks, the wheel, a drag, the keyboard — on the main paths of
 a reader and the owner, and CI runs them in WebKit too. A control or a
@@ -734,6 +735,9 @@ and one scenario is twenty seconds.
   code plainly does (the owner, 20.12: minimal). No history, no dates, no
   "the owner's list of …", no "it used to": that is what CHANGELOG and git
   are for. The same goes for README and pull request descriptions.
+- **A name says what a thing is for**, never when it was made: a file, a
+  function, a scenario or a check is named by its subject, and a comment
+  carries no date. `tools/names.js`, run by `lint.py`, refuses one that is.
 - **A comment says what is true now.** A change that makes a comment
   untrue changes the comment in the same commit. A
   name a comment cites — `(drawOrKeep)`, "see refill", `` `CHART_KEYS` `` —

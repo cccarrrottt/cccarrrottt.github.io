@@ -1,5 +1,5 @@
 /* Cutting and pasting entries: moved from 34-add-node.js out of a
-   reader's program (8.12). Lazy on the site. */
+   reader's program. Lazy on the site. */
 function pasteClipboardNode(){
   const clip = readClipboard();
   /* A picture element has no label and is still something to paste. */
@@ -79,7 +79,7 @@ function cutSelectedNode(){
   else deleteNode(ids[0]);
 }
 /* Where something made or pasted lands, which only the one editing
-   asks (moved from 34-add-node.js in the fourth review, 14.12). */
+   asks (moved from 34-add-node.js in the fourth review). */
 /* Where a new entry lands: the middle of what the reader sees. */
 // Where a paste lands: under the mouse on the chart, or else the middle of
 // what is on show, clear of what is there.
@@ -168,7 +168,7 @@ function openTouchMenu(x, y, kind, byMouse){
     const can = t ? mergeOffersFor(t.from, t.to) : {};
     if(t && t.from !== '') offers.push('delete');
     if(can.merge) offers.push('merge');
-    /* Not on a sum's lines (the owner's list of 1.12): a number drawn
+    /* Not on a sum's lines: a number drawn
        into a sum is a term of it, taken out by taking its line away. */
     const mathLine = t && (isMathEdge(t.from, t.to) || (nodes.get(t.from) || {}).math === 'result' ||
                           (t.from === '' && (nodes.get(t.to) || {}).math === 'result'));
@@ -182,12 +182,10 @@ function openTouchMenu(x, y, kind, byMouse){
   }
   /* One boxed entry held alone may have ports fixed, become a switch or be
      saved as a template (51-switch.js, 52-templates.js), unless SHELVED. */
-  /* A switch is made from the + menu, and set up from its own bar (the
-     owner's list of 4.12): it is no longer offered here. */
+  /* A switch is made from the + menu, and set up from its own bar: it is no longer offered here. */
   if((kind === true || kind === 'selection') && multiSelection.size <= 1 && switchable(nodes.get(selectedId))){
     const sn = nodes.get(selectedId);
-    /* …and Ports only on an entry that was made with them (the owner's
-       list of 30.11, evening; see openPortsMenu). */
+    /* …and Ports only on an entry that was made with them (see openPortsMenu). */
     offers.push(...['ports', 'template'].filter(a=> !SHELVED[a] && (a !== 'ports' || sn.ports)));
   }
   touchMenu.at = {x, y};

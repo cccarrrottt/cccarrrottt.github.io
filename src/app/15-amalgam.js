@@ -1062,7 +1062,7 @@ function drawMergedArrow(b, stem, colors, ring, side){
   }
   mergedArrowPorts.set(b.id, {p1: start, p2: head});
   /* Every lineage's colour unless it has been given its own: a colour or a
-     gradient set on it, as on any connector (the owner's ask, 23.10). */
+     gradient set on it, as on any connector (the owner's ask). */
   const paint = os.gradient ? makeEdgeGradient(os.gradient, route)
     : (os.colorFixed && os.color) ? os.color
     : makeEdgeGradient(colors, route);
@@ -1105,8 +1105,7 @@ function drawMergedArrow(b, stem, colors, ring, side){
     if(os.teeIn) drawTeeHead(arrowLayer, at.x, at.y, startAngleDeg(route), paint, '', b.id, 0);
     else drawArrowHead(arrowLayer, at.x, at.y, startAngleDeg(route), paint, '', b.id, null, 0, os.openIn);
   }
-  /* The merged arrow's note and callouts wear its gradient too (the
-     owner's list of 1.12), not its first colour. */
+  /* The merged arrow's note and callouts wear its gradient too, not its first colour. */
   drawEdgeNote(os.note, route, os.notePos, '', b.id, os.noteAt, paint, os.noteBg);
   drawCalloutLeaders('', b.id, route, paint);
   edgeHit(d, '', b.id);

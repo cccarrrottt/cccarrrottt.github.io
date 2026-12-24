@@ -302,11 +302,9 @@ const TEXTBOX_MAXW = 420;
 let readOnlyView = false;
 /* The switches a reader has pressed, against what the chart starts them at. */
 var switchFlips = new Set();
-/* …and where a reader has put a lever (the owner's list of 29.11,
-   evening): its id to the position it now stands at. Theirs alone. */
+/* …and where a reader has put a lever: its id to the position it now stands at. Theirs alone. */
 var switchSteps = new Map();
-/* …and the numbers a scenario has put into number entries for them
-   (the owner's list of 4.12): id to the number. */
+/* …and the numbers a scenario has put into number entries for them: id to the number. */
 var mathSets = new Map();
 /* Features set aside: true hides them again. */
 const SHELVED = {switch: false, template: false};
@@ -836,7 +834,7 @@ function entryModelOf(item){
     children:[],
     link: (opts && opts.link) || null,
     /* What a link node shows in its circle in place of the arrow: a
-       letter or a number, a few at most (the owner's list of 5.12). */
+       letter or a number, a few at most. */
     linkMark: shape === 'link' ? linkMarkOf(opts) : null,
     /* Ports fixed by hand: count per side, evenly spaced. Absent: the usual
        fan. */
@@ -852,8 +850,7 @@ function entryModelOf(item){
        double, or the wavy edge a pocket reality used to be. */
     border: (opts && typeof opts.border === 'string' && BORDER_STYLES[opts.border])
             ? opts.border : null,
-    /* And how heavy that line is, when it is not the stock weight (the
-       owner's list of 4.12): one of BORDER_WEIGHTS. */
+    /* And how heavy that line is, when it is not the stock weight: one of BORDER_WEIGHTS. */
     borderW: (opts && BORDER_WEIGHTS.includes(+opts.borderW)) ? +opts.borderW : null,
     /* The look of a hub's echo or a stack's sheets, its own rather than the
        box's (see decorStyleOf). */
@@ -934,7 +931,7 @@ function entryModelOf(item){
     // A hand-set box size, from dragging a node's corner. Absent means the
     // box sizes itself to its text.
     /* A number and a result are the size of what they hold, always, as
-       an entry left to size itself is (the owner's list of 30.11). */
+       an entry left to size itself is. */
     size: (opts && !mathKindOf(opts, shape) && Array.isArray(opts.size) && opts.size.length===2 &&
            opts.size.every(v=>typeof v==='number' && Number.isFinite(v)))
           ? {w:opts.size[0], h:opts.size[1]} : null

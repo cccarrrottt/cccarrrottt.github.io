@@ -4,8 +4,7 @@
  * What cannot be an SVG is drawn from it here: the PNG a browser without
  * SVG icons falls back to, and the three a phone puts on its home screen
  * and its launch screen (src/site/). Those were the 87-pixel PNG scaled up,
- * which is why the installed app opened on a blurred R·P (the owner's list
- * of 19.11). The home-screen ones stand the letters in more white, as they
+ * which is why the installed app opened on a blurred R·P. The home-screen ones stand the letters in more white, as they
  * stood before: a launcher may cut the icon to a circle, and the letters
  * have to be inside it.
  *
@@ -19,7 +18,7 @@ const SVG = fs.readFileSync(path.join(ROOT, 'src', 'favicon.svg'), 'utf8');
 /* The drawing is 87 units across with the letters 61 tall; on the home
    screen they were 41% of the icon, so the frame is widened to match. */
 const PAD = (87 * 61 / 87 / 0.41 - 87) / 2;
-/* The tab's mark is round (the owner's list of 30.11, evening): a white
+/* The tab's mark is round: a white
    disc with the letters drawn smaller inside it. The home screen's stay
    square, the letters at their full size in more white, since a launcher
    cuts its own shape; they are the same drawing with the disc made a

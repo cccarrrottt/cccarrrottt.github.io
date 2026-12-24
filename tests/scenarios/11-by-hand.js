@@ -1,11 +1,11 @@
-/* tests/scenarios/09-by-hand.js — scenarios 184 to 203 of the suite: the main paths, pressed as a person does.
+/* tests/scenarios/11-by-hand.js — the main paths, pressed as a person does.
  *
  * Every other scenario in the suite works the page from inside: it calls
  * `selectNode`, `applyEdit`, `flipSwitch` and asks the model what came of
  * it. That is quick and exact, and it says nothing about whether the
  * button is there, whether a press reaches it through whatever lies on
  * top, or whether the key a person presses is the one the code listens
- * for. These do it the other way round (the third review's item 12, 8.12):
+ * for. These do it the other way round (the third review's item 12):
  * Playwright's locators, clicks, the wheel, a drag and the keyboard, on
  * the paths a reader and the owner take most — and the page is asked only
  * what a person would see, or, where the screen cannot say it, the one
@@ -360,3 +360,4 @@
     const label = await page.evaluate(() => labelOf(workingNodes.find(e => idOf(e) === 'n4')));
     check('hands-on: …and the page opens on it again', label === 'Kept by Ctrl+S', JSON.stringify(label));
   });
+

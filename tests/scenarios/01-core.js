@@ -1,13 +1,12 @@
-/* tests/scenarios/01-core.js — scenarios 0 to 25 of the suite.
+/* tests/scenarios/01-core.js
  *
- * What the chart does at all: booting, undo, entries of every kind, cards,
- * routing, panels, tags, search, export and import, links, storage, callouts
- * and references. The oldest checks, from before the rounds were dated.
+ * The first scenarios: the page boots, undo, entries of every kind, routing,
+ * panels, search, tags, export and import, notes, crops, callouts and
+ * references, each at its plainest.
  *
  * Run by tests/regression.js, inside its main(), which is why the names
  * here are free: see SCENARIO_FILES there. */
 
-  /* ---- 1. boot ---- */
   await scenario("boot", async () => {
   const boot = await page.evaluate(() => ({
     nodes: nodes.size,
@@ -32,7 +31,6 @@
                         measured: boot.measuredWidth}));
 
   });
-  /* ---- 2. undo / redo ---- */
   await scenario("undo / redo", async () => {
   const undo = await page.evaluate(async () => {
     const was = workingNodes[0][1];
@@ -193,7 +191,6 @@
   eq('…and stays under it while both its entries are carried', heads.carried, 'under');
 
   });
-  /* ---- 3. node creation, every archetype ---- */
   await scenario("node creation, every archetype", async () => {
   const shapes = await page.evaluate(async () => {
     const out = {};
@@ -209,7 +206,6 @@
   for(const [shape, ok] of Object.entries(shapes)) check(`archetype renders: ${shape}`, ok);
 
   });
-  /* ---- 4. card layout ---- */
   await scenario("card layout", async () => {
   const card = await page.evaluate(async () => {
     const id = 'probe_card';
@@ -261,7 +257,6 @@
         JSON.stringify(card.withPic));
 
   });
-  /* ---- 5. edge routing clears every obstacle ---- */
   await scenario("edge routing clears every obstacle", async () => {
   const clearance = await page.evaluate(async () => {
     const ids = [];
@@ -295,7 +290,6 @@
         `${clearance.checked - clearance.hits}/${clearance.checked} sample points clear`);
 
   });
-  /* ---- 6. panels open ---- */
   await scenario("panels open", async () => {
   for(const [btn, panel] of [['#tagsTab','#tagsPanel .side-tab-body'], ['#refsTab','#refsPanel .side-tab-body'],
                              ['#fileToggle','#filePopover'],
@@ -334,7 +328,6 @@
   }));
 
   });
-  /* ---- 7. tag filtering hides nodes AND their connectors ---- */
   await scenario("tag filtering hides nodes AND their connectors", async () => {
   const tagFilter = await page.evaluate(async () => {
     const id = 'probe_tagged';
@@ -351,8 +344,7 @@
     if(box){
       box.click();
       await new Promise(res => setTimeout(res, 400));
-      /* Hidden is faded and out of the pointer's way since the owner's
-         list of 2.11 (evening), not taken off the chart. */
+      /* Hidden is faded and out of the pointer's way (evening), not taken off the chart. */
       const gone = e => !e || getComputedStyle(e).display === 'none' || e.classList.contains('tag-hidden');
       r.nodeHidden = gone(document.querySelector(`.node[data-id="${id}"]`));
       r.faintNotGone = (()=>{ const e = document.querySelector(`.node[data-id="${id}"]`);
@@ -377,7 +369,6 @@
         JSON.stringify(tagFilter));
 
   });
-  /* ---- 8. search ---- */
   await scenario("search", async () => {
   const search = await page.evaluate(async () => {
     const i = document.getElementById('searchInput');
@@ -396,7 +387,6 @@
   check('search returns results', search > 0, `${search} elements`);
 
   });
-  /* ---- 9. grid toggle ---- */
   await scenario("grid toggle", async () => {
   const grid = await page.evaluate(async () => {
     const g = document.getElementById('alignGrid');
@@ -619,7 +609,6 @@
   check('and an entry may point at it', !!r.target && r.target.id === 'lka_arr', JSON.stringify(r.target));
   });
 
-  /* ---- 11. no host: browser storage is the fallback ---- */
   await scenario("no host: browser storage is the fallback", async () => {
   {
     const c2 = await browser.newContext();
@@ -668,7 +657,6 @@
   }
 
   });
-  /* ---- 12. a wave is a line with a wave run along it ---- */
   await scenario("waves are one-sided semicircles", async () => {
   const waves = await page.evaluate(()=>{
     /* A straight run of 120, walked and pushed out along its own normal.
@@ -703,7 +691,6 @@
         JSON.stringify(waves));
 
   });
-  /* ---- 13. tag categories ---- */
   await scenario("tag categories", async () => {
   const cats = await page.evaluate(async ()=>{
     applyEdit(()=>{
@@ -738,7 +725,6 @@
   check('deleting a category keeps its tags', cats.tagSurvived && cats.catGone, JSON.stringify(cats));
 
   });
-  /* ---- 14. the note lives in the entry panel, not its settings ---- */
   await scenario("the note lives in the entry panel, not its settings", async () => {
   const notePlacement = await page.evaluate(async ()=>{
     const id = workingNodes[0][0];
@@ -755,7 +741,6 @@
   check('note comes back when settings close', notePlacement.afterClose !== 'none');
 
   });
-  /* ---- 15. connector notes take formatting ---- */
   await scenario("connector notes take formatting", async () => {
   const noteFmt = await page.evaluate(async ()=>{
     const a = workingNodes[0][0], b = workingNodes[1] ? workingNodes[1][0] : null;
@@ -786,7 +771,6 @@
   }
 
   });
-  /* ---- 16. the crop chooser ---- */
   await scenario("the crop chooser", async () => {
   const crop = await page.evaluate(()=>{
     cropNat = {w:400, h:200};
@@ -808,7 +792,6 @@
         crop.aboveEverything >= 150, 'z-index ' + crop.aboveEverything);
 
   });
-  /* ---- 17. links can only navigate ---- */
   await scenario("links can only navigate", async () => {
   const urls = await page.evaluate(()=>({
     js: safeUrl('javascript:alert(1)'),
@@ -823,7 +806,6 @@
         urls.https === 'https://example.com/a' && urls.mailto === 'mailto:a@b.c');
 
   });
-  /* ---- 18. wave arcs bulge away from the elbow ---- */
   await scenario("wave arcs bulge away from the elbow", async () => {
   const waveDir = await page.evaluate(()=>{
     // Down, then right. The inside of that elbow is up-and-right of the
@@ -857,7 +839,6 @@
         waveDir.firstCx !== null && waveDir.firstCx < 0, JSON.stringify(waveDir.firstCx));
 
   });
-  /* ---- 19. the amalgam junction bead ---- */
   await scenario("the amalgam junction bead", async () => {
   const bead = await page.evaluate(async ()=>{
     const before = workingNodes.slice();
@@ -895,7 +876,6 @@
         bead.found && bead.gradient && bead.last && bead.onArrow, JSON.stringify(bead));
 
   });
-  /* ---- 20. the crop chooser is round only for a portrait ---- */
   await scenario("the crop chooser is round only for a portrait", async () => {
   const cropShape = await page.evaluate(()=>{
     const frame = document.getElementById('cropFrame');
@@ -911,7 +891,6 @@
         /50%|9999/.test(cropShape.round) && /^0/.test(cropShape.square), JSON.stringify(cropShape));
 
   });
-  /* ---- 21. callouts ---- */
   await scenario("callouts", async () => {
   const leader = await page.evaluate(async ()=>{
     const beforeNodes = workingNodes.slice();
@@ -974,7 +953,6 @@
           Math.abs(LEADER_SNAPS[4] - 0.25) < 1e-6));
 
   });
-  /* ---- 22. references ---- */
   await scenario("references", async () => {
   const refs = await page.evaluate(async ()=>{
     const beforeNodes = workingNodes.slice();
@@ -1041,3 +1019,4 @@
   check('deleting a reference removes its marks from the text', refs.stripped);
 
   });
+

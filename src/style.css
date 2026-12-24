@@ -111,8 +111,7 @@
   /* The top bar has grown a couple of buttons; the wordmark holds its own
      line rather than wrapping the strapline under itself. */
   .brand{display:flex;flex-direction:column;line-height:1;margin-right:4px;flex:0 0 auto;white-space:nowrap;}
-  /* The line under the wordmark shows at every width now (the owner's
-     list of 14.12); where the bar is short of room it is cut, not hidden. */
+  /* The line under the wordmark shows at every width now; where the bar is short of room it is cut, not hidden. */
   @media (max-width: 1180px){ .brand .sub{max-width:220px;overflow:hidden;text-overflow:ellipsis;} }
   .brand .mark{
     font-family:'Big Shoulders Display',sans-serif,'Noto Color Emoji';
@@ -212,7 +211,7 @@
     background:var(--accent);border:1px solid var(--accent);color:var(--accent-ink);
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';font-size:11px;letter-spacing:0.5px;
     text-transform:uppercase;padding:0;border-radius:5px;cursor:pointer;
-    /* Square, as the keys beside it are (the owner's list of 28.11). */
+    /* Square, as the keys beside it are. */
     width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;
     font-size:10px;letter-spacing:0.3px;
   }
@@ -362,14 +361,14 @@
   .icon-btn.active{color:var(--accent-ink);background:var(--accent);border-color:var(--accent);}
   .icon-btn svg{width:16px;height:16px;}
 
-  /* ---------- The bar as the owner sketched it (22.11) ----------
+  /* ---------- The bar as the owner sketched it ----------
      One row of the view, the panels, the search, the counts and the
      account, in rounded keys; under it a thin row of the tools that
      change the chart. */
   @media (min-width: 721px){
     .topbar{flex-wrap:wrap;gap:8px 10px;padding:10px 18px 0;}
     /* With no toolbar under them the keys stand on the bar's own edge,
-       and want the room the toolbar's row gap gave them (24.11). */
+       and want the room the toolbar's row gap gave them. */
     body.read-only .topbar{padding-bottom:7px;}
     .topbar > .icon-btn{width:40px;height:40px;border-radius:8px;
       box-shadow:0 1px 2px rgba(20, 24, 31, 0.06);transition:border-color .12s, color .12s;}
@@ -402,7 +401,7 @@
   .tb-account .owner-btn{margin-left:0;padding:2px 8px;}
   .tb-account .owner-btn svg{width:14px;height:14px;}
   /* The second row: the width of the bar, thin, under a hairline. */
-  /* A size up on a computer (the owner's list of 1.12, evening): at 26 by
+  /* A size up on a computer: at 26 by
      24 the tools read as small beside the bar above them. */
   .toolrow{
     flex:0 0 calc(100% + 36px);margin:0 -18px;padding:5px 18px;
@@ -526,7 +525,7 @@
      around the entry, not the entry itself: selecting one thickens the box
      it actually is, and leaves the scenery alone. */
   /* …and a tab grown out of that border is the border too: the language
-     chips and a link's tab glow with it (the owner's list of 31.10). The
+     chips and a link's tab glow with it. The
      link's tab is inside the anchor it opens, one level further down. */
   .node.selected > .lang-chips .lang-chip-bg, .node.selected > a > .node-link .node-link-bg{
     filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95))
@@ -561,11 +560,11 @@
   .node.selected > line.card-rule{filter:none;}
   /* A card's picture is one of its fields, not a thing of its own: lit
      like a picture entry's, its glow ran across the rule into the heading
-     under it (the owner's list of 1.11). The card is lit by its border. */
+     under it. The card is lit by its border. */
   .node.node-card.selected > image, .node.node-card.multi > image{filter:none;}
   /* Only outward: the card's outline over its bands, a figure's own lines
      and a link node's arrow are all inside the shape, and lit they put
-     the glow in there too (the owner's list of 9.11). */
+     the glow in there too. */
   .node.selected > .card-outline, .node.selected > path.figure-mark,
   .node.selected > path.link-node-arrow{filter:none;}
   .node text.card-body{fill:var(--ink-dim);}
@@ -767,7 +766,7 @@
   .bend-mark-new{fill:var(--paper);stroke:var(--accent);stroke-width:1.4;opacity:0.55;}
   .bend-ghost:hover .bend-mark-new{opacity:1;}
   /* A corner's dot grows under the pointer as an end's grip does, and
-     shrinks back the same way (the owner's list of 30.11, evening). */
+     shrinks back the same way. */
   .bend-mark, .bend-mark-new{transform-box:fill-box;transform-origin:center;transition:transform 110ms ease;}
   .bend-handle:hover .bend-mark, .bend-ghost:hover .bend-mark-new{transform:scale(1.6);}
   .bend-handle:hover .bend-mark{stroke:var(--accent);stroke-width:2;}
@@ -980,7 +979,7 @@
     filter:var(--card-blur) invert(1) hue-rotate(180deg) !important;}
   /* …and neither is the veil over an entry marked 18+: it is what keeps
      the entry from being read, and with the shadows it came off for as
-     long as a finger moved the chart (the owner's list of 22.11, night). */
+     long as a finger moved the chart. */
   body.read-only.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .node.nsfw:not(.nsfw-open) > :not(.nsfw-veil),
   body.read-only.touch-input:is(.view-moving, .carry-moving, .area-moving) #viewport .nsfw-scenery:not(.nsfw-open){filter:url(#nsfw-blur) !important;}
   .connector-rubber{
@@ -1002,7 +1001,7 @@
      weight (1.6, NODE_BORDER_W). */
   .node-link-bg{fill:var(--paper);stroke:var(--tab-ink,var(--accent));stroke-width:1.6;stroke-linejoin:round;}
   /* A tab's open foot reaches into the border it grows out of by half its
-     outline (the owner's list of 15.12): ended flush with the border's
+     outline: ended flush with the border's
      outer edge, the two met on a seam the paper showed through. */
   .node-link-bg, .lang-chip-bg{stroke-linecap:square;}
   .node-link-arrow{stroke:var(--tab-ink,var(--accent));stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round;}
@@ -1102,7 +1101,7 @@
   .amalgam-bar-hit.across-y{cursor:ns-resize;}
   .amalgam-bar-hit.across-x{cursor:ew-resize;}
   .split-hit{fill:transparent;stroke:none;pointer-events:all;}
-  /* A split's ports come out round it as it is pointed at (14.12). */
+  /* A split's ports come out round it as it is pointed at. */
   .split-port-dot{fill:var(--paper);stroke:var(--ink);stroke-width:1.1;opacity:0;transition:opacity .15s ease, transform 110ms ease;
     transform-box:fill-box;transform-origin:center;}
   .node-split:hover .split-port-dot, body.touch-input .node-split.selected .split-port-dot,
@@ -1188,8 +1187,7 @@
        drawers should take a click. */
     pointer-events:none;
   }
-  /* Each drawer's fifth of the edge, though there are four (the owner's
-     list of 22.11, evening: the overview went up to the bar, and the
+  /* Each drawer's fifth of the edge, though there are four (the overview went up to the bar, and the
      drawers keep the size they had). The tab sits at the top of it; the
      drawer, when open, fills it beside the tab. */
   .side-tab{
@@ -1200,8 +1198,8 @@
   #refsPanel{top:calc((100% - var(--side-tab-gap) * 4) / 5 + var(--side-tab-gap));}
   #keyPanel{top:calc((100% - var(--side-tab-gap) * 4) / 5 * 2 + var(--side-tab-gap) * 2);}
   #mediaPanel{top:calc((100% - var(--side-tab-gap) * 4) / 5 * 3 + var(--side-tab-gap) * 3);}
-  /* A reader has all four drawers, the legend's too since the owner's
-     list of 20.11 — read, with nothing to edit or add — so the edge is
+  /* A reader has all four drawers, the legend's too —
+     read, with nothing to edit or add — so the edge is
      cut the same way for both. */
   .side-tab-body{
     position:absolute;left:25px;top:0;bottom:0;
@@ -1220,7 +1218,7 @@
      same way, taking no pointer while it goes (setSideTab). */
   /* Out of its tab sideways, and no larger or smaller on the way: a
      drawer that grew as it came drew its words upward to their place and
-     back down past it, which read as the words jumping (24.11). */
+     back down past it, which read as the words jumping. */
   @keyframes side-tab-rise{
     from{opacity:0;transform:translateX(-14px);}
     to{opacity:1;transform:none;}
@@ -1229,7 +1227,7 @@
     animation:side-tab-fall 0.18s ease-in forwards;}
   /* …and goes in UNDER its tab. Shut, the tab gives up the open one's
      place over the drawer, and the drawer sliding back went across the
-     tab's sign on its way (the owner's list of 30.10). */
+     tab's sign on its way. */
   .side-tab.shutting:not(.open) .side-tab-handle{z-index:1;}
   @keyframes side-tab-fall{
     from{opacity:1;transform:none;}
@@ -1275,8 +1273,7 @@
     border-radius:0;box-shadow:none;
   }
   /* …exactly as wide as the edge: a pixel wider, the rule under the tab
-     ran a pixel into the drawer past the drawer's own side (the owner's
-     list of 25.11). The tab ends on the drawer's border, which goes on
+     ran a pixel into the drawer past the drawer's own side. The tab ends on the drawer's border, which goes on
      down from there. */
   /* Each tab is marked by a sign rather than a word: a tag, a citation,
      a map. */
@@ -1357,7 +1354,7 @@
   /* At the right of the heading, where the thing it folds away is. */
   /* The same ▸ every other fold on the page wears — a kind of medium's,
      the history's in About — turned down while the category is open
-     (the owner's list of 9.11: a ⌄ and a ‹ were a style of their own). */
+     (a ⌄ and a ‹ were a style of their own). */
   .legend-group-fold{
     flex:0 0 auto;width:16px;text-align:center;color:var(--ink-faint);
     font-size:10px;line-height:1;margin-left:2px;
@@ -1404,7 +1401,7 @@
     padding:3px 0;margin:2px 0 6px;
     outline:1px dashed var(--ink-faint);outline-offset:-1px;border-radius:6px;
   }
-  /* A row in it is lit within the dashes, not over them (24.11): the
+  /* A row in it is lit within the dashes, not over them: the
      light stands two pixels in, and so do its words, the two pixels taken
      from the row's own padding so they keep the column. */
   .legend-loose .legend-item{border-left:2px solid transparent;border-right:2px solid transparent;
@@ -1431,7 +1428,7 @@
   .plus-mini{width:19px;height:17px;flex:0 0 auto;margin-left:4px;}
   .plus-mini svg{width:11px;height:11px;}
   /* Every plain + on the page: one square, one drawn cross in its middle
-     (PLUS_SVG, the owner's list of 21.11). */
+     (PLUS_SVG). */
   .icon-action.add-plus{width:18px;height:18px;flex:0 0 auto;padding:0;
     display:inline-flex;align-items:center;justify-content:center;line-height:0;}
   .icon-action.add-plus svg{width:10px;height:10px;display:block;}
@@ -1530,7 +1527,7 @@
   /* The eyelet: a ring, the hole a label hangs by, in the faint ink so it
      reads as part of the label rather than as a bullet in front of the
      word. A tag that acts has a hollow star there instead, in the same
-     ink (the owner's notes of 20.11: not blue). */
+     ink (not blue). */
   .tag-shape > .tag-eye{
     position:absolute;left:1.5px;top:50%;
     box-sizing:border-box;width:4.6px;height:4.6px;margin-top:-2.3px;
@@ -1604,7 +1601,7 @@
 
   /* ---------- Kinds of media (42-media-types.js) ---------- */
   /* Stood on the drawer's own ground, as a category of tags is, with no
-     grey box round each (the owner's list of 9.11). */
+     grey box round each. */
   .media-kind{margin:2px 0 6px;padding:2px 0 3px;}
   .media-kind.off .media-kind-name{opacity:0.35;text-decoration:line-through;}
   .media-kind-top, .media-field{display:flex;align-items:center;gap:4px;}
@@ -1617,7 +1614,7 @@
   .media-kind.shut > :not(.media-kind-top){display:none;}
   .media-kind.shut{padding-bottom:2px;margin:2px 0;}
   .media-field{margin-top:2px;padding:0 6px 0 14px;cursor:grab;}
-  /* Names, not fields (the owner's list of 11.11): a kind's in the type
+  /* Names, not fields: a kind's in the type
      of a category's heading, a field's in the type of a tag row, so the
      drawer reads as the panels beside it do. */
   .media-kind-top{padding:4px 6px 3px;border-bottom:1px solid var(--line);gap:6px;cursor:pointer;user-select:none;}
@@ -1665,11 +1662,10 @@
   .media-field.drop-before{box-shadow:inset 0 2px 0 0 var(--accent);}
   .media-field.drop-after{box-shadow:inset 0 -2px 0 0 var(--accent);}
   /* The line the kind writes, under its fields: each fact a chip by its
-     field's name, the words between them typed where they stand (the
-     owner's list of 21.11). Italic, as the card's middle band is. */
+     field's name, the words between them typed where they stand. Italic, as the card's middle band is. */
   .media-written{margin:7px 6px 2px 28px;}
   .media-written-label{font-size:9px;letter-spacing:0.4px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:3px;}
-  /* As tall as a row of chips and no taller (24.11): a line of 1.9 stood
+  /* As tall as a row of chips and no taller: a line of 1.9 stood
      the chips in a box half again their height. */
   .media-line{font-size:12px;line-height:1.55;font-style:italic;color:var(--ink-dim);
     border:1px dashed var(--line);border-radius:4px;padding:2px 5px;}
@@ -1750,7 +1746,7 @@
   .detail-body{overflow-y:auto;flex:1;padding:12px 16px 20px;}
   /* The drawer's note is a locked editor: flat and borderless so it reads as
      text until edited. */
-  /* No rule under it (the owner's list of 19.11): the dashed line said
+  /* No rule under it: the dashed line said
      "a form ends here" under a note that is read, not filled in. */
   .detail-note-block{padding-bottom:10px;margin-bottom:10px;}
   .detail-note-head{
@@ -1864,7 +1860,7 @@
   /* Small and in the accent like the toolbar; the tick is the same drawn mark
      as a suggestion's Done (.suggest-done). */
   /* The in-node field shows it everywhere: its Enter is a new line on
-     any keyboard, as a note's is (the owner's word of 20.11). */
+     any keyboard, as a note's is. */
   body.touch-input .mini-toolbar .tb-done, #nodeEditorBar .tb-done{display:inline-flex;align-items:center;justify-content:center;
     color:#fff;background:var(--accent);border-color:var(--accent);padding:3px 12px;line-height:0;}
   /* These two carry an extra .editor-field so they outrank the generic
@@ -1928,7 +1924,7 @@
   }
   .mini-toolbar .hex-reset:hover{color:var(--accent);}
   /* Bold reads bold and italic italic, as the reference drawer's two keys
-     always did (the owner's list of 24.11); the rules are drawn with the
+     always did; the rules are drawn with the
      kind of rule they would lay down, and the reading over its words. */
   .mini-toolbar button[data-wrap="bold"]{font-weight:700;}
   .mini-toolbar button[data-wrap="italic"]{font-style:italic;font-family:Georgia,'Times New Roman',serif;font-size:11px;}
@@ -2065,8 +2061,7 @@
   .add-fab-styles.columns{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;
     direction:rtl;justify-items:end;align-items:end;align-content:end;column-gap:4px;}
   .add-fab-styles.columns > *{direction:ltr;}
-  /* The "...", flat, at the foot of the column (the owner's list of 29.11,
-     evening): the card of special kinds and templates. */
+  /* The "...", flat, at the foot of the column: the card of special kinds and templates. */
   .add-fab-more{
     width:62px;height:16px;padding:0;display:flex;align-items:center;justify-content:center;
     background:var(--panel);border:1px solid var(--line);border-radius:5px;box-shadow:var(--shadow);
@@ -2082,17 +2077,17 @@
   .tpl-name-field{width:56px;font:inherit;font-size:9px;padding:0 2px;border:1px solid var(--accent);
     border-radius:3px;background:var(--panel);color:var(--ink);}
   .specials-none{font-size:11px;color:var(--ink-faint);max-width:200px;line-height:1.35;padding:2px;}
-  /* The card in its own window over the chart (the owner's list of 30.11). */
+  /* The card in its own window over the chart. */
   .specials-sheet{width:min(360px, 88vw);}
   .specials-overlay .add-fab-specials{position:static;padding:0;opacity:1;visibility:visible;transform:none;transition:none;}
   .specials-overlay .specials-card{max-width:none;max-height:none;padding:0;border:none;box-shadow:none;background:none;gap:8px;}
   .specials-overlay .specials-grid{grid-template-columns:repeat(auto-fill, 62px);}
-  /* Custom's + at the right end of its heading (the owner's list of 1.12, evening). */
+  /* Custom's + at the right end of its heading. */
   .specials-card .add-fab-figures-head{display:flex;align-items:center;}
   .specials-card .add-fab-figures-head .plus-mini{margin-left:auto;}
   /* Default and, beside it, the button that opens the figures. */
   /* The gear sits on Default's corner, part of the column it belongs to
-     rather than a step out from it (the owner's list of 2.11). */
+     rather than a step out from it. */
   .add-fab-row{position:relative;display:flex;align-items:center;}
   .add-fab-customize{
     position:absolute;left:-9px;top:-7px;z-index:1;
@@ -2100,16 +2095,14 @@
     background:var(--panel);border:1px solid var(--line);color:var(--ink-dim);
     cursor:pointer;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;
   }
-  /* It turns to point where its menu opens, as the menu rises (the
-     owner's list of 22.11, evening). */
+  /* It turns to point where its menu opens, as the menu rises. */
   .add-fab-customize svg{width:16px;height:16px;display:block;transition:transform 0.2s ease;}
   .add-fab.open.figures .add-fab-customize svg{transform:rotate(90deg);}
   .add-fab-customize:hover, .add-fab.figures .add-fab-customize{border-color:var(--accent);color:var(--accent);}
   /* The figures stand left of the column inside the same widget; the right
      padding reaches the column (62px wide) so the pointer never leaves the
      widget crossing to them. */
-  /* Both cards rise into place rather than appear, and sink as they go
-     (the owner's list of 22.11, evening); hidden, they take no pointer,
+  /* Both cards rise into place rather than appear, and sink as they go; hidden, they take no pointer,
      so the widget's edge is where it was. */
   .add-fab-figures, .add-fab-presets, .add-fab-specials{
     position:absolute;right:62px;bottom:52px;padding-right:16px;
@@ -2123,7 +2116,7 @@
   @keyframes card-rise{from{opacity:0;transform:translateY(10px) scale(0.97);}to{opacity:1;transform:none;}}
   .preset-card.rising{animation:card-rise 0.2s cubic-bezier(.2,.8,.2,1);transform-origin:right bottom;}
   /* A kind's preset: a gear on the top right corner of its button, and
-     its card where the figures' card stands (the owner's list of 22.11). */
+     its card where the figures' card stands. */
   .add-fab-preset{
     position:absolute;right:-9px;top:-7px;z-index:1;
     width:22px;height:22px;padding:2px;border-radius:50%;
@@ -2137,7 +2130,7 @@
   .preset-label{flex:0 0 84px;font-size:11px;color:var(--ink-dim);}
   .preset-row > .hex-field{flex:1 1 auto;}
   .preset-reset:disabled{opacity:0.3;cursor:default;}
-  /* The owner's sketch of 30.11: the colours side by side, the bar under. */
+  /* The colours side by side, the bar under. */
   .preset-colours{display:flex;gap:18px;align-items:flex-start;}
   .preset-col{flex-direction:column;align-items:flex-start;gap:3px;}
   .preset-col .preset-label{flex:none;font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.6px;text-transform:uppercase;color:var(--ink-faint);}
@@ -2161,8 +2154,7 @@
     font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.6px;text-transform:uppercase;
     color:var(--ink-faint);padding:2px 2px 0;
   }
-  /* Smaller than the column's buttons (the owner's list of 22.11,
-     evening): the card is a palette to pick from, not the first thing a
+  /* Smaller than the column's buttons: the card is a palette to pick from, not the first thing a
      press finds. */
   .add-fab-figures-grid{display:grid;grid-template-columns:repeat(4, 50px);gap:4px;}
   .add-fab-figures .node-style-btn{background:var(--panel-2);position:relative;width:50px;padding:4px 1px 3px;gap:2px;}
@@ -2180,8 +2172,7 @@
   .figure-pages{overflow:hidden;width:212px;touch-action:pan-y;}
   .figure-track{display:flex;transition:transform 0.32s cubic-bezier(.3,.7,.2,1);will-change:transform;}
   .figure-pages.swiping .figure-track{transition:none;}
-  /* On a computer the card is larger, and so is every figure in it (the
-     owner's list of 24.11): a palette read at a glance, not squinted at. */
+  /* On a computer the card is larger, and so is every figure in it: a palette read at a glance, not squinted at. */
   @media (min-width: 721px) and (pointer: fine){
     .add-fab-figures-grid{grid-template-columns:repeat(4, 64px);gap:5px;}
     .add-fab-figures .node-style-btn{width:64px;padding:6px 2px 4px;gap:3px;}
@@ -2200,14 +2191,14 @@
   .figure-page{flex:0 0 100%;align-content:start;}
   /* A template is named after the file it came from, and a file's name can
      be a sentence: one line, cut with an ellipsis, the whole of it in the
-     tooltip (the owner's note of 19.11). */
+     tooltip. */
   .figure-template .node-style-cap{
     display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   /* Its cross is a corner button as a kind's is (see .tpl-drop). */
   /* While an entry is drawn with the template the × is greyed, but it
      still answers: pressed, it says why it stays and shows the nearest
-     entry drawn with it (20.11). */
+     entry drawn with it. */
   .figure-template .figure-template-drop.worn{color:var(--ink-faint);border-style:dashed;}
   .figure-template .figure-template-drop.worn:hover{color:var(--danger,#c23b22);border-color:var(--danger,#c23b22);}
   /* An entry shown for a moment — lit and let go, outward only. */
@@ -2217,7 +2208,7 @@
     100%{filter:none;}
   }
   /* The card's headings fold, with the ▸ at the right and My shapes' +
-     after it, at the end of the line (the owner's list of 1.12, evening). */
+     after it, at the end of the line. */
   .add-fab-figures-head.foldable{display:flex;align-items:center;gap:2px;cursor:pointer;user-select:none;}
   .add-fab-figures-head.foldable .legend-group-fold{margin-left:auto;}
   .add-fab-figures-head.foldable.collapsed .legend-group-fold{transform:none;}
@@ -2252,7 +2243,7 @@
     position:absolute;z-index:97;display:flex;
     background:var(--panel);border:1px solid var(--line);border-radius:8px;
     box-shadow:var(--shadow);overflow:hidden;
-    /* Wider than a phone, it goes on to a second row (25.11: Switch,
+    /* Wider than a phone, it goes on to a second row (Switch,
        Ports and Save as template made one entry's row seven long). */
     flex-wrap:wrap;max-width:calc(100vw - 16px);
   }
@@ -2414,7 +2405,7 @@
   .history-card{width:min(560px, 92vw);}
   .about-actions{display:flex;flex-wrap:wrap;gap:8px;}
   .history-list{list-style:none;margin:0;padding:0;}
-  /* One line to a save, as a wiki's recent changes are (28.11). */
+  /* One line to a save, as a wiki's recent changes are. */
   .history-day{font-weight:600;color:var(--ink);font-size:12.5px;margin:12px 0 4px;}
   .history-day:first-child{margin-top:0;}
   .history-item{padding:1px 0 1px 1.2em;text-indent:-1.2em;font-size:12.5px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere;}
@@ -2577,7 +2568,7 @@
   .node-editor .mini-toolbar button.tb-face-btn{width:100px;max-width:none;justify-content:space-between;}
   /* The field wears the entry's face, size and alignment
      (syncNodeEditorLook); here it only needs to look typeable. */
-  /* No frame (the owner's word of 20.11). The field is the words alone,
+  /* No frame. The field is the words alone,
      standing where the drawing writes them; the box, card, figure or
      plate under it is the entry's own, and the words drawn there are put
      out of sight while it is open (veilDrawnWords). */
@@ -2658,8 +2649,7 @@
   }
   .file-popover.open{display:flex;}
   /* The language: the flag of the one spoken, and a menu of them all,
-     each by its flag and its own name (the owner's lists of 21.11 and
-     22.11, night). */
+     each by its flag and its own name. */
   .icon-btn.lang-toggle{display:inline-flex;align-items:center;justify-content:center;}
   .icon-btn.lang-toggle[hidden], .lang-menu [data-lang][hidden]{display:none;}
   /* A flag, the emoji an entry's language tab wears, in the emoji face. */
@@ -2674,7 +2664,7 @@
   .lang-option.active::after{content:"";position:absolute;right:9px;top:50%;width:8px;height:4.5px;margin-top:-4px;
     border-left:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(-45deg);}
   .file-popover .editor-status{margin:0;}
-  /* A little smaller than they were (the owner's ask, 22.10). Four now,
+  /* A little smaller than they were (the owner's ask). Four now,
      spread across the width five of them took, so the buttons below keep
      the line they had. */
   .file-actions{display:grid;grid-template-columns:repeat(4, 40px);gap:6px;width:224px;justify-content:space-between;}
@@ -2689,7 +2679,7 @@
      programs' own, so the row sits in the page rather than on it. */
   .fmt-icon{display:block;overflow:visible;width:28px;height:28px;}
   /* The sheet is an outline on the button's own ground, not a white page
-     laid on it (the owner's ask, 22.10). */
+     laid on it (the owner's ask). */
   .fmt-sheet{fill:none;stroke:var(--fmt);stroke-width:1.7;stroke-linejoin:round;}
   .fmt-fold{fill:none;stroke:var(--fmt);stroke-width:1.7;stroke-linejoin:round;}
   .fmt-glyph{fill:none;stroke:var(--fmt);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
@@ -2837,22 +2827,21 @@
   /* A kind of file folds away under its heading, with the ▸ every other
      fold on the page wears. The + is the window's, beside its ✕. */
   .files-head{cursor:pointer;user-select:none;}
-  /* Each kind's mark before its name (the owner's list of 28.11). */
+  /* Each kind's mark before its name. */
   .files-ico{width:13px;height:13px;flex:0 0 auto;margin-right:-1px;}
   /* The heading is set in capitals, and an SVG's text takes its
-     text-transform: Fonts' mark came out «AA» (the owner's list of 29.11,
-     evening). The mark is a drawing, not a word of the heading. */
+     text-transform: Fonts' mark came out «AA». The mark is a drawing, not a word of the heading. */
   .files-ico text{text-transform:none;}
   .files-head:hover .legend-group-fold{color:var(--accent);}
   .files-section:first-child .files-head{padding-top:2px;}
   .files-section.collapsed .legend-group-fold{transform:none;}
   .files-section.collapsed .files-fold{display:none;}
   /* The fold and the count stand at the right, the same place under
-     every heading (the owner's note of 19.11). */
+     every heading. */
   .files-head .legend-group-fold{margin-left:auto;}
   .files-count{color:var(--ink-dim);}
   /* A shape of one's own, drawn in its cell as the figure card draws it
-     (the owner's list of 1.12, evening: .svg files shown in My files). */
+     (.svg files shown in My files). */
   .file-cell .shape-pic{width:100%;height:64px;display:flex;align-items:center;justify-content:center;pointer-events:none;}
   .file-cell .shape-pic svg{width:56px;height:42px;}
   .files-grid{
@@ -2897,7 +2886,7 @@
     padding:0;font:inherit;font-size:12px;line-height:1;color:var(--ink-dim);cursor:pointer;}
   .cloud-nav:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
   .cloud-nav:disabled{opacity:0.35;cursor:default;}
-  /* As MEGA's window is (the owner's list of 16.12): the way down as
+  /* As MEGA's window is: the way down as
      buttons, pictures filling their cells, several picked and added
      together from the foot. */
   .cloud-path{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:2px 0 6px;}
@@ -3032,7 +3021,7 @@
 
   /* Room for a figure while the comment is being written. */
   .detail-note-block .rich-surface{max-height:460px;}
-  /* The note is written the way it is read (19.11): open, it keeps the
+  /* The note is written the way it is read: open, it keeps the
      look it has shut — no box, no fill — and only the caret and the
      toolbar under "Note" say it is being written. */
   .detail-note-block .rich-surface.doc-open{
@@ -3078,8 +3067,7 @@
   .detail-note-block .rich-surface.doc-open{margin-left:-12px;margin-right:-12px;width:calc(100% + 24px);
     padding-left:12px;padding-right:12px;box-sizing:border-box;}
   /* The line starts where its title does, with the words, and runs out
-     to the right; titled or not, it starts there (the owner's note of
-     19.11). */
+     to the right; titled or not, it starts there. */
   .detail-note-block .note-rule{margin-right:-10px;}
   .rich-surface:not(.locked) .note-rule{cursor:pointer;border-radius:3px;}
   .rich-surface:not(.locked) .note-rule:hover{background:var(--panel-2);}
@@ -3217,8 +3205,7 @@
      picture, and a text block is just the words. Both show a faint outline
      on hover so they can still be found and grabbed. */
   .node-free > .textbox-frame{fill:transparent;stroke:transparent;stroke-width:1;stroke-dasharray:3 3;}
-  /* To whoever can edit, a caption's edge is always there, dashed (the
-     owner's list of 29.11), so words with no box can still be found and
+  /* To whoever can edit, a caption's edge is always there, dashed, so words with no box can still be found and
      taken hold of; a reader, and a picture of the chart, see none. */
   body:not(.read-only) .node-free > .textbox-frame{stroke:var(--ink-faint);}
   .node-free:hover > .textbox-frame{stroke:var(--ink-faint);}
@@ -3494,8 +3481,7 @@
     margin:9px 6px 2px;font-size:10px;letter-spacing:0.5px;text-transform:uppercase;
     color:var(--ink-faint);font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';
   }
-  /* The mark stands level with the middle of its words (the owner's list
-     of 19.11), whether they are one line or three. */
+  /* The mark stands level with the middle of its words, whether they are one line or three. */
   .key-item{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:4px;}
   .key-item:hover{background:var(--panel-2);}
   .key-sample{flex:0 0 auto;overflow:visible;display:block;}
@@ -3707,8 +3693,7 @@
   .hex-field{display:flex;align-items:center;gap:3px;}
   .legend-setting .ref-style-select{flex:0 0 auto;width:auto;min-width:0;height:22px;font-size:10px;padding-top:0;padding-bottom:0;}
   /* Bold and italic for the citations, two keys that stay down — the size,
-     ground and hover of the same two keys in a text's toolbar (the
-     owner's list of 24.11). */
+     ground and hover of the same two keys in a text's toolbar. */
   .legend-setting .ref-face{flex:0 0 auto;width:22px;height:22px;padding:0;font-size:10px;
     font-family:'IBM Plex Mono',monospace;line-height:1;
     border:1px solid var(--line);border-radius:3px;background:var(--panel-2);color:var(--ink-dim);cursor:pointer;}
@@ -3776,7 +3761,7 @@
   .rich-surface ruby{ruby-position:over;}
   /* Where a link node goes, shown beside it while the pointer is on it. */
   .link-preview{opacity:0.5;}
-  /* Several to choose from are pressed to go there (5.12). */
+  /* Several to choose from are pressed to go there. */
   .link-preview.pickable{pointer-events:all;cursor:pointer;transition:opacity .12s;}
   .link-preview.pickable *{pointer-events:all;}
   .link-preview.pickable:hover{opacity:0.85;}
@@ -3884,7 +3869,7 @@
     box-shadow:var(--shadow);
   }
   .style-bar[hidden], .style-bar-group[hidden]{display:none;}
-  /* Pinned by a double click on its ground (the owner's list of 8.12). */
+  /* Pinned by a double click on its ground. */
   .style-bar.pinned{border-color:var(--accent,#e8590c);box-shadow:0 0 0 1px var(--accent,#e8590c),var(--shadow);}
   /* An unseen strip fills the gap between the bar and its target, a little
      past either end, so the hand does not lose the bar crossing it. */
@@ -3996,14 +3981,14 @@
     /* And its rows keep to the top: a grid whose height is held for the
        fold shares what it has spare among its rows, so the wordmark and
        the search slid down six pixels and back each time the keys went
-       or came (the owner's list of 29.11). */
+       or came. */
     .topbar.folding{overflow:hidden;align-content:start;}
     /* While folding, the toolbar is held to the bar's lower edge and rises
        with it, instead of being cut off first. */
     .topbar{position:relative;}
     /* …and on the bar's own edges: a grid's child placed absolutely is
        placed in its grid area, inside the bar's padding, so it stood ten
-       pixels in from both sides while it folded (24.11). Out of the grid,
+       pixels in from both sides while it folded. Out of the grid,
        it is placed in the bar. */
     .topbar.folding > .toolrow{position:absolute;grid-column:auto;left:0;right:0;bottom:0;width:auto;margin:0;z-index:1;}
     .brand{grid-row:1;grid-column:1 / span 4;margin-right:2px;min-width:0;}
@@ -4043,7 +4028,7 @@
     .save-state.show:not(.err) ~ .save-btn{grid-column:-3 / -2;}
     /* Signed in with a face: the face, with its way out, at the right
        edge, Save at its left, and how the chart stands under the two, to
-       the right (the owner's list of 29.11). The language, when there is
+       the right. The language, when there is
        a choice of one, steps left of Save. */
     .topbar:has(> .owner-face:not([hidden])) > .owner-face{grid-row:2;grid-column:-2 / -1;justify-self:end;align-self:center;}
     .topbar:has(> .owner-face:not([hidden])) > .save-btn{grid-row:2;grid-column:-3 / -2;justify-self:end;}
@@ -4051,8 +4036,7 @@
     .topbar:has(> .owner-face:not([hidden])) > .save-state.show:not(.err){grid-row:3;grid-column:-3 / -1;max-width:none;}
     .topbar-stats{display:none;}
     /* The tools are a toolbar of their own, as on a wide screen: the
-       bar's last row, its whole width, under a hairline (the owner's word
-       of 22.11). */
+       bar's last row, its whole width, under a hairline. */
     .toolrow{grid-column:1 / -1;margin:1px -10px -7px;padding:5px 10px;gap:3px;min-width:0;
       border-top:1px solid var(--line);}
     .tool-btn{width:30px;height:28px;}
@@ -4140,7 +4124,7 @@
      told apart wherever a colour is set. */
   /* …and keeps its hairline inside the dashes: a default of white, on a
      white bar, was a dashed outline round nothing, which read as no
-     colour at all (the owner's list of 31.10). */
+     colour at all. */
   .hex-square.hex-square.inherited{outline:1px dashed var(--ink-faint);outline-offset:1px;}
   /* The reset belongs to the square in front of it, and stands against it:
      the toolbar's gap and the square's own margin put a whole space
@@ -4203,7 +4187,7 @@ body.reader-preview .studio-foot .scn-add{display:none;}
 .scn-chip{font:inherit;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:2px 9px;cursor:pointer;}
 .scn-chip.empty, .scn-chip.picking{border-style:dashed;color:var(--accent);}
-/* An entry drawn small in its chip, its id after it (1.12, evening). */
+/* An entry drawn small in its chip, its id after it. */
 .scn-chip.has-entry{display:inline-flex;align-items:center;gap:4px;max-width:180px;}
 .scn-pic{height:18px;width:auto;max-width:110px;flex:0 1 auto;pointer-events:none;overflow:visible;}
 .scn-chip-id{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-faint);flex:0 0 auto;}
@@ -4233,7 +4217,7 @@ body.scn-picking svg#canvas, body.scn-picking svg#canvas *{cursor:crosshair !imp
 @keyframes scn-shake{0%,100%{translate:0 0;}20%{translate:-6px 0;}40%{translate:6px 0;}60%{translate:-4px 0;}80%{translate:4px 0;}}
 @media (prefers-reduced-motion: reduce){ .node.scn-pulse, .node.scn-glow, .node.scn-shake{animation:none;} }
 
-/* A reading is words of its own over a word (the owner's list of 25.11):
+/* A reading is words of its own over a word:
    it takes nothing of the word's look but its size. What it is given of
    its own is on the runs inside it, which set these again. */
 ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font-family:var(--rt-face, inherit);}
@@ -4247,7 +4231,7 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .switch-words{font:500 10px 'IBM Plex Mono',monospace;fill:var(--ink);pointer-events:none;}
 .switch-pill:focus{outline:none;}
 /* The pill is the switch as much as its box is, and picked it glows with
-   it, alone or in a set (the owner's list of 19.12). */
+   it, alone or in a set. */
 .node:is(.selected, .multi) > .switch-pill .switch-bg{
   filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95)) drop-shadow(0 0 7px rgba(194,59,34,0.5));
 }
@@ -4324,8 +4308,7 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .ports-menu .ports-count{width:56px;}
 .ports-menu .ports-any{margin-top:8px;}
 /* On a phone the studio keeps clear of the tabs down the left side, which
-   it covered, and is set a size smaller to fit what is left (the owner's
-   list of 29.11, evening). */
+   it covered, and is set a size smaller to fit what is left. */
 @media (max-width: 720px){
   .studio-panel{left:34px;right:8px;top:8px;width:auto;max-width:none;font-size:12px;max-height:calc(100% - 80px);}
   .detail.open ~ .studio-panel{right:8px;}
@@ -4339,7 +4322,7 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
   .scn-select, .scn-secs, .scn-name{font-size:12px;}
   .studio-foot{padding:6px 8px;}
 }
-/* A lever (the owner's list of 29.11, evening): drawn in its box's ink,
+/* A lever: drawn in its box's ink,
    the position it stands at filled. */
 .lever-face{cursor:pointer;}
 .lever-face:focus{outline:none;}
@@ -4349,14 +4332,12 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-base{fill:var(--panel);stroke:var(--lever-ink);stroke-width:1.2;}
 .lever-num{fill:var(--lever-ink);dominant-baseline:central;font-family:Arial, Helvetica, sans-serif;font-weight:500;pointer-events:none;}
 /* Whatever its border's look: a wavy one is a path, and it drew the box
-   a lever has none of (the owner's list of 19.12). */
+   a lever has none of. */
 .node.node-lever > :is(rect, path, polygon, ellipse):not(.node-hover-pad){stroke:transparent !important;fill:transparent !important;filter:none !important;}
 /* …and a lever that is picked says so as any entry does, by the glow,
-   round what it draws, with no frame at all (the owner's list of 1.12,
-   evening: the dashed frame of the morning's list is gone). */
+   round what it draws, with no frame at all (the dashed frame of the morning's list is gone). */
 /* …on the lever as one drawing: laid on each of its parts, the glow of
-   one ran over the next and the parts lit as separate things (the
-   owner's list of 4.12). */
+   one ran over the next and the parts lit as separate things. */
 .node.node-lever:is(.selected, .multi) .lever-face{
   filter:drop-shadow(0 0 2.2px rgba(194,59,34,0.95)) drop-shadow(0 0 7px rgba(194,59,34,0.5));
 }
@@ -4372,23 +4353,23 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .lever-num-field{width:56px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;
   background:var(--panel);color:var(--ink);}
 
-/* A lever's colours, put close (1.12): the values over their squares,
+/* A lever's colours, put close: the values over their squares,
    the look and one way back at the end of the squares' line. */
 .lever-inks{display:flex;gap:4px;align-items:center;margin-top:4px;}
 .lever-ink-value{font-size:10px;color:var(--ink-dim);white-space:nowrap;}
 .lever-inks .swatch-chip{margin:0;}
-/* Each square carries the value it is worn at (the owner's list of 8.12). */
+/* Each square carries the value it is worn at. */
 .lever-inks .lever-ink{min-width:20px;width:auto;height:20px;padding:0 3px;box-sizing:border-box;
   display:inline-flex;align-items:center;justify-content:center;
   font:600 10px/1 Arial, Helvetica, sans-serif;white-space:nowrap;}
 /* As small as what they hold and as tall as the squares beside them, in
-   the bar's own face (the owner's list of 13.12: they were wider and
+   the bar's own face (they were wider and
    lower than anything else on a bar). */
 .lever-inline .lever-num-field{height:22px;box-sizing:border-box;padding:0 3px;font:11px/20px "IBM Plex Mono", monospace;
   text-align:center;border-radius:4px;}
 .lever-inline .lever-from, .lever-inline .lever-to, .lever-inline .lever-step{width:30px;}
 /* The dash between the range's two fields and the "; " before the step
-   stand outside every field (the owner's list of 14.12), close to the
+   stand outside every field, close to the
    numbers they join. */
 .lever-sep{font:11px/1 "IBM Plex Mono", monospace;color:var(--ink-dim);margin:0 -4px;white-space:pre;}
 .lever-sep.semi{margin:0 0 0 -5px;}
@@ -4397,18 +4378,18 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
 .style-bar.bar-drop::before{display:none;}
 .style-bar.bar-drop .style-bar-drop-list{position:static;margin:0;}
 
-/* The theme key shows the ground the page is on (the owner's list of 4.12). */
+/* The theme key shows the ground the page is on. */
 /* The theme button shows the ground it is on, not the one it would turn
-   to: a sun on light, the moon on dark (the owner's list of 4.12). */
+   to: a sun on light, the moon on dark. */
 #themeToggle .theme-moon{display:none;}
 :root[data-theme="dark"] #themeToggle .theme-moon{display:inline;}
 :root[data-theme="dark"] #themeToggle .theme-sun{display:none;}
-/* The maker's switches, as the drawer's multi-language one (4.12). */
+/* The maker's switches, as the drawer's multi-language one. */
 .maker-switch{margin:10px 14px 4px;display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;}
 .maker-size .maker-num{width:56px;}
 .maker-unit{font-size:11px;color:var(--ink-faint);margin-left:6px;}
 .preset-to-custom{margin:8px 10px 4px;align-self:flex-start;font-size:12px;}
-/* The drives in My files (4.12): a logo, and once signed in a mark joined
+/* The drives in My files: a logo, and once signed in a mark joined
    to it as redo is to undo — the suggestions' green tick, or their red
    cross when the drive could not be signed in. */
 .cloud-pair{display:inline-flex;align-items:stretch;}
@@ -4449,7 +4430,7 @@ svg.entry-preview{pointer-events:none;overflow:visible;}
   .cloud-modal-card{width:calc(100vw - 16px);height:calc(100% - 16px);}
 }
 
-/* A picture or a clip opened to be looked at (the owner's list of 5.12). */
+/* A picture or a clip opened to be looked at. */
 .media-viewer{position:fixed;inset:0;z-index:10000;background:rgba(10,10,12,0.88);
   display:flex;align-items:center;justify-content:center;touch-action:none;}
 .media-viewer[hidden]{display:none;}

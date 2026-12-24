@@ -144,6 +144,15 @@ def main():
         else:
             print(f'{f["file"]}:{f["line"]}:1  error  the comment cites {f["name"]}, which the code no longer has  comments')
 
+    # A file, a scenario or a comment named by a date: see tools/names.js.
+    n = subprocess.run(['node', 'tools/names.js'], cwd=ROOT, capture_output=True, text=True)
+    if n.returncode != 0:
+        sys.stderr.write(n.stderr)
+        return 2
+    for f in json.loads(n.stdout):
+        errors += 1
+        print(f'{f["file"]}:{f["line"]}:1  error  {f["what"]}  names')
+
     total = errors + warnings
     print(f'\n{total} problem{"" if total == 1 else "s"} '
           f'({errors} error{"" if errors == 1 else "s"}, {warnings} warning'

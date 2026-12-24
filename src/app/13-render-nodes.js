@@ -747,7 +747,7 @@ const drawOne = (n)=>{
                  isArray ? arrayLayer : z < 0 ? backLayer : z > 0 ? frontLayer : nodeLayer);
   /* A lever is block and stick only; its box remains for picking, carrying and
      connecting. */
-  /* Every lever, whatever look it was given: there is one (4.12). */
+  /* Every lever, whatever look it was given: there is one. */
   if(n.lever) g.classList.add('node-lever');
   /* Behind every array drawn before it: those are the ones inside it. */
   if(isArray){ g.classList.add('node-array'); arrayLayer.insertBefore(g, arrayLayer.firstChild); }
@@ -1000,7 +1000,7 @@ const drawOne = (n)=>{
   /* Every card's bands close on ink at textInsetFor's inset, which holds a
      ripple's depth. */
   /* Placed as the turned box (as saved); drawn upright at the same middle. */
-  /* A switch is always square (the owner's list of 8.12): the larger
+  /* A switch is always square: the larger
      side, whatever size it was given or grew to. */
   if(n.lever){ w = h = Math.max(w, h); n.w = w; }
   if(turned){ [w, h] = [h, w]; n.w = w; }
@@ -1555,8 +1555,7 @@ const drawOne = (n)=>{
         c, (i>0 || (n.image && isBio)) ? 'fill:none;' : bgFillStyle);
     });
     if(isLinkNode){
-      /* Darkened under the pointer as a link's tab is, in its own ink
-         (the owner's list of 7.11): both are the same "go there". */
+      /* Darkened under the pointer as a link's tab is, in its own ink: both are the same "go there". */
       g.style.setProperty('--link-ink', ringColors[0]);
       /* The arrow of a link's tab, drawn to the circle: the mark that
          already means "go there" on every entry carrying a link. Greyed
@@ -1887,8 +1886,7 @@ const drawOne = (n)=>{
                                     ? Math.max(BAND_HIT_DEFAULT, POCKET_LIFT*2 + 2)
                                     : BAND_HIT_DEFAULT);
         /* An entry with ports of its own is met only at them: a side
-           with none is not lit or taken hold of (the owner's list of
-           1.12, evening). */
+           with none is not lit or taken hold of. */
         const hg = el('g', {class:'node-handle' + (n.ports && !n.ports[side] ? ' no-port' : ''), 'data-side':side,
                             'data-ring':ring, 'data-id':n.id}, handles);
         // A wide invisible strip catches the pointer; the visible highlight
@@ -1949,8 +1947,7 @@ const drawOne = (n)=>{
         const x = cx + away[side][0] * SPLIT_PORT_OUT, y = cy + away[side][1] * SPLIT_PORT_OUT;
         const hg = el('g', {class:'node-handle split-port', 'data-side': side, 'data-ring': 0, 'data-id': n.id}, ports);
         el('circle', {class:'node-handle-hit', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_HIT}, hg);
-        /* Drawn as an entry's own port is (.fixed-port; the owner's list
-           of 15.12): paper and ink, whatever colour the line is. */
+        /* Drawn as an entry's own port is (.fixed-port): paper and ink, whatever colour the line is. */
         el('circle', {class:'split-port-dot', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_R}, hg);
         el('title', {}, hg).textContent = 'Drag from this port to draw a line out of the split';
         hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, colour));
@@ -2120,7 +2117,7 @@ const drawOne = (n)=>{
       return;
     }
     /* A reader has nothing to do with a split, so it is not picked for
-       them, alone or into a set (the owner's list of 15.12). */
+       them, alone or into a set. */
     if(isSplit && readOnlyView) return;
     // Ctrl/Cmd-click adds to or removes from the selection instead of
     // replacing it.
@@ -2140,7 +2137,7 @@ const drawOne = (n)=>{
       return;
     }
     /* A split is picked up as a point on its line, with no entry's panel
-       (the owner's list of 8.12: it is not an entry). */
+       (it is not an entry). */
     if(isCallout || isArray || isSplit){
       selectNode(n.id, {quiet:true});
       paintMultiSelection();

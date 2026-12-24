@@ -16,11 +16,10 @@ const STYLE_BAR_BORDERS = [
   ['dotted', BAR_LOOK.dotted, 'Dotted border'], ['dashdot', BAR_LOOK.dashdot, 'Dash-dotted border'],
   ['double', BAR_LOOK.double, 'Double border'], ['wavy', BAR_LOOK.wavy, 'Wavy border — the old pocket-reality edge']
 ];
-/* How heavy an entry's border is (the owner's list of 4.12), drawn as
+/* How heavy an entry's border is, drawn as
    lines of each weight, the stock one among them. */
-/* As how many times the stock weight, not as pictures of lines (the
-   owner's list of 5.12: "x1 по умолчанию, меньше x0.5, больше x1.5"). */
-/* ×2.5 between ×2 and ×3 (the owner's list of 8.12). */
+/* As how many times the stock weight, not as pictures of lines ("x1 по умолчанию, меньше x0.5, больше x1.5"). */
+/* ×2.5 between ×2 and ×3. */
 const WEIGHT_TIMES = [0.5, 1, 1.5, 2, 2.5, 3];
 const weightLabel = k=> '×' + k;
 /* Numbers and signs on a menu are drawn too: strokes on a cell ten high. */
@@ -79,9 +78,9 @@ const STYLE_BAR_CORNER_GLYPH = '<svg class="corner-glyph" viewBox="0 0 16 16" wi
 const STYLE_BAR_CORNERS = [['round', STYLE_BAR_CORNER_GLYPH, 'Rounded corners — press again for square ones']];
 /* One button for the frame, as for the corners: lit, the note has one. */
 const STYLE_BAR_FRAMES = [['frame', barGlyph('<rect x="2" y="4.5" width="12" height="7"/>'), 'A frame round the note — press again to take it off']];
-/* The owner's sketch of 8.12: an arc with a head at either end over
+/* An arc with a head at either end over
    "90°", drawn and centred on its button. */
-/* The "90°" is strokes too (the owner's list of 15.12, evening), at the
+/* The "90°" is strokes too, at the
    cell the weight menus draw theirs. */
 const STYLE_BAR_TURN = [['quarter', '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" ' +
   'stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
@@ -119,8 +118,7 @@ const STYLE_BAR_EDGE_LINE = [
    (drawArrowHead). */
 const styleBarOpenGlyph = (d)=> '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" ' +
   'stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
-/* Nothing at an end is the line running on bare (the owner's list of
-   15.12, evening): the word "No" was the one letter in the menu. */
+/* Nothing at an end is the line running on bare: the word "No" was the one letter in the menu. */
 const STYLE_BAR_END_IN = [['none', barGlyph('<path d="M1.5 8H14.5"/>'), 'Nothing at the start'],
                           ['in', barGlyph('<path d="M6 8H14.5"/>', 'M1.8 8L7 4.8V11.2Z'), 'Arrowhead at the start'],
                           ['oin', styleBarOpenGlyph('M11.5 3L3.5 8L11.5 13'), 'Open arrowhead at the start'],
@@ -229,8 +227,7 @@ const styleBar = (()=>{
   group('decor', STYLE_BAR_DECOR);
   group('endIn', STYLE_BAR_END_IN);
   group('endOut', STYLE_BAR_END_OUT).classList.add('joins');
-  /* The words' side stands just before the turn (the owner's list of
-     11.11, afternoon). */
+  /* The words' side stands just before the turn. */
   group('align', STYLE_BAR_ALIGN);
   group('turn', STYLE_BAR_TURN);
   group('stack', STYLE_BAR_STACK);
@@ -375,7 +372,7 @@ const styleBar = (()=>{
     });
   });
   /* …and what it shows in its circle: the arrow, or a letter or a number
-     of the author's (the owner's list of 5.12). Blank is the arrow. */
+     of the author's. Blank is the arrow. */
   const markRow = group('linkMark', []);
   markRow.classList.add('style-bar-goes');
   const mark = document.createElement('input');
@@ -488,7 +485,7 @@ let styleBarTimer = null;
 /* Whether an entry wears the bar: everything does. Furniture also has its own
    menu (openFreeMenu). */
 /* …but a split, which is a point on its line and wears the line's
-   colour: nothing of an entry's look is its own (the owner's list of 8.12). */
+   colour: nothing of an entry's look is its own. */
 function styleBarWants(n){
   return !!n && !isSplitNode(n);
 }
@@ -594,8 +591,7 @@ function notesOwnLine(line){
     /* Not while the chart is carried: the pointer is found over what the
        drawing still has there. */
     if(chartUnderHand()) return;
-    /* Nothing else's bar while one thing has the focus (the owner's list
-       of 1.12, evening). */
+    /* Nothing else's bar while one thing has the focus. */
     const mine = t=> !focusElsewhere(t);
     const band = ev.target.closest && ev.target.closest('.node-aura-hit');
     if(band && !mine({id: band.dataset.id})) return;
