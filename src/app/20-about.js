@@ -3,9 +3,12 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.38.6';
+const APP_VERSION = '0.38.7';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.38.7', date:'2026-12-24', title:'Opens again', notes:[
+'A chart with a sum whose sign is drawn opens again: the sign\'s strokes were read by the first drawing before the program had them, and the page stopped there.'
+  ]},
   {v:'0.38.6', date:'2026-12-24', title:'Two looks', notes:[
 'The owner\'s bar has a Fluent key beside About that lays the proposed look over the page and takes it off again: Fluent 2\'s greys, type and keys, the bar in two rows with words on its keys, the drawers\' tabs as a rail, and Microsoft\'s Fluent UI System Icons in place of the page\'s own. The choice is kept in this browser; the chart is drawn as before either way.'
   ]},

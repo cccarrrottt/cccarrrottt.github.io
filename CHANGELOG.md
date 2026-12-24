@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.38.7 — "Opens again" (2026-12-24)
+
+- A chart with a sum whose sign is drawn opens again: the sign's strokes were read by the first drawing before the program had them, and the page stopped there.
+
 ## 0.38.6 — "Two looks" (2026-12-24)
 
 - The owner's bar has a Fluent key beside About that lays the proposed look over the page and takes it off again: Fluent 2's greys, type and keys, the bar in two rows with words on its keys, the drawers' tabs as a rail, and Microsoft's Fluent UI System Icons in place of the page's own. The choice is kept in this browser; the chart is drawn as before either way.
