@@ -124,22 +124,28 @@ function drawBendMarks(host, target){
     }
     return best;
   };
+  /* A merge's arrow, one straight drop, offers a corner a quarter in from
+     either end as well as in its middle. */
+  const stops = (a, b)=> target.from === '' && arms.length === 2 &&
+    Math.hypot(b.x - a.x, b.y - a.y) >= 8 * (BEND_R + 4) ? [0.25, 0.5, 0.75] : [0.5];
   for(let k = 0; k + 1 < arms.length; k++){
     const a = arms[k], b = arms[k + 1];
-    const mid = {x:(a.x + b.x)/2, y:(a.y + b.y)/2};
-    if(bends.some(q=> Math.hypot(q[0]-mid.x, q[1]-mid.y) < BEND_R*2)) continue;
-    if(onGrip(mid)) continue;
-    const vertical = Math.abs(a.x - b.x) < 0.5;
-    const g = el('g', {class:'bend-ghost ' + (vertical ? 'bend-ghost-v' : 'bend-ghost-h'),
-                       'data-arm': k}, host);
-    const m = onLine(mid);
-    el('circle', {cx:m.x.toFixed(2), cy:m.y.toFixed(2), r:BEND_R + 4,
-                  class:'bend-hit'}, g);
-    el('circle', {cx:m.x.toFixed(2), cy:m.y.toFixed(2), r:BEND_R - 0.6,
-                  class:'bend-mark bend-mark-new'}, g);
-    el('title', {}, g).textContent = 'Drag to move this stretch of the connector';
-    g.addEventListener('mousedown', ev=> beginBendDrag(ev, target, mid, -1, pts));
-    g.addEventListener('click', ev=> ev.stopPropagation());
+    for(const t of stops(a, b)){
+      const mid = {x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t};
+      if(bends.some(q=> Math.hypot(q[0]-mid.x, q[1]-mid.y) < BEND_R*2)) continue;
+      if(onGrip(mid)) continue;
+      const vertical = Math.abs(a.x - b.x) < 0.5;
+      const g = el('g', {class:'bend-ghost ' + (vertical ? 'bend-ghost-v' : 'bend-ghost-h'),
+                         'data-arm': k}, host);
+      const m = onLine(mid);
+      el('circle', {cx:m.x.toFixed(2), cy:m.y.toFixed(2), r:BEND_R + 4,
+                    class:'bend-hit'}, g);
+      el('circle', {cx:m.x.toFixed(2), cy:m.y.toFixed(2), r:BEND_R - 0.6,
+                    class:'bend-mark bend-mark-new'}, g);
+      el('title', {}, g).textContent = 'Drag to move this stretch of the connector';
+      g.addEventListener('mousedown', ev=> beginBendDrag(ev, target, mid, -1, pts));
+      g.addEventListener('click', ev=> ev.stopPropagation());
+    }
   }
   /* A corner's mark stands where the line turns, not where the corner was
      written (levelWithPorts, absorbBendOffsets). */
@@ -677,6 +683,18 @@ function beginBendDrag(ev, target, at, index, pts){
   if(P.length < 2) return;
   P[0] = {x: ports.p1.x, y: ports.p1.y};
   P[P.length - 1] = {x: ports.p2.x, y: ports.p2.y};
+  /* A merge's drop taken a quarter in from an end steps aside there: the
+     drop is cut at the mark and only the stretch out of the bar moves. */
+  let split = false;
+  if(index < 0 && target.from === '' && P.length === 2){
+    const a = P[0], b = P[1], L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+    const t = L2 ? ((at.x - a.x) * (b.x - a.x) + (at.y - a.y) * (b.y - a.y)) / L2 : 0.5;
+    if(t < 0.4 || t > 0.6){
+      const c = {x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t};
+      P.splice(1, 0, c, {x: c.x, y: c.y});
+      split = true;
+    }
+  }
   /* What was taken: a hollow mark is its arm; a corner is the two arms meeting
      there, or the arm it lies on. */
   const near = (q)=> Math.hypot(q.x - at.x, q.y - at.y);
@@ -684,8 +702,8 @@ function beginBendDrag(ev, target, at, index, pts){
   if(index >= 0){
     for(let i = 1; i < P.length - 1; i++){ if(near(P[i]) < 2.5){ corner = i; break; } }
   }
-  let arm = -1;
-  if(corner < 0){
+  let arm = split ? 0 : -1;
+  if(corner < 0 && !split){
     let best = Infinity;
     for(let k = 0; k + 1 < P.length; k++){
       const a = P[k], b = P[k + 1];
@@ -1222,9 +1240,26 @@ function fixAmalgamBars(ids){
     writeBarSpec(b.id, spec);
     fixed.push(b.id);
   });
+  /* A sum's operator is its point: the result carried away leaves it where
+     it stands, and the line bends to follow, as a merge's held corner does. */
+  fixed.held = [];
+  carried.forEach(id=>{
+    const b = nodes.get(id);
+    if(!b || b.math !== 'result' || !isMergeNode(b)) return;
+    const style = edgeStyleFor('', id);
+    if(style.routing === 'straight' || (style.bends && style.bends.length)) return;
+    const rec = drawnRoutes.get(calloutEdgeKey('', id));
+    const ports = mergedArrowPorts.get(id);
+    if(!rec || !rec.pts || rec.pts.length !== 2 || !ports) return;
+    const [a, z] = rec.pts;
+    setBendList('', id, [[round2(a.x), round2((a.y + z.y) / 2)]].map(([x, y])=>
+      Math.abs(a.x - z.x) < 0.5 ? [x, y] : [round2((a.x + z.x) / 2), round2(a.y)]), [ports.p1.side, ports.p2.side]);
+    fixed.held.push(id);
+  });
   return fixed;
 }
 function unfixAmalgamBars(list){
+  ((list && list.held) || []).forEach(id=> setBendList('', id, null));
   (list || []).forEach(id=>{
     const b = nodes.get(id);
     if(b) b.bar = null;

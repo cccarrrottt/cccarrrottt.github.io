@@ -474,9 +474,13 @@
 
       /* 2: numbers. Their own size, no drawer, a result over their middle
          with one operator, counted with every digit, gone with its line. */
-      const mk = (id, v, x, y)=> applyEdit(()=>{ workingNodes.push([id, v, null, null, null, null, {pos: [x, y], math: 'number', size: [64, 40]}]); });
+      const mk = (id, v, x, y)=> applyEdit(()=>{ workingNodes.push([id, v, null, null, null, null, {pos: [x, y], math: 'number'}]); });
       mk('m30a', '7', 400, 400); mk('m30b', '5', 560, 400);
       out.ownSize = nodes.get('m30a').w < 30 && nodes.get('m30a').h < 30;
+      /* …and a size set by hand holds, as any entry's. */
+      applyEdit(()=>{ workingNodes.push(['m30s', '9', null, null, null, null, {pos: [400, 300], math: 'number', size: [64, 40]}]); });
+      out.ownSize = out.ownSize && nodes.get('m30s').w === 64 && nodes.get('m30s').h === 40;
+      applyEdit(()=>{ workingNodes.splice(workingNodes.findIndex(e=> idOf(e) === 'm30s'), 1); });
       selectNode('m30a');
       out.noDrawer = !document.getElementById('detail').classList.contains('open');
       connectNodes('m30a', 'm30b');
@@ -924,3 +928,45 @@
           r.right && r.end && r.stops && r.left && r.home, JSON.stringify(r));
     check('a switch pressed from the keyboard keeps the focus', r.sw, JSON.stringify(r));
   });
+
+  await scenario("a sum's sign drawn in strokes, its operator in the colours that meet there, and a number's own colour from the bar", async () => {
+    const r = await page.evaluate(async ()=>{
+      const out = {};
+      const wait = ms=> new Promise(res=> setTimeout(res, ms));
+      applyEdit(()=>{
+        workingNodes.push(['mc1', '2', null, null, null, null, {pos: [9000, 9000], math: 'number', colors: ['#cc2222']}]);
+        workingNodes.push(['mc2', '3', null, null, null, null, {pos: [9200, 9000], math: 'number', colors: ['#2266cc']}]);
+      });
+      await wait(60);
+      connectNodes('mc1', 'mc2'); await wait(120);
+      const rid = EDGE_STYLES.find(s=> s.from === 'mc2' && s.note === '+').to;
+      const g = document.querySelector(`.edge-note[data-from="mc2"][data-to="${rid}"]`);
+      const sign = g && g.querySelector('.edge-note-sign');
+      /* The sign is the bar's own glyph, not a letter of a face. */
+      out.strokes = !!sign && !g.querySelector('text') && /^M[\d.]+ [\d.]+V/.test(sign.getAttribute('d'));
+      const grad = id=> id && document.getElementById(id.replace(/^url\(["']?#|["']?\)$/g, ''));
+      const stops = el=>{ const q = grad(el); return q ? [...q.querySelectorAll('stop')].map(s=> s.getAttribute('stop-color')) : []; };
+      const signInks = stops(sign && sign.style.stroke);
+      out.signGradient = signInks.includes('#cc2222') && signInks.includes('#2266cc');
+      const plate = g && g.querySelector('.edge-note-plate');
+      out.frameGradient = !!plate && /url\(/.test(plate.style.stroke);
+      /* A number's colour, typed into the bar. */
+      selectNode('mc1'); styleBarTarget = {kind: 'node', id: 'mc1'}; syncStyleBarRows();
+      const row = styleBar.querySelector('.style-bar-group[data-group="mathInk"]');
+      out.row = !!row && !row.hidden;
+      const input = row && row.querySelector('.hex-input');
+      if(input){ input.value = '#118833'; input.dispatchEvent(new Event('input')); }
+      await wait(80);
+      out.typed = (optsOf(workingEntry('mc1').entry).colors || [])[0] === '#118833';
+      styleBarTarget = {kind: 'node', id: 'mc2'}; syncStyleBarRows();
+      applyEdit(()=>{ workingNodes.push(['mc3', 'plain', null, null, null, null, {pos: [9000, 9300]}]); });
+      styleBarTarget = {kind: 'node', id: 'mc3'}; syncStyleBarRows();
+      out.notOthers = row.hidden;
+      deselect();
+      return out;
+    });
+    check('a sum\'s sign is drawn in strokes, as the bar\'s glyphs are', r.strokes, JSON.stringify(r));
+    check('…and it and its frame wear the colours of the numbers that meet at it', r.signGradient && r.frameGradient, JSON.stringify(r));
+    check('a number takes its own colour from the bar, which no other entry shows', r.row && r.typed && r.notOthers, JSON.stringify(r));
+  });
+

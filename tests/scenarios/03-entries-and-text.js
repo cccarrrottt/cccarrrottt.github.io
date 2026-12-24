@@ -10519,3 +10519,48 @@
     check('the chart\'s file is made from the page\'s values, with no JavaScript written on the way', out.fromValues && out.noRegions, JSON.stringify(out));
   });
 
+  await scenario("an empty figure is its outline round one grid cell, and a portrait's double rim keeps a paper gutter and its heavy rim the card's words clear", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const r = {};
+      const figs = figurePicks().map(p => p.value);
+      applyEdit(() => {
+        figs.forEach((f, i) => workingNodes.push(['ef' + i, '', null, null, null, null, {pos: [30000 + i * 80, 30000], figure: f}]));
+        workingNodes.push(['ef_r', '', null, null, null, null, {pos: [30000, 30200]}]);
+      });
+      await wait(80);
+      r.cell = figs.filter((f, i) => { const n = nodes.get('ef' + i), o = figureFit(f, GRID, GRID);
+        return Math.abs(n.w - round2(o.w)) > 0.01 || Math.abs(n.h - round2(o.h)) > 0.01; });
+      r.box = nodes.get('ef_r').w === GRID;
+      r.floor = figs.filter((f, i) => { const n = nodes.get('ef' + i); return !n.minSize || n.minSize.w > n.w + 0.01 || n.minSize.h > n.h + 0.01; });
+      const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      applyEdit(() => {
+        workingNodes.push(['ef_p', 'Face', null, null, null, 'ellipse', {pos: [30000, 30400], image: PNG, border: 'double'}]);
+        workingNodes.push(['ef_q', 'Face', null, null, null, 'ellipse', {pos: [30200, 30400], image: PNG}]);
+      });
+      await wait(80);
+      const p = nodes.get('ef_p');
+      const gut = document.querySelector('#canvas .node[data-id="ef_p"] .bio-gutter');
+      r.gutter = !!gut && Math.abs(+gut.getAttribute('r') - p.w / 2) < 0.01;
+      const clip = document.querySelector('#canvas .node[data-id="ef_p"] image');
+      const c = clip && document.getElementById(clip.getAttribute('clip-path').slice(5, -1)).querySelector('circle');
+      r.inside = !!c && +c.getAttribute('r') <= p.w / 2 - dblOffOf(p);
+      r.single = !document.querySelector('#canvas .node[data-id="ef_q"] .bio-gutter');
+      /* A heavy rim's card keeps its words inside the rim. */
+      applyEdit(() => { workingNodes.push(['ef_c', 'ыфявфывфывф', null, null, 'Words', 'ellipse', {pos: [30400, 30400], image: PNG, borderW: 4.8, bioCard: true}]); });
+      await wait(80);
+      const card = document.querySelector('.bio-card-g[data-id="ef_c"]');
+      const words = card && card.querySelector('text');
+      if(card && words){
+        const [x, , w] = card.dataset.box.split(' ').map(Number), b = words.getBBox(), rim = 4.8 / 2;
+        /* The box of the letters' advance, a hair wider than their ink. */
+        r.cardClear = b.x >= x + rim - 0.5 && b.x + b.width <= x + w - rim + 0.5;
+      }
+      return r;
+    });
+    check('an empty figure is its outline round one grid cell, as an empty box is that cell', !out.cell.length && out.box, JSON.stringify(out));
+    check('…and that is also as small as it may be made', !out.floor.length, JSON.stringify(out));
+    check('a portrait with a double rim is cut inside the inner rail, its gutter paper; a single rim has none', out.gutter && out.inside && out.single, JSON.stringify(out));
+    check('a portrait\'s card with a heavy rim keeps its words clear of the rim', out.cardClear, JSON.stringify(out));
+  });
+

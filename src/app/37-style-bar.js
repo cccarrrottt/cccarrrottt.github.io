@@ -36,12 +36,12 @@ const STROKE_CHARS = {
   '9': [5.5, 'M5 3.2A2.25 2.7 0 1 1 .5 3.2 2.25 2.7 0 1 1 5 3.2V6.6C5 8.4 4.1 9.5 2.7 9.5 1.8 9.5 1.1 9.1.7 8.4'],
   '.': [2, 'M1 9.2V9.5'],
   '°': [3.4, 'M1.7 .5A1.2 1.2 0 1 1 1.7 2.9 1.2 1.2 0 1 1 1.7.5Z'],
-  '×': [5.6, 'M1 3.2L4.6 6.8M4.6 3.2L1 6.8'],
+  '×': [6, 'M1.15 3.15L4.85 6.85M4.85 3.15L1.15 6.85'],
   '+': [6, 'M3 2.4V7.6M.4 5H5.6'],
   '−': [6, 'M.4 5H5.6'],
-  '÷': [6, 'M.4 5H5.6M3 2.3V2.7M3 7.3V7.7'],
-  '^': [5.4, 'M.6 4.6L2.7 1.2 4.8 4.6'],
-  '%': [6.6, 'M5.6 .8L1 9.2M1.8.6A1.2 1.4 0 1 1 1.8 3.4 1.2 1.4 0 1 1 1.8.6ZM4.8 6.6A1.2 1.4 0 1 1 4.8 9.4 1.2 1.4 0 1 1 4.8 6.6Z']
+  '÷': [6, 'M.4 5H5.6M3 2.6V2.7M3 7.3V7.4'],
+  '^': [6, 'M.8 6.3L3 3.7 5.2 6.3'],
+  '%': [6, 'M5.2 2.4L.8 7.6M1.4 2.3A.8.8 0 1 1 1.4 3.9.8.8 0 1 1 1.4 2.3ZM4.6 6.1A.8.8 0 1 1 4.6 7.7.8.8 0 1 1 4.6 6.1Z']
 };
 // The strokes of a text, laid from x; null when a character has none.
 function strokeRun(text, x){
@@ -328,6 +328,16 @@ const styleBar = (()=>{
   /* A link node's whole make-up is on its bar: a colour and where it goes (a
      copied link or an id). */
   hexGroup('linkInk', 'The colour of the link — blank is the default ink', (t, v)=>{
+    if(t.kind !== 'node') return;
+    const found = workingEntry(t.id);
+    if(!found) return;
+    const opts = entryOpts(found.entry);
+    if(v) opts.colors = [v]; else delete opts.colors;
+    putEntry(found.index, found.entry, opts);
+    rebuildChart();
+  }, true);
+  /* A number's or a sum's own colour; a sum left blank wears its numbers'. */
+  hexGroup('mathInk', 'The colour of the number — blank is its tags’, or for a sum its numbers’', (t, v)=>{
     if(t.kind !== 'node') return;
     const found = workingEntry(t.id);
     if(!found) return;
