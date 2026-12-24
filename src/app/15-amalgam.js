@@ -228,7 +228,11 @@ function amalgamGeometry(list, ports){
          on. */
       /* …and, held, it keeps the face it was set to: carried across, the arrow
          goes round to it. */
-      const facing = fixed ? (typeof fixed.faces === 'boolean' ? fixed.faces : after) : behind ? after : (past === after);
+      /* A sum's result carried clear across the bar is met from its own side:
+         the operator is where the line turns, so nothing goes round. */
+      const across = fixed && b.math === 'result' && !(b[k] < at && b[k] + b[len] > at);
+      const facing = across ? centre >= at
+        : fixed ? (typeof fixed.faces === 'boolean' ? fixed.faces : after) : behind ? after : (past === after);
       side = k === 'x' ? (facing ? 'left' : 'right')
                        : (facing ? 'top' : 'bottom');
       resting = {at, k, after, lead, fixed: !!fixed, spLo: sp.lo, spHi: sp.hi, clear,
@@ -583,7 +587,7 @@ function amalgamLayout(geo, list, ports){
      fed by the face towards the bar. */
   const across = [[b.x, b.y], [b.x + b.w, b.y + b.h]].map(([x, y])=> (x - cx) * nrm.x + (y - cy) * nrm.y);
   const straddles = Math.min(...across) < 0.5 && Math.max(...across) > -0.5;
-  if(!footBend && heldAt === null && straddles){
+  if(!footBend && straddles){
     const lo = ux ? b.x - cx : b.y - cy, hi = lo + (ux ? b.w : b.h);
     const clear = 2 * EDGE_CORNER_R + AMALGAM_JOINT_R + 2;
     const room = [lo - clear, hi + clear].filter(v=> v >= landings[0] && v <= landings[n-1]);
@@ -944,7 +948,9 @@ function drawBarBeads(m, colors){
     const k = landings.findIndex(o=> Math.abs(o - jAt) < 0.75);
     return k >= 0 ? members[k].from : '';
   };
-  m.joints.forEach(({at: jAt, pair, i})=>{
+  /* A sum's operators mark its joins, so its bar carries no beads. */
+  const beaded = b.math !== 'result';
+  if(beaded) m.joints.forEach(({at: jAt, pair, i})=>{
     const jp = barPoint(m, jAt);
     const r = AMALGAM_JOINT_R;
     /* A seam is marked whether or not the colour changes: it marks the join. */
@@ -964,7 +970,7 @@ function drawBarBeads(m, colors){
 
   /* A lineage running to the bar's end is marked there too, unless the
      junction's bead is on it. */
-  m.departedEnds.forEach(({at, pair, from, to})=>{
+  if(beaded) m.departedEnds.forEach(({at, pair, from, to})=>{
     if(Math.hypot(at.x - dimple.x, at.y - dimple.y) < AMALGAM_BEAD_CLEAR) return;
     const r = AMALGAM_JOINT_R;
     const paint = makeEdgeGradient(pair, [{x: at.x - ux*r, y: at.y - uy*r}, {x: at.x + ux*r, y: at.y + uy*r}]);
@@ -1234,7 +1240,7 @@ function holdJunction(ev, id, ux){
   if(!st || st.node !== n) return false;
   ev.stopPropagation();
   st.alongBar = ux ? 'x' : 'y';
-  /* Carried by its operator, a sum's result takes the operator with it. */
+  /* Carried by its junction, a merge takes the junction with it. */
   if(n.bar && 'at' in n.bar){ delete n.bar.at; writeBarSpec(id, n.bar); }
   const out = EDGE_STYLES.find(o=> o.from === '' && o.to === id);
   if(out && Array.isArray(out.bends) && out.bends.length && !st.bendCarry.some(c=> c.style === out))

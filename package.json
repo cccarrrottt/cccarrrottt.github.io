@@ -1,6 +1,6 @@
 {
   "name": "rizomatica-api",
-  "version": "0.38.8",
+  "version": "0.38.9",
   "private": true,
   "license": "MIT",
   "description": "An interactive, editable chart of Transformers G1 continuity, built as one self-contained page.",

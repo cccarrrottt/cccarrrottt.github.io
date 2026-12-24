@@ -1240,12 +1240,12 @@ function fixAmalgamBars(ids, along){
     writeBarSpec(b.id, spec);
     fixed.push(b.id);
   });
-  /* A sum's operator is its point: the result carried away leaves it where
-     it stands, as a merge's junction does, and the line routes freely. */
+  /* A merge carried away leaves its junction, and a sum its operator, where
+     it stands, and the line routes freely after it. */
   fixed.held = [];
   if(!along) carried.forEach(id=>{
     const b = nodes.get(id);
-    if(!b || b.math !== 'result' || !isMergeNode(b) || !b.bar || 'at' in b.bar) return;
+    if(!b || !isMergeNode(b) || !b.bar || 'at' in b.bar) return;
     if(edgeStyleFor('', id).bends) return;
     const rec = drawnRoutes.get(calloutEdgeKey('', id));
     const bar = amalgamBars.get(id);
