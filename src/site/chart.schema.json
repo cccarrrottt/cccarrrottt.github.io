@@ -2,13 +2,13 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://encyclopediarizomatica.github.io/chart.schema.json",
   "title": "Rizomatica API chart",
-  "description": "The contents of a Rizomatica API chart as JSON: the chart's own file, src/chart.json, written one record to a line, which is also what the page's 'Export the contents' writes and what its Import reads. Fields this schema does not name are allowed inside a record, so a file written by a newer page still validates; the page itself refuses a file whose format is higher than its own, and the write service refuses a save with a part at the top that it does not know.",
+  "description": "The contents of a Rizomatica API chart as JSON: the chart's own file, src/chart.json, written one record to a line, which is also what the page's 'Export the contents' writes and what its Import reads. Fields this schema does not name are allowed inside a record, so a file written by a newer page still validates; the page itself refuses a file whose format is higher than its own, and the write service refuses a save with a part at the top that it does not know. A picture is named by its path, media/<sha256>.<ext>, beside the file; where a write service holds the chart it passes the files on only to the site's own pages, so a reader elsewhere gets the chart without them.",
   "type": "object",
   "required": ["format", "nodes"],
   "properties": {
     "$schema": {"type": "string"},
     "format": {"title": "the chart’s form",
-      "description": "Which form the records are written in. 2 is records with their fields named; 3 has a merge as an entry's merge field rather than an amalgam shape; 4 a split dot the size of a callout's point; 5 short ids; 6 splits in a list of their own rather than among the entries. A page migrates an older form when it reads it, and refuses a newer one.",
+      "description": "Which form the records are written in. 2 is records with their fields named; 3 has a merge as an entry's merge field rather than an amalgam shape; 4 a split dot the size of a callout's point; 5 short ids; 6 splits in a list of their own rather than among the entries. 7 a lever's steps that may be negative. A page migrates an older form when it reads it, and refuses a newer one.",
       "type": "integer", "minimum": 1
     },
     "nodes": {"title": "entries",
