@@ -182,7 +182,7 @@ the chain with a label on every fourth connector, an edit is ~92 ms, and
 what drawing the connectors afresh costs beyond routing them is ~15 of it
 in script and ~6 in the layout that follows — about a sixth at best, for a
 second copy of the mechanism above over code that draws arrowheads,
-labels and bends. The owner asked for it anyway (To do, 23.11), and it is
+labels and bends. The owner asked for it anyway (To do), and it is
 done (`keepEdgeDrawings`, `14-edges-draw.js`): each connector — an
 amalgam, its whole group — is drawn between two marks, and once the hops
 are cut in, its drawing is compared as markup with the last pass's. What
@@ -247,7 +247,7 @@ off would save a thirtieth, so they are left where they are.
 ## What a phone pays to pick many entries and carry them
 
 `tools/` has no bench for it; it was measured on the owner's chart at
-390×844, CPU ×4, picking entry after entry and carrying them (22.11):
+390×844, CPU ×4, picking entry after entry and carrying them:
 
 | | before | after |
 | --- | ---: | ---: |
@@ -499,7 +499,7 @@ one end in the hand, a merge with a carried parent most of all
 
 A line with both ends in the hand was routed again on the first frame,
 and again at the drop, round entries that had stayed behind, so it came
-out another shape every time (the owner's note of 16.12). It is moved
+out another shape every time. It is moved
 from the first frame (`notePassRoute` holds the last whole pass's route
 as `carriedRoute` holds one) and its shape is written down as corners at
 the drop (`pinCarriedShapes`); the drop no longer prunes the corners of

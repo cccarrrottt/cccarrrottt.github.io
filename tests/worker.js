@@ -580,8 +580,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           r.status + ' ' + JSON.stringify(body));
     r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.nodes.push({id: 'kid', label: 'Kid', parent: ID('uprising')}))});
     check('while one that hangs it somewhere still there is merged', r.status === 200 && gh.head !== headGone);
-    /* A connector drawn again from one entry names it again ("A~~2", the
-       owner's word of 9.12): a name of A, which is there, not a loose end. */
+    /* A connector drawn again from one entry names it again ("A~~2"): a name of A, which is there, not a loose end. */
     r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.nodes.push({id: 'twice', label: 'Twice', parent: [ID('uprising'), ID('uprising') + '~~2']}))});
     body = await r.json();
     check('and one joined twice to an entry still there is merged, its second connector no loose end', r.status === 200, r.status + ' ' + JSON.stringify(body));
@@ -864,7 +863,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
         const f = disk.items.find(x => x.path === path);
         return f ? jsonRes(Object.assign({}, f, disk.published.has(path) ? {public_key: disk.published.get(path)} : {})) : jsonRes({}, 404);
       }
-      // Dropbox (5.12): an RPC of POSTs, its errors a 409 with a body.
+      // Dropbox: an RPC of POSTs, its errors a 409 with a body.
       if(u.host === 'api.dropboxapi.com' && u.pathname === '/oauth2/token'){
         const f = new URLSearchParams(init.body);
         asked.push('dropbox token ' + f.get('grant_type') + ' ' + f.get('client_id'));
@@ -954,7 +953,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('attached, the grant goes into the owner\'s session, beside GitHub\'s',
           r.status === 200 && !!withDrive && withDrive.gh === 'tok-owner' && /^g-at-/.test(withDrive.clouds.gdrive.at) && withDrive.clouds.gdrive.rt === 'g-rt',
           JSON.stringify(body).slice(0, 200));
-    /* Whose drive it is, and the drives kept for the next sign-in (4.12). */
+    /* Whose drive it is, and the drives kept for the next sign-in. */
     check('…with whose drive it is, as the drive says, to show the owner',
           body.accounts && body.accounts.gdrive && body.accounts.gdrive.email === 'owner@gmail.example' &&
           body.accounts.gdrive.name === 'The Owner' && body.accounts.gdrive.photo === 'https://lh3.example/me', JSON.stringify(body.accounts));
@@ -985,12 +984,12 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('a folder of the drive lists its folders, pictures and clips, and nothing else',
           r.status === 200 && body.items.map(i => i.kind + ':' + i.name).join() === 'folder:Pictures,image:Optimus.png,video:Clip.mp4',
           JSON.stringify(body));
-    { /* Google's preview, asked for with the drive's token (16.12: some
-         cells stayed empty), at an address here the page may read to keep. */
+    { /* Google's preview, asked for with the drive's token (without it
+         some cells stayed empty), at an address here the page may read to keep. */
       const th = (body.items.find(i => i.id === 'pic1') || {}).thumb || '';
       const tr = await ccall(th.slice(SVC.length), {headers: {Origin: SITE}});
       const tbody = await tr.text();
-      check('a Google preview is named by an address here, fetched with the drive\'s token, larger, and readable by the site alone (16.12)',
+      check('a Google preview is named by an address here, fetched with the drive\'s token, larger, and readable by the site alone',
             th.startsWith(SVC + '/cloud/gdrive/thumb?t=') && !/g-at-/.test(th) && tr.status === 200 && tbody === 'JPEG' &&
             tr.headers.get('Access-Control-Allow-Origin') === SITE && asked.some(a => /^gthumb \/t=s400 Bearer g-at-/.test(a)),
             JSON.stringify([th.slice(0, 60), tr.status, tr.headers.get('Access-Control-Allow-Origin'), asked.slice(-2)]));
@@ -1026,7 +1025,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     r = await ccall('/cloud/gdrive/file/doc1?mark=' + await w.fileMark(ENV, 'gdrive', 'doc1'));
     check('…and only a picture or a clip: a page shared by link is not passed on', r.status === 404);
     /* An SVG is an image to Google, and a page that runs at its own
-       address: from this service's, it would run as the service (7.12). */
+       address: from this service's, it would run as the service. */
     drive.shared.add('svg1');
     r = await ccall('/cloud/gdrive/file/svg1?mark=' + await w.fileMark(ENV, 'gdrive', 'svg1'));
     check('…and never an SVG, which Google calls a picture', r.status === 404, r.status);
@@ -1071,7 +1070,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('a Yandex folder lists its folders first, then its pictures and clips',
           r.status === 200 && body.items.map(i => i.kind + ':' + i.name).join() === 'folder:Folder,image:b.jpg', JSON.stringify(body));
     /* A Yandex preview needs the owner's token, which an <img> cannot
-       send (4.12): each is an address on the service with the token
+       send: each is an address on the service with the token
        sealed in it. */
     const thumb = (body.items.find(i => i.kind === 'image') || {}).thumb || '';
     check('…each picture with a preview at the service\'s address, the token not readable in it',
@@ -1090,8 +1089,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('…which without its mark is nothing', r.status === 404, r.status);
     r = await ccall(body.src.slice(SVC.length));
     /* Passed on, with the file's own type: Yandex's download address says
-       octet-stream, which a browser would not draw (the owner's list of
-       4.12). */
+       octet-stream, which a browser would not draw. */
     check('…and its address answers with the file, as the picture it is', r.status === 200 &&
           r.headers.get('Content-Type') === 'image/jpeg' && await r.text() === 'JPGBYTES' && !r.headers.get('Location'),
           r.status + ' ' + r.headers.get('Content-Type'));
@@ -1104,7 +1102,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('a drive let go is out of the session', r.status === 200 && body.connected.join() === 'gdrive' &&
           !(await w.unseal(ENV, 'session', body.session)).clouds.yadisk);
 
-    /* Dropbox (the owner's list of 5.12), connected and picked from as
+    /* Dropbox, connected and picked from as
        Yandex Disk is, and its files answered from their public link. */
     {
       const DENV = {...CENV, DROPBOX_APP_KEY: 'd-key', DROPBOX_APP_SECRET: 'd-secret'};
@@ -1170,11 +1168,11 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     body = await (await ccall('/me', auth(own))).json();
     check('without the Picker\'s keys Google Drive offers no Picker (MEGA has its own)', !(body.clouds.picker || []).includes('gdrive'), JSON.stringify(body.clouds));
     {
-      /* The owner chose this service's own window over Google's (16.12):
+      /* The owner chose this service's own window over Google's:
          the Picker's keys alone no longer open it. */
       const KENV = {...CENV, GOOGLE_PICKER_KEY: 'p-key', GOOGLE_APP_ID: '4242'};
       const kb = await (await svc.fetch(new Request(SVC + '/me', auth(own)), KENV)).json();
-      check('…nor with its keys but not asked for (GOOGLE_WINDOW), the drive being looked through here (16.12)',
+      check('…nor with its keys but not asked for (GOOGLE_WINDOW), the drive being looked through here',
             !(kb.clouds.picker || []).includes('gdrive'), JSON.stringify(kb.clouds));
     }
     body = await (await pcall('/me', auth(own))).json();
@@ -1196,7 +1194,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
       r = await svc.fetch(new Request(SVC + '/cloud/gdrive/list', {method: 'POST', headers: {Authorization: 'Bearer ' + small, Origin: SITE,
                           'Content-Type': 'application/json'}, body: '{}'}), CENV);
       const lb = await r.json();
-      check('a drive connected for the Picker, looked through here, is let go and asked for again for the whole drive (16.12)',
+      check('a drive connected for the Picker, looked through here, is let go and asked for again for the whole drive',
             r.status === 409 && /whole drive/.test(lb.error) && !(await w.unseal(ENV, 'session', lb.session)).clouds.gdrive, JSON.stringify(lb).slice(0, 160));
     }
     check('the grant keeps what Google said it reaches',
@@ -1217,7 +1215,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const pick = await pcall('/cloud/gdrive/picker?ticket=' + encodeURIComponent(body.ticket));
     const pickHtml = await pick.text();
     const pickPolicy = pick.headers.get('Content-Security-Policy') || '';
-    /* Over the chart, in a frame (4.12): the site may frame it, and only
+    /* Over the chart, in a frame: the site may frame it, and only
        the site. */
     check('the Picker\'s window lets in Google and nothing else, and only the site may frame it',
           pick.status === 200 && /script-src [^;]*https:\/\/apis\.google\.com/.test(pickPolicy) &&
@@ -1243,7 +1241,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     r = await ccall('/cloud/gdrive/picker?ticket=' + encodeURIComponent(body.ticket));
     check('…nor is there a Picker\'s window once its keys are gone', r.status === 404);
 
-    /* MEGA, by a file's public link (4.12): MEGA is asked for the file
+    /* MEGA, by a file's public link: MEGA is asked for the file
        and the service decrypts it with the key the link carries. Made
        here as MEGA makes it: the name AES-CBC with no padding, the bytes
        AES-CTR, both with the key folded from the link's 256 bits. */
@@ -1298,7 +1296,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           r.status === 200 && r.headers.get('Content-Type') === 'image/png' && await r.text() === 'MEGA-PNG-BYTES', r.status);
     r = await ccall(megaSrc.replace(/&mark=.*$/, ''));
     check('…and without its mark is nothing', r.status === 404);
-    /* A clip in parts (7.12): CTR decrypts from any block, so a Range is
+    /* A clip in parts: CTR decrypts from any block, so a Range is
        answered with that part alone — Safari plays nothing that will not
        answer bytes=0-1, and nothing can be sought in a clip sent whole. */
     r = await post('/cloud/mega/link', own, {link: megaLinkOf('ClipClip')});
@@ -1326,7 +1324,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     [rr] = await ranged('bytes=100-');
     check('…and a part past the end is refused as such', rr.status === 416 && rr.headers.get('Content-Range') === 'bytes */100', rr.status);
     /* What one answer decrypts is bounded, for a free plan's 10 ms of
-       CPU (8.12): a long clip is answered 2 MB at a time. */
+       CPU: a long clip is answered 2 MB at a time. */
     r = await post('/cloud/mega/link', own, {link: megaLinkOf('BigClip0')});
     const longSrc = (await r.json()).src.slice(SVC.length);
     megaParts.length = 0;
@@ -1337,7 +1335,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           megaParts.join() === '0-2097151', r.headers.get('Content-Range') + ' ' + megaParts.join());
     r = await ccall(longSrc);
     check('…and asked for whole, it is not decrypted whole', r.status === 404, r.status);
-    /* A picture past 4 MB is taken (9.12): the owner's page reads it in
+    /* A picture past 4 MB is taken: the owner's page reads it in
        parts, keeps a lighter copy on the chart and the link as the
        original, so the service must say how big it is and let a page
        on another address ask for a part and read where it is. */
@@ -1364,7 +1362,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     r = await post('/cloud/mega/link', await session('someone'), {link: megaLinkOf('AbCdEfGh')});
     check('…and only the owner may put one in', r.status === 403 || r.status === 401, r.status);
 
-    /* MEGA's own folders, in this service's picker (5.12): megajs signs
+    /* MEGA's own folders, in this service's picker: megajs signs
        in in the frame; the service seals what MEGA keeps, never the
        password, and keeps it as the other drives' grants are. */
     const megaAsked = [];
@@ -1392,9 +1390,9 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('…and nobody else does', r.status === 401 || r.status === 403, r.status);
     r = await ccall('/cloud/mega/picker?origin=' + encodeURIComponent(SITE));
     let csp = r.headers.get('Content-Security-Policy') || '', html = await r.text();
-    check('the picker hangs every node MEGA lists under its parent, in whatever order MEGA lists them (5.12)',
+    check('the picker hangs every node MEGA lists under its parent, in whatever order MEGA lists them',
           /function linkAll\(\)/.test(html) && (html.match(/linkAll\(\);/g) || []).length === 2);
-    check('…and reads MEGA\'s stream of changes since the tree\'s picture, where the owner\'s files were (5.12)',
+    check('…and reads MEGA\'s stream of changes since the tree\'s picture, where the owner\'s files were',
           /async function catchUp\(\)/.test(html) && (html.match(/await catchUp\(\);/g) || []).length === 2);
     { /* A file that came in the stream keeps its preview's handle: run
          catchUp itself on a stream holding one, as the owner's drive does. */
@@ -1405,11 +1403,11 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
                      {a: 'fa', n: 'F2', fa: '924:0*CCCCCCCCCCC'}]})})};
       let ran = false;
       try{ require('vm').runInNewContext(src + '\ncatchUp()', ctx); await new Promise(r=> setTimeout(r, 20)); ran = !!src; }catch(e){}
-      check('…and keeps the preview of every file that came in that stream (5.12: no previews in the picker)',
+      check('…and keeps the preview of every file that came in that stream (without it the picker showed no previews)',
             ran && ctx.fa.F1 === '924:0*AAAAAAAAAAA/925:1*BBBBBBBBBBB' && ctx.fa.F2 === '924:0*CCCCCCCCCCC', JSON.stringify(ctx.fa));
     }
     { /* A picture MEGA keeps no preview of is shown from the file itself
-         (7.12: the picker's cells stayed empty while My files, drawing
+         (the picker's cells stayed empty while My files, drawing
          the file, showed every one). */
       const src = (/const PREVIEW_WHOLE[\s\S]*?\nasync function unpaddedCbc/.exec(html) || [''])[0].replace(/\nasync function unpaddedCbc$/, '');
       const said = [];
@@ -1442,29 +1440,29 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           })()`, ctx);
         await new Promise(r => setTimeout(r, 400)); ran = !!src;
       }catch(e){ said.push(String(e)); }
-      check('…and a picture MEGA keeps no preview of is shown from the file itself, a large one or a clip not (7.12)',
+      check('…and a picture MEGA keeps no preview of is shown from the file itself, a large one or a clip not',
             ran && JSON.stringify(ctx.out.slice(0, 3)) === JSON.stringify(['blob:image/png:5', null, null]) && said.some(m => /Optimus\.PNG: MEGA keeps none/.test(m)),
             JSON.stringify([ctx.out, said]));
-      check('…with a ring that turns while it waits and fills as the file comes, kept once it has come (15.12)',
+      check('…with a ring that turns while it waits and fills as the file comes, kept once it has come',
             ran && ctx.out[6] === 'spin 0 0.4 1' && ctx.out[7] === true, JSON.stringify(ctx.out));
-      check('…a fetch that failed is tried again, but not past MEGA\'s limit (15.12)',
+      check('…a fetch that failed is tried again, but not past MEGA\'s limit',
             ran && ctx.out[3] === 'blob:image/png:5' && ctx.out[4] === null &&
             said.filter(m => /Limit\.png: the file itself/.test(m)).length === 1, JSON.stringify([ctx.out, said]));
-      check('…tried three times in all, and a file whose MAC megajs disputes is shown all the same, every byte having come (15.12)',
+      check('…tried three times in all, and a file whose MAC megajs disputes is shown all the same, every byte having come',
             ran && ctx.out[9] === 'blob:image/png:5' && ctx.out[10] === 'blob:image/png:5', JSON.stringify(ctx.out));
-      check('…and a cell left empty says why: MEGA\'s limit, or a file too large to fetch whole (15.12)',
+      check('…and a cell left empty says why: MEGA\'s limit, or a file too large to fetch whole',
             ran && /could not be read: Bandwidth limit/.test(ctx.out[11]) && /MB, past what is fetched whole/.test(ctx.out[12]), JSON.stringify(ctx.out));
-      check('…and a cell whose folder is no longer shown gives its turn up, to be asked again (15.12)',
+      check('…and a cell whose folder is no longer shown gives its turn up, to be asked again',
             ran && typeof ctx.out[5] === 'symbol' && ctx.out[8] === false, String(ctx.out && ctx.out[5]));
     }
-    check('…and, its window closed and kept hidden, asks for every cell of the folder last shown (16.12)',
+    check('…and, its window closed and kept hidden, asks for every cell of the folder last shown',
           /rizomaticaMegaShown !== false/.test(html) && /if\(askRest\) askRest\(\)/.test(html) && /askRest = \(\) => cells\.forEach/.test(html));
-    check('the picker asks for a cell\'s preview once it is in view, and shows a ring while it comes (15.12)',
+    check('the picker asks for a cell\'s preview once it is in view, and shows a ring while it comes',
           /new IntersectionObserver\(/.test(html) && /ringIn\(pic\)/.test(html) && /\.ring \.arc\{/.test(html));
     check('the picker is framed by the site alone, and runs megajs only as pinned by its hash',
           r.status === 200 && csp.includes('frame-ancestors ' + SITE) && csp.includes('https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js') &&
           /integrity="sha384-[A-Za-z0-9+\/=]{64}"/.test(html) && !/<script src="https:\/\/(?!cdn\.jsdelivr\.net\/npm\/megajs@1\.3\.10\/)/.test(html), csp);
-    check('…and its address and page carry no ticket and no session, which come by postMessage and a POST (8.12)',
+    check('…and its address and page carry no ticket and no session, which come by postMessage and a POST',
           !/"mg"|ticket=/.test(html) && /rizomaticaMegaTicket/.test(html) && /fetch\('open'/.test(html));
     const openAsk = (b, origin) => ccall('/cloud/mega/open', {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'},
                                                                 origin === null ? {} : {Origin: origin || SVC}), body: JSON.stringify(b)});
@@ -1474,7 +1472,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     r = await openAsk({ticket: mticket}, SITE);
     check('…and only the frame itself may ask, not the site nor anything with no origin',
           r.status === 403 && (await openAsk({ticket: mticket}, null)).status === 403, r.status);
-    check('an empty folder tells the owner so, and what MEGA sent goes to the console, not the page (8.12)',
+    check('an empty folder tells the owner so, and what MEGA sent goes to the console, not the page',
           /No folders, pictures or clips here\./.test(html) && /console\.log\('\[rizomatica\] here: .{0,120}megaCensus\(\)\)/.test(html) &&
           !/textContent = [^;]*megaCensus\(\)/.test(html));
     r = await openAsk({ticket: 'nonsense'});
@@ -1489,7 +1487,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('the picker\'s session is sealed for the page on its ticket', r.status === 200 && typeof body.grant === 'string');
     const mgrant = body.grant;
     r = await sealAsk({ticket: mticket, session: {key: mgKey, sid: mgSid}}, SITE);
-    check('…by the frame alone (8.12)', r.status === 403, r.status);
+    check('…by the frame alone', r.status === 403, r.status);
     r = await sealAsk({ticket: 'nonsense', session: {key: mgKey, sid: mgSid}});
     check('…and not without one', r.status === 400);
     r = await sealAsk({ticket: mticket, session: {key: 'short', sid: mgSid}});
@@ -1759,7 +1757,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     gh.issues.length = 0;
 
     /* An editor's save after the owner has moved the chart (the fourth
-       review, 14.12): the editor's own token may not read where it went,
+       review): the editor's own token may not read where it went,
        and the move leaves the old file where it was, so a save there
        would succeed in the wrong place. The app reads the place instead,
        and what it read is kept for a minute. */
@@ -1830,7 +1828,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const c = JSON.parse(DATA);
     c.nodes[0] = Object.assign({}, c.nodes[0], {label: 'renamed'});
     c.nodes.push({id: 'new-one', label: 'New'}, {id: 'new-two', label: 'Newer'});
-    check('a commit names each thing a small save did, and what happened to it (29.11)',
+    check('a commit names each thing a small save did, and what happened to it',
           w.saveTitle(DATA, w.chartText(c), 0) === 'Chart: entry "renamed" renamed; entry "New" added; entry "Newer" added', w.saveTitle(DATA, w.chartText(c), 0));
     const mv = JSON.parse(DATA);
     mv.nodes[1] = Object.assign({}, mv.nodes[1], {pos: [1234, 5678]});
@@ -1984,7 +1982,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           res.status === 200 && got.published === false, res.status + ' ' + JSON.stringify(got));
     g.dispatchAllowed = true;
 
-    /* A chart of thirty pictures moved (the fourth review, 14.12). Within
+    /* A chart of thirty pictures moved (the fourth review). Within
        one repository the pictures are named by the blobs they are; to
        another they are carried in parts, each request to the service
        making fewer than the fifty requests a Worker may make. */

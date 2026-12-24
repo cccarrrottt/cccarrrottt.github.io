@@ -1,5 +1,5 @@
 /* Carrying a callout's anchor, its card and a connector's note: the
-   editor's, moved from 11-edge-notes.js out of a reader's program (8.12).
+   editor's, moved from 11-edge-notes.js out of a reader's program.
    Lazy on the site. */
 function beginAnchorDrag(ev, id, pts){
   if(ev.button !== 0 || readOnlyView) return;

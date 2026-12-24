@@ -44,7 +44,7 @@ def sandbox():
     Each is a whole copy of src/ and dist/, ~20 MB, and a run makes dozens;
     they were never taken away, so every run left half a gigabyte in the
     temporary directory until a machine that runs the guard often filled
-    its disk (31.10: 2958 of them, 30 GB). They go when the guard ends."""
+    its disk (2958 of them, 30 GB). They go when the guard ends."""
     tmp = Path(tempfile.mkdtemp(prefix='rizomatica-build-'))
     atexit.register(shutil.rmtree, tmp, True)
     for part in ('src', 'dist', 'tools'):
@@ -469,7 +469,7 @@ def main():
     check('which the page names as where its data is',
           '<link rel="alternate" type="application/json" href="chart.json">' in site[:site.index('<!-- @@PAGE:BEGIN@@ -->')])
     # A description is the chart's (settings.description), and a chart may
-    # have none: the owner's Save of 30.11 took both words out, and the
+    # have none: an owner's Save once took both words out, and the
     # build then leaves the tag out rather than write an empty one.
     og = ['og:title', 'og:image', 'og:url', 'twitter:card']
     if (json.loads(own).get('settings') or {}).get('description'):
@@ -579,7 +579,7 @@ def main():
         check('with no write service in the config, there is no service to agree with', True)
 
     # What CLAUDE.md counts is counted here, so it cannot drift as it did
-    # (70 parts said, 71 there, the fourth review, 14.12): every session
+    # (70 parts said, 71 there, the fourth review): every session
     # starts by reading that file, and a number it gets wrong is believed.
     guide = (ROOT / 'CLAUDE.md').read_text(encoding='utf-8')
     said_parts = re.search(r'`src/app/` holds (\d+) files', guide)
@@ -595,7 +595,7 @@ def main():
     # Everything the service reads of its env is handed to it by something:
     # a var or a binding in wrangler.toml, a --var on deploy, or a secret
     # the deploy hands over (S_…, ci.yml). The Dropbox keys were read and
-    # never handed (the fourth review, 14.12), so Dropbox was never offered
+    # never handed (the fourth review), so Dropbox was never offered
     # on the live site whatever the repository's secrets said.
     ci = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
     toml_text = (ROOT / 'worker' / 'wrangler.toml').read_text(encoding='utf-8')
@@ -833,7 +833,7 @@ def main():
                   said and all(int(x) == n for x in said), f'{doc} says {said or "nothing"}')
 
     # Every text the page says is a key in the files it is translated in
-    # (the owner's list of 19.11): a text added to the program and not to
+    #: a text added to the program and not to
     # them is one nobody can translate. tools/i18n.js brings them up to date.
     r = subprocess.run(['node', str(ROOT / 'tools' / 'i18n.js'), '--check'], capture_output=True, text=True)
     check('src/i18n/ holds every text the page says (node tools/i18n.js)', r.returncode == 0, r.stdout + r.stderr)

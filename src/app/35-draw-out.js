@@ -543,7 +543,7 @@ function deleteNodes(ids){
   const doomed = new Set(ids.filter(id=> workingIndex(id) !== -1));
   if(!doomed.size) return false;
   /* …and a sum left with fewer than two numbers goes with them, and so on
-     down a sum counted into another (the owner's list of 30.11). */
+     down a sum counted into another. */
   for(let grew = true; grew;){
     grew = false;
     workingNodes.forEach(it=>{
@@ -558,7 +558,7 @@ function deleteNodes(ids){
       if(doomed.has(id) || shapeOf(it) !== 'split') return;
       const out = splitChildrenOf(id);
       if(out.length && out.every(c=> doomed.has(c))){ doomed.add(id); grew = true; return; }
-      /* …and one whose line in comes from an entry that goes (14.12):
+      /* …and one whose line in comes from an entry that goes:
          it would divide nothing. Its lines out go with it, not on to an
          entry that is gone. */
       const into = resolveExplicitParents(it);

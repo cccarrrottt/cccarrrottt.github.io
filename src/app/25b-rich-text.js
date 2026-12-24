@@ -828,7 +828,7 @@ function queueDetailNoteCommit(){
   detailNoteTimer = setTimeout(()=>{ detailNoteTimer = 0; commitDetailNote(); }, 480);
 }
 /* Only writing in a field reaches this, so it is here rather than in
-   the part a reader runs (moved in the fourth review, 14.12). */
+   the part a reader runs (moved in the fourth review). */
 /* Lists the browser made are lifted to the top level as lines of their own. */
 function tidyNoteLists(surface){
   // Moving a node takes the caret out of it, so where it was is put back.

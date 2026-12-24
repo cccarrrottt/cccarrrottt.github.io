@@ -58,7 +58,7 @@ function seatCardHalo(g, on){
   halo.setAttribute('aria-hidden', 'true');
   [...g.children].forEach(p=>{
     /* The chips light with the card they stand on, as they do on any
-       other entry (the owner's list of 14.12): their grounds, each where
+       other entry: their grounds, each where
        its chip stands. */
     if(p.classList.contains('lang-chips')){
       const copy = document.createElementNS(NS, 'g');
@@ -119,8 +119,7 @@ function drawOneBioCard(n, already){
   /* An empty card is one line high. */
   const blank = !(block.width > 0);
   if(blank && !(firstBlock.width > 0)) w = round2(Math.max(NODE_FIT_MINH * 2, BIO_CARD_INSET * 2 + fontSize * 2));
-  /* …and never narrower than its row of chips (the owner's list of
-     14.12): standing out past the card's end, the last of them was over
+  /* …and never narrower than its row of chips: standing out past the card's end, the last of them was over
      the paper. */
   if(tabbed && Array.isArray(n.langTabs) && n.langTabs.length)
     w = Math.max(w, round2(langChipsSpan(n, n.langTabs) + 4));

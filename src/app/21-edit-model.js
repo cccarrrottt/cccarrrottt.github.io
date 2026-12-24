@@ -313,8 +313,7 @@ function cleanBackground(v){
   if(!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const out = {};
   if(isHexColor(v.color)) out.color = v.color.toLowerCase();
-  /* A gradient is the colour and the ones after it, top to bottom (the
-     owner's list of 25.11); it means nothing without the colour it
+  /* A gradient is the colour and the ones after it, top to bottom; it means nothing without the colour it
      starts from. */
   if(out.color && Array.isArray(v.gradient)){
     const more = v.gradient.filter(isHexColor).map(c=> c.toLowerCase()).slice(0, BG_GRADIENT_MAX - 1);

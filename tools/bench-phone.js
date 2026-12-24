@@ -1,6 +1,6 @@
 /* What a phone feels when the owner carries an entry and types in one.
  *
- * The owner's videos of 14.12 showed both on a phone: an entry carried
+ * The owner's videos showed both on a phone: an entry carried
  * across the chart stuttering, and the words typed into an entry arriving
  * late, now and then with the drawing blinking under them. This asks both
  * questions of the owner's own chart (dist/rizomatica.html, as built) opened as
@@ -174,7 +174,7 @@ function printWatch(rows){
          sent while the page is busy is folded into the next frame's, as
          the browser folds a phone's. Waiting for each let in only a dozen
          moves a second at a phone's pace, and the carry was measured at
-         the bench's speed rather than the page's (17.12). */
+         the bench's speed rather than the page's. */
       touch('touchMove', pick.x + dx, pick.y + dy).catch(() => {});
       await sleep(8);
     }

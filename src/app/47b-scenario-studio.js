@@ -185,7 +185,7 @@ function buildStudio(){
     }
     card.appendChild(head);
     /* The further predicates, each joined to what is above it by AND or
-       OR (the owner's list of 1.12, evening). */
+       OR. */
     (s.also || []).forEach((p, pi)=>{
       const row = scnEl('div', 'scn-row scn-also');
       const setP = fn=> editScenarios(l=>{ fn(l[si].also[pi]); });

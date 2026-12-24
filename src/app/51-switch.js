@@ -33,7 +33,7 @@ function setLever(id, change){
     const opts = entryOpts(w.entry);
     const sw = Object.assign({}, opts.switch || {}, change);
     if(!sw.at) delete sw.at;
-    /* A lean of its own was 4.12's misreading; a lever goes left to right. */
+    /* A lever has no lean of its own; it goes left to right. */
     delete sw.side;
     if(!sw.count || sw.count === 2) delete sw.count;
     if(sw.from === 1 || !Number.isFinite(sw.from)) delete sw.from;

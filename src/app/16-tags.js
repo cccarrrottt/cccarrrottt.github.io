@@ -523,7 +523,7 @@ function buildLegend(){
   legendList.appendChild(tagHead);
   legendList.appendChild(buildTagFilterRow());
   /* A reader files nothing, so the field where tags wait to be filed is
-     not theirs (9.11) — and nor are the tags in it (19.11): see
+     not theirs — and nor are the tags in it: see
      tagForReader. */
   if(!readOnlyView) legendList.appendChild(buildLooseBlock(uncategorised.filter(tagMatchesFilter)));
   /* A category being named stands at the top, where createCategory puts it. */

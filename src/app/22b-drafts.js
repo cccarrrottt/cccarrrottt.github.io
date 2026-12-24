@@ -57,7 +57,7 @@ function setReaderPreview(on){
   }
 }
 /* Written only after an edit, so only the one editing writes one
-   (moved from 22-file-comments.js in the fourth review, 14.12). */
+   (moved from 22-file-comments.js in the fourth review). */
 function writeDraftNow(){
   clearTimeout(draftTimer);
   draftTimer = 0;

@@ -303,7 +303,7 @@ if(mediaFile) mediaFile.addEventListener('change', async ()=>{
     if(!mediaSrcOk(url)){ setMediaStatus('err', 'that link is not an http(s) address.'); return; }
     /* Picture or video, guessed from the address. */
     /* A clip on YouTube and the like is kept as the address of that site's
-       player for it (the owner's list of 5.12), and drawn in a frame. */
+       player for it, and drawn in a frame. */
     const emb = videoEmbedOf(url);
     const kind = emb ? 'embed' : /\.(mp4|webm|ogv|ogg|mov|m4v)(\?|#|$)/i.test(url) ? 'video' : 'image';
     const name = emb ? emb.site : (url.split(/[\/?#]/).filter(Boolean).pop() || 'figure').slice(0, 40);
@@ -336,7 +336,7 @@ function addMediaButton(bar){
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'tb-media-btn';
-  /* The Media panel's own mark (the owner's list of 1.12, evening). */
+  /* The Media panel's own mark. */
   btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="1.5"/><path d="M7 4.5v15M17 4.5v15M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></svg>';
   btn.title = 'Place a picture or a video in this comment';
   btn.addEventListener('click', ev=>{

@@ -95,7 +95,7 @@ function syncStyleBarRows(){
   rows.link.hidden = !isArr;
   // An array is as big as what it holds and stands the way that does.
   /* …and a link is a circle with an arrow through it, which a quarter
-     turn only points somewhere it does not go (the owner's list of 11.11). */
+     turn only points somewhere it does not go. */
   rows.turn.hidden = !n || styleBarFree(n) || isArr || isLinkNode(n);
   /* Furniture's bar is the stack button only. */
   rows.stack.hidden = !styleBarFree(n);

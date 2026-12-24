@@ -141,7 +141,7 @@ const EDITOR = /\/editor\.[0-9a-f]{16}\.js$/;
    kept — the newest program's, and the one a page still on screen may
    ask for. "Releases are few" was said of them, and then there were
    thirteen in a fortnight: every one left the owner's device another
-   editor of 300 KB, for good (7.12). The cache lists in the order things
+   editor of 300 KB, for good. The cache lists in the order things
    were put in it, which is the order they were fetched. */
 function keepLastTwo(c, url){
   const kind = [EDITOR, VERSIONS].find(re => re.test(new URL(url).pathname));

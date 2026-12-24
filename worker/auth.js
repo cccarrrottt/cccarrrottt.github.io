@@ -155,6 +155,6 @@ export async function me(env, request, ctx){
                        s.editor ? {editor: true} : {},
                        s.owner ? {clouds: Object.assign({ready: cloudsReady(env), connected: Object.keys(s.clouds || {}).filter(k => CLOUDS[k] || k === 'mega'),
                                                          accounts: cloudAccounts(s.clouds), mega: true},
-                                                       /* MEGA's is always there: it is this service's own (5.12). */
+                                                       /* MEGA's is always there: it is this service's own. */
                                                        {picker: (pickerReady(env) && cloudsReady(env).includes('gdrive') ? ['gdrive'] : []).concat('mega')})} : {});
 }

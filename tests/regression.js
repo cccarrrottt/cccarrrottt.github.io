@@ -45,8 +45,8 @@ const MIME = {'.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-
  * held, which is the owner's chart and changes with every Save; eleven of
  * its checks read entries of that chart, so a copy of the project with a
  * chart of its own came out red on its first push of code (DISTRIBUTING.md,
- * "Your own chart"). The fixture is a chart as the owner's stood on
- * 21.11, kept still so the checks that lean on it have something that
+ * "Your own chart"). The fixture is a chart as the owner's once stood,
+ * kept still so the checks that lean on it have something that
  * does not move. */
 const FIXTURE_DIR = path.join(__dirname, 'fixtures');
 const FIXTURE_RAW = fs.readFileSync(path.join(FIXTURE_DIR, 'chart.json'));
@@ -348,10 +348,11 @@ async function main(){
     await page.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
   };
 
-  /* The scenarios are in tests/scenarios/, a file to a stretch of the
-   * suite's history, run in the order this list gives — which is the order
-   * they always ran in, so --list, --only and the shards name and number
-   * them as before.
+  /* The scenarios are in tests/scenarios/, a file to a subject — the
+   * connectors, the entries and their words, the chart as a file, the
+   * published site … — run in the order this list gives. Every scenario
+   * starts on a page opened afresh (freshPage), so the order says nothing
+   * about what passes.
    *
    * They are not modules, for the reason the page's parts are not: every
    * scenario reads what this function has set up — `page`, `ctx`,
@@ -366,18 +367,20 @@ async function main(){
    *
    * A file on disk that this list does not name, or a name with no file,
    * stops the suite: a scenario that silently never runs is the failure
-   * this suite exists to prevent. A new scenario goes into the file of its
-   * time, or a new file at the end of the list. */
+   * this suite exists to prevent. A new scenario goes at the end of the
+   * file of its subject. */
   const SCENARIO_FILES = [
     '01-core.js',
-    '02-early-rounds.js',
-    '03-published-site.js',
-    '04-later-rounds.js',
-    '05-work-not-repeated.js',
-    '06-october-lists.js',
-    '07-november-lists.js',
-    '08-late-november.js',
-    '09-by-hand.js',
+    '02-connectors.js',
+    '03-entries-and-text.js',
+    '04-tags-and-references.js',
+    '05-pictures-and-media.js',
+    '06-chart-file.js',
+    '07-panels-and-tools.js',
+    '08-reckoner.js',
+    '09-published-site.js',
+    '10-drawing-speed.js',
+    '11-by-hand.js',
   ];
   {
     const dir = path.join(__dirname, 'scenarios');

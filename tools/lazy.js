@@ -30,7 +30,7 @@ const espree = require('espree');
 const eslintScope = require('eslint-scope');
 
 /* Functions of a lazy part whose answer the rest uses, and why a reader
-   is never hurt by the stand-in's undefined. Read 23.11 one by one; a new
+   is never hurt by the stand-in's undefined. Read one by one; a new
    name wants the same: where it is asked, and what keeps a reader away
    or makes undefined the right answer there. */
 const EDITING = 'asked only on an editing path a reader cannot take (readOnlyView, or a gesture only the editor offers)';

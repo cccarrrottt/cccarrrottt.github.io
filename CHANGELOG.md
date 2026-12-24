@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.38.2 — "Named by what" (2026-12-23)
+
+- The suite's scenarios are filed by subject — connectors, entries and their words, tags and references, pictures and media, the chart as a file, the panels and tools, the reckoner, the published site, the speed of drawing — instead of by the weeks they were written in, and every scenario is named by what it checks: none is "this round" or a date any more. The bodies are unchanged.
+- The program's comments say what is so rather than on which day it was asked for, and tools/names.js, run with the lint, refuses a file, a scenario or a comment named by a date.
+
 ## 0.38.1 — "Locked" (2026-12-23)
 
 - Signing in is bound to the page that began it: the page sends a random word with the sign-in and takes a session only when the same word comes back with it.

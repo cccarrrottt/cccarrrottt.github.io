@@ -341,7 +341,7 @@ def favicon_link():
 
     The drawing itself (src/favicon.svg), sharp at every size a tab, a
     bookmark or an installed app asks for — it used to be an 87-pixel PNG,
-    which the app opened on blurred (the owner's list of 19.11). The PNG
+    which the app opened on blurred. The PNG
     drawn from it (tools/icons.js) follows for a browser that takes no SVG
     icon. Inline as data: addresses rather than files beside the page, so
     they are the same wherever the page is opened (the site, a copy on
@@ -879,9 +879,9 @@ def site_policy(content, counted):
         "media-src 'self' data: blob: https:",
         f"connect-src 'self'{' ' + api if api else ''} https://api.github.com https://fonts.googleapis.com"
         " https://fonts.gstatic.com" + (' https://cloudflareinsights.com' if counted else ''),
-        # Google's Picker comes up over the chart, in the service's page (4.12).
+        # Google's Picker comes up over the chart, in the service's page.
         # …and a clip from another site plays in that site's own player, from
-        # these alone (VIDEO_EMBEDS, 04-assets.js, keeps the same list; 5.12).
+        # these alone (VIDEO_EMBEDS, 04-assets.js, keeps the same list).
         f"frame-src 'self'{' ' + api if api else ''}" + EMBED_FRAMES,
         "object-src 'none'",
         "base-uri 'none'",

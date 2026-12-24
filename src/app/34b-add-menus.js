@@ -372,8 +372,7 @@ function buildFigureMenu(){
       /* Worn, it says why it cannot go and flies to the nearest entry drawn
          with it. */
       if(t.worn){ showTemplateWearer(t); return; }
-      /* Not worn, it goes only once the author has said so (the owner's
-         list of 1.12, evening — "защита от дурака"). */
+      /* Not worn, it goes only once the author has said so ("защита от дурака"). */
       askConfirm('Take “' + t.name + '” out?', 'The shape leaves the menu. Nothing on the chart is drawn with it.').then(yes=>{
         if(!yes) return;
         applyEdit(()=>{
@@ -392,8 +391,7 @@ function buildFigureMenu(){
   up.addEventListener('click', ev=>{ ev.stopPropagation(); figureFileInput.click(); });
   const count = Math.max(1, Math.ceil(tiles.length / FIGURE_PAGE));
   figurePage = Math.min(Math.max(0, figurePage), count - 1);
-  /* The arrows on a row of their own over the heading, in the middle
-     (the owner's word of 22.11, evening). */
+  /* The arrows on a row of their own over the heading, in the middle. */
   const top = document.createElement('div');
   top.className = 'add-fab-figures-head figure-pager';
   const name = head('My shapes', 'mine');
@@ -582,7 +580,7 @@ function buildSpecialsMenu(){
       buildSpecialsMenu();
     });
   };
-  /* No heading over the kinds (the owner's list of 1.12, evening): the
+  /* No heading over the kinds: the
      window's title says what they are, and a lit one is in the column. */
   const grid = document.createElement('div');
   grid.className = 'add-fab-figures-grid specials-grid';
@@ -631,7 +629,7 @@ function buildSpecialsMenu(){
     x.className = 'tpl-drop';
     x.textContent = '✕';
     x.title = 'Forget this template';
-    /* Asked first (the owner's list of 1.12, evening — "защита от дурака"):
+    /* Asked first ("защита от дурака"):
        a template goes with everything about it, and Undo is the only way
        back. */
     x.addEventListener('click', ev=>{
@@ -886,7 +884,7 @@ function buildPresetMenu(){
 
   card.appendChild(bar);
   /* Default's look, taken from here into the maker as a custom entry of
-     its own (the owner's list of 4.12). */
+     its own. */
   if(kind === 'rect' && typeof openMaker === 'function'){
     const mk = document.createElement('button');
     mk.type = 'button';
@@ -930,7 +928,7 @@ function addEntryOfFigure(fig, at){
   return id;
 }
 /* An SVG made into a figure template, which only the one editing does
-   (moved here from 34-add-node.js in the fourth review, 14.12). */
+   (moved here from 34-add-node.js in the fourth review). */
 function figureTemplateOfSvg(text, name){
   const SVG = 'http://www.w3.org/2000/svg';
   let doc;

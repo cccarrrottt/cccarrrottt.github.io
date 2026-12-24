@@ -1,5 +1,5 @@
 /* A note's rules, opened and named: written, never read, so moved from
-   24-rich-fields.js out of a reader's program (8.12). Lazy on the site. */
+   24-rich-fields.js out of a reader's program. Lazy on the site. */
 function openRulePanel(surface, rule){
   closeRulePanel();
   rule.classList.add('picked');

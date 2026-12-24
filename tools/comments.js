@@ -73,7 +73,7 @@ for(const {f, text, notes} of parsed){
 /* And a name cited WITH the file it is in — "(dataOf, worker/index.js)",
  * or in CLAUDE.md "`CHART_KEYS` (`worker/chart.js`)" — must be in that
  * file's code. A name that moved to another file passed the check above,
- * since it is still somewhere; the fourth review (14.12) found three such
+ * since it is still somewhere; the fourth review found three such
  * in CLAUDE.md alone. A file named by its name alone is looked for in the
  * places code lives. */
 const FILE = '([\\w./-]+\\.(?:m?js|py|css|html))';

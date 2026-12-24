@@ -561,8 +561,7 @@ function holdPageZoom(on){
    all; everything else that carries text does. */
 function nodeTakesInlineEditor(n){
   if(!n || readOnlyView) return false;
-  /* A lever has no words, and a result's are worked out (the owner's
-     list of 29.11, evening). */
+  /* A lever has no words, and a result's are worked out. */
   if(n.lever || n.math === 'result') return false;
   return (n.shape || '') !== 'image';
 }
