@@ -1228,7 +1228,7 @@ function leaderFractionAt(ev){
 /* A merge's bars held where the owner put them. */
 /* Every merge a carried set touches has its bar fixed in the same undo step;
    answers what was fixed, so a drag back can undo it. */
-function fixAmalgamBars(ids){
+function fixAmalgamBars(ids, along){
   const carried = new Set(ids);
   const fixed = [];
   nodes.forEach(b=>{
@@ -1241,25 +1241,26 @@ function fixAmalgamBars(ids){
     fixed.push(b.id);
   });
   /* A sum's operator is its point: the result carried away leaves it where
-     it stands, and the line bends to follow, as a merge's held corner does. */
+     it stands, as a merge's junction does, and the line routes freely. */
   fixed.held = [];
-  carried.forEach(id=>{
+  if(!along) carried.forEach(id=>{
     const b = nodes.get(id);
-    if(!b || b.math !== 'result' || !isMergeNode(b)) return;
-    const style = edgeStyleFor('', id);
-    if(style.routing === 'straight' || (style.bends && style.bends.length)) return;
+    if(!b || b.math !== 'result' || !isMergeNode(b) || !b.bar || 'at' in b.bar) return;
+    if(edgeStyleFor('', id).bends) return;
     const rec = drawnRoutes.get(calloutEdgeKey('', id));
-    const ports = mergedArrowPorts.get(id);
-    if(!rec || !rec.pts || rec.pts.length !== 2 || !ports) return;
-    const [a, z] = rec.pts;
-    setBendList('', id, [[round2(a.x), round2((a.y + z.y) / 2)]].map(([x, y])=>
-      Math.abs(a.x - z.x) < 0.5 ? [x, y] : [round2((a.x + z.x) / 2), round2(a.y)]), [ports.p1.side, ports.p2.side]);
+    const bar = amalgamBars.get(id);
+    if(!rec || !rec.pts || !rec.pts.length || !bar) return;
+    b.bar.at = round2(rec.pts[0][bar.axis]);
+    writeBarSpec(id, b.bar);
     fixed.held.push(id);
   });
   return fixed;
 }
 function unfixAmalgamBars(list){
-  ((list && list.held) || []).forEach(id=> setBendList('', id, null));
+  ((list && list.held) || []).forEach(id=>{
+    const b = nodes.get(id);
+    if(b && b.bar){ delete b.bar.at; writeBarSpec(id, b.bar); }
+  });
   (list || []).forEach(id=>{
     const b = nodes.get(id);
     if(b) b.bar = null;

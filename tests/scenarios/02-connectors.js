@@ -9249,8 +9249,26 @@
     await page.mouse.up(); await page.waitForTimeout(150);
     const out = await page.evaluate(rid => {
       const b = document.querySelector(`.edge-note[data-to="${rid}"] .edge-note-plate`).getBoundingClientRect();
-      return {op: b.x + b.width / 2, bends: (edgeStyleFor('', rid).bends || []).length, nx: nodes.get(rid).x};
+      const rec = drawnRoutes.get(calloutEdgeKey('', rid));
+      return {op: b.x + b.width / 2, bends: (edgeStyleFor('', rid).bends || []).length, nx: nodes.get(rid).x, pts: rec ? rec.pts.length : 0};
     }, at.rid);
-    check('a sum\'s result carried aside leaves its operator in place and its line bent after it', out.nx > at.nx + 40 && Math.abs(out.op - at.op) < 1 && out.bends === 1, JSON.stringify([at, out]));
+    check('a sum\'s result carried aside leaves its operator in place and its line bent after it', out.nx > at.nx + 40 && Math.abs(out.op - at.op) < 1 && out.bends === 0 && out.pts > 2, JSON.stringify([at, out]));
+    const mark = await page.evaluate(async rid => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      bendHoverTarget = null; showBendsFor('', rid); await wait(60);
+      const g = document.querySelector('#bendLayer g.bend-ghost-h');
+      if(!g) return null;
+      const c = g.querySelector('circle'), sp = svg.createSVGPoint();
+      sp.x = +c.getAttribute('cx'); sp.y = +c.getAttribute('cy');
+      const s = sp.matrixTransform(document.getElementById('viewport').getScreenCTM());
+      return {x: s.x, y: s.y, cy: sp.y};
+    }, at.rid);
+    if(mark){
+      await page.mouse.move(mark.x, mark.y); await page.mouse.down();
+      for(let i = 1; i <= 8; i++) await page.mouse.move(mark.x, mark.y - 4 * i);
+      await page.mouse.up(); await page.waitForTimeout(150);
+    }
+    const moved = await page.evaluate(rid => (edgeStyleFor('', rid).bends || []).map(q => q[1]), at.rid);
+    check('…and the corners of its line, taken after, move as a merge\'s do', !!mark && moved.length > 0 && moved.every(y => y < mark.cy - 10), JSON.stringify([mark, moved]));
   });
 

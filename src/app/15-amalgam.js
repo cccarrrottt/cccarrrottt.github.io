@@ -575,14 +575,15 @@ function amalgamLayout(geo, list, ports){
   const outStyle = edgeStyleFor('', b.id);
   const footBend = outStyle.routing !== 'straight' && outStyle.bends && outStyle.bends.length
     ? outStyle.bends[0] : null;
-  let foot = footBend ? (ux ? footBend[0] - cx : footBend[1] - cy) : 0;
+  const heldAt = !footBend && b.bar && Number.isFinite(b.bar.at) ? b.bar.at - (ux ? cx : cy) : null;
+  let foot = footBend ? (ux ? footBend[0] - cx : footBend[1] - cy) : (heldAt ?? 0);
   /* A held bar stays put however close the entry is carried, but with no room
      for the arrow's head, the foot steps along the bar to the side. */
   /* …only while the bar runs through the entry. An entry wholly on one side is
      fed by the face towards the bar. */
   const across = [[b.x, b.y], [b.x + b.w, b.y + b.h]].map(([x, y])=> (x - cx) * nrm.x + (y - cy) * nrm.y);
   const straddles = Math.min(...across) < 0.5 && Math.max(...across) > -0.5;
-  if(!footBend && straddles){
+  if(!footBend && heldAt === null && straddles){
     const lo = ux ? b.x - cx : b.y - cy, hi = lo + (ux ? b.w : b.h);
     const clear = 2 * EDGE_CORNER_R + AMALGAM_JOINT_R + 2;
     const room = [lo - clear, hi + clear].filter(v=> v >= landings[0] && v <= landings[n-1]);
@@ -1233,6 +1234,8 @@ function holdJunction(ev, id, ux){
   if(!st || st.node !== n) return false;
   ev.stopPropagation();
   st.alongBar = ux ? 'x' : 'y';
+  /* Carried by its operator, a sum's result takes the operator with it. */
+  if(n.bar && 'at' in n.bar){ delete n.bar.at; writeBarSpec(id, n.bar); }
   const out = EDGE_STYLES.find(o=> o.from === '' && o.to === id);
   if(out && Array.isArray(out.bends) && out.bends.length && !st.bendCarry.some(c=> c.style === out))
     st.bendCarry.push({style: out, bends: out.bends.map(q=> [q[0], q[1]])});
@@ -1263,6 +1266,7 @@ function writeBarSpec(id, spec){
   if(spec){
     opts.bar = {k: spec.k, after: !!spec.after, lead: +(+spec.lead).toFixed(2)};
     if(typeof spec.faces === 'boolean') opts.bar.faces = spec.faces;
+    if(Number.isFinite(spec.at)) opts.bar.at = +(+spec.at).toFixed(2);
   }
   else delete opts.bar;
   putEntry(found.index, found.entry, opts);

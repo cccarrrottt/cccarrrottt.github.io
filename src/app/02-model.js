@@ -753,6 +753,8 @@ function amalgamBarOf(opts){
      gives (a sum's result between its numbers). */
   const bar = {k: v.k, after: !!v.after, lead: Math.max(AMALGAM_LEAD_MIN, v.lead)};
   if(typeof v.faces === 'boolean') bar.faces = v.faces;
+  /* `at`: where a sum's operator is held on the bar, in chart units. */
+  if(typeof v.at === 'number' && Number.isFinite(v.at)) bar.at = v.at;
   return bar;
 }
 /* A merge is a property of the entry, not a kind: `merge: true` merges every

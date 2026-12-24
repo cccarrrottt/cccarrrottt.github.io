@@ -3,9 +3,12 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.38.7';
+const APP_VERSION = '0.38.8';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.38.8', date:'2026-12-24', title:'Free after the sign', notes:[
+'A sum\'s result carried away leaves its operator held on the bar without a corner written into its line, so the line routes freely to the result and its corners are taken and moved as a merge\'s are, straight or curved.'
+  ]},
   {v:'0.38.7', date:'2026-12-24', title:'Opens again', notes:[
 'A chart with a sum whose sign is drawn opens again: the sign\'s strokes were read by the first drawing before the program had them, and the page stopped there.'
   ]},
