@@ -45,12 +45,17 @@
     {"id":"n42","label":"**Adjust:** write by the hand \"about this chart\" column","colors":["#22cc"],"pos":[483.36,250.79],"size":[261.82,14.74]},
     {"id":"n43","label":"Amalgam 3","pos":[-576.58,49.76]},
     {"id":"n44","label":"**Adjust:** fix ruby text indents","colors":["#22cc"],"pos":[483.36,201.4]},
-    {"id":"n45","label":"**Adjust:** borders between fields in card layout","colors":["#22cc"],"pos":[483.48,161.82]}
+    {"id":"n45","label":"**Adjust:** borders between fields in card layout","colors":["#22cc"],"pos":[483.48,161.82]},
+    {"id":"n46","label":"1","pos":[1200,1200],"math":"number"},
+    {"id":"n47","label":"2","pos":[1360,1200],"math":"number"},
+    {"id":"n48","label":"","parent":["n46","n47"],"pos":[1280,1040],"math":"result","merge":true}
   ],
   "splits": [
     {"id":"n30","from":"n2","pos":[220.27,-52.67],"colors":["#20242b"],"size":[30.21,10.07]}
   ],
   "edgeStyles": [
+    {"from":"n46","to":"n48","routing":"orthogonal","dash":"solid","arrow":true,"note":"+"},
+    {"from":"n47","to":"n48","routing":"orthogonal","dash":"solid","arrow":true,"note":"+"},
     {"from":"n1","to":"n2","routing":"orthogonal","dash":"solid","arrow":true,"note":"гнгн","color":"#c22","colorFixed":true,"fromSide":"top","toSide":"top","noteFrame":false,"noteAlong":true},
     {"from":"n5","to":"n9","routing":"orthogonal","dash":"solid","arrow":true,"note":"Аита","notePos":"below","noteAt":0.05,"color":"#c2c","colorFixed":true,"fromSide":"bottom","toSide":"top","square":true,"noteSquare":true},
     {"from":"n6","to":"n9","routing":"orthogonal","dash":"solid","arrow":true,"arrowIn":true,"barEnd":"tout","fromSide":"bottom","toSide":"top","square":true},

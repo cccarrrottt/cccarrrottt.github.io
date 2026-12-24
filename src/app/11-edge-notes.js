@@ -512,8 +512,6 @@ function mathJointOf(bj, from){
   if(bj.junction > lo + 0.5 && bj.junction < hi - 0.5) return bj;
   return {to: bj.to, at: {x: (a.at.x + b.at.x) / 2, y: (a.at.y + b.at.y) / 2}, ux: bj.ux, uy: bj.uy};
 }
-/* How tall a sum's sign is drawn: its strokes' cell of ten, in chart units. */
-const MATH_SIGN_H = 11;
 /* A glyph's strokes (STROKE_CHARS: absolute M, L, H, V, C, A, Z) scaled by k
    and moved to (ox, oy). */
 function placedStrokes(d, k, ox, oy){
