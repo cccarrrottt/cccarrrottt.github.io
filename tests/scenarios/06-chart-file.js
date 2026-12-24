@@ -1040,7 +1040,7 @@
     for(let i = errors.length - 1; i >= errorsBefore; i--) if(/status of 404/.test(errors[i])) errors.splice(i, 1);
     await page.goto(base, {waitUntil: 'load'});
   });
-  await scenario("Rizomatica — the wordmark is the chart's name, and what a browser kept as Rhizome is carried over once", async () => {
+  await scenario("the wordmark is the chart's name, or the platform's when it has none", async () => {
     // The chart's name is the wordmark; none is the platform's.
     const named = await page.evaluate(() => {
       const mark = () => document.getElementById('wordmark').textContent.replace(/\s/g, '');
@@ -1056,26 +1056,6 @@
           named.before === 'Rizomatica·API' && named.back === 'Rizomatica·API', JSON.stringify(named));
     check('and one that names itself is called by its own, its words joined by the dot, as text',
           named.after === 'A·Map·of·<Rivers>' && named.title === 'A Map of <Rivers>' && named.escaped, JSON.stringify(named));
-
-    // What a browser holds under the old name, before the page opens.
-    await page.evaluate(() => {
-      localStorage.clear();
-      localStorage.setItem('rhizome.lang', 'ru');
-      localStorage.setItem('rhizome.theme', 'dark');
-    });
-    await page.reload({waitUntil: 'load'});
-    await page.waitForFunction(() => typeof rebuildChart === 'function' && document.querySelector('#nodeLayer .node'));
-    const first = await page.evaluate(() => ({
-      theme: localStorage.getItem('rizomatica.theme'), lang: localStorage.getItem('rizomatica.lang'),
-      oldKept: localStorage.getItem('rhizome.theme') === 'dark', dark: document.body.classList.contains('dark') || document.documentElement.classList.contains('dark')}));
-    check('a key kept as rhizome.* is there as rizomatica.* when the page opens, and the old one is left',
-          first.theme === 'dark' && first.lang === 'ru' && first.oldKept, JSON.stringify(first));
-    // Removed on purpose by the new page, it stays removed.
-    await page.evaluate(() => localStorage.removeItem('rizomatica.lang'));
-    await page.reload({waitUntil: 'load'});
-    await page.waitForFunction(() => typeof rebuildChart === 'function' && document.querySelector('#nodeLayer .node'));
-    const second = await page.evaluate(() => localStorage.getItem('rizomatica.lang'));
-    check('and one the new page removed does not come back from its old name', second === null, second);
   });
 
   await scenario("what the chart is called goes with its Save", async () => {

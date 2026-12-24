@@ -20,7 +20,7 @@ export const MAX_SMALL_BODY = 64 * 1024;
 export const SUGGESTION_KINDS = ['correction', 'addition', 'deletion'];
 export const MAX_SUGGESTION = 4000;
 export const MAX_SUGGESTION_TITLE = 120;
-export const SUGGESTION_MARK = 'rhizome-suggestion:';
+export const SUGGESTION_MARK = 'rizomatica-suggestion:';
 /* Per-reader limits on waiting suggestions and on opening them per hour, so a
    script cannot flood the owner's issues. The owner is not counted. */
 export const MAX_OPEN_SUGGESTIONS = 10;

@@ -784,10 +784,10 @@
     api.ghAsked++;
     const raw = api.list.map(x => ({number: x.number, html_url: x.url, user: {login: x.login}, created_at: x.at + 'T10:00:00Z',
       title: x.title ? x.kind[0].toUpperCase() + x.kind.slice(1) + ': ' + x.title : 'Untitled',
-      body: x.text + '\n\n<!-- rhizome-suggestion:' + encodeURIComponent(JSON.stringify(
+      body: x.text + '\n\n<!-- rizomatica-suggestion:' + encodeURIComponent(JSON.stringify(
         Object.assign({entry: x.entry, kind: x.kind}, x.title ? {titled: true} : {}))) + ' -->'}))
       .concat([{number: 1, body: 'The build is slow.', user: {login: 'dev'}},
-               {number: 2, body: '<!-- rhizome-suggestion:%7B%22kind%22%3A%22deletion%22%7D -->', pull_request: {}, user: {login: 'dev'}}]);
+               {number: 2, body: '<!-- rizomatica-suggestion:%7B%22kind%22%3A%22deletion%22%7D -->', pull_request: {}, user: {login: 'dev'}}]);
     return r.fulfill({status: 200, headers: {'Access-Control-Allow-Origin': '*'}, contentType: 'application/json', body: JSON.stringify(raw)});
   });
   await c.route(SITE_API + '/**', async r => {
@@ -1359,7 +1359,7 @@
   // Written in the page's own form, as the service hands over the file it keeps.
   let kept = null;
   const {chartText} = await import(require('url').pathToFileURL(path.join(ROOT, 'worker', 'node.mjs')).href).then(m => m.default);
-  const api = {sha: NONE, data: 'alice/rhizome/data/chart.json@main', saves: [], places: []};
+  const api = {sha: NONE, data: 'alice/rizomatica/data/chart.json@main', saves: [], places: []};
   const c = await browser.newContext({viewport: {width: 1400, height: 900}, serviceWorkers: 'block'});
   const quiet = r => r.fulfill({status: 200, contentType: 'text/css', body: ''});
   await c.route('https://fonts.googleapis.com/**', quiet);
@@ -1382,8 +1382,8 @@
     if(q.headers()['authorization'] !== 'Bearer good-session') return reply(401, {error: 'not signed in.'});
     if(u.pathname === '/me') return reply(200, {owner: true, login: 'alice', sha: api.sha, media: true, data: api.data});
     if(u.pathname === '/faults') return reply(200, {kept: true, faults: []});
-    if(u.pathname === '/places') return reply(200, {data: api.data, site: 'alice/rhizome', manage: 'https://github.com/settings/installations/7',
-      places: [{repo: 'alice/rhizome', branch: 'main'}, {repo: 'alice/charts', branch: 'trunk', private: true}]});
+    if(u.pathname === '/places') return reply(200, {data: api.data, site: 'alice/rizomatica', manage: 'https://github.com/settings/installations/7',
+      places: [{repo: 'alice/rizomatica', branch: 'main'}, {repo: 'alice/charts', branch: 'trunk', private: true}]});
     if(u.pathname === '/place'){
       const body = JSON.parse(q.postData());
       api.places.push(body);
@@ -1397,7 +1397,7 @@
       api.saves.push({base: body.base, chart: body.chart, data: api.data});
       if(body.base !== api.sha) return reply(409, {error: 'the repository has a newer chart.'});
       api.sha = 'sha-after-save-' + api.saves.length;
-      return reply(200, {sha: api.sha, published: !/alice\/rhizome\//.test(api.data)});
+      return reply(200, {sha: api.sha, published: !/alice\/rizomatica\//.test(api.data)});
     }
     return reply(404, {error: 'not found'});
   });
@@ -1412,7 +1412,7 @@
   check('a fork\'s site with no chart opens empty, built from nothing, and its owner gets the editor',
         !first.readOnly && first.nodes === 0 && first.base === NONE, JSON.stringify(first));
   kept = chartText({format: await site.evaluate(() => DATA_FORMAT), nodes: [{id: 'k1', label: 'Kept elsewhere'}]});
-  check('and the page learns where the chart is to be kept from the service', first.place === 'alice/rhizome/data/chart.json@main', first.place);
+  check('and the page learns where the chart is to be kept from the service', first.place === 'alice/rizomatica/data/chart.json@main', first.place);
 
   /* The first Save asks where. */
   const asked = await site.evaluate(async () => {
@@ -1429,7 +1429,7 @@
         api.saves.length === 0 && asked.open && asked.shown && /no home yet/.test(asked.text) && asked.dirty
         && /Choose where the chart is kept/.test(asked.state), JSON.stringify(asked));
   check('offering the fork and every repository the app may write to, with the file it would be',
-        asked.options.join() === 'alice/rhizome@main,alice/charts@trunk' && asked.path === 'data/chart.json', JSON.stringify(asked.options));
+        asked.options.join() === 'alice/rizomatica@main,alice/charts@trunk' && asked.path === 'data/chart.json', JSON.stringify(asked.options));
 
   /* A place already holding a chart is refused, and said. */
   const refused = await site.evaluate(async () => {
@@ -1441,7 +1441,7 @@
     return {said: box.querySelector('.place-said').textContent, place: DATA_PLACE.repo};
   });
   check('a place that already holds a chart is refused, and the refusal is said', /already holds a chart/.test(refused.said)
-        && refused.place === 'alice/rhizome' && api.saves.length === 0, JSON.stringify(refused));
+        && refused.place === 'alice/rizomatica' && api.saves.length === 0, JSON.stringify(refused));
 
   /* Another repository, chosen: the place is set, then the save is sent. */
   const saved = await site.evaluate(async () => {
@@ -1474,7 +1474,7 @@
 
   const opened = await site.evaluate(async () => {
     const box = document.getElementById('aboutPlace');
-    box.querySelector('select').value = 'alice/rhizome';
+    box.querySelector('select').value = 'alice/rizomatica';
     box.querySelector('input').value = 'data/other.json';
     box.querySelectorAll('.place-buttons button')[1].click();
     await new Promise(r => setTimeout(r, 500));
@@ -1483,7 +1483,7 @@
   });
   check('opening the chart kept elsewhere shows it, as saved, and saves go on top of it',
         opened.labels.join() === 'Kept elsewhere' && opened.drawn && opened.base === 'sha-of-kept' && !opened.dirty
-        && opened.place === 'alice/rhizome/data/other.json' && /^Done/.test(opened.said), JSON.stringify(opened));
+        && opened.place === 'alice/rizomatica/data/other.json' && /^Done/.test(opened.said), JSON.stringify(opened));
   check('no uncaught page errors on a fork\'s site', errors.length === 0, errors.join(' | '));
   await c.close();
   });
