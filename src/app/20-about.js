@@ -9,7 +9,7 @@ const VERSION_LOG = [
   {v:'0.38.5', date:'2026-12-24', title:'Round one cell', notes:[
 'A character\'s portrait inside a double rim is cut at the inner rail, and the gutter between the rails is paper, so a line meeting the rim no longer shows over the picture. A heavier rim no longer runs over the words of the portrait\'s card.',
 'A note written along an amalgam\'s curved arrow follows the curve, not the bends under it, and a note along any curve keeps its band square at its ends where the line bends tightly.',
-'Numbers and sums may be sized by hand, and take a colour of their own from the style bar. A sum\'s sign is drawn in strokes like the page\'s other symbols, all six the same size, and it and its frame wear the colours of the numbers that meet at it.',
+'Numbers and sums may be sized by hand, and take a colour of their own from the style bar. A sum\'s sign is drawn in strokes like the page\'s other symbols, all six the same size, and it and its frame wear the colours of the numbers that meet at it. A result carried away leaves its operator where it stands, and the line bends after it, as a merge\'s held corner does.',
 'An empty figure is its outline round one grid cell, as an empty box is that cell, and none may be made smaller.',
 'A merge\'s straight drop offers a corner to take a quarter in from either end as well as in its middle.'
   ]},

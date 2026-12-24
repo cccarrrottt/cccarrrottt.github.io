@@ -9222,3 +9222,35 @@
     check('a merge\'s straight drop offers three corners to take, none at its ends', out.marks === 3, JSON.stringify(out));
   });
 
+  await scenario("a sum's result carried away leaves its operator where it stands, the line bending after it", async () => {
+    const at = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 36000, Y = 36000;
+      applyEdit(() => {
+        workingNodes.push(['ocA', '1', null, null, null, null, {pos: [X, Y], math: 'number'}]);
+        workingNodes.push(['ocB', '2', null, null, null, null, {pos: [X + 240, Y], math: 'number'}]);
+      });
+      await wait(80);
+      connectNodes('ocA', 'ocB'); await wait(120);
+      const rid = EDGE_STYLES.find(s => s.from === 'ocB' && s.note === '+').to;
+      applyEdit(() => { setEdgeStyleOverride('', rid, Object.assign({}, edgeStyleFor('', rid), {routing: 'curve'})); });
+      deselect(); await wait(80);
+      const r = svg.getBoundingClientRect();
+      vs = 1.5; vx = r.width / 2 - (X + 120) * vs; vy = r.height / 2 - (Y - 60) * vs; applyTransform();
+      await wait(80);
+      const op = () => { const b = document.querySelector(`.edge-note[data-to="${rid}"] .edge-note-plate`).getBoundingClientRect(); return b.x + b.width / 2; };
+      const n = nodes.get(rid), sp = svg.createSVGPoint();
+      sp.x = n.x + n.w / 2; sp.y = n.y + n.h / 2;
+      const c = sp.matrixTransform(document.getElementById('viewport').getScreenCTM());
+      return {rid, x: c.x, y: c.y, op: op(), nx: n.x};
+    });
+    await page.mouse.move(at.x, at.y); await page.mouse.down();
+    for(let i = 1; i <= 8; i++) await page.mouse.move(at.x + 12 * i, at.y - 3 * i);
+    await page.mouse.up(); await page.waitForTimeout(150);
+    const out = await page.evaluate(rid => {
+      const b = document.querySelector(`.edge-note[data-to="${rid}"] .edge-note-plate`).getBoundingClientRect();
+      return {op: b.x + b.width / 2, bends: (edgeStyleFor('', rid).bends || []).length, nx: nodes.get(rid).x};
+    }, at.rid);
+    check('a sum\'s result carried aside leaves its operator in place and its line bent after it', out.nx > at.nx + 40 && Math.abs(out.op - at.op) < 1 && out.bends === 1, JSON.stringify([at, out]));
+  });
+

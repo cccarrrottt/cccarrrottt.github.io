@@ -1240,9 +1240,26 @@ function fixAmalgamBars(ids){
     writeBarSpec(b.id, spec);
     fixed.push(b.id);
   });
+  /* A sum's operator is its point: the result carried away leaves it where
+     it stands, and the line bends to follow, as a merge's held corner does. */
+  fixed.held = [];
+  carried.forEach(id=>{
+    const b = nodes.get(id);
+    if(!b || b.math !== 'result' || !isMergeNode(b)) return;
+    const style = edgeStyleFor('', id);
+    if(style.routing === 'straight' || (style.bends && style.bends.length)) return;
+    const rec = drawnRoutes.get(calloutEdgeKey('', id));
+    const ports = mergedArrowPorts.get(id);
+    if(!rec || !rec.pts || rec.pts.length !== 2 || !ports) return;
+    const [a, z] = rec.pts;
+    setBendList('', id, [[round2(a.x), round2((a.y + z.y) / 2)]].map(([x, y])=>
+      Math.abs(a.x - z.x) < 0.5 ? [x, y] : [round2((a.x + z.x) / 2), round2(a.y)]), [ports.p1.side, ports.p2.side]);
+    fixed.held.push(id);
+  });
   return fixed;
 }
 function unfixAmalgamBars(list){
+  ((list && list.held) || []).forEach(id=> setBendList('', id, null));
   (list || []).forEach(id=>{
     const b = nodes.get(id);
     if(b) b.bar = null;
