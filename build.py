@@ -9,7 +9,7 @@ A copy of the chart has to be one file — Export hands a person exactly one,
 and it must open from their disk with nothing beside it — so the page is one
 file with the CSS and JavaScript inside it. That is a bad way to WRITE the
 thing, so the sources live apart — src/index.html, src/style.css,
-src/chart.json, and the ordered parts in src/app/ — and this script welds them
+the chart's file, and the ordered parts in src/app/ — and this script welds them
 into dist/rizomatica.html. The site is the same page with its program beside it
 (build_site). See APP_PARTS for what "ordered" means and why it is not a
 module system.
@@ -31,9 +31,11 @@ browser. One file, so there is no second copy to forget to republish.
 
 WHERE THE CHART'S CONTENTS LIVE
 
-In src/chart.json, and only there. Save on the site commits the chart to it
-through the write service (worker/), so the repository is current by
-construction, and a build is a function of src/ and nothing else.
+In one file, the chart.json that `data` in src/app/00-config.js names:
+src/chart.json when that is this repository, otherwise the file CI fetches
+and names in RIZOMATICA_CHART (chart_file). Save on the site commits the
+chart there through the write service (worker/), so the file is current by
+construction; with neither, the build draws the empty chart.
 
 It goes into the page as JSON in a script element a browser does not run
 (chart_script), and the program reads it with JSON.parse. Until 0.23 it was
@@ -826,8 +828,8 @@ def build_site(head_rest, css, body, chart, app_js, data_sha):
     # The chart as data, at <site>/chart.json, for anyone who would rather
     # read it than look at it: the file Save commits, named against the
     # schema published beside it. Pages answers every origin
-    # (Access-Control-Allow-Origin: *), so a script elsewhere can fetch it,
-    # and a picture it names by path is a file beside it, as on the page.
+    # (Access-Control-Allow-Origin: *), so a script elsewhere can fetch it;
+    # the pictures it names are files beside it only on a copy with no service.
     published = re.sub(r'("\$schema":\s*")[^"]*(/chart\.schema\.json")',
                        lambda m: m.group(1) + origin + m.group(2),
                        chart_text(), count=1)

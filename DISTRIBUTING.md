@@ -261,6 +261,19 @@ Pages answers it to any origin, so another page or a script can read your
 chart without scraping it; the site's `<head>` names it as the page's data
 (`<link rel="alternate" type="application/json">`).
 
+It is the chart as of the last publish, a minute or two after a Save; the
+page itself asks the write service for the chart as it is now (`/chart`),
+which answers only the site's own pages. The file is in the form it was
+saved in, which its `format` names: a reader that wants the newest form
+reads the schema's notes on each.
+
+Its pictures are not. On a copy with a write service a picture is named by
+its path, `media/<sha256>.<ext>`, and the service passes it on only to the
+site's own pages, as a copy for showing: a script elsewhere gets the text
+and the shape of the chart, never its files. A copy with no service
+publishes `media/` beside the page, and there the paths are files. To show
+the chart with its pictures on another page, frame the site.
+
 ## The licence
 
 The platform is MIT (`LICENSE`): keep that file, with its copyright line,
