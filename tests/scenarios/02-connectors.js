@@ -9068,11 +9068,126 @@
     });
     check('a split picked out wears no glow of its own over its lines', r.under.dotLit === 'none', JSON.stringify(r.under));
     check('…its light is a trace under every connector', r.under.trace && /url/.test(r.under.lit) && r.under.below, JSON.stringify(r.under));
-    check('a split\'s dot is its lines\' colour, its rim too', r.dotInk[0] === r.dotInk[1] && r.dotInk[0] === 'rgb(204, 34, 34)', JSON.stringify(r.dotInk));
+    check('a split\'s dot is its lines\' colour, with no rim of another', r.dotInk[0] === 'rgb(204, 34, 34)' && r.dotInk[1] === 'none', JSON.stringify(r.dotInk));
     check('a lever and a switch\'s pill keep their glow in a set', /drop-shadow/.test(r.leverLit) && /drop-shadow/.test(r.pillLit), JSON.stringify([r.leverLit, r.pillLit]));
     check('a lever turns with its box, and a wavy one draws no box round it', /rotate\(90/.test(r.turned || '') && r.noBox, JSON.stringify(r.turned));
     check('a line three times as heavy wears a fainter light, so the glow looks the same', r.glows[0] && r.glows[1] && parseFloat(r.glows[1]) < parseFloat(r.glows[0]), JSON.stringify(r.glows));
     check('a curve on a merge carries its callout on the curve', r.onCurve >= 0 && r.onCurve < 1, String(r.onCurve));
     check('a card on its side is met at its outline, not in the air beside the picture', r.met >= 0 && r.met < 2, String(r.met));
     check('with the keyboard up the entry\'s sheet stands on the keys', /300px/.test(r.lift), r.lift);
+  });
+
+  await scenario("a split all colour, a glow from the border, hops over, ends onto other entries, a sum's sign", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const out = {};
+      const X = 30000, Y = 30000;
+      applyEdit(() => {
+        workingNodes.push(['l3p', 'Parent', null, null, null, null, {pos: [X, Y], colors: ['#cc2222']}]);
+        workingNodes.push(['l3s', '', 'l3p', null, null, 'split', {pos: [X + 40, Y + 120]}]);
+        workingNodes.push(['l3a', 'Kid A', 'l3s', null, null, null, {pos: [X - 80, Y + 240]}]);
+        workingNodes.push(['l3b', 'Kid B', 'l3s', null, null, null, {pos: [X + 260, Y + 120]}]);
+        workingNodes.push(['l3c', 'C', null, null, null, null, {pos: [X + 400, Y - 100]}]);
+        workingNodes.push(['l3d', 'D', 'l3c', null, null, null, {pos: [X + 1000, Y - 100]}]);
+        workingNodes.push(['zl3a', 'Top', null, null, null, null, {pos: [X + 600, Y - 300]}]);
+        workingNodes.push(['zl3b', 'Bottom', 'zl3a', null, null, null, {pos: [X + 900, Y + 100]}]);
+        workingNodes.push(['l3e', 'E', null, null, null, null, {pos: [X + 1100, Y + 300]}]);
+      });
+      EDGE_STYLES.push({from: 'l3s', to: 'l3b', color: '#22aa44', colorFixed: true});
+      EDGE_STYLES.push({from: 'zl3a', to: 'zl3b', routing: 'curve'});
+      rebuildChart(); await wait(150);
+      /* 1: the dot has no rim of its own. */
+      const dot = document.querySelector('.node[data-id="l3s"] > .bio-ring');
+      out.rimless = !!dot && getComputedStyle(dot).stroke === 'none';
+      /* 3: the hopping line is drawn after the line it hops. */
+      const lv = document.querySelector('.edge[data-from="l3c"][data-to="l3d"]'), up = document.querySelector('.edge[data-from="zl3a"][data-to="zl3b"]');
+      out.hopOver = !!lv && !!up && hoppedLines.some(h => h.line.el === lv) && !!(up.compareDocumentPosition(lv) & 4);
+      /* …and an end carried to another entry goes there with its look. */
+      const moved = moveEndToNode({from: 'l3c', to: 'l3d', end: 'to', id: 'l3d'}, {node: nodes.get('l3e'), side: 'left'});
+      await wait(80);
+      out.moved = JSON.stringify(moved) === '{"from":"l3c","to":"l3e"}' && resolveExplicitParents(workingEntry('l3e').entry).includes('l3c')
+        && !resolveExplicitParents(workingEntry('l3d').entry).length && edgeStyleFor('l3c', 'l3e').toSide === 'left';
+      out.splitRefused = !!endMoveRefusal({from: 'l3s', to: 'l3b', end: 'to', id: 'l3b'}, 'l3e');
+      /* 3: a lever's lines meet its block. */
+      applyEdit(() => {
+        workingNodes.push(['l3v', '', null, null, null, null, {pos: [X, Y + 600], switch: {look: 'lever'}, size: [LEVER_SIZE, LEVER_SIZE]}]);
+      });
+      await wait(80);
+      const v = nodes.get('l3v'), b = leverBaseOf(v), pt = portOnSide(v, 'top', 0, 1, 0);
+      out.lever = Math.abs(pt.y - b.y) < 0.01 && pt.y > v.y + 1;
+      /* 4: a sum's sign is one grid cell, chosen on its bar, which has no side or along. */
+      applyEdit(() => {
+        workingNodes.push(['l3m', '1', null, null, null, null, {pos: [X, Y + 900], math: 'number'}]);
+        workingNodes.push(['l3n', '22', null, null, null, null, {pos: [X + 200, Y + 900], math: 'number'}]);
+      });
+      await wait(80);
+      connectNodes('l3m', 'l3n'); await wait(120);
+      const rid = EDGE_STYLES.find(s => s.from === 'l3n' && s.note === '+').to;
+      const plate = document.querySelector(`.edge-note[data-from="l3n"][data-to="${rid}"] .edge-note-plate`);
+      out.cell = !!plate && Math.abs(+plate.getAttribute('width') - GRID) < 0.01 && Math.abs(+plate.getAttribute('height') - GRID) < 0.01;
+      styleBarTarget = {kind: 'note', from: 'l3n', to: rid}; syncStyleBarRows();
+      const shown = [...styleBar.querySelectorAll('.style-bar-group')].filter(g => !g.hidden).map(g => g.dataset.group);
+      out.bar = shown.includes('mathOp') && !shown.includes('noteSide') && !shown.includes('noteAlong');
+      styleBar.querySelector('[data-group="mathOp"] button[data-value="×"]').click(); await wait(60);
+      out.picked = edgeStyleFor('l3n', rid).note === '×';
+      out.noDrop = openEdgeNoteEditor('l3n', rid) === false && !document.querySelector('.bar-drop');
+      closeStyleBar();
+      /* 5: the connector's panel drops the page's own list. */
+      openEdgeStylePopover('l3p', 'l3s'); await wait(60);
+      const face = document.querySelector('#styleRouting + .select-face');
+      face.click(); await wait(30);
+      const list = document.querySelector('.tb-drop');
+      out.dressed = !!face && !!list && !list.hidden && getComputedStyle(list).animationName === 'menu-drop'
+        && document.getElementById('styleBendsClear').querySelector('svg.ui-glyph') !== null;
+      closeTbDrop(); closeEdgePopover();
+      return out;
+    });
+    check('a split\'s dot is one disc of colour, with no rim', out.rimless, JSON.stringify(out));
+    check('a hop is drawn over the line it crosses', out.hopOver, JSON.stringify(out));
+    check('an end carried to another entry\'s port goes there, keeping its look; a split\'s stays', out.moved && out.splitRefused, JSON.stringify(out));
+    check('a lever\'s connectors meet the block with its value', out.lever, JSON.stringify(out));
+    check('a sum\'s sign is one grid cell, chosen on its own bar with no side or along', out.cell && out.bar && out.picked && out.noDrop, JSON.stringify(out));
+    check('the connector\'s panel drops the page\'s own list, and routes again by the drawn reset', out.dressed, JSON.stringify(out));
+  });
+
+  await scenario("a sum's operator carries its result along the bar, and a route counts the lines it would cross", async () => {
+    const at = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 34000, Y = 34000;
+      applyEdit(() => {
+        workingNodes.push(['opA', '1', null, null, null, null, {pos: [X, Y], math: 'number'}]);
+        workingNodes.push(['opB', '2', null, null, null, null, {pos: [X + 240, Y], math: 'number'}]);
+      });
+      await wait(80);
+      connectNodes('opA', 'opB'); await wait(120);
+      const rid = EDGE_STYLES.find(s => s.from === 'opB' && s.note === '+').to;
+      applyEdit(() => { setEdgeStyleOverride('', rid, Object.assign({}, edgeStyleFor('', rid), {routing: 'curve'})); });
+      await wait(80);
+      const r = svg.getBoundingClientRect();
+      vs = 1.5; vx = r.width / 2 - (X + 120) * vs; vy = r.height / 2 - (Y - 60) * vs; applyTransform();
+      await wait(80);
+      const plate = document.querySelector(`.edge-note[data-to="${rid}"] .edge-note-plate`).getBoundingClientRect();
+      return {rid, x: plate.x + plate.width / 2, y: plate.y + plate.height / 2, before: nodes.get(rid).x, noteAt: edgeStyleFor('opB', rid).noteAt};
+    });
+    await page.mouse.move(at.x, at.y); await page.mouse.down();
+    for(let i = 1; i <= 8; i++) await page.mouse.move(at.x + 10 * i, at.y - 2 * i);
+    await page.mouse.up(); await page.waitForTimeout(150);
+    const out = await page.evaluate(async (at) => {
+      const n = nodes.get(at.rid);
+      const r = {moved: n.x - at.before, noteAt: edgeStyleFor('opB', at.rid).noteAt, was: at.noteAt};
+      /* A level run across a line already routed scores a crossing; beside it, none. */
+      const keep = [routedSegments, routedByLine];
+      resetRoutedSegments();
+      registerRoutedSegments([{x: 100, y: 0}, {x: 100, y: 200}]);
+      const none = [];
+      const across = scorePath([{x: 0, y: 100}, {x: 200, y: 100}], none);
+      const clear = scorePath([{x: 0, y: 300}, {x: 200, y: 300}], none);
+      const touching = scorePath([{x: 100, y: 200}, {x: 300, y: 200}], none);
+      [routedSegments, routedByLine] = keep;
+      r.cross = across - clear;
+      r.touch = touching - 200;
+      return r;
+    }, at);
+    check('a sum\'s operator, taken in hand, carries its result along the bar and stays its junction', out.moved > 20 && out.noteAt === out.was, JSON.stringify(out));
+    check('a route that crosses a line already drawn costs more than one that does not; meeting its end is no crossing', out.cross === 60 && out.touch === 0, JSON.stringify(out));
   });

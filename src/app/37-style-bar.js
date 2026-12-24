@@ -136,8 +136,10 @@ const STYLE_BAR_END_BAR = {none: 'Nothing where it joins the bar',
    choice, the rest unfolding under it. */
 const STYLE_BAR_MENUS = {
   align: 'Text alignment', border: 'Border', borderW: 'Border weight', edgeW: 'Line weight', hatch: 'Hatching', decor: 'Scenery', edgeLine: 'Line',
-  leader: 'Leader line', endIn: 'The start', endOut: 'The end'
+  leader: 'Leader line', endIn: 'The start', endOut: 'The end', mathOp: 'The sign'
 };
+const MATH_OP_PICKS = ['+', '−', '×', '÷', '^', '%'];
+const MATH_OP_TITLES = {'+': 'Add', '−': 'Take away', '×': 'Multiply', '÷': 'Divide', '^': 'Raise to the power', '%': 'The remainder'};
 /* How an entry's lines stand, drawn as paragraph alignment buttons. */
 const styleBarAlignGlyph = (xs)=> '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" ' +
   'stroke="currentColor" stroke-width="1.4" stroke-linecap="round">' +
@@ -234,6 +236,7 @@ const styleBar = (()=>{
   group('leader', STYLE_BAR_LEADER);
   group('leaderForm', STYLE_BAR_LEADER_FORM);
   group('noteSide', STYLE_BAR_NOTE_SIDE);
+  group('mathOp', MATH_OP_PICKS.map(v=> [v, strokeLabel(v), MATH_OP_TITLES[v]]));
   group('noteAlong', STYLE_BAR_NOTE_ALONG);
   /* A colour on the bar is a square (squareForHexInput); typing is one undo
      step. */

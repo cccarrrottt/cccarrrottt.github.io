@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 212901,
-  "page": 20423,
+  "reader": 214377,
+  "page": 20412,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -184,6 +184,20 @@
       "reader": 212901,
       "page": 20423,
       "why": "0.38.0: the chart taken from the service as the page opens, the stand-ins and caught throws that report themselves, and the schema's lists in the core; the serializers went"
+    },
+    {
+      "date": "2026-12-23",
+      "version": "0.38.1",
+      "reader": 213782,
+      "page": 20413,
+      "why": "0.38.1, list of 23.12: hops drawn over what they cross, a lever met at its block, a sum's sign on its own bar, the accounts seen here offered at sign-in"
+    },
+    {
+      "date": "2026-12-24",
+      "version": "0.38.3",
+      "reader": 214377,
+      "page": 20412,
+      "why": "0.38.3: a sum's operator held as its junction, and routes that count the lines they cross"
     }
   ]
 }

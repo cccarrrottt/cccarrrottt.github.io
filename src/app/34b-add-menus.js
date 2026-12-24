@@ -676,10 +676,14 @@ function buildSpecialsMenu(){
   card.addEventListener('mousedown', ev=> ev.stopPropagation());
 }
 function openPresetMenu(kind){
+  const was = presetKind;
   presetKind = kind;
   addFab.classList.toggle('presets', !!kind);
   addFabStyles.querySelectorAll('.add-fab-preset').forEach(g=> g.classList.toggle('on', g.dataset.kind === kind));
   if(kind) buildPresetMenu();
+  /* From one kind's card to another's, the card rises again as if opened. */
+  const card = kind && was && was !== kind && addFabPresets.querySelector('.preset-card');
+  if(card) card.classList.add('rising');
 }
 /* A kind's preset, built from the drawer's colour rows and the style bar's
    controls. */

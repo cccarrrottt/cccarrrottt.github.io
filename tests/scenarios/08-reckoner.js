@@ -630,9 +630,12 @@
       };
       out.noUnmerge = !offered('m112a', sum) && !offered('m112b', sum) && !offered('', sum);
       /* Its operator is picked from a list, not written. */
-      out.opDrop = openEdgeNoteEditor('m112b', sum) === true && !document.querySelector('.node-editor.open, .node-editor:not([hidden]) .rich-surface') &&
-                   !!barDrop && barDrop.querySelectorAll('.style-bar-drop-list button').length === 6;
-      barDrop.querySelector('button[data-value="×"]').click(); await wait(60);
+      openEdgeNoteEditor('m112b', sum);
+      styleBarTarget = {kind: 'note', from: 'm112b', to: sum}; syncStyleBarRows();
+      out.opDrop = !document.querySelector('.node-editor.open, .node-editor:not([hidden]) .rich-surface') &&
+                   styleBar.querySelectorAll('[data-group="mathOp"] .style-bar-drop-list button').length === 6;
+      styleBar.querySelector('[data-group="mathOp"] button[data-value="×"]').click(); await wait(60);
+      closeStyleBar();
       out.opPicked = mathOpOf(edgeStyleFor('m112b', sum).note) === '×' && nodes.get(sum).label === '2';
       /* …and it stands on the joint, where the point was. */
       { const plate = document.querySelector(`.edge-note[data-to="${sum}"] .edge-note-plate`).getBoundingClientRect();

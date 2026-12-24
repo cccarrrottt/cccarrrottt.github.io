@@ -102,12 +102,13 @@ function paintSplitDots(){
     };
     const own = (n.colors && n.colors.length) ? n.colors[0] : null;
     const base = solidInk(((n.parents && n.parents.length) ? splitArriving(n) : null) || own || splitInks(n)[0]);
+    /* One disc of colour, no rim: its radius takes in the rim it was drawn
+       with (the stylesheet's 2 unless the drawing set its own), so the tints
+       below cover all of it and no edge of the arriving colour shows. */
+    const reach = r + (parseFloat(dot.style.strokeWidth) || 2) / 2;
+    dot.setAttribute('r', reach.toFixed(2));
     dot.style.fill = base;
-    dot.style.stroke = base;
-    /* Over the rim too; lines leaving together show the one drawn last. */
-    /* The rim's width as the dot was drawn with it: asking the computed style
-       here would lay out the page on every frame of a carry. */
-    const reach = r + (borderStyleOf(n) === 'double' ? dblLineOf(n) : borderWOf(n)) / 2;
+    dot.style.stroke = 'none';
     const joins = (n.children || []).map(id=>{
       const route = drawnRoutes.get(calloutEdgeKey(n.id, id));
       return {ink: solidInk(edgeEndColor(n.id, id, 'in')), at: route && route.pts ? side(route.pts) : null};
@@ -1215,19 +1216,23 @@ function drawJunctionGrip(id, at, ux){
   if(readOnlyView) return;
   const hit = el('circle', {class:'amalgam-junction-hit ' + (ux ? 'along-x' : 'along-y'),
                             cx: at.x.toFixed(2), cy: at.y.toFixed(2), r: 7, 'data-amalgam': id}, edgeLayer);
-  hit.addEventListener('mousedown', ev=>{
-    const n = nodes.get(id), g = qNode(`.node[data-id="${CSS.escape(id)}"]`);
-    if(!n || !g) return;
-    beginNodeDrag(ev, n, g);
-    const st = nodeDragState;
-    if(!st || st.node !== n) return;
-    ev.stopPropagation();
-    st.alongBar = ux ? 'x' : 'y';
-    const out = EDGE_STYLES.find(o=> o.from === '' && o.to === id);
-    if(out && Array.isArray(out.bends) && out.bends.length && !st.bendCarry.some(c=> c.style === out))
-      st.bendCarry.push({style: out, bends: out.bends.map(q=> [q[0], q[1]])});
-  });
+  hit.addEventListener('mousedown', ev=> holdJunction(ev, id, ux));
   hit.addEventListener('click', ev=>{ ev.stopPropagation(); setBarFocus(id); });
+}
+/* The junction taken in hand: the entry and its merged arrow follow it along
+   the bar. A sum's operator is held the same way. */
+function holdJunction(ev, id, ux){
+  const n = nodes.get(id), g = qNode(`.node[data-id="${CSS.escape(id)}"]`);
+  if(!n || !g) return false;
+  beginNodeDrag(ev, n, g);
+  const st = nodeDragState;
+  if(!st || st.node !== n) return false;
+  ev.stopPropagation();
+  st.alongBar = ux ? 'x' : 'y';
+  const out = EDGE_STYLES.find(o=> o.from === '' && o.to === id);
+  if(out && Array.isArray(out.bends) && out.bends.length && !st.bendCarry.some(c=> c.style === out))
+    st.bendCarry.push({style: out, bends: out.bends.map(q=> [q[0], q[1]])});
+  return true;
 }
 var barPressedPicked = null;
 function setBarFocus(id){

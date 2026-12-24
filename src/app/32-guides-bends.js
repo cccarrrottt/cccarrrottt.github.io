@@ -259,7 +259,8 @@ window.addEventListener('mousemove', ev=>{
   const hit = connectorDropTarget(ev.clientX, ev.clientY);
   qNodes('.node.connect-target').forEach(g=> g.classList.remove('connect-target'));
   qNodes('.node-handle.drop-target').forEach(h=> h.classList.remove('drop-target'));
-  portMove.hit = hit && hit.node.id === portMove.id ? hit : null;
+  /* Its own entry, or any other that may take this end (moveEndToNode). */
+  portMove.hit = hit && (hit.node.id === portMove.id || !endMoveRefusal(portMove, hit.node.id)) ? hit : null;
   if(portMove.hit && portMove.hit.node.ports){
     const own = nearestOwnPort(portMove.hit.node, clientToWorld(ev.clientX, ev.clientY));
     if(own) Object.assign(portMove.hit, {side: own.side, port: own.port, ring: 0, handle: null});
@@ -332,7 +333,12 @@ window.addEventListener('mouseup', ()=>{
   if(!st.hit) return;
   suppressNodeClick = true;
   setTimeout(()=>{ suppressNodeClick = false; }, 0);
-  if(Number.isInteger(st.hit.port)) moveToOwnPort(st.from, st.to, st.end, st.hit.side, st.hit.port);
+  if(st.hit.node && st.hit.node.id !== st.id){
+    const moved = moveEndToNode(st, st.hit);
+    if(!moved) return;
+    Object.assign(st, moved);
+  }
+  else if(Number.isInteger(st.hit.port)) moveToOwnPort(st.from, st.to, st.end, st.hit.side, st.hit.port);
   else movePortTo(st.from, st.to, st.end, st.hit.side, st.hit.ring);
   if(st.picked && !edgeSelection.has(calloutEdgeKey(st.from, st.to))){
     edgeSelection.set(calloutEdgeKey(st.from, st.to), {from: st.from, to: st.to});
@@ -346,6 +352,48 @@ window.addEventListener('mouseup', ()=>{
   paintEdgePick();
   showBendsFor(st.from, st.to);
 });
+/* Why this end may not go to that entry, or null. A split's, a merge's or a
+   sum's lines stay where their construction put them. */
+function endMoveRefusal(st, id){
+  const keep = st.end === 'from' ? st.to : baseIdOf(st.from);
+  const fixed = x=>{ const n = nodes.get(x); return !n || isSplitNode(n) || !!(n.math || n.merge); };
+  const here = workingEntry(st.to), was = here && entryOpts(here.entry);
+  if(fixed(baseIdOf(st.from)) || fixed(st.to) || fixed(id) || (was && (was.math || was.merge))) return 'fixed';
+  return st.end === 'from' ? connectRefusal(id, keep) : connectRefusal(keep, id);
+}
+/* The end goes to another entry: the connector keeps its look, takes the face
+   or port it was let go at, and loses its corners, made for the old route. */
+function moveEndToNode(st, hit){
+  const id = hit.node.id;
+  if(endMoveRefusal(st, id)) return null;
+  const kept = Object.assign({}, EDGE_STYLES.find(s=> s.from === st.from && s.to === st.to) || {});
+  delete kept.from; delete kept.to; delete kept.bends; delete kept.bendSides;
+  const k = st.end === 'from' ? 'from' : 'to';
+  delete kept[k + 'Port']; delete kept[k + 'Ring']; delete kept[k + 'Side'];
+  if(SIDES.includes(hit.side)) kept[k + 'Side'] = hit.side;
+  if(Number.isInteger(hit.port)) kept[k + 'Port'] = hit.port;
+  else if(hit.ring) kept[k + 'Ring'] = hit.ring;
+  let from = st.from, to = st.to;
+  applyEdit(()=>{
+    const old = workingEntry(st.to);
+    const left = resolveExplicitParents(old.entry).filter(p=> p !== st.from);
+    const into = st.end === 'from' ? old : workingEntry(id);
+    const parents = st.end === 'from' ? left : resolveExplicitParents(into.entry);
+    from = st.end === 'from' ? nextJoinName(id, parents) : nextJoinName(baseIdOf(st.from), parents);
+    to = into === old ? st.to : id;
+    if(into !== old){
+      setField(old.entry, 'parent', left.length === 0 ? undefined : left.length === 1 ? left[0] : left);
+      putEntry(old.index, old.entry, entryOpts(old.entry));
+    }
+    parents.push(from);
+    setField(into.entry, 'parent', parents.length === 1 ? parents[0] : parents);
+    putEntry(into.index, into.entry, entryOpts(into.entry));
+    const idx = EDGE_STYLES.findIndex(s=> s.from === st.from && s.to === st.to);
+    if(idx >= 0) EDGE_STYLES.splice(idx, 1);
+    setEdgeStyleOverride(from, to, kept);
+  });
+  return {from, to};
+}
 /* An end carried to an occupied own port swaps places with the connector there. */
 function moveToOwnPort(from, to, end, side, port){
   const id = end === 'from' ? from : to;

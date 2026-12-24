@@ -207,6 +207,7 @@ function makeChoiceGroup(id, onChange){
 const styleRoutingSel = document.getElementById('styleRouting');
 styleRoutingSel.addEventListener('change', ()=> applyLiveEdgeStyle());
 styleRoutingSel.addEventListener('click', ev=> ev.stopPropagation());
+dressSelect(styleRoutingSel);
 /* The connector's paint — 'default', 'solid' or 'gradient' — as one value; on
    the panel it is Fill (inherited or custom) and a gradient switch. */
 const styleFillSel = document.getElementById('styleFill');
@@ -223,6 +224,7 @@ const stylePaintMode = {
 };
 styleFillSel.addEventListener('change', ()=>{ syncColorRow(); applyLiveEdgeStyle(); });
 styleFillSel.addEventListener('click', ev=> ev.stopPropagation());
+dressSelect(styleFillSel);
 styleGradientBtn.addEventListener('click', ev=>{
   ev.stopPropagation();
   if(styleGradientBtn.disabled) return;

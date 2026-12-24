@@ -6,6 +6,19 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.38.3 — "Drawn over" (2026-12-24)
+
+- A split's dot is one disc of colour: the rim it was drawn with no longer shows as a thin ring round a gradient.
+- An entry's glow starts at its border as drawn, so a heavier border keeps the same glow beyond it; the stickers in its words no longer glow with it.
+- Where one line hops another, the hop is drawn over the line it crosses. An end of a connector carried from its port may be let go on a port of any other entry, which then takes it. A lever's connectors meet the block with its value, not the square round it.
+- A sum's sign has its sign chosen on its own bar, which no longer offers the side of the line or writing along it; its square is one grid cell whatever the sign.
+- The drop-down lists of the text toolbars unfold as the style bar's do. The connector's panel uses the page's own drop-downs instead of the browser's, and its button that routes the line again is the reset drawn everywhere else. The + of the add button and its ... are drawn like the page's other symbols, the dots in the middle.
+- Moving from one kind's gear to another's in the add menu opens its card again as it rises.
+- MEGA's window draws its folders, pictures, clips and rings as the other drives' window does.
+- Signing in asks to remember the account first, then offers the accounts signed in from this device to pick from, or another. The drives' Switch account and Sign out are buttons with symbols, like the one beside the avatar.
+- A sum's operator is its point: taken in hand it carries the result along the bar, as the dot of a merge does, and no longer slides along a number's line.
+- A connector avoids crossing another where a short way round is on offer.
+
 ## 0.38.2 — "Named by what" (2026-12-23)
 
 - The suite's scenarios are filed by subject — connectors, entries and their words, tags and references, pictures and media, the chart as a file, the panels and tools, the reckoner, the published site, the speed of drawing — instead of by the weeks they were written in, and every scenario is named by what it checks: none is "this round" or a date any more. The bodies are unchanged.

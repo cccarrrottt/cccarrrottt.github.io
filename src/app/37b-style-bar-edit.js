@@ -111,7 +111,7 @@ function syncStyleBarRows(){
     rows.border.hidden = rows.frame.hidden = rows.corners.hidden = true;
     rows.leader.hidden = rows.leaderForm.hidden = true;
     rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = true;
-    rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = rows.cardBg.hidden = true;
+    rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = rows.cardBg.hidden = rows.mathOp.hidden = true;
     light(rows.stack, (n.z || 0) < 0 ? 'behind' : '');
     styleBar.hidden = false;
     positionStyleBar();
@@ -122,7 +122,7 @@ function syncStyleBarRows(){
     rows.border.hidden = rows.frame.hidden = rows.corners.hidden = true;
     rows.leader.hidden = rows.leaderForm.hidden = true;
     rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = true;
-    rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = rows.cardBg.hidden = true;
+    rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = rows.cardBg.hidden = rows.mathOp.hidden = true;
     light(rows.decor, decorStyleOf(decorOn));
     styleBar.hidden = false;
     positionStyleBar();
@@ -131,6 +131,9 @@ function syncStyleBarRows(){
   rows.leader.hidden = rows.leaderForm.hidden = !callout;
   rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = t.kind !== 'edge';
   rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = t.kind !== 'note';
+  /* A sum's sign has only its sign to choose: it stays on its line. */
+  rows.mathOp.hidden = !(t.kind === 'note' && isMathEdge(t.from, t.to));
+  if(!rows.mathOp.hidden) rows.noteSide.hidden = rows.noteAlong.hidden = true;
   rows.cardBg.hidden = !(n && isCalloutNode(n) && !(n.leader && n.leader.shelf));
   const showHex = (row, v)=>{
     const input = row.querySelector('input');
@@ -210,6 +213,7 @@ function syncStyleBarRows(){
     light(rows.corners, style.noteSquare ? '' : 'round', ()=> !framed);
     light(rows.noteSide, style.notePos || 'above');
     light(rows.noteAlong, style.noteAlong ? 'along' : '');
+    if(!rows.mathOp.hidden) light(rows.mathOp, mathOpOf(style.note) || '+');
     showHex(rows.noteBg, style.noteBg);
   }
   if(n || t.kind === 'note'){
@@ -420,7 +424,9 @@ function applyStyleBar(group, value){
     applyEdit(()=>{
       const o = EDGE_STYLES.find(s=> s.from === t.from && s.to === t.to);
       if(!o) return;
-      if(group === 'noteSide'){
+      if(group === 'mathOp'){
+        o.note = MATH_OP_PICKS.includes(value) ? value : '+';
+      } else if(group === 'noteSide'){
         o.notePos = value;
       } else if(group === 'frame'){
         /* A toggle: framed is the absence of the flag. The older along-the-line

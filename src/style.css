@@ -932,6 +932,8 @@
     filter:drop-shadow(0 0 2.2px rgb(194 59 34 / min(0.95, calc(0.95 / pow(var(--gw, 1), 0.25)))))
            drop-shadow(0 0 7px rgb(194 59 34 / min(1, calc(0.5 / sqrt(var(--gw, 1))))));
   }
+  /* A sticker in the words is the words', not the outline's. */
+  .node:is(.selected, .multi, .math-fellow) > :is(.sticker-missing, .sticker-glyph){filter:none !important;}
   .node.multi > rect.local-sheet, .node.multi > path.local-sheet,
   .node.multi > rect.hub-echo,
   .node.multi > rect.border-inner, .node.multi > path.border-inner,
@@ -2030,7 +2032,7 @@
     background:var(--panel);border:1px solid var(--line);color:var(--ink-dim);
     cursor:pointer;box-shadow:var(--shadow);
   }
-  .add-fab-btn svg{width:22px;height:22px;display:block;
+  .add-fab-btn svg{width:18px;height:18px;display:block;
                    transition:transform 0.45s cubic-bezier(.4,0,.2,1);}
   /* One whole turn on the way in, and the same turn undone on the way
      out — a transition, so leaving halfway unwinds from where it got to. */
@@ -2061,7 +2063,7 @@
   .add-fab-styles.columns > *{direction:ltr;}
   /* The "...", flat, at the foot of the column: the card of special kinds and templates. */
   .add-fab-more{
-    width:62px;height:16px;padding:0 0 6px;display:flex;align-items:center;justify-content:center;
+    width:62px;height:16px;padding:0;display:flex;align-items:center;justify-content:center;
     background:var(--panel);border:1px solid var(--line);border-radius:5px;box-shadow:var(--shadow);
     color:var(--ink-dim);cursor:pointer;font:600 12px/1 'IBM Plex Mono',monospace;letter-spacing:1px;
   }
@@ -2111,6 +2113,8 @@
     opacity:1;visibility:visible;transform:none;
     transition:opacity 0.18s ease, transform 0.2s cubic-bezier(.2,.8,.2,1);
   }
+  @keyframes card-rise{from{opacity:0;transform:translateY(10px) scale(0.97);}to{opacity:1;transform:none;}}
+  .preset-card.rising{animation:card-rise 0.2s cubic-bezier(.2,.8,.2,1);transform-origin:right bottom;}
   /* A kind's preset: a gear on the top right corner of its button, and
      its card where the figures' card stands. */
   .add-fab-preset{
@@ -3410,7 +3414,13 @@
   /* The two buttons beside the route share its row, so they are only as
      wide as their marks: at the editor's own padding they squeezed the
      route's name down to "Orthog". */
-  .style-row .style-reroute, .style-callout-add{flex:0 0 auto;height:24px;padding:0 6px;line-height:1;display:inline-flex;align-items:center;}
+  .style-row .style-callout-add{flex:0 0 auto;height:24px;padding:0 6px;line-height:1;display:inline-flex;align-items:center;}
+  .style-row .style-reroute{flex:0 0 auto;height:24px;padding:0 2px;font-size:14px;display:inline-flex;align-items:center;}
+  .style-row .style-reroute:disabled{opacity:0.3;cursor:default;}
+  .style-select.select-face{display:inline-flex;align-items:center;justify-content:space-between;gap:5px;
+    background-image:none;padding:0 5px;text-align:left;}
+  .select-face-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .select-face .tb-caret{width:9px;height:6px;flex:0 0 auto;color:var(--ink-faint);}
   .style-callout-add svg{display:block;}
   body.read-only .style-callout-add{display:none;}
 
@@ -4506,16 +4516,16 @@ body.read-only img, body.read-only video, .media-viewer img{-webkit-touch-callou
 @keyframes menu-drop{ from{opacity:0;transform:translateY(-4px) scale(0.98);} to{opacity:1;transform:none;} }
 @keyframes menu-rise{ from{opacity:0;transform:translateY(4px) scale(0.98);} to{opacity:1;transform:none;} }
 .style-bar-drop.open .style-bar-drop-list, .style-bar.bar-drop .style-bar-drop-list,
-.file-popover.open, .free-menu.open, .tag-menu:not([hidden]), .bg-menu:not([hidden]),
+.file-popover.open, .free-menu.open, .tag-menu:not([hidden]), .bg-menu:not([hidden]), .tb-drop:not([hidden]),
 .key-icon-menu, .key-add-menu{
   animation:menu-drop .15s cubic-bezier(.2,.8,.2,1);transform-origin:top left;
 }
-.style-bar-drop.drop-up .style-bar-drop-list, .touch-menu:not([hidden]){
+.style-bar-drop.drop-up .style-bar-drop-list, .touch-menu:not([hidden]), .tb-drop.up:not([hidden]){
   animation-name:menu-rise;transform-origin:bottom left;
 }
 @media (prefers-reduced-motion: reduce){
   :where(button, [role="button"], .icon-btn, .node-style-btn){transition:none;}
-  .style-bar-drop-list, .file-popover, .free-menu, .tag-menu, .bg-menu, .touch-menu,
+  .style-bar-drop-list, .file-popover, .free-menu, .tag-menu, .bg-menu, .touch-menu, .tb-drop,
   .key-icon-menu, .key-add-menu{animation:none !important;}
 }
 
