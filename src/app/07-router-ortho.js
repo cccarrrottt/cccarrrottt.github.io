@@ -14,6 +14,9 @@ const Z_GAP = STUB + ARROW_LEG;
 const PENALTY_NODE = 1000;     // crossing a node box: never acceptable if avoidable
 const PENALTY_OVERLAP = 240;   // sharing a lane with an already-drawn connector
 const PENALTY_BEND = 22;       // each extra corner
+/* Crossing a connector already drawn: worth a short detour, about two
+   corners and some length, when one is on offer. */
+const PENALTY_CROSS = 60;
 
 // Segments of every connector routed in this pass; cleared by redrawEdges().
 let routedSegments = [];
@@ -75,6 +78,35 @@ function routedNear(seg, visit){
     }
   }
 }
+/* Every routed segment at right angles to this one that it crosses inside
+   both, not where either ends. */
+const CROSS_CLEAR = 2, ROUTED_MAX_BANDS = 1024;
+function routedAcross(seg, visit){
+  const line = routedLineOf(seg);
+  if(!line) return;
+  const ask = ++routedAsk;
+  const crosses = o=>{
+    if(o.asked === ask) return;
+    o.asked = ask;
+    const other = routedLineOf(o);
+    if(!other || other.map === line.map) return;
+    if(other.at > line.lo + CROSS_CLEAR && other.at < line.hi - CROSS_CLEAR &&
+       line.at > other.lo + CROSS_CLEAR && line.at < other.hi - CROSS_CLEAR) visit(o);
+  };
+  routedByLine.wide.forEach(crosses);
+  const map = routedByLine[line.map === 'h' ? 'v' : 'h'];
+  const b0 = Math.floor(line.lo / ROUTED_BAND), b1 = Math.floor(line.hi / ROUTED_BAND);
+  const c = Math.floor(line.at / ROUTED_CHUNK);
+  if(!(b1 - b0 < ROUTED_MAX_BANDS)){
+    map.forEach(along=> along.forEach(list=> list.forEach(crosses)));
+    return;
+  }
+  for(let band = b0; band <= b1; band++){
+    const along = map.get(band);
+    const list = along && along.get(c);
+    if(list) list.forEach(crosses);
+  }
+}
 // Two axis-aligned segments overlap when collinear with a shared stretch: they
 // would read as one thick line. Crossing at right angles is fine.
 const OVERLAP_TOL = 3;
@@ -121,6 +153,7 @@ function scorePath(pts, obstacles){
       const shared = segmentsOverlap(seg, other);
       if(shared > 8) score += PENALTY_OVERLAP;
     });
+    routedAcross(seg, ()=>{ score += PENALTY_CROSS; });
   }
   return score;
 }

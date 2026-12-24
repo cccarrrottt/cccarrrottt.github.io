@@ -62,7 +62,7 @@ function fakeGitHub(){
                             gh.trees.set(sha, entries); return sha; };
   const srcTree = tree([{path: 'chart.json', type: 'blob', sha: blob(DATA)}]);
   const root = tree([{path: 'src', type: 'tree', sha: srcTree}, {path: 'README.md', type: 'blob', sha: blob('readme')}]);
-  gh.head = 'c0'; gh.commits.set('c0', {tree: root});
+  gh.head = 'c000000'; gh.commits.set('c000000', {tree: root});
   // What a commit holds at a path: a blob's text (or bytes), a tree's
   // entries, or undefined.
   gh.at = (commit, path) => {
@@ -141,9 +141,12 @@ function fakeGitHub(){
     if(p === '/git/ref/heads/main') return ok({object: {sha: gh.head}});
     if(p === '/commits' && method === 'GET'){
       (gh.historyBy = gh.historyBy || []).push(gh.users[auth]);
-      return ok([{sha: gh.head, commit: {message: 'Chart: 1 entry added'}}]);
+      return ok([{sha: gh.head, author: {login: 'TheOwner', avatar_url: 'https://avatars.example/1'},
+                  commit: {message: 'Chart: 1 entry added', author: {name: 'The Owner', email: 'owner@mail.example', date: '2026-12-01T10:00:00Z'},
+                           committer: {name: 'GitHub', email: 'noreply@github.com', date: '2026-12-01T10:00:00Z'}}}]);
     }
     if(/^\/contents\//.test(p) && method === 'GET'){
+      (gh.contentsBy = gh.contentsBy || []).push([p, gh.users[auth]]);
       const ref = u.searchParams.get('ref');
       const text = gh.dataAt(ref === 'main' ? gh.head : ref);
       return text == null ? new Response('{}', {status: 404}) : new Response(text, {status: 200});
@@ -203,7 +206,7 @@ function fakeGitHub(){
       return ok({sha: top});
     }
     if(p === '/git/commits' && method === 'POST'){
-      const sha = 'c' + (gh.commits.size); gh.commits.set(sha, {tree: body.tree, parents: body.parents});
+      const sha = 'c' + String(gh.commits.size).padStart(6, '0'); gh.commits.set(sha, {tree: body.tree, parents: body.parents});
       return ok({sha});
     }
     if(p === '/git/refs/heads/main' && method === 'PATCH'){
@@ -277,6 +280,17 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
         r.status === 200 && !!handed && html.includes(`postMessage({"rizomaticaSession":"${handed[1]}","rizomaticaRemember":true}, "${SITE}")`), html.slice(0, 300));
   check('and the page it arrives on cannot run anything else, or be framed',
         /frame-ancestors 'none'/.test(r.headers.get('Content-Security-Policy') || ''));
+  {
+    const word = 'Abc123_-Abc123_-Abc123';
+    let n = await call('/login?remember=1&nonce=' + encodeURIComponent('<b>') + '&origin=' + encodeURIComponent(SITE));
+    check('a sign-in\'s word for the page is a plain random word, or the sign-in is refused', n.status === 400, String(n.status));
+    n = await call('/login?remember=1&nonce=' + word + '&origin=' + encodeURIComponent(SITE));
+    const nst = n.status === 302 ? new URL(n.headers.get('Location')).searchParams.get('state') : '';
+    n = await call(`/callback?code=code-owner&state=${nst}`);
+    const nhtml = await n.text();
+    check('the session comes back with the word the page sent, both ways it can arrive',
+          n.status === 200 && nhtml.includes(`"rizomaticaNonce":"${word}"`) && nhtml.includes(`&rizomatica-nonce=${word}`), nhtml.slice(0, 400));
+  }
   const real = handed ? await w.unseal(ENV, 'session', handed[1]) : null;
   check('that session holds the owner\'s GitHub token', !!real && real.login === 'TheOwner' && real.gh === 'tok-owner');
   check('and what renews it, so it outlives the token\'s eight hours',
@@ -344,7 +358,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
 
   const edited = chartWith(c => c.refs.push({key: 'added', title: 'A reference added in the browser'}));
   r = await post(s, {base: '0000', chart: edited});
-  check('a page that is behind the repository cannot save', r.status === 409 && gh.head === 'c0');
+  check('a page that is behind the repository cannot save', r.status === 409 && gh.head === 'c000000');
 
   /* A save is published at once, so it has to be the chart and only the
      chart. JSON cannot run, and the page reads it from an element that
@@ -352,7 +366,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   const refused = async (what, chart) => {
     const res = await post(s, {base: gitSha(DATA), chart});
     const b = await res.json();
-    check(what, res.status === 400 && gh.head === 'c0', res.status + ' ' + JSON.stringify(b));
+    check(what, res.status === 400 && gh.head === 'c000000', res.status + ' ' + JSON.stringify(b));
   };
   await refused('a save that is not JSON is refused', edited.replace(/\}\n$/, ''));
   await refused('and the regions of a page from before the chart was JSON', 'const NODES = [];');
@@ -364,19 +378,19 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   await refused('and a form that is not a whole number', chartWith(c => { c.format = '4'; }));
   r = await post(s, {base: gitSha(DATA), parts: {NODES: 'const NODES = [];'}});
   body = await r.json();
-  check('a page from before 0.23, sending regions, is told to reload', r.status === 400 && /reload/.test(body.error) && gh.head === 'c0',
+  check('a page from before 0.23, sending regions, is told to reload', r.status === 400 && /reload/.test(body.error) && gh.head === 'c000000',
         r.status + ' ' + JSON.stringify(body));
   r = await post(await session('someone'), {base: gitSha(DATA), chart: edited});
-  check('a login that is not an owner cannot save', r.status === 403 && gh.head === 'c0');
+  check('a login that is not an owner cannot save', r.status === 403 && gh.head === 'c000000');
 
   gh.raceNext = true;
   r = await post(s, {base: gitSha(DATA), chart: edited});
-  check('a push that lands during a save makes it fail, not overwrite', r.status === 409 && gh.head === 'c0');
+  check('a push that lands during a save makes it fail, not overwrite', r.status === 409 && gh.head === 'c000000');
 
   r = await post(s, {base: gitSha(DATA), chart: edited});
   body = await r.json();
   const after = gh.dataAt(gh.head);
-  check('an edit becomes a commit on the branch', r.status === 200 && gh.head !== 'c0', JSON.stringify(body));
+  check('an edit becomes a commit on the branch', r.status === 200 && gh.head !== 'c000000', JSON.stringify(body));
   check('which answers with the new chart.json, so the next save stacks on it', body.sha === gitSha(after));
   check('the edit is in it', after.includes('A reference added in the browser'));
   /* An item added at the end of a list is its own line and a comma on the
@@ -1729,6 +1743,30 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     check('another repository than the chart\'s is never read with it', gh.historyBy.every(b => b !== 'rhizome[bot]'), JSON.stringify(gh.historyBy));
     r = await svc.fetch(new Request(SVC + '/chart-at?sha=' + encodeURIComponent('../x y'), {headers: {Origin: SITE}}), AENV);
     check('a save that is not named by a commit is refused', r.status === 400, String(r.status));
+    r = await svc.fetch(new Request(SVC + '/chart-at?sha=main', {headers: {Origin: SITE}}), AENV);
+    check('nor is one named by a branch, which a commit\'s history never names', r.status === 400, String(r.status));
+    r = await svc.fetch(new Request(SVC + '/history?page=2', {headers: {Origin: SITE}}), AENV);
+    const shown = await r.text();
+    check('the history shows who saved and when, and nobody\'s e-mail address',
+          r.status === 200 && !/@/.test(shown) && JSON.parse(shown)[0].author.login === 'TheOwner'
+          && JSON.parse(shown)[0].commit.author.date === '2026-12-01T10:00:00Z', shown.slice(0, 300));
+    gh.contentsBy = [];
+    r = await svc.fetch(new Request(SVC + '/chart-at?sha=' + gh.head + '&in=' + encodeURIComponent('owner/site/secrets/keys.json@main'), {headers: {Origin: SITE}}), AENV);
+    check('another file of the chart\'s repository is never read with the app\'s token',
+          gh.contentsBy.every(([, by]) => by !== 'rhizome[bot]'), JSON.stringify(gh.contentsBy));
+    gh.contentsBy = [];
+    r = await svc.fetch(new Request(SVC + '/chart-at?sha=' + gh.head + '&in=' + encodeURIComponent('owner/site/old/chart.json@main'), {headers: {Origin: SITE}}), AENV);
+    check('but the chart\'s file where it was before a move is',
+          gh.contentsBy.some(([, by]) => by === 'rhizome[bot]'), JSON.stringify(gh.contentsBy));
+    {
+      let room = 1;
+      const RENV = {...AENV, READ_LIMIT: {limit: async () => ({success: room-- > 0})}};
+      r = await svc.fetch(new Request(SVC + '/suggestions/open', {headers: {Origin: SITE}}), RENV);
+      const first = r.status;
+      r = await svc.fetch(new Request(SVC + '/suggestions/open', {headers: {Origin: SITE}}), RENV);
+      check('what anybody may read is limited per address, as the app\'s allowance is shared with Save',
+            first === 200 && r.status === 429 && /wait a minute/.test((await r.json()).error), first + ' ' + r.status);
+    }
     gh.issues.length = 0;
 
     /* An editor's save after the owner has moved the chart (the fourth
@@ -1845,7 +1883,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const res = await svc.fetch(new Request(SVC + '/save', {method: 'POST', headers: {Authorization: 'Bearer ' + tok, Origin: SITE,
       'Content-Type': 'application/json'}, body: JSON.stringify({base: gitSha(DATA), chart: chartWith(c => c.refs.push({key: 'elsewhere', title: 'Kept in another repository'}))})}), ENV2);
     check('a save goes to the repository DATA names, and to no other',
-          res.status === 200 && other.head !== 'c0' && [...other.reposAsked].join() === 'someone/charts',
+          res.status === 200 && other.head !== 'c000000' && [...other.reposAsked].join() === 'someone/charts',
           res.status + ' ' + [...(other.reposAsked || [])].join());
     globalThis.fetch = gh.fetch;
   }

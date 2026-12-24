@@ -3,10 +3,10 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.38.1';
+const APP_VERSION = '0.38.3';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
-  {v:'0.38.1', date:'2026-12-23', title:'Drawn over', notes:[
+  {v:'0.38.3', date:'2026-12-24', title:'Drawn over', notes:[
 'A split\'s dot is one disc of colour: the rim it was drawn with no longer shows as a thin ring round a gradient.',
 'An entry\'s glow starts at its border as drawn, so a heavier border keeps the same glow beyond it; the stickers in its words no longer glow with it.',
 'Where one line hops another, the hop is drawn over the line it crosses. An end of a connector carried from its port may be let go on a port of any other entry, which then takes it. A lever\'s connectors meet the block with its value, not the square round it.',
@@ -14,7 +14,14 @@ const VERSION_LOG = [
 'The drop-down lists of the text toolbars unfold as the style bar\'s do. The connector\'s panel uses the page\'s own drop-downs instead of the browser\'s, and its button that routes the line again is the reset drawn everywhere else. The + of the add button and its ... are drawn like the page\'s other symbols, the dots in the middle.',
 'Moving from one kind\'s gear to another\'s in the add menu opens its card again as it rises.',
 'MEGA\'s window draws its folders, pictures, clips and rings as the other drives\' window does.',
-'Signing in asks to remember the account first, then offers the accounts signed in from this device to pick from, or another. The drives\' Switch account and Sign out are buttons with symbols, like the one beside the avatar.'
+'Signing in asks to remember the account first, then offers the accounts signed in from this device to pick from, or another. The drives\' Switch account and Sign out are buttons with symbols, like the one beside the avatar.',
+'A sum\'s operator is its point: taken in hand it carries the result along the bar, as the dot of a merge does, and no longer slides along a number\'s line.',
+'A connector avoids crossing another where a short way round is on offer.'
+  ]},
+  {v:'0.38.1', date:'2026-12-23', title:'Locked', notes:[
+'Signing in is bound to the page that began it: the page sends a random word with the sign-in and takes a session only when the same word comes back with it.',
+'What anybody may read through the write service (the history of edits, a save as it was, the open suggestions) is kept briefly and limited per address, and reads only the chart\'s own file; the history no longer carries anybody\'s e-mail address.',
+'The suite\'s build tools are brought up to date where an advisory named them.'
   ]},
   {v:'0.38.0', date:'2026-12-22', title:'At once', notes:[
 'A Save shows to every reader at once. The site\'s page asks the write service for the chart as the repository has it now and draws that, rather than the chart the site was last published with; a Save no longer waits minutes for the publish, and the owner\'s page that was behind becomes an editor on the chart it then shows instead of asking to be reloaded.',

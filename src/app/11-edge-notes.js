@@ -557,7 +557,15 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
   if(joint){ x = joint.at.x; y = joint.at.y - EDGE_NOTE_OFFSET; }
   /* Only the side asked for: notes are placed by the reader, never moved away
      from entries. */
-  const g = el('g', {class:'edge-note', 'data-from':from, 'data-to':to}, arrowLayer);
+  const g = el('g', {class:'edge-note' + (joint ? ' math-op' : ''), 'data-from':from, 'data-to':to}, arrowLayer);
+  /* A sum's operator is its junction: taken in hand, it carries the result
+     along the bar, never itself along a number's line. */
+  if(joint && !readOnlyView){
+    g.addEventListener('mousedown', ev=>{
+      if(ev.button !== 0) return;
+      if(holdJunction(ev, to, joint.ux)){ ev.preventDefault(); ev.stopImmediatePropagation(); }
+    }, true);
+  }
   /* Written along the line when asked (noteAlong), except while being edited. */
   if(styleNow.noteAlong && text && !writing && !sum){
     wireNoteEditing(g, from, to, pts);

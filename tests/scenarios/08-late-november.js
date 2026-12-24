@@ -6106,3 +6106,45 @@
     check('a sum\'s sign is one grid cell, chosen on its own bar with no side or along', out.cell && out.bar && out.picked && out.noDrop, JSON.stringify(out));
     check('the connector\'s panel drops the page\'s own list, and routes again by the drawn reset', out.dressed, JSON.stringify(out));
   });
+
+  await scenario("a sum's operator carries its result along the bar, and a route counts the lines it would cross", async () => {
+    const at = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 34000, Y = 34000;
+      applyEdit(() => {
+        workingNodes.push(['opA', '1', null, null, null, null, {pos: [X, Y], math: 'number'}]);
+        workingNodes.push(['opB', '2', null, null, null, null, {pos: [X + 240, Y], math: 'number'}]);
+      });
+      await wait(80);
+      connectNodes('opA', 'opB'); await wait(120);
+      const rid = EDGE_STYLES.find(s => s.from === 'opB' && s.note === '+').to;
+      applyEdit(() => { setEdgeStyleOverride('', rid, Object.assign({}, edgeStyleFor('', rid), {routing: 'curve'})); });
+      await wait(80);
+      const r = svg.getBoundingClientRect();
+      vs = 1.5; vx = r.width / 2 - (X + 120) * vs; vy = r.height / 2 - (Y - 60) * vs; applyTransform();
+      await wait(80);
+      const plate = document.querySelector(`.edge-note[data-to="${rid}"] .edge-note-plate`).getBoundingClientRect();
+      return {rid, x: plate.x + plate.width / 2, y: plate.y + plate.height / 2, before: nodes.get(rid).x, noteAt: edgeStyleFor('opB', rid).noteAt};
+    });
+    await page.mouse.move(at.x, at.y); await page.mouse.down();
+    for(let i = 1; i <= 8; i++) await page.mouse.move(at.x + 10 * i, at.y - 2 * i);
+    await page.mouse.up(); await page.waitForTimeout(150);
+    const out = await page.evaluate(async (at) => {
+      const n = nodes.get(at.rid);
+      const r = {moved: n.x - at.before, noteAt: edgeStyleFor('opB', at.rid).noteAt, was: at.noteAt};
+      /* A level run across a line already routed scores a crossing; beside it, none. */
+      const keep = [routedSegments, routedByLine];
+      resetRoutedSegments();
+      registerRoutedSegments([{x: 100, y: 0}, {x: 100, y: 200}]);
+      const none = [];
+      const across = scorePath([{x: 0, y: 100}, {x: 200, y: 100}], none);
+      const clear = scorePath([{x: 0, y: 300}, {x: 200, y: 300}], none);
+      const touching = scorePath([{x: 100, y: 200}, {x: 300, y: 200}], none);
+      [routedSegments, routedByLine] = keep;
+      r.cross = across - clear;
+      r.touch = touching - 200;
+      return r;
+    }, at);
+    check('a sum\'s operator, taken in hand, carries its result along the bar and stays its junction', out.moved > 20 && out.noteAt === out.was, JSON.stringify(out));
+    check('a route that crosses a line already drawn costs more than one that does not; meeting its end is no crossing', out.cross === 60 && out.touch === 0, JSON.stringify(out));
+  });

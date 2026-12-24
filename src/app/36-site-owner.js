@@ -310,10 +310,30 @@ async function workOffline(){
 
 /* A popup, so unsaved work stays in this tab; a browser refusing it gets the
    redirect. */
+/* A random word the service hands back with the session (login, worker/auth.js):
+   a session is taken only with the word of a sign-in this tab began, so a
+   link carrying a session of somebody else's signs nobody in. */
+const SIGN_IN_NONCE_KEY = 'rizomatica.site.sign-in';
+let signInNonceNow = null;
+function newSignInNonce(){
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  const word = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  signInNonceNow = word;
+  try{ sessionStorage.setItem(SIGN_IN_NONCE_KEY, word); }catch(e){}
+  return word;
+}
+function signInNonceOk(said){
+  let kept = null;
+  try{ kept = sessionStorage.getItem(SIGN_IN_NONCE_KEY); }catch(e){}
+  const ok = typeof said === 'string' && !!said && (said === signInNonceNow || said === kept);
+  if(ok){ signInNonceNow = null; try{ sessionStorage.removeItem(SIGN_IN_NONCE_KEY); }catch(e){} }
+  return ok;
+}
 function siteSignIn(as){
   const seen = accountsSeenHere();
   const base = SITE_API + '/login?origin=' + encodeURIComponent(location.origin) + (as === 'reader' ? '&as=reader' : '')
-    + (siteRememberSaid() === '1' ? '&remember=1' : seen.length ? '&accounts=' + encodeURIComponent(seen.join(',')) : '');
+    + (siteRememberSaid() === '1' ? '&remember=1' : seen.length ? '&accounts=' + encodeURIComponent(seen.join(',')) : '')
+    + '&nonce=' + newSignInNonce();
   const w = window.open(base, 'rizomatica-sign-in', 'width=520,height=720');
   if(w) return;
   location.href = base + '&return=' + encodeURIComponent(location.origin + location.pathname);
@@ -333,7 +353,7 @@ function siteSignOut(){
 window.addEventListener('message', ev=>{
   if(!ON_SITE || ev.origin !== siteApiOrigin()) return;
   const token = ev.data && ev.data.rizomaticaSession;
-  if(typeof token !== 'string' || !token) return;
+  if(typeof token !== 'string' || !token || !signInNonceOk(ev.data.rizomaticaNonce)) return;
   if(typeof ev.data.rizomaticaRemember === 'boolean') setSiteRemember(ev.data.rizomaticaRemember);
   setSiteSession(token);
   checkSiteOwner().then(()=>{ if(suggestionsOpen()){ paintSuggestForm(); loadSuggestions(); } });
@@ -389,8 +409,11 @@ updateOwnerBtn();
 if(ON_SITE){
   const m = /(?:^#|&)rizomatica-session=([^&]+)/.exec(location.hash || '');
   if(m){
-    setSiteRemember(/(?:^#|&)rizomatica-remember=1(?:&|$)/.test(location.hash));
-    setSiteSession(decodeURIComponent(m[1]));
+    const said = /(?:^#|&)rizomatica-nonce=([^&]+)/.exec(location.hash);
+    if(signInNonceOk(said && decodeURIComponent(said[1]))){
+      setSiteRemember(/(?:^#|&)rizomatica-remember=1(?:&|$)/.test(location.hash));
+      setSiteSession(decodeURIComponent(m[1]));
+    }
     try{ window.history.replaceState(null, '', location.pathname + location.search); }catch(e){}
   }
   updateOwnerBtn();

@@ -6,7 +6,7 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
-## 0.38.1 — "Drawn over" (2026-12-23)
+## 0.38.3 — "Drawn over" (2026-12-24)
 
 - A split's dot is one disc of colour: the rim it was drawn with no longer shows as a thin ring round a gradient.
 - An entry's glow starts at its border as drawn, so a heavier border keeps the same glow beyond it; the stickers in its words no longer glow with it.
@@ -16,6 +16,14 @@ Releases before 0.9.0 were not numbered.
 - Moving from one kind's gear to another's in the add menu opens its card again as it rises.
 - MEGA's window draws its folders, pictures, clips and rings as the other drives' window does.
 - Signing in asks to remember the account first, then offers the accounts signed in from this device to pick from, or another. The drives' Switch account and Sign out are buttons with symbols, like the one beside the avatar.
+- A sum's operator is its point: taken in hand it carries the result along the bar, as the dot of a merge does, and no longer slides along a number's line.
+- A connector avoids crossing another where a short way round is on offer.
+
+## 0.38.1 — "Locked" (2026-12-23)
+
+- Signing in is bound to the page that began it: the page sends a random word with the sign-in and takes a session only when the same word comes back with it.
+- What anybody may read through the write service (the history of edits, a save as it was, the open suggestions) is kept briefly and limited per address, and reads only the chart's own file; the history no longer carries anybody's e-mail address.
+- The suite's build tools are brought up to date where an advisory named them.
 
 ## 0.38.0 — "At once" (2026-12-22)
 

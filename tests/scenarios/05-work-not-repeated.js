@@ -25,6 +25,14 @@
         for(const rect of obstacles){ if(segIntersectsRect(a.x, a.y, b.x, b.y, rect)) score += PENALTY_NODE; }
         const seg = {x1:a.x, y1:a.y, x2:b.x, y2:b.y};
         for(const other of routedSegments){ if(segmentsOverlap(seg, other) > 8) score += PENALTY_OVERLAP; }
+        /* …and every line it crosses at right angles, inside both. */
+        const level = s=> Math.abs(s.y1 - s.y2) < 0.5 && Math.abs(s.x1 - s.x2) >= 0.5;
+        const upright = s=> Math.abs(s.x1 - s.x2) < 0.5 && Math.abs(s.y1 - s.y2) >= 0.5;
+        const inside = (v, p, q)=> v > Math.min(p, q) + CROSS_CLEAR && v < Math.max(p, q) - CROSS_CLEAR;
+        for(const other of routedSegments){
+          const [h, v] = level(seg) && upright(other) ? [seg, other] : upright(seg) && level(other) ? [other, seg] : [null, null];
+          if(h && inside(v.x1, h.x1, h.x2) && inside(h.y1, v.y1, v.y2)) score += PENALTY_CROSS;
+        }
       }
       return score;
     };
