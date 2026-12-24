@@ -105,7 +105,8 @@
           "description": "Where an amalgam's merge bar was put by hand.",
           "type": "object", "required": ["k", "lead"],
           "properties": {"k": {"enum": ["x", "y"]}, "lead": {"type": "number"}, "after": {"type": "boolean"},
-                         "faces": {"type": "boolean", "description": "The merged arrow comes into the face towards the bar's far side: a sum's result between its numbers (0.30.1)."}}
+                         "faces": {"type": "boolean", "description": "The merged arrow comes into the face towards the bar's far side: a sum's result between its numbers (0.30.1)."},
+                         "at": {"type": "number", "description": "Where a sum's operator is held on the bar, in chart units, once its result has been carried away."}}
         },
         "members": {"type": "array", "items": {"$ref": "#/definitions/id"}, "description": "An array's entries."},
         "hatch": {"enum": ["diag-r", "diag-l", "vert", "horiz"]},

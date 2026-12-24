@@ -708,7 +708,7 @@ window.addEventListener('mousemove', e=>{
     st.before = takeSnapshot();
     /* Every merge this carry touches has its bar fixed where it stands
        (fixAmalgamBars). */
-    st.barsFixed = fixAmalgamBars(st.members.map(m=> m.id));
+    st.barsFixed = fixAmalgamBars(st.members.map(m=> m.id), st.alongBar);
     /* Carried by its junction, the junction's bead swells in the hand;
        every redraw of the drag draws it so (see drawAmalgam). */
     if(st.alongBar) qEdges(`.amalgam-junction[data-to="${CSS.escape(st.node.id)}"]`).forEach(c=> c.classList.add('bead-carried'));

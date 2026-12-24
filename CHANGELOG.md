@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.38.8 — "Free after the sign" (2026-12-24)
+
+- A sum's result carried away leaves its operator held on the bar without a corner written into its line, so the line routes freely to the result and its corners are taken and moved as a merge's are, straight or curved.
+
 ## 0.38.7 — "Opens again" (2026-12-24)
 
 - A chart with a sum whose sign is drawn opens again: the sign's strokes were read by the first drawing before the program had them, and the page stopped there.
