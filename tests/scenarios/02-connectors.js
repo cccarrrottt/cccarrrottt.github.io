@@ -9272,3 +9272,44 @@
     check('…and the corners of its line, taken after, move as a merge\'s do', !!mark && moved.length > 0 && moved.every(y => y < mark.cy - 10), JSON.stringify([mark, moved]));
   });
 
+  await scenario("a merge carried away leaves its junction, and a sum's result carried across its bar is met from below", async () => {
+    const at = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 38000, Y = 38000;
+      applyEdit(() => {
+        workingNodes.push(['jhA', '1', null, null, null, null, {pos: [X, Y], math: 'number'}]);
+        workingNodes.push(['jhB', '2', null, null, null, null, {pos: [X + 240, Y], math: 'number'}]);
+        workingNodes.push(['jhP', 'P1', null, null, null, null, {pos: [X, Y + 400]}]);
+        workingNodes.push(['jhQ', 'P2', null, null, null, null, {pos: [X + 240, Y + 400]}]);
+        workingNodes.push(['jhM', 'M', ['jhP', 'jhQ'], null, null, null, {merge: true, pos: [X + 120, Y + 280]}]);
+      });
+      await wait(80);
+      connectNodes('jhA', 'jhB'); await wait(120);
+      const rid = EDGE_STYLES.find(s => s.from === 'jhB' && s.note === '+').to;
+      applyEdit(() => { for(const id of [rid, 'jhM']) setEdgeStyleOverride('', id, Object.assign({}, edgeStyleFor('', id), {routing: 'curve'})); });
+      deselect(); await wait(80);
+      const r = svg.getBoundingClientRect();
+      vs = 1; vx = r.width / 2 - (X + 120) * vs; vy = r.height / 2 - (Y + 200) * vs; applyTransform();
+      await wait(80);
+      const M = document.getElementById('viewport').getScreenCTM();
+      const centre = id => { const n = nodes.get(id), sp = svg.createSVGPoint(); sp.x = n.x + n.w / 2; sp.y = n.y + n.h / 2; return sp.matrixTransform(M); };
+      const a = centre(rid), m = centre('jhM');
+      const joints = document.querySelectorAll(`.amalgam-joint[data-to="${rid}"]`).length;
+      return {rid, sx: a.x, sy: a.y, mx: m.x, my: m.y, joints, foot: drawnRoutes.get(calloutEdgeKey('', 'jhM')).pts[0].x};
+    });
+    check('a sum\'s bar carries no beads where its numbers land, its operators mark them', at.joints === 0, JSON.stringify(at));
+    const carry = async (x, y, dx, dy) => {
+      await page.mouse.move(x, y); await page.mouse.down();
+      for(let i = 1; i <= 10; i++) await page.mouse.move(x + dx * i / 10, y + dy * i / 10);
+      await page.mouse.up(); await page.waitForTimeout(150);
+    };
+    await carry(at.sx, at.sy, 110, 130);
+    await carry(at.mx, at.my, 90, -40);
+    const out = await page.evaluate(rid => {
+      const sum = drawnRoutes.get(calloutEdgeKey('', rid)).pts, m = drawnRoutes.get(calloutEdgeKey('', 'jhM')).pts;
+      return {down: sum[1].y > sum[0].y + 0.5, sum: sum.map(q => [Math.round(q.x), Math.round(q.y)]), foot: m[0].x};
+    }, at.rid);
+    check('a sum\'s result carried across its bar is met from its own side, the line leaving the operator towards it', out.down, JSON.stringify(out));
+    check('a merge carried away leaves its junction where it stands', Math.abs(out.foot - at.foot) < 1, JSON.stringify([at.foot, out.foot]));
+  });
+

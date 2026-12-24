@@ -3,9 +3,14 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.38.8';
+const APP_VERSION = '0.38.9';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.38.9', date:'2026-12-24', title:'Held where it stands', notes:[
+'A merge carried away leaves its junction where it stands on the bar, as a sum leaves its operator, and the line routes freely after it.',
+'A sum\'s result carried clear across its bar is met from its own side: the line leaves the operator towards it instead of going up and round.',
+'A sum\'s bar carries no beads where its numbers land: its operators mark the joins.'
+  ]},
   {v:'0.38.8', date:'2026-12-24', title:'Free after the sign', notes:[
 'A sum\'s result carried away leaves its operator held on the bar without a corner written into its line, so the line routes freely to the result and its corners are taken and moved as a merge\'s are, straight or curved.'
   ]},
