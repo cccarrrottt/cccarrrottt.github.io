@@ -9311,5 +9311,44 @@
     }, at.rid);
     check('a sum\'s result carried across its bar is met from its own side, the line leaving the operator towards it', out.down, JSON.stringify(out));
     check('a merge carried away leaves its junction where it stands', Math.abs(out.foot - at.foot) < 1, JSON.stringify([at.foot, out.foot]));
+    // The junction carried along the bar takes its curved line with it, shape and all.
+    const shape = () => page.evaluate(() => {
+      const rec = drawnRoutes.get(calloutEdgeKey('', 'jhM'));
+      const p0 = rec.pts[0], sp = svg.createSVGPoint(); sp.x = p0.x; sp.y = p0.y;
+      const s = sp.matrixTransform(document.getElementById('viewport').getScreenCTM());
+      return {x: s.x, y: s.y, at: nodes.get('jhM').bar.at, rel: rec.pts.map(q => [Math.round(q.x - p0.x), Math.round(q.y - p0.y)]).join(' ')};
+    });
+    await page.evaluate(() => deselect());
+    const j0 = await shape();
+    await page.mouse.move(j0.x, j0.y); await page.mouse.down();
+    for(let i = 1; i <= 8; i++){ await page.mouse.move(j0.x - 5 * i, j0.y); await page.waitForTimeout(20); }
+    await page.mouse.up(); await page.waitForTimeout(200);
+    const j1 = await shape();
+    check('a junction carried along its bar moves where it is held, and its curved line keeps its shape',
+          Math.abs((j1.at - j0.at) + 40) < 2 && j1.rel === j0.rel, JSON.stringify([j0, j1]));
+  });
+  await scenario("a gradient carried on through a merge", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 39000, Y = 39000;
+      applyEdit(() => {
+        workingNodes.push(['grA', 'P1', null, null, null, null, {pos: [X, Y]}]);
+        workingNodes.push(['grB', 'P2', null, null, null, null, {pos: [X + 240, Y]}]);
+        workingNodes.push(['grM', 'M', ['grA', 'grB'], null, null, null, {merge: true, pos: [X + 120, Y - 160]}]);
+      });
+      await wait(80);
+      applyEdit(() => {
+        setEdgeStyleOverride('grA', 'grM', Object.assign({}, edgeStyleFor('grA', 'grM'), {gradient: ['#ff0000', '#00aa00']}));
+        setEdgeStyleOverride('grB', 'grM', Object.assign({}, edgeStyleFor('grB', 'grM'), {color: '#0000ff', colorFixed: true}));
+      });
+      rebuildChart(); await wait(100);
+      const arrow = document.querySelector('path[data-from=""][data-to="grM"]');
+      const id = arrow && (arrow.getAttribute('stroke') || '').match(/#([^)]+)/);
+      const stops = id ? [...document.getElementById(id[1]).querySelectorAll('stop')].map(s => s.getAttribute('stop-color')) : null;
+      return {stops, inherited: amalgamInheritedColors(nodes.get('grM'))};
+    });
+    const want = '#ff0000,#00aa00,#0000ff';
+    check('a member\'s gradient goes on in the merged line, all its colours in order', out.stops && out.stops.join() === want, JSON.stringify(out));
+    check('…and in the colours the merged entry inherits', (out.inherited || []).join() === want, JSON.stringify(out));
   });
 

@@ -543,7 +543,7 @@ function mathJointPaint(bj, from, at, reach){
   const lands = (bj.lands || []).slice().sort((a, b)=> a.off - b.off);
   const k = lands.findIndex(l=> l.from === from);
   const two = lands.length < 3 || k <= 0 ? lands : [lands[k - 1], lands[k]];
-  const inks = two.map(l=> l.ink).filter(Boolean);
+  const inks = two.flatMap(l=> l.ink).filter(Boolean);
   if(!inks.length) return null;
   return makeEdgeGradient(inks, [{x: at.x - bj.ux * reach, y: at.y - bj.uy * reach},
                                  {x: at.x + bj.ux * reach, y: at.y + bj.uy * reach}]);

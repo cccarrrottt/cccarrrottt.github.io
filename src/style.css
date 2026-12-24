@@ -429,9 +429,12 @@
   .pipette-swatch{position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:2px;
     border:1px solid var(--panel);box-shadow:0 0 0 1px var(--line);}
   .pipette-swatch[hidden]{display:none;}
-  .tool-btn.pipette-reset{margin-left:-2px;}
-  .tool-btn.pipette-reset svg{width:16px;height:16px;}
-  .tool-btn.pipette-reset[hidden]{display:none;}
+  .tool-btn.ink-width[hidden]{display:none;}
+  .tool-btn.ink-width{margin-left:-2px;}
+  .tb-drop-item .ink-width-line{width:48px;height:14px;vertical-align:middle;margin-right:6px;}
+  .tb-drop-item .ink-width-line + span{font-family:'IBM Plex Mono',monospace;font-size:10px;}
+  .hex-reset.pipette-reset{margin-left:-4px;align-self:center;}
+  .hex-reset.pipette-reset[hidden]{display:none;}
   /* The proposed look, worn or not (54-fluent-skin.js). */
   .topbar > .icon-btn.skin-toggle{width:auto;padding:0 9px;font-size:11px;}
   @media (max-width: 720px){ .topbar > .icon-btn.skin-toggle{width:34px;padding:0;font-size:8.5px;} }
@@ -1256,6 +1259,10 @@
     color:var(--ink-faint);cursor:grab;touch-action:none;border-bottom:1px solid var(--line);}
   .minimap-grip:active{cursor:grabbing;}
   .minimap-grip svg{width:12px;height:8px;}
+  .minimap-size{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;touch-action:none;
+    color:var(--ink-faint);display:flex;align-items:flex-end;justify-content:flex-end;padding:2px;box-sizing:border-box;}
+  .minimap-size:hover{color:var(--accent);}
+  .minimap-size svg{width:10px;height:10px;}
   .minimap-canvas{display:block;width:100%;flex:1 1 auto;min-height:0;cursor:pointer;touch-action:none;}
   .side-tab-handle{
     position:absolute;left:0;top:0;
@@ -3423,6 +3430,7 @@
   .style-row .style-reroute:disabled{opacity:0.3;cursor:default;}
   .style-select.select-face{display:inline-flex;align-items:center;justify-content:space-between;gap:5px;
     background-image:none;padding:0 5px;text-align:left;}
+  .select-face:not(.style-select){display:inline-flex;align-items:center;justify-content:space-between;gap:5px;cursor:pointer;}
   .select-face-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .select-face .tb-caret{width:9px;height:6px;flex:0 0 auto;color:var(--ink-faint);}
   .style-callout-add svg{display:block;}
@@ -3980,6 +3988,9 @@
     .topbar > *{transition:opacity 0.15s ease;}
     .topbar.slid > :not(.brand):not(.search-wrap):not(.toolrow){opacity:0;pointer-events:none;}
     .topbar.gone > :not(.brand):not(.search-wrap):not(.toolrow){display:none !important;}
+    /* The rows the keys left are empty, and so are the gaps beside them. */
+    .topbar.gone{row-gap:0;}
+    .topbar.gone > .toolrow{margin-top:6px;}
     .topbar.slid2 > .toolrow{opacity:0;pointer-events:none;}
     .topbar.gone2 > .toolrow{display:none !important;}
     /* And its rows keep to the top: a grid whose height is held for the
@@ -4527,7 +4538,23 @@ body.read-only img, body.read-only video, .media-viewer img{-webkit-touch-callou
 .style-bar-drop.drop-up .style-bar-drop-list, .touch-menu:not([hidden]), .tb-drop.up:not([hidden]){
   animation-name:menu-rise;transform-origin:bottom left;
 }
+/* Windows over the chart fade in with their card rising, and leave the same
+   way (.leaving, WINDOW_LEAVE_MS); a top bar's menu folds back up. */
+@keyframes veil-in{ from{opacity:0;} to{opacity:1;} }
+@keyframes veil-out{ from{opacity:1;} to{opacity:0;} }
+@keyframes window-rise{ from{opacity:0;transform:translateY(10px) scale(0.97);} to{opacity:1;transform:none;} }
+@keyframes window-sink{ from{opacity:1;transform:none;} to{opacity:0;transform:translateY(8px) scale(0.97);} }
+@keyframes menu-lift{ from{opacity:1;transform:none;} to{opacity:0;transform:translateY(-4px) scale(0.98);} }
+.about-overlay.open{animation:veil-in .16s ease;}
+.about-overlay.open > *{animation:window-rise .2s cubic-bezier(.2,.8,.2,1);}
+.about-overlay.leaving{display:flex;pointer-events:none;animation:veil-out .14s ease forwards;}
+.about-overlay.leaving > *{animation:window-sink .14s ease forwards;}
+.tb-drop[hidden].leaving{display:block;pointer-events:none;animation:menu-lift .12s ease forwards;}
+.tb-drop.up[hidden].leaving{transform-origin:bottom left;}
+.file-popover.leaving{display:flex;pointer-events:none;animation:menu-lift .12s ease forwards;transform-origin:top left;}
 @media (prefers-reduced-motion: reduce){
+  .about-overlay, .about-overlay > *, .file-popover, .tb-drop{animation:none !important;}
+  .tb-drop[hidden].leaving{display:none;}
   :where(button, [role="button"], .icon-btn, .node-style-btn){transition:none;}
   .style-bar-drop-list, .file-popover, .free-menu, .tag-menu, .bg-menu, .touch-menu, .tb-drop,
   .key-icon-menu, .key-add-menu{animation:none !important;}

@@ -9,6 +9,8 @@ var inkHand = null;               // the stroke or the erasing under way
 /* The pencil's colour from the eyedropper; null is the page's ink. Kept with
    each stroke as `c`. */
 var inkColour = null;
+/* How thick the pencil writes, in the chart's units; kept with a stroke as `w`. */
+var inkWidth = INK_WIDTH;
 
 function cleanInk(v){
   if(!Array.isArray(v)) return [];
@@ -94,7 +96,7 @@ function inkDown(ev){
   ev.stopPropagation();
   const w = clientToWorld(ev.clientX, ev.clientY);
   if(inkTool === 'pen'){
-    const path = el('path', Object.assign({class:'ink-stroke ink-wet', 'stroke-width': INK_WIDTH},
+    const path = el('path', Object.assign({class:'ink-stroke ink-wet', 'stroke-width': inkWidth},
                                           inkColour ? {style: 'stroke:' + inkColour} : {}), inkLayer);
     inkHand = {tool:'pen', id: ev.pointerId, pts:[w.x, w.y], last:{x: ev.clientX, y: ev.clientY}, path};
     path.setAttribute('d', inkPathOf(inkHand.pts));
@@ -126,7 +128,12 @@ function inkUp(ev){
     hand.path.remove();
     const p = hand.pts.map(v=> Math.round(v * 10) / 10);
     if(p.length === 2) p.push(p[0], p[1]);
-    applyEdit(()=>{ SETTINGS.ink = inkStrokes().concat([inkColour ? {pts: p, c: inkColour} : {pts: p}]); });
+    applyEdit(()=>{
+      const stroke = {pts: p};
+      if(inkWidth !== INK_WIDTH) stroke.w = inkWidth;
+      if(inkColour) stroke.c = inkColour;
+      SETTINGS.ink = inkStrokes().concat([stroke]);
+    });
   } else if(hand.changed){
     applyEdit(()=>{ if(hand.list.length) SETTINGS.ink = hand.list; else delete SETTINGS.ink; });
   }
