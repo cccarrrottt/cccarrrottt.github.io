@@ -432,6 +432,9 @@
   .tool-btn.pipette-reset{margin-left:-2px;}
   .tool-btn.pipette-reset svg{width:16px;height:16px;}
   .tool-btn.pipette-reset[hidden]{display:none;}
+  /* The proposed look, worn or not (54-fluent-skin.js). */
+  .topbar > .icon-btn.skin-toggle{width:auto;padding:0 9px;font-size:11px;}
+  @media (max-width: 720px){ .topbar > .icon-btn.skin-toggle{width:34px;padding:0;font-size:8.5px;} }
 
   /* ---------- Main area ---------- */
   /* No browser text selection on the canvas: nothing there is copyable text

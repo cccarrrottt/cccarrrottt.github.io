@@ -41,3 +41,7 @@ its own content; the tests do not read it, so nothing depends on it.
 Fonts the page loads for its interface from Google Fonts (Big Shoulders
 Display, IBM Plex Sans, IBM Plex Mono, Noto Color Emoji) are under the SIL Open Font License, served by Google and
 not stored here.
+
+The icons of the Fluent look (src/app/54-fluent-skin.js) are Microsoft's
+Fluent UI System Icons, https://github.com/microsoft/fluentui-system-icons,
+Copyright (c) 2020 Microsoft Corporation, under the MIT License.

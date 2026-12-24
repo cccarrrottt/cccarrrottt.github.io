@@ -6,6 +6,10 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.38.6 — "Two looks" (2026-12-24)
+
+- The owner's bar has a Fluent key beside About that lays the proposed look over the page and takes it off again: Fluent 2's greys, type and keys, the bar in two rows with words on its keys, the drawers' tabs as a rail, and Microsoft's Fluent UI System Icons in place of the page's own. The choice is kept in this browser; the chart is drawn as before either way.
+
 ## 0.38.5 — "Round one cell" (2026-12-24)
 
 - A character's portrait inside a double rim is cut at the inner rail, and the gutter between the rails is paper, so a line meeting the rim no longer shows over the picture. A heavier rim no longer runs over the words of the portrait's card.
