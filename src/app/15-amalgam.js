@@ -441,7 +441,8 @@ function drawAmalgam(list, ports){
   /* …and where each lineage lands, in bar order, so every operator of a sum of
      three or more has its own joint. */
   barJointNow = {to: m.b.id, at: m.dimple, ux: m.ux, uy: m.uy, junction: m.junction,
-                 lands: m.allMembers.map((e, i)=> ({from: e.from, off: m.landingsAll[i], at: barPoint(m, m.landingsAll[i])}))};
+                 lands: m.allMembers.map((e, i)=> ({from: e.from, off: m.landingsAll[i], at: barPoint(m, m.landingsAll[i]),
+                                                     ink: amalgamMemberColor(e)}))};
   try{
     m.members.forEach((e, i)=> drawBarLineage(m, e, i));
     drawBarReach(m);
@@ -1106,8 +1107,11 @@ function drawMergedArrow(b, stem, colors, ring, side){
     else drawArrowHead(arrowLayer, at.x, at.y, startAngleDeg(route), paint, '', b.id, null, 0, os.openIn);
   }
   /* The merged arrow's note and callouts wear its gradient too, not its first colour. */
-  drawEdgeNote(os.note, route, os.notePos, '', b.id, os.noteAt, paint, os.noteBg);
-  drawCalloutLeaders('', b.id, route, paint);
+  /* On the line as drawn: on a curve, the curve, not its route. */
+  const onLine = os.routing === 'curve' && !os.sinusoid && route.length > 2
+    ? curveThrough(route, CURVE_STEP, {start: cutIn > 0, end: cutOut > 0}) : route;
+  drawEdgeNote(os.note, onLine, os.notePos, '', b.id, os.noteAt, paint, os.noteBg);
+  drawCalloutLeaders('', b.id, onLine, paint, route);
   edgeHit(d, '', b.id);
 }
 /* A disc of paper under a bead, never dimmed, so a faded bead does not show the

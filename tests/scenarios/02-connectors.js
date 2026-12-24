@@ -9191,3 +9191,34 @@
     check('a sum\'s operator, taken in hand, carries its result along the bar and stays its junction', out.moved > 20 && out.noteAt === out.was, JSON.stringify(out));
     check('a route that crosses a line already drawn costs more than one that does not; meeting its end is no crossing', out.cross === 60 && out.touch === 0, JSON.stringify(out));
   });
+
+  await scenario("a note along an amalgam's curved arrow follows the curve, and its straight drop offers three corners", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const X = 40000, Y = 40000;
+      applyEdit(() => {
+        workingNodes.push(['ac1', 'Parent 1', null, null, null, null, {pos: [X, Y]}]);
+        workingNodes.push(['ac2', 'Parent 2', null, null, null, null, {pos: [X + 260, Y]}]);
+        workingNodes.push(['acA', 'Amalgam', ['ac1', 'ac2'], null, null, null, {merge: true, pos: [X + 560, Y + 240]}]);
+        EDGE_STYLES.push({from: '', to: 'acA', routing: 'curve', note: 'along the curve', noteAlong: true});
+      });
+      await wait(200);
+      const path = [...document.querySelectorAll('.edge-note-along-path')].find(p => p.closest('.edge-note') &&
+        p.closest('.edge-note').dataset.to === 'acA');
+      const frame = path && path.closest('.edge-note').querySelector('.edge-note-along-frame');
+      /* No step a hair long at the ends of the band, which would turn its cap askew. */
+      const fp = frame ? frame.getAttribute('d').match(/-?[\d.]+/g).map(Number) : [];
+      const step = (i, j)=> Math.hypot(fp[i] - fp[j], fp[i + 1] - fp[j + 1]);
+      const ends = fp.length >= 8 && step(0, 2) > 0.5 && step(fp.length - 2, fp.length - 4) > 0.5;
+      /* The drop offers a corner a quarter in from each end besides its middle. */
+      applyEdit(() => { const s = EDGE_STYLES.find(s => s.from === '' && s.to === 'acA'); s.routing = 'orthogonal'; s.note = ''; });
+      applyEdit(() => { const f = workingEntry('acA'); const o = optsOf(f.entry); o.pos = [X + 130, Y + 300]; putEntry(f.index, f.entry, o); });
+      await wait(120); bendHoverTarget = null; showBendsFor('', 'acA'); await wait(60);
+      const marks = document.querySelectorAll('#bendLayer .bend-ghost').length;
+      return {found: !!path, points: path ? (path.getAttribute('d').match(/L/g) || []).length : 0, ends, marks};
+    });
+    check('a note along an amalgam\'s curved arrow is laid on the curve, not on the bends under it', out.found && out.points > 60, JSON.stringify(out));
+    check('…and its band ends square to the line', out.ends, JSON.stringify(out));
+    check('a merge\'s straight drop offers three corners to take, none at its ends', out.marks === 3, JSON.stringify(out));
+  });
+

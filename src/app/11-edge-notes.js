@@ -512,6 +512,44 @@ function mathJointOf(bj, from){
   if(bj.junction > lo + 0.5 && bj.junction < hi - 0.5) return bj;
   return {to: bj.to, at: {x: (a.at.x + b.at.x) / 2, y: (a.at.y + b.at.y) / 2}, ux: bj.ux, uy: bj.uy};
 }
+/* How tall a sum's sign is drawn: its strokes' cell of ten, in chart units. */
+const MATH_SIGN_H = 11;
+/* A glyph's strokes (STROKE_CHARS: absolute M, L, H, V, C, A, Z) scaled by k
+   and moved to (ox, oy). */
+function placedStrokes(d, k, ox, oy){
+  const ARGS = {M: 2, L: 2, H: 1, V: 1, C: 6, A: 7};
+  const X = v=> +(ox + v * k).toFixed(2), Y = v=> +(oy + v * k).toFixed(2), S = v=> +(v * k).toFixed(2);
+  const out = [];
+  let cmd = null, a = [];
+  for(const tk of d.match(/[MLHVCAZ]|-?(?:\d+\.?\d*|\.\d+)/g) || []){
+    if(tk === 'Z'){ out.push('Z'); continue; }
+    if(/[MLHVCA]/.test(tk)){ cmd = tk; a = []; continue; }
+    a.push(+tk);
+    if(a.length < ARGS[cmd]) continue;
+    if(cmd === 'H') out.push('H' + X(a[0]));
+    else if(cmd === 'V') out.push('V' + Y(a[0]));
+    else if(cmd === 'A') out.push(`A${S(a[0])} ${S(a[1])} ${a[2]} ${a[3]} ${a[4]} ${X(a[5])} ${Y(a[6])}`);
+    else{
+      const pts = [];
+      for(let n = 0; n < a.length; n += 2) pts.push(X(a[n]) + ' ' + Y(a[n + 1]));
+      out.push(cmd + pts.join(' '));
+      if(cmd === 'M') cmd = 'L';
+    }
+    a = [];
+  }
+  return out.join('');
+}
+/* A sum's operator wears the colours that meet at it, in bar order, as the
+   junction's bead of a merge does. */
+function mathJointPaint(bj, from, at, reach){
+  const lands = (bj.lands || []).slice().sort((a, b)=> a.off - b.off);
+  const k = lands.findIndex(l=> l.from === from);
+  const two = lands.length < 3 || k <= 0 ? lands : [lands[k - 1], lands[k]];
+  const inks = two.map(l=> l.ink).filter(Boolean);
+  if(!inks.length) return null;
+  return makeEdgeGradient(inks, [{x: at.x - bj.ux * reach, y: at.y - bj.uy * reach},
+                                 {x: at.x + bj.ux * reach, y: at.y + bj.uy * reach}]);
+}
 function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
   /* An empty note is drawn only while being written; an emptied note is deleted
      on commit. */
@@ -554,6 +592,7 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
      placed once its size is known. */
   const joint = sum && barJointNow && barJointNow.to === to ? mathJointOf(barJointNow, from) : null;
   if(joint){ x = joint.at.x; y = joint.at.y - EDGE_NOTE_OFFSET; }
+  const jointBar = joint ? barJointNow : null;
   /* Only the side asked for: notes are placed by the reader, never moved away
      from entries. */
   const g = el('g', {class:'edge-note' + (joint ? ' math-op' : ''), 'data-from':from, 'data-to':to}, arrowLayer);
@@ -595,13 +634,24 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
   t.style.textAnchor = 'start';
   const fit = { maxWidth: EDGE_NOTE_MAXW, fontSize: EDGE_NOTE_FS, family: EDGE_NOTE_FAMILY };
   const maxChars = Math.max(10, Math.round(EDGE_NOTE_MAXW / (EDGE_NOTE_FS * 0.58)));
-  renderNodeText(t, text, y, x, maxChars, EDGE_NOTE_LINE_H, EDGE_NOTE_FS / NODE_FS,
+  /* A sum's sign is drawn in the strokes the buttons draw it in. */
+  const sign = sum && STROKE_CHARS[mathOpOf(text)];
+  const k = MATH_SIGN_H / 10;
+  let signPath = null;
+  if(sign){
+    /* Laid out in the chart's own units, so a gradient across the square
+       reads the same on the sign as on its frame. */
+    signPath = el('path', {class: 'edge-note-sign', d: placedStrokes(sign[1], k, x - sign[0] * k / 2, y - 5 * k),
+                           fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, g);
+    t.remove();
+  } else renderNodeText(t, text, y, x, maxChars, EDGE_NOTE_LINE_H, EDGE_NOTE_FS / NODE_FS,
                  {fontSize: EDGE_NOTE_FS, family: EDGE_NOTE_FAMILY}, fit);
   // Sized from what the text actually measures, so the plate fits the
   // words rather than a guess at their width.
   /* Sized from the ink, a pixel clear of the frame (see textInsetFor). */
-  const ink = inkBoxOf(t, Array.from(g.childNodes).filter(c=> c !== t && c !== plate));
-  const bb = ink || t.getBBox();
+  const ink = signPath ? null : inkBoxOf(t, Array.from(g.childNodes).filter(c=> c !== t && c !== plate));
+  const bb = signPath ? {x: x - sign[0] * k / 2, y: y - GRID / 2, width: sign[0] * k, height: GRID}
+                     : (ink || t.getBBox());
   const inset = TEXT_GAP + (noteStyle.noteFrame ? EDGE_NOTE_FRAME_W / 2 : 0);
   /* An empty plate gets the size of a short word. */
   const emptyW = EDGE_NOTE_FS * 4, emptyH = EDGE_NOTE_LINE_H;
@@ -613,6 +663,14 @@ function drawEdgeNote(text, pts, pos, from, to, at, paint, bg){
     const cx = tx + tw / 2, cy = ty + th / 2;
     pw = ph = Math.max(GRID, tw, th);
     px2 = cx - pw / 2; py2 = cy - ph / 2;
+    /* …in the colours that meet there, across the square as it stands. */
+    const ink = jointBar && mathJointPaint(jointBar, from, {x: cx, y: cy}, pw / 2);
+    if(ink){
+      t.style.fill = ink;
+      if(noteStyle.noteFrame) plate.style.stroke = ink;
+      paint = ink;
+    }
+    if(signPath) signPath.style.stroke = paint || 'currentColor';
   }
   /* Rounded no more than its inset (see inkCornerR). */
   if(!noteStyle.noteSquare) plate.setAttribute('rx', inset.toFixed(2));
@@ -768,7 +826,10 @@ function drawNoteAlong(g, text, pts, f, m, px, py, pos, paint, bg, style){
     /* The ink runs a frame's width past the ground at each end. */
     const outer = alongSlice(run, a0 - pad - EDGE_NOTE_FRAME_W, a1 + pad + EDGE_NOTE_FRAME_W);
     if(piece.length > 1){
-      const dOf = (q)=> q.map((p, i)=> (i ? 'L' : 'M') + p.x.toFixed(2) + ',' + p.y.toFixed(2)).join(' ');
+      /* A step a hair long at an end would turn its square cap askew. */
+      const thin = (q)=> q.filter((p, i)=> i === 0 || i === q.length - 1 ||
+        (Math.hypot(p.x - q[0].x, p.y - q[0].y) > 0.5 && Math.hypot(p.x - q[q.length - 1].x, p.y - q[q.length - 1].y) > 0.5));
+      const dOf = (q)=> thin(q).map((p, i)=> (i ? 'L' : 'M') + p.x.toFixed(2) + ',' + p.y.toFixed(2)).join(' ');
       const d = dOf(piece);
       const band = inkH.up + inkH.down + TEXT_GAP * 2;
       const round = !!(style && style.noteSquare === false);
@@ -797,6 +858,9 @@ function drawNoteAlong(g, text, pts, f, m, px, py, pos, paint, bg, style){
         }
         return;
       }
+      /* Bent with a curve, the band's joins are round: a miter on its dense
+         points stands out as a spike. */
+      if(!straight) look['stroke-linejoin'] = 'round';
       const ground = el('path', Object.assign({class:'edge-note-along-ground', d,
                                                'stroke-width': band.toFixed(2)}, look));
       if(bg) ground.style.stroke = bg;

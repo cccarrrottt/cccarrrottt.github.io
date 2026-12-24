@@ -865,8 +865,8 @@ const drawOne = (n)=>{
   /* An empty box is one grid step square, the smallest box that holds words
      (see GRID). */
   /* A figure closes on its words, then grows to what its outline needs
-     (figureFit); empty, it is a short word's size. */
-  const figBox = fig ? figureFit(fig, Math.max(maxInkW + inkPad*2, 2*GRID), Math.max(maxTotalH + inkPad*2, GRID)) : null;
+     (figureFit); empty, it is the outline round one grid square. */
+  const figBox = fig ? figureFit(fig, Math.max(maxInkW + inkPad*2, GRID), Math.max(maxTotalH + inkPad*2, GRID)) : null;
   const emptyBox = closesOnInk && !manual && !(maxInkW > 0) && !fig;
   if(!manual && figBox){
     n.w = w = round2(figBox.w);
@@ -1527,6 +1527,7 @@ const drawOne = (n)=>{
     // A portrait clipped to the circle, the ring drawn over its edge. Without
     // an image the circle is empty.
     const cx = n.x+n.w/2, cy = n.y+h/2, r = n.w/2;
+    const dbl = borderKey === 'double' && !isWavyPortrait(n);
     if(n.image && isBio){
       const clipId = defId('bioclip-', n.id);
       const clip = el('clipPath', {id:clipId}, nodeDefs);
@@ -1534,13 +1535,17 @@ const drawOne = (n)=>{
       if(isWavyPortrait(n)) el('path', {d: rippledCirclePath(cx, cy, r, rippleCount(r))}, clip);
       /* Cut a quarter of the ring's width inside its middle, so the picture
          always runs under the ring (see also CROP_BLEED). */
-      else el('circle', {cx, cy, r: r - Math.min(1, borderWOf(n)/4)}, clip);
+      else el('circle', {cx, cy, r: r - (dbl ? dblOffOf(n) + dblLineOf(n) / 4 : Math.min(1, borderWOf(n)/4))}, clip);
       const img = el('image', {
         x: cx-r, y: cy-r, width: r*2, height: r*2,
         'clip-path': `url(#${clipId})`,
         preserveAspectRatio: 'xMidYMid slice'
       }, g);
       wearPicture(img, n.image, n.anim);
+      /* A double rim's gutter is paper, as a box's is, so a line meeting
+         the outer rail never shows inside it. */
+      if(dbl) el('circle', {cx, cy, r, class: 'bio-gutter',
+                            style: `fill:none;stroke:var(--panel);stroke-width:${(2 * dblOffOf(n)).toFixed(3)};`}, g);
     }
     /* Named, so the stylesheet tells the pad from the border by class, not by
        order. */

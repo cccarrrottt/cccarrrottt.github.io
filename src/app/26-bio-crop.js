@@ -93,6 +93,8 @@ function drawOneBioCard(n, already){
   const tabbed = n.multiLang && !own;
   /* A box's card wears its border: weight and waves. */
   const rimW = own ? borderWOf(n) : bioRimWOf(n);
+  /* A heavier rim takes its added width inside, so the words keep clear of it. */
+  const inset = BIO_CARD_INSET + Math.max(0, rimW - (own ? NODE_BORDER_W : BIO_RIM_W)) / 2;
   const wavy = own ? borderStyleOf(n) === 'wavy' : isWavyPortrait(n);
   const shownText = own ? n.popText : tabbed ? textForActive(n, activeLangTab.get(n.id)) : n.label;
   /* As wide as its first tab's words, whichever tab shows, so the chips do not
@@ -115,10 +117,10 @@ function drawOneBioCard(n, already){
     block = measureTextBlock(shownText, maxChars, lineH, fontScale, {fontSize, family: fontFamily}, fit);
   }
   if(firstBlock.width > 0 || block.width > 0)
-    w = round2(Math.max(firstBlock.width, block.width) + BIO_CARD_INSET*2);
+    w = round2(Math.max(firstBlock.width, block.width) + inset*2);
   /* An empty card is one line high. */
   const blank = !(block.width > 0);
-  if(blank && !(firstBlock.width > 0)) w = round2(Math.max(NODE_FIT_MINH * 2, BIO_CARD_INSET * 2 + fontSize * 2));
+  if(blank && !(firstBlock.width > 0)) w = round2(Math.max(NODE_FIT_MINH * 2, inset * 2 + fontSize * 2));
   /* …and never narrower than its row of chips: standing out past the card's end, the last of them was over
      the paper. */
   if(tabbed && Array.isArray(n.langTabs) && n.langTabs.length)
@@ -126,8 +128,8 @@ function drawOneBioCard(n, already){
   /* Height from the same arithmetic as an entry: ink, padding, minimum. */
   /* …and now the same pixel off the ink every box keeps (see
      textInsetFor), the card's border being a plain one-pixel line. */
-  const h = !blank ? round2(block.height + BIO_CARD_INSET*2)
-                   : round2(Math.max(NODE_FIT_MINH * 0.6, lineH + BIO_CARD_INSET*2));
+  const h = !blank ? round2(block.height + inset*2)
+                   : round2(Math.max(NODE_FIT_MINH * 0.6, lineH + inset*2));
 
   /* Which side the card stands on: right, or left when only the right is
      occupied. */
