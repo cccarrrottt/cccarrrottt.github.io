@@ -26,9 +26,6 @@ export function placeText(d){ return `${d.repo}/${d.path}@${d.branch}`; }
    PLACE_KEPT_MS, or an editor after a move would save into the old file.
    Without either, the deployed place. */
 export const PLACE_VARIABLE = 'RIZOMATICA_DATA';
-/* The variable's name before 0.34.0, still read when the new one is absent;
-   only the new one is written. */
-export const FORMER_PLACE_VARIABLE = 'RHIZOME_DATA';
 export const PLACE_KEPT_MS = 60e3;
 const placeKept = new Map();
 export function keepPlace(env, value){ placeKept.set(String(env.REPO), {value, until: Date.now() + PLACE_KEPT_MS}); }
@@ -38,7 +35,7 @@ async function readPlaceVariable(env, token, name = PLACE_VARIABLE){
   const res = await fetch(`https://api.github.com/repos/${env.REPO}/actions/variables/${name}`, {
     headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token, 'User-Agent': 'rizomatica-edit'}});
   // Not there is an answer: the chart is where the service was deployed to.
-  if(res.status === 404) return name === PLACE_VARIABLE ? readPlaceVariable(env, token, FORMER_PLACE_VARIABLE) : '';
+  if(res.status === 404) return '';
   if(!res.ok) return null;
   const v = await res.json();
   return v && typeof v.value === 'string' ? v.value.trim() : '';

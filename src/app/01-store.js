@@ -139,24 +139,6 @@ function carryOverKey(oldKey, newKey){
   return newKey;
 }
 
-/* Every Rhizome-era key is copied to its Rizomatica name once, at boot, before
-   any part reads one. Only once, because the page removes some on purpose
-   (sign-out, back to English). IndexedDB names are unchanged. */
-const CARRIED_RHIZOME = 'rizomatica.carried';
-(function carryOverRhizome(){
-  if(!STORAGE_OK) return;
-  try{
-    if(localStorage.getItem(CARRIED_RHIZOME) !== null) return;
-    const old = [];
-    for(let i = 0; i < localStorage.length; i++){
-      const k = localStorage.key(i);
-      if(k && k.indexOf('rhizome.') === 0) old.push(k);
-    }
-    old.forEach(k=> carryOverKey(k, 'rizomatica.' + k.slice('rhizome.'.length)));
-    localStorage.setItem(CARRIED_RHIZOME, '1');
-  }catch(e){}
-})();
-
 /* Chart keys are one per document, so all of localStorage is swept; keys are
    collected first, since writing mid-walk can skip one. */
 (function carryOverCharts(){

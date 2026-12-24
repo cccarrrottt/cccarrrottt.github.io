@@ -930,9 +930,7 @@ function entryModelOf(item){
          ? ((opts.rot % 360) + 360) % 360 : 0,
     // A hand-set box size, from dragging a node's corner. Absent means the
     // box sizes itself to its text.
-    /* A number and a result are the size of what they hold, always, as
-       an entry left to size itself is. */
-    size: (opts && !mathKindOf(opts, shape) && Array.isArray(opts.size) && opts.size.length===2 &&
+    size: (opts && Array.isArray(opts.size) && opts.size.length===2 &&
            opts.size.every(v=>typeof v==='number' && Number.isFinite(v)))
           ? {w:opts.size[0], h:opts.size[1]} : null
   };

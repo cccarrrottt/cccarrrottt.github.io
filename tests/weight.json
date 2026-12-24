@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 214377,
-  "page": 20412,
+  "reader": 215141,
+  "page": 20220,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -198,6 +198,13 @@
       "reader": 214377,
       "page": 20412,
       "why": "0.38.3: a sum's operator held as its junction, and routes that count the lines they cross"
+    },
+    {
+      "date": "2026-12-24",
+      "version": "0.38.5",
+      "reader": 215141,
+      "page": 20220,
+      "why": "A sum's sign laid out in strokes and its colours, a number's colour on the style bar; drawn by every reader"
     }
   ]
 }

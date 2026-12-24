@@ -1679,7 +1679,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
       if(u.pathname === '/repos/owner/site/git/refs/heads/main') asked.push({path: 'ref', by: auth});
       return plain(url, init);
     };
-    gh.users['tok-app'] = 'rhizome[bot]';
+    gh.users['tok-app'] = 'rizomatica[bot]';
     const before = gh.dataAt(gh.head);
     r = await svc.fetch(new Request(SVC + '/save', {method: 'POST', headers: {Authorization: 'Bearer ' + ed, Origin: SITE,
       'Content-Type': 'application/json'}, body: JSON.stringify({base: gitSha(before), chart: edit(before, c => c.refs.push({key: 'by-app', title: 'Through the app'}))})}), AENV);
@@ -1715,7 +1715,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     body = await r.json();
     const opened = gh.issues[0];
     check('a reader\'s suggestion is opened by the app, saying whose it is, so they need no access to the repository',
-          r.status === 200 && opened && opened.user.login === 'rhizome[bot]' && body.suggestion.login === 'a-reader' && body.suggestion.mine === true
+          r.status === 200 && opened && opened.user.login === 'rizomatica[bot]' && body.suggestion.login === 'a-reader' && body.suggestion.mine === true
           && asked.some(a => a.body && JSON.stringify(a.body.permissions) === JSON.stringify({issues: 'write'})), r.status + ' ' + JSON.stringify(body));
     r = await svc.fetch(new Request(SVC + '/suggestions/open', {headers: {Origin: SITE}}), AENV);
     body = await r.json();
@@ -1727,7 +1727,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     gh.historyBy = [];
     r = await svc.fetch(new Request(SVC + '/history?page=1', {headers: {Origin: SITE}}), AENV);
     body = await r.json();
-    check('the file\'s history is read with the app\'s token', r.status === 200 && body[0].sha === gh.head && gh.historyBy[0] === 'rhizome[bot]',
+    check('the file\'s history is read with the app\'s token', r.status === 200 && body[0].sha === gh.head && gh.historyBy[0] === 'rizomatica[bot]',
           r.status + ' ' + JSON.stringify(gh.historyBy));
     r = await svc.fetch(new Request(SVC + '/chart-at?sha=' + gh.head, {headers: {Origin: SITE}}), AENV);
     check('and so is the file as a save left it', r.status === 200 && await r.text() === gh.dataAt(gh.head), String(r.status));
@@ -1738,7 +1738,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
           && /max-age=\d+/.test(r.headers.get('Cache-Control') || ''), r.status + ' ' + JSON.stringify(body).slice(0, 200));
     gh.historyBy = [];
     r = await svc.fetch(new Request(SVC + '/history?in=' + encodeURIComponent('elsewhere/other/chart.json@main'), {headers: {Origin: SITE}}), AENV);
-    check('another repository than the chart\'s is never read with it', gh.historyBy.every(b => b !== 'rhizome[bot]'), JSON.stringify(gh.historyBy));
+    check('another repository than the chart\'s is never read with it', gh.historyBy.every(b => b !== 'rizomatica[bot]'), JSON.stringify(gh.historyBy));
     r = await svc.fetch(new Request(SVC + '/chart-at?sha=' + encodeURIComponent('../x y'), {headers: {Origin: SITE}}), AENV);
     check('a save that is not named by a commit is refused', r.status === 400, String(r.status));
     r = await svc.fetch(new Request(SVC + '/chart-at?sha=main', {headers: {Origin: SITE}}), AENV);
@@ -1751,11 +1751,11 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     gh.contentsBy = [];
     r = await svc.fetch(new Request(SVC + '/chart-at?sha=' + gh.head + '&in=' + encodeURIComponent('owner/site/secrets/keys.json@main'), {headers: {Origin: SITE}}), AENV);
     check('another file of the chart\'s repository is never read with the app\'s token',
-          gh.contentsBy.every(([, by]) => by !== 'rhizome[bot]'), JSON.stringify(gh.contentsBy));
+          gh.contentsBy.every(([, by]) => by !== 'rizomatica[bot]'), JSON.stringify(gh.contentsBy));
     gh.contentsBy = [];
     r = await svc.fetch(new Request(SVC + '/chart-at?sha=' + gh.head + '&in=' + encodeURIComponent('owner/site/old/chart.json@main'), {headers: {Origin: SITE}}), AENV);
     check('but the chart\'s file where it was before a move is',
-          gh.contentsBy.some(([, by]) => by === 'rhizome[bot]'), JSON.stringify(gh.contentsBy));
+          gh.contentsBy.some(([, by]) => by === 'rizomatica[bot]'), JSON.stringify(gh.contentsBy));
     {
       let room = 1;
       const RENV = {...AENV, READ_LIMIT: {limit: async () => ({success: room-- > 0})}};
@@ -1899,13 +1899,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     const get = (p, t) => svc.fetch(new Request(SVC + p, {headers: H(t)}), ENV);
     const send = (p, t, b) => svc.fetch(new Request(SVC + p, {method: 'POST', headers: H(t), body: JSON.stringify(b)}), ENV);
 
-    // The place as the variable was called before the rename of 0.34.0
-    // is still the place, while the new one is not there.
-    g.variables.set('RHIZOME_DATA', 'owner/site/data/chart.json@main');
-    let res = await get('/me', tok), got = await res.json();
-    check('a place kept under the variable\'s former name, RHIZOME_DATA, is still where the chart is',
-          res.status === 200 && got.data === 'owner/site/data/chart.json@main', JSON.stringify(got));
-    g.variables.delete('RHIZOME_DATA');
+    let res, got;
     // Where a fork's chart is before its first Save: nowhere, which is a
     // chart with nothing in it.
     g.variables.set('RIZOMATICA_DATA', 'owner/site/data/chart.json@main');

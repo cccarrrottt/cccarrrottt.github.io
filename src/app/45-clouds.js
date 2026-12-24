@@ -687,7 +687,7 @@ let cloudPreviewDb = null;
 function cloudPreviewStore(){
   if(!cloudPreviewDb) cloudPreviewDb = new Promise(done=>{
     try{
-      const rq = indexedDB.open('rhizome-cloud-previews', 1);
+      const rq = indexedDB.open('rizomatica-cloud-previews', 1);
       rq.onupgradeneeded = ()=> rq.result.createObjectStore('p');
       rq.onsuccess = ()=> done(rq.result);
       rq.onerror = ()=> done(null);

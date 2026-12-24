@@ -1,6 +1,6 @@
 # Rizomatica API
 
-**Version 0.38.5** — see `CHANGELOG.md` (generated, like the history in the
+**Version 0.38.6** — see `CHANGELOG.md` (generated, like the history in the
 chart's About panel, from `VERSION_LOG` in `src/app/20-about.js`).
 
 Rizomatica API is a platform that draws, edits and publishes an interactive
@@ -8,11 +8,7 @@ chart. *Encyclopedia Rizomatica*, a continuity map of the Transformers G1
 "OG World", is the chart it publishes at <https://encyclopediarizomatica.github.io>.
 The repository is the only place the chart lives.
 
-Formerly *Rhizome Project*, before that *Axiom Nexus*. Older names are still
-read: `RHIZOME_*` variables and secrets when no `RIZOMATICA_*` one exists,
-`rhizome.*` browser keys (copied once by `carryOverRhizome`), the IndexedDB
-names, the `rhizome-suggestion:` issue mark, and the old `rhizome-api`
-service for drive pictures picked before the rename.
+Formerly *Axiom Nexus*; browser keys kept under that name are still read.
 
 How the code is worked on, and what has already been decided, is in
 [CLAUDE.md](CLAUDE.md). To run a copy of your own, see
@@ -189,7 +185,7 @@ node tools/shards.js [src]        the same in four parallel shards
 node tests/regression.js --only=callout   one scenario by name
 ```
 
-The browser suite is 233 named scenarios, independent of one another.
+The browser suite is 237 named scenarios, independent of one another.
 
 ## Licence
 

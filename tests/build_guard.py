@@ -687,20 +687,20 @@ def main():
     # CI (tools/where.py), not by a file it had to change: the build writes
     # what the environment says in place of 00-config.js's lines, in the
     # single page and the site alike, and the file stays as it was.
-    told = {'RIZOMATICA_SITE': 'https://alice.github.io/rhizome', 'RIZOMATICA_API': '',
-            'RIZOMATICA_REPO': 'alice/rhizome', 'RIZOMATICA_DATA': 'alice/charts/data/chart.json@trunk'}
+    told = {'RIZOMATICA_SITE': 'https://alice.github.io/rizomatica', 'RIZOMATICA_API': '',
+            'RIZOMATICA_REPO': 'alice/rizomatica', 'RIZOMATICA_DATA': 'alice/charts/data/chart.json@trunk'}
     r = run(tmp, extra_env=told)
     nexus = (tmp / 'dist' / 'rizomatica.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     site_page = (tmp / 'dist' / 'site' / 'index.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
     program = ''.join((tmp / 'dist' / 'site' / n).read_text(encoding='utf-8') for n in site_files(tmp) if n.endswith('.js')) if r.returncode == 0 else ''
-    said = ["site: 'https://alice.github.io/rhizome'", "api: ''", "repo: 'alice/rhizome'", "data: 'alice/charts/data/chart.json@trunk'"]
+    said = ["site: 'https://alice.github.io/rizomatica'", "api: ''", "repo: 'alice/rizomatica'", "data: 'alice/charts/data/chart.json@trunk'"]
     check('a copy told where it lives carries that in its program, in the page and on the site',
           all(x in nexus for x in said)
           # minified on the site, so quoted either way
           and all(re.search(re.escape(x.split(': ')[0]) + r':\s*["\']' + re.escape(x.split(": '")[1].rstrip("'")) + r'["\']', program)
                   for x in said), r.stdout + r.stderr)
     check('and names that site in its preview, with no service in its policy',
-          'og:url" content="https://alice.github.io/rhizome/"' in site_page and config.get('api', '-') not in site_page.split('<!-- @@PAGE:BEGIN@@ -->')[0])
+          'og:url" content="https://alice.github.io/rizomatica/"' in site_page and config.get('api', '-') not in site_page.split('<!-- @@PAGE:BEGIN@@ -->')[0])
     check('and leaves 00-config.js as it was', part.read_text(encoding='utf-8') == text)
     r = run(tmp, extra_env={'RIZOMATICA_SITE': "https://x.example/'+alert(1)+'"})
     check('an address that would end the string it is written into stops the build',
@@ -762,10 +762,10 @@ def main():
           and own.get('owners') == wrangler.get('OWNERS') and own.get('data') == config.get('data')
           and own.get('data_here') == str(config.get('data', '').lower().startswith(config.get('repo', '').lower() + '/')).lower(),
           str(own) + err)
-    code, fork, err = where(GITHUB_REPOSITORY='Alice/rhizome', GITHUB_REPOSITORY_OWNER='Alice')
+    code, fork, err = where(GITHUB_REPOSITORY='Alice/rizomatica', GITHUB_REPOSITORY_OWNER='Alice')
     check('a fork lives where Pages serves it, is edited by its owner, and keeps its chart in itself, in data/',
-          code == 0 and fork.get('upstream') == 'false' and fork.get('site') == 'https://alice.github.io/rhizome'
-          and fork.get('owners') == 'Alice' and fork.get('data') == 'Alice/rhizome/data/chart.json@main'
+          code == 0 and fork.get('upstream') == 'false' and fork.get('site') == 'https://alice.github.io/rizomatica'
+          and fork.get('owners') == 'Alice' and fork.get('data') == 'Alice/rizomatica/data/chart.json@main'
           and fork.get('media_dir') == 'data/media'
           and fork.get('origins') == 'https://alice.github.io', str(fork) + err)
     check('with no Cloudflare of its own, a fork has no service, and deploys none',
@@ -776,7 +776,7 @@ def main():
     code, user_site, err = where(GITHUB_REPOSITORY='bob/Bob.github.io')
     check('a fork named <owner>.github.io is served at the top of that address',
           code == 0 and user_site.get('site') == 'https://bob.github.io', str(user_site) + err)
-    code, told, err = where(GITHUB_REPOSITORY='Alice/rhizome', RIZOMATICA_DATA='alice/charts/chart.json',
+    code, told, err = where(GITHUB_REPOSITORY='Alice/rizomatica', RIZOMATICA_DATA='alice/charts/chart.json',
                             RIZOMATICA_SITE='https://charts.example/', RIZOMATICA_API='https://api.charts.example',
                             RIZOMATICA_EDITORS='carol')
     check("a fork's variables win, and its chart may be in another repository, at its top",
@@ -798,8 +798,8 @@ def main():
         return io.BytesIO(_json.dumps(body).encode())
     real_open, wm.urllib.request.urlopen = wm.urllib.request.urlopen, cf_answer
     try:
-        one = wm.where({'GITHUB_REPOSITORY': 'Alice/rhizome', 'GITHUB_REPOSITORY_OWNER': 'Alice', 'CLOUDFLARE_API_TOKEN': 't'})
-        both = wm.where({'GITHUB_REPOSITORY': 'Alice/rhizome', 'CLOUDFLARE_API_TOKEN': 't', 'CLOUDFLARE_ACCOUNT_ID': 'acc-1'})
+        one = wm.where({'GITHUB_REPOSITORY': 'Alice/rizomatica', 'GITHUB_REPOSITORY_OWNER': 'Alice', 'CLOUDFLARE_API_TOKEN': 't'})
+        both = wm.where({'GITHUB_REPOSITORY': 'Alice/rizomatica', 'CLOUDFLARE_API_TOKEN': 't', 'CLOUDFLARE_ACCOUNT_ID': 'acc-1'})
     finally:
         wm.urllib.request.urlopen = real_open
     check('a fork with only a Cloudflare token finds its account, deploys its service, and is told where to set sign-in up',
@@ -808,7 +808,7 @@ def main():
     check('and with the account given as a secret, it is not asked, nor handed on as an output',
           both['deploy'] == 'true' and both['cf_account'] == '' and sum('/accounts?' in u for u in asked) == 1, str(asked))
     check('our own copy has no setup link to show', own.get('setup') == '', str(own))
-    code, _, err = where(GITHUB_REPOSITORY='Alice/rhizome', RIZOMATICA_DATA='alice/charts')
+    code, _, err = where(GITHUB_REPOSITORY='Alice/rizomatica', RIZOMATICA_DATA='alice/charts')
     check('a place for the chart with no file in it is refused', code != 0 and 'RIZOMATICA_DATA' in err, err)
 
     part.write_text(text.replace("site: '", "site: \"").replace(f"{old_site}',", f'{old_site}",'), encoding='utf-8')

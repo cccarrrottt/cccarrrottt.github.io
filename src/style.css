@@ -1143,6 +1143,7 @@
     fill:var(--ink);text-anchor:middle;
     pointer-events:none;
   }
+  .edge-note-sign{stroke:var(--ink);stroke-width:1.2;pointer-events:none;}
   /* A note along its line takes the pointer on its letters and is ringed in
      paper so lines never run through the words (drawNoteAlong). */
   .edge-note-text.edge-note-along{pointer-events:visiblePainted;}

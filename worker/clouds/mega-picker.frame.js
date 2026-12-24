@@ -376,7 +376,7 @@ let keepDb = null;
 function keepOpen(){
   if(!keepDb) keepDb = new Promise(done => {
     try{
-      const rq = indexedDB.open('rhizome-mega-previews', 1);
+      const rq = indexedDB.open('rizomatica-mega-previews', 1);
       rq.onupgradeneeded = () => rq.result.createObjectStore('p');
       rq.onsuccess = () => done(rq.result);
       rq.onerror = () => done(null);

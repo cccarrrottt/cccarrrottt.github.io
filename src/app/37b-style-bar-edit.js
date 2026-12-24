@@ -76,6 +76,7 @@ function syncStyleBarRows(){
   rows.borderW.hidden = true;
   const isLink = t.kind === 'node' && isLinkNode(n);
   rows.linkInk.hidden = rows.linkGoes.hidden = rows.linkMark.hidden = !isLink;
+  rows.mathInk.hidden = !(t.kind === 'node' && n && n.math);
   if(isLink){
     const input = rows.linkGoes.querySelector('input');
     if(document.activeElement !== input) input.value = n.link || '';
@@ -194,6 +195,7 @@ function syncStyleBarRows(){
     light(rows.corners, n.square ? '' : 'round',
           ()=> portrait ? isWavyPortrait(n) : (isWavyBorder(n) || SQUARE_CORNER_SHAPES.includes(shape)));
     if(isLink) showHex(rows.linkInk, n.ownColors && n.ownColors.length ? n.ownColors[0] : '');
+    if(n.math) showHex(rows.mathInk, n.ownColors && n.ownColors.length ? n.ownColors[0] : '');
     if(isArr){
       light(rows.hatch, n.hatch || 'none');
       showHex(rows.arrayInk, n.ownColors && n.ownColors.length ? n.ownColors[0] : '');
