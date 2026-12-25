@@ -6,11 +6,26 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
-## 0.39.0 — "More than one" (2026-12-24)
+## 0.40.0 — "More than one" (2026-12-25)
 
 - The owner keeps more than one chart on the site. About lists them, and the owner adds a chart there by its name and an address, renames one, or takes it off the list. Each opens at the site's address with ?c= and its own address after it; the main chart stays where it was.
 - Each chart has its own file, kept beside the main one in charts/ and made by its first Save, with its own history of edits, its own suggestions and its own pictures. The owner and the editors edit every chart; a chart taken off the list keeps its file and its history.
 - The write service keeps the list in the site repository's variable RIZOMATICA_CHARTS, and every request about a chart names it, so a Save, a suggestion or a picture goes to the chart it was made on.
+
+## 0.39.0 — "Gone as it came" (2026-12-24)
+
+- Carrying a merge's junction or a sum's operator along its bar keeps the shape of a curved line out of it: the corner it is held by rides with it.
+- A line in a merge or a sum that wears a gradient carries all of its colours on: into the merged line's gradient, the entry it leads to, and the joins and operators on the bar.
+- The Node manager, the maker of a node of your own, About and every other window, and the menus of the top bar, go away as they came, fading and sinking, rather than vanishing.
+- No list on the editor's panels opens in the browser's own window any more: the scenario studio's, the background's, the switch's and the rest unfold as the style bar's do, and fold back up. A scenario folds open and shut over a moment.
+- The button that forgets the eyedropper's colour is the reset drawn everywhere else. On a phone, a long press on the eyedropper copies the colour it holds.
+- On a phone, with the top bar folded, the tagline sits close above the toolbar under it.
+- The pencil writes as thick as is picked beside it, from 1 to 12; the choice is kept in this browser.
+- Import and Export, and the other menus of the top bar, open clear of the drawers' tabs.
+- The overview is sized by its corner, and keeps that size in this browser.
+- A line whose corners were set by hand is routed before the rest, so a line routed by itself steps round it instead of crossing it.
+- Entries carried together keep the line between them as it was carried only when that shape crosses no more lines than the line routed afresh would; otherwise it is routed again and no corners are written.
+- The ring a picture from Google Drive, Yandex Disk or Dropbox turns while it loads is as thick as MEGA's: the controls' thin stroke no longer reaches it.
 
 ## 0.38.9 — "Held where it stands" (2026-12-24)
 

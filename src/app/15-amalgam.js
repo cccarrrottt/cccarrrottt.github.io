@@ -136,7 +136,8 @@ function amalgamInheritedColors(n){
   return parents
     .slice()
     .sort((p, q)=> (p.x + p.w/2) - (q.x + q.w/2) || (p.y + p.h/2) - (q.y + q.h/2))
-    .map(p=> amalgamMemberColor({from: p.id, to: n.id}));
+    .flatMap(p=> amalgamMemberColors({from: p.id, to: n.id}))
+    .filter((c, i, all)=> c !== all[i - 1]);
 }
 function amalgamMemberColor(e){
   const style = edgeStyleFor(e.from, e.to);
@@ -148,6 +149,15 @@ function amalgamMemberColor(e){
   // connector does.
   return portRingColor(nodes.get(e.from), style.fromRing) || style.color || '#20242b';
 }
+
+/* Every colour a lineage carries, its gradient's in order, so the merge goes on
+   in all of them. */
+function amalgamMemberColors(e){
+  const style = edgeStyleFor(e.from, e.to);
+  if(style.gradient && style.gradient.length) return style.gradient.slice();
+  return [amalgamMemberColor(e)];
+}
+function mergedInks(list){ return list.flatMap(amalgamMemberColors).filter((c, i, all)=> c !== all[i - 1]); }
 
 /* Where a merge's bar hangs and which way it runs, from the entry and lineages
    alone, so it can be asked before ports are assigned. */
@@ -446,7 +456,7 @@ function drawAmalgam(list, ports){
      three or more has its own joint. */
   barJointNow = {to: m.b.id, at: m.dimple, ux: m.ux, uy: m.uy, junction: m.junction,
                  lands: m.allMembers.map((e, i)=> ({from: e.from, off: m.landingsAll[i], at: barPoint(m, m.landingsAll[i]),
-                                                     ink: amalgamMemberColor(e)}))};
+                                                     ink: amalgamMemberColors(e)}))};
   try{
     m.members.forEach((e, i)=> drawBarLineage(m, e, i));
     drawBarReach(m);
@@ -454,7 +464,7 @@ function drawAmalgam(list, ports){
   } finally { barJointNow = null; }
   amalgamBars.get(m.b.id).pieces = m.barPieces;
   drawWayThrough(m);
-  const colors = m.allMembers.map(amalgamMemberColor);
+  const colors = mergedInks(m.allMembers);
   // It leaves from a point ON the bar, so the bar and the arrow are one
   // continuous shape rather than a line crossing another line.
   const stem = amalgamStem(geo, m.dimple, m.allMembers.map(e=> nodes.get(e.from)).filter(Boolean));
@@ -1240,8 +1250,8 @@ function holdJunction(ev, id, ux){
   if(!st || st.node !== n) return false;
   ev.stopPropagation();
   st.alongBar = ux ? 'x' : 'y';
-  /* Carried by its junction, a merge takes the junction with it. */
-  if(n.bar && 'at' in n.bar){ delete n.bar.at; writeBarSpec(id, n.bar); }
+  /* A held junction rides with the entry, so the line keeps its shape. */
+  st.heldAt0 = n.bar && Number.isFinite(n.bar.at) ? n.bar.at : null;
   const out = EDGE_STYLES.find(o=> o.from === '' && o.to === id);
   if(out && Array.isArray(out.bends) && out.bends.length && !st.bendCarry.some(c=> c.style === out))
     st.bendCarry.push({style: out, bends: out.bends.map(q=> [q[0], q[1]])});

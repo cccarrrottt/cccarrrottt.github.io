@@ -9311,5 +9311,77 @@
     }, at.rid);
     check('a sum\'s result carried across its bar is met from its own side, the line leaving the operator towards it', out.down, JSON.stringify(out));
     check('a merge carried away leaves its junction where it stands', Math.abs(out.foot - at.foot) < 1, JSON.stringify([at.foot, out.foot]));
+    // The junction carried along the bar takes its curved line with it, shape and all.
+    const shape = () => page.evaluate(() => {
+      const rec = drawnRoutes.get(calloutEdgeKey('', 'jhM'));
+      const p0 = rec.pts[0], sp = svg.createSVGPoint(); sp.x = p0.x; sp.y = p0.y;
+      const s = sp.matrixTransform(document.getElementById('viewport').getScreenCTM());
+      return {x: s.x, y: s.y, at: nodes.get('jhM').bar.at, rel: rec.pts.map(q => [Math.round(q.x - p0.x), Math.round(q.y - p0.y)]).join(' ')};
+    });
+    await page.evaluate(() => deselect());
+    const j0 = await shape();
+    await page.mouse.move(j0.x, j0.y); await page.mouse.down();
+    for(let i = 1; i <= 8; i++){ await page.mouse.move(j0.x - 5 * i, j0.y); await page.waitForTimeout(20); }
+    await page.mouse.up(); await page.waitForTimeout(200);
+    const j1 = await shape();
+    check('a junction carried along its bar moves where it is held, and its curved line keeps its shape',
+          Math.abs((j1.at - j0.at) + 40) < 2 && j1.rel === j0.rel, JSON.stringify([j0, j1]));
+  });
+  await scenario("a line routed by itself steps round one whose corners were set by hand, and a carry keeps no shape that crosses more", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 41000, Y = 41000;
+      applyEdit(() => {
+        workingNodes.push(['hbP', 'P', null, null, null, null, {pos: [X - 290, Y + 370], size: [50, 20]}]);
+        workingNodes.push(['hbQ', 'Q', 'hbP', null, null, null, {pos: [X - 175, Y + 553], size: [90, 12]}]);
+        workingNodes.push(['hbR', 'R', null, null, null, null, {pos: [X - 175, Y + 344]}]);
+        workingNodes.push(['hbS', 'S', 'hbR', null, null, null, {pos: [X + 109, Y + 549]}]);
+        setEdgeStyleOverride('hbP', 'hbQ', Object.assign({}, edgeStyleFor('hbP', 'hbQ'), {fromSide: 'bottom', toSide: 'top'}));
+        setEdgeStyleOverride('hbR', 'hbS', Object.assign({}, edgeStyleFor('hbR', 'hbS'), {routing: 'curve', fromSide: 'left', toSide: 'bottom',
+          bends: [[X - 190.5, Y + 425.8], [X + 88.4, Y + 425.8], [X + 88.4, Y + 593.1]]}));
+      });
+      routeLast = null; rebuildChart(); await wait(120);
+      const segs = k => { const p = drawnRoutes.get(k).pts; return p.slice(1).map((q, i) => [p[i], q]); };
+      const free = segs(calloutEdgeKey('hbP', 'hbQ')), held = segs(calloutEdgeKey('hbR', 'hbS'));
+      const cross = ([a, b], [c, d]) => {
+        const h1 = Math.abs(a.y - b.y) < 0.5, h2 = Math.abs(c.y - d.y) < 0.5;
+        if(h1 === h2) return false;
+        const [H, V] = h1 ? [[a, b], [c, d]] : [[c, d], [a, b]];
+        const x = V[0].x, y = H[0].y;
+        return x > Math.min(H[0].x, H[1].x) + 1 && x < Math.max(H[0].x, H[1].x) - 1 &&
+               y > Math.min(V[0].y, V[1].y) + 1 && y < Math.max(V[0].y, V[1].y) - 1;
+      };
+      const own = calloutEdgeKey('hbP', 'hbQ');
+      const old = [[-265, 390], [-265, 408], [-130, 408], [-130, 553]].map(([x, y]) => ({x: X + x, y: Y + y}));
+      return {crossings: free.reduce((n, f) => n + held.filter(h => cross(f, h)).length, 0),
+              pinCounts: [crossingsOf(old, own), crossingsOf(drawnRoutes.get(own).pts, own)],
+              free: drawnRoutes.get(calloutEdgeKey('hbP', 'hbQ')).pts.map(q => [Math.round(q.x - X), Math.round(q.y - Y)]).join(' ')};
+    });
+    check('a line routed by itself does not cross one whose corners were set by hand when it can go round', out.crossings === 0, JSON.stringify(out));
+    check('…and a carry, which keeps a line\'s shape by writing its corners, counts what that shape would cross against its own route', out.pinCounts[0] === 2 && out.pinCounts[1] === 0, JSON.stringify(out.pinCounts));
+  });
+  await scenario("a gradient carried on through a merge", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 39000, Y = 39000;
+      applyEdit(() => {
+        workingNodes.push(['grA', 'P1', null, null, null, null, {pos: [X, Y]}]);
+        workingNodes.push(['grB', 'P2', null, null, null, null, {pos: [X + 240, Y]}]);
+        workingNodes.push(['grM', 'M', ['grA', 'grB'], null, null, null, {merge: true, pos: [X + 120, Y - 160]}]);
+      });
+      await wait(80);
+      applyEdit(() => {
+        setEdgeStyleOverride('grA', 'grM', Object.assign({}, edgeStyleFor('grA', 'grM'), {gradient: ['#ff0000', '#00aa00']}));
+        setEdgeStyleOverride('grB', 'grM', Object.assign({}, edgeStyleFor('grB', 'grM'), {color: '#0000ff', colorFixed: true}));
+      });
+      rebuildChart(); await wait(100);
+      const arrow = document.querySelector('path[data-from=""][data-to="grM"]');
+      const id = arrow && (arrow.getAttribute('stroke') || '').match(/#([^)]+)/);
+      const stops = id ? [...document.getElementById(id[1]).querySelectorAll('stop')].map(s => s.getAttribute('stop-color')) : null;
+      return {stops, inherited: amalgamInheritedColors(nodes.get('grM'))};
+    });
+    const want = '#ff0000,#00aa00,#0000ff';
+    check('a member\'s gradient goes on in the merged line, all its colours in order', out.stops && out.stops.join() === want, JSON.stringify(out));
+    check('…and in the colours the merged entry inherits', (out.inherited || []).join() === want, JSON.stringify(out));
   });
 

@@ -281,6 +281,7 @@ syncLod();
    pressing or dragging moves the view. */
 var MINIMAP_KEY = 'rizomatica.minimap';
 var MINIMAP_PAD = 30;                 // chart units round the outermost entries
+var MINIMAP_MIN_W = 140, MINIMAP_MIN_H = 100;   // the smallest the corner may make it
 var minimapFrame = 0, minimapFit = null;
 /* How much closer than the whole chart the overview is drawn, and where
    it is looking then. Not kept: an overview opened again shows it all. */
@@ -391,6 +392,38 @@ function setMinimap(open){
     const drop = ()=>{ from = null; };
     grip.addEventListener('pointerup', drop);
     grip.addEventListener('pointercancel', drop);
+  }
+  const size = document.getElementById('minimapSize');
+  if(p && size){
+    /* Sized by its corner, and kept that size in this browser. */
+    const SIZE_KEY = MINIMAP_KEY + '.size';
+    try{
+      const kept = JSON.parse(localStorage.getItem(SIZE_KEY) || 'null');
+      if(kept && kept.w >= MINIMAP_MIN_W && kept.h >= MINIMAP_MIN_H){ p.style.width = kept.w + 'px'; p.style.height = kept.h + 'px'; }
+    }catch(e){}
+    let from = null;
+    size.addEventListener('pointerdown', ev=>{
+      ev.stopPropagation(); ev.preventDefault();
+      const r = p.getBoundingClientRect(), host = p.offsetParent.getBoundingClientRect();
+      /* Held at its top-left, so it grows away from the grip. */
+      p.style.left = (r.left - host.left) + 'px'; p.style.top = (r.top - host.top) + 'px'; p.style.bottom = 'auto';
+      from = {x: ev.clientX, y: ev.clientY, w: r.width, h: r.height, room: {w: host.right - r.left, h: host.bottom - r.top}};
+      try{ size.setPointerCapture(ev.pointerId); }catch(e){}
+    });
+    size.addEventListener('pointermove', ev=>{
+      if(!from) return;
+      const w = Math.max(MINIMAP_MIN_W, Math.min(from.room.w, from.w + ev.clientX - from.x));
+      const h = Math.max(MINIMAP_MIN_H, Math.min(from.room.h, from.h + ev.clientY - from.y));
+      p.style.width = Math.round(w) + 'px'; p.style.height = Math.round(h) + 'px';
+      drawMinimap();
+    });
+    const drop = ()=>{
+      if(!from) return;
+      from = null;
+      try{ localStorage.setItem(SIZE_KEY, JSON.stringify({w: p.offsetWidth, h: p.offsetHeight})); }catch(e){}
+    };
+    size.addEventListener('pointerup', drop);
+    size.addEventListener('pointercancel', drop);
   }
   if(p && cv){
     /* The point pressed becomes the view's middle, using the layout last drawn. */

@@ -235,6 +235,9 @@ function pinCarriedShapesAmong(st, ids, memo){
     const pts = kept.pts.map(q=> ({x: q.x + dx, y: q.y + dy}));
     const auto = routeWithBends(e.from, e.to, []);
     if(auto && samePolyline(auto.pts, pts)) return;
+    /* A shape that would cross lines its own route goes round is not kept. */
+    const own = calloutEdgeKey(e.from, e.to);
+    if(auto && crossingsOf(pts, own) > crossingsOf(auto.pts, own)) return;
     const at = (list)=> list.map(q=> [+q.x.toFixed(2), +q.y.toFixed(2)]);
     for(const list of [at(pts.slice(2, -2)), at(pts.slice(1, -1))]){
       if(!list.length) continue;
@@ -242,6 +245,27 @@ function pinCarriedShapesAmong(st, ids, memo){
       if(r && samePolyline(r.pts, pts)){ setBendList(e.from, e.to, list); return; }
     }
   });
+}
+/* How many times a polyline crosses the other lines as last drawn, square
+   leg across square leg. */
+function crossingsOf(pts, own){
+  const legs = p=> (p || []).slice(1).map((q, i)=> [p[i], q]);
+  const level = ([a, b])=> Math.abs(a.y - b.y) < 0.5, upright = ([a, b])=> Math.abs(a.x - b.x) < 0.5;
+  const meet = (h, v)=>{
+    const x = v[0].x, y = h[0].y;
+    return x > Math.min(h[0].x, h[1].x) + 1 && x < Math.max(h[0].x, h[1].x) - 1 &&
+           y > Math.min(v[0].y, v[1].y) + 1 && y < Math.max(v[0].y, v[1].y) - 1;
+  };
+  const mine = legs(pts);
+  let n = 0;
+  drawnRoutes.forEach((r, k)=>{
+    if(k === own || !r || !r.pts) return;
+    legs(r.pts).forEach(o=> mine.forEach(m=>{
+      if(level(m) && upright(o) && meet(m, o)) n++;
+      else if(upright(m) && level(o) && meet(o, m)) n++;
+    }));
+  });
+  return n;
 }
 /* Arrays refitted to where their members are now, during a drag. Returns those
    that moved; an entry carried over an array moves a hole in its hatching. */

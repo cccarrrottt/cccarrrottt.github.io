@@ -271,7 +271,7 @@
       out.names = names.map(n=> n.value || n.placeholder);
       names[0].value = 'First'; names[0].dispatchEvent(new Event('change')); await wait(100);
       out.named = (SETTINGS.scenarios[0] || {}).name;
-      document.querySelector('#studioPanel .scn-fold').click(); await wait(100);
+      document.querySelector('#studioPanel .scn-fold').click(); await wait(FOLD_MS + 120);
       const card0 = document.querySelector('#studioPanel .scn-card');
       out.folded = card0.classList.contains('folded') && [...card0.children].filter(c=> !c.classList.contains('scn-top') && c.offsetParent).length === 0;
       setStudio(false);

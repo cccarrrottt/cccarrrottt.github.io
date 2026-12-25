@@ -347,8 +347,14 @@ function placeUnderButton(pop, btn){
   const host = pop.offsetParent || document.body;
   const h = host.getBoundingClientRect(), b = btn.getBoundingClientRect();
   const w = pop.offsetWidth;
+  /* Clear of the drawers' tabs down the left edge, where there is room. */
+  let least = 8;
+  document.querySelectorAll('.side-tab-handle').forEach(t=>{
+    const r = t.getBoundingClientRect();
+    if(r.width && r.bottom > b.bottom) least = Math.max(least, r.right - h.left + 6);
+  });
   const room = host.clientWidth - w - 8;
-  pop.style.left = Math.max(8, Math.min(b.left - h.left, room)) + 'px';
+  pop.style.left = Math.max(Math.min(least, room), Math.min(b.left - h.left, room)) + 'px';
   pop.style.top = Math.max(6, b.bottom - h.top + 6) + 'px';
 }
 const SIDE_TABS = ['tagsPanel', 'refsPanel', 'keyPanel', 'mediaPanel'];

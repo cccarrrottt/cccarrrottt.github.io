@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 215941,
-  "page": 20276,
+  "reader": 216754,
+  "page": 20370,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -209,8 +209,15 @@
     {
       "date": "2026-12-24",
       "version": "0.39.0",
-      "reader": 215941,
-      "page": 20276,
+      "reader": 216071,
+      "page": 20312,
+      "why": "0.39.0, list of 24.12 evening: windows that leave as they came, the overview sized by its corner, the pencil's thickness, a gradient carried through a merge; run by every reader"
+    },
+    {
+      "date": "2026-12-25",
+      "version": "0.40.0",
+      "reader": 216754,
+      "page": 20370,
       "why": "Several charts: About lists the owner's charts for readers (loadCharts), and every request names the chart it is about (siteUrl, CHART_SLUG); adding and renaming them is lazy (36e-charts.js)."
     }
   ]
