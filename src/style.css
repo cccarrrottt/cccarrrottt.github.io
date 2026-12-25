@@ -4503,11 +4503,11 @@ body.read-only img, body.read-only video, .media-viewer img{-webkit-touch-callou
 .look-back-mark.ghost.gone{fill:rgba(217,45,32,.06);}
 
 /* One stroke width for every control symbol, in screen pixels (53-glyphs.js).
-   An entry preview keeps its own border. */
+   An entry preview keeps its own border, and a loading ring its own weight. */
 :root{--glyph-stroke:1.4px;}
 :is(button, [role="button"], .icon-btn, .guide-toggle, .icon-action, .files-head, .legend-group-fold,
     .tpl-drop, .tpl-edit, .style-bar, .bar-drop, .add-fab, .node-style-btn, .detail-link)
-  svg:not(.entry-preview) :is(path, line, circle, rect, polyline, polygon, ellipse):not([stroke="none"]){
+  svg:not(.entry-preview, .ring-svg) :is(path, line, circle, rect, polyline, polygon, ellipse):not([stroke="none"]){
   vector-effect:non-scaling-stroke;stroke-width:var(--glyph-stroke);
 }
 .ui-glyph-text{display:none;}

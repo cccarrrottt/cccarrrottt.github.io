@@ -15,7 +15,8 @@ const VERSION_LOG = [
 'On a phone, with the top bar folded, the tagline sits close above the toolbar under it.',
 'The pencil writes as thick as is picked beside it, from 1 to 12; the choice is kept in this browser.',
 'Import and Export, and the other menus of the top bar, open clear of the drawers\' tabs.',
-'The overview is sized by its corner, and keeps that size in this browser.'
+'The overview is sized by its corner, and keeps that size in this browser.',
+'The ring a picture from Google Drive, Yandex Disk or Dropbox turns while it loads is as thick as MEGA\'s: the controls\' thin stroke no longer reaches it.'
   ]},
   {v:'0.38.9', date:'2026-12-24', title:'Held where it stands', notes:[
 'A merge carried away leaves its junction where it stands on the bar, as a sum leaves its operator, and the line routes freely after it.',

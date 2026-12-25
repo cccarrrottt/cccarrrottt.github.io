@@ -397,4 +397,10 @@
     await page.evaluate(() => { const s = document.createElement('select'); s.id = 'probeSelect'; s.innerHTML = '<option value="a">A</option><option value="b">B</option>'; document.getElementById('studioPanel').before(s); });
     const dressed = await until(() => { const s = document.getElementById('probeSelect'); return s.classList.contains('tb-native') && s.nextElementSibling.classList.contains('select-face'); });
     check('hands-on: a list the editor puts up opens as the page\'s own, not the browser\'s', dressed);
+    const ringWeight = await page.evaluate(() => {
+      const cell = document.createElement('button'); cell.className = 'file-cell cloud-item';
+      const ring = cloudRing('cloud-ring'); cell.appendChild(ring); document.body.appendChild(cell);
+      const w = getComputedStyle(ring.querySelector('.track')).strokeWidth; cell.remove(); return w;
+    });
+    check('hands-on: a drive\'s loading ring keeps its own weight inside a button, as MEGA\'s does', ringWeight === '3px', ringWeight);
   });
