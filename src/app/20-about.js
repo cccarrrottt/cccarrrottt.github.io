@@ -18,6 +18,9 @@ const VERSION_LOG = [
 'MEGA\'s window shows the way down to a folder as the other drives\' window does.',
 'The overview shown again is its own size in its corner.'
   ]},
+  {v:'0.39.1', date:'2026-12-25', title:'On trial', notes:[
+'The look key beside About switches between the current look and the one on trial in place of Fluent: the page\'s keys and layout in softer frames, a pressed key tinted rather than filled, words in the sans and numbers in the mono, Fluent\'s icons, and words on the top keys on a wide screen. The chart\'s words are drawn exactly as before in it; under Fluent they took the page\'s letter spacing.'
+  ]},
   {v:'0.39.0', date:'2026-12-24', title:'Gone as it came', notes:[
 'Carrying a merge\'s junction or a sum\'s operator along its bar keeps the shape of a curved line out of it: the corner it is held by rides with it.',
 'A line in a merge or a sum that wears a gradient carries all of its colours on: into the merged line\'s gradient, the entry it leads to, and the joins and operators on the bar.',

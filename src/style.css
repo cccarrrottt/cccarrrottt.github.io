@@ -431,7 +431,7 @@
   .pipette-swatch[hidden]{display:none;}
   .hex-reset.pipette-reset{margin-left:-4px;align-self:center;}
   .hex-reset.pipette-reset[hidden]{display:none;}
-  /* The proposed look, worn or not (54-fluent-skin.js). */
+  /* The look on trial, worn or not (54-trial-look.js). */
   .topbar > .icon-btn.skin-toggle{width:auto;padding:0 9px;font-size:11px;}
   @media (max-width: 720px){ .topbar > .icon-btn.skin-toggle{width:34px;padding:0;font-size:8.5px;} }
 
