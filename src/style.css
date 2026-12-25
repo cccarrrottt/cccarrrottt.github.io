@@ -121,6 +121,9 @@
     text-transform:uppercase;
   }
   .brand .mark span{color:var(--accent);}
+  .brand .mark[hidden], .brand .logo[hidden]{display:none;}
+  /* The chart's own logo, as tall as the wordmark and its line together. */
+  .brand .logo{display:block;height:34px;width:auto;max-width:240px;object-fit:contain;object-position:left center;}
   .brand .sub[hidden]{display:none;}
   .brand .sub{
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';
@@ -2353,6 +2356,12 @@
   .about-tagline-field .rich-surface{font-size:13px;color:var(--ink);padding:4px 6px;border:1px solid var(--line);
     border-radius:4px;background:var(--panel);min-height:0 !important;}
   .tagline-bar .tb-media-btn, .tagline-bar .tb-ref-btn{display:none;}
+  .about-logo-field{display:flex;flex-direction:column;gap:3px;margin:0 0 8px;}
+  .about-logo-row{display:flex;align-items:center;gap:8px;}
+  .about-logo-preview{height:44px;min-width:44px;max-width:180px;display:flex;align-items:center;justify-content:center;
+    border:1px dashed var(--line);border-radius:4px;padding:3px;font-size:11px;color:var(--ink-dim);}
+  .about-logo-preview img{max-height:100%;max-width:100%;object-fit:contain;}
+  .about-logo-preview img[hidden], .about-logo-preview span[hidden], #chartLogoClear[hidden]{display:none;}
   /* A comment read at full size. The card's own type, so the note looks
      like a page rather than like a widened form field, and the figures get
      the whole column. */
@@ -4016,6 +4025,7 @@
        the dot (the <wbr> in src/index.html): on one line the name ran
        under the search at 19px, and fitting it would take 12. */
     .brand .mark{font-size:18px;line-height:0.95;white-space:normal;}
+    .brand .logo{height:26px;max-width:100%;}
     /* Under the wordmark, small, on up to two lines of the brand's width. */
     .brand .sub{font-size:7.5px;letter-spacing:0.6px;line-height:1.15;margin-top:1px;max-width:none;
       white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}

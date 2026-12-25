@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.41.0 — "A logo of its own" (2026-12-25)
+
+- The owner gives the chart a logo of its own in About, under the chart's name: a picture, PNG, JPEG, GIF, WebP or SVG, shown on the top bar in place of the name, for readers too. Without one, the name is written there as before, and a logo that does not load gives the name back.
+- The logo is kept in the chart's settings, so Save, Import and Export carry it like the background; Save sends a large picture as a file beside the chart, and an SVG stays inside the chart. Take it off brings the name back, and choosing it is a step of undo.
+
 ## 0.40.0 — "More than one" (2026-12-25)
 
 - The owner keeps more than one chart on the site. About lists them, and the owner adds a chart there by its name and an address, renames one, or takes it off the list. Each opens at the site's address with ?c= and its own address after it; the main chart stays where it was.

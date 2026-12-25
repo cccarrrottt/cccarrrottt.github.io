@@ -3,9 +3,13 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.40.0';
+const APP_VERSION = '0.41.0';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.41.0', date:'2026-12-25', title:'A logo of its own', notes:[
+'The owner gives the chart a logo of its own in About, under the chart\'s name: a picture, PNG, JPEG, GIF, WebP or SVG, shown on the top bar in place of the name, for readers too. Without one, the name is written there as before, and a logo that does not load gives the name back.',
+'The logo is kept in the chart\'s settings, so Save, Import and Export carry it like the background; Save sends a large picture as a file beside the chart, and an SVG stays inside the chart. Take it off brings the name back, and choosing it is a step of undo.'
+  ]},
   {v:'0.40.0', date:'2026-12-25', title:'More than one', notes:[
 'The owner keeps more than one chart on the site. About lists them, and the owner adds a chart there by its name and an address, renames one, or takes it off the list. Each opens at the site\'s address with ?c= and its own address after it; the main chart stays where it was.',
 'Each chart has its own file, kept beside the main one in charts/ and made by its first Save, with its own history of edits, its own suggestions and its own pictures. The owner and the editors edit every chart; a chart taken off the list keeps its file and its history.',
@@ -1112,6 +1116,7 @@ function showChartWords(){
   document.title = title || APP_NAME;
   const mark = document.getElementById('wordmark');
   if(mark){ const html = wordmarkHtml(title || APP_NAME); if(mark.innerHTML !== html) mark.innerHTML = html; }
+  showLogo(title || APP_NAME);
   const box = document.getElementById('aboutChart');
   if(box){
     const about = chartWord('about');
@@ -1126,6 +1131,46 @@ function showChartWords(){
     if(f && document.activeElement !== f) f.value = SETTINGS && typeof SETTINGS[key] === 'string' ? SETTINGS[key] : '';
   });
 }
+/* settings.logo, when there is one, stands on the top bar in place of the
+   wordmark, which stays for a logo that fails to load. */
+function chartLogo(){
+  const v = SETTINGS && SETTINGS.logo;
+  return typeof v === 'string' && pictureSrcOk(v) ? v : '';
+}
+function showLogo(name){
+  const logo = chartLogo();
+  const src = logo ? shownSrc(logo) : '';
+  const img = document.getElementById('brandLogo');
+  const mark = document.getElementById('wordmark');
+  if(img){
+    if(src && img.getAttribute('src') !== src){ img.dataset.failed = ''; img.setAttribute('src', src); }
+    if(!src) img.removeAttribute('src');
+    img.alt = name;
+    img.hidden = !src || img.dataset.failed === src;
+  }
+  if(mark) mark.hidden = !!(img && !img.hidden);
+  const pre = document.getElementById('chartLogoImage');
+  if(pre){
+    if(src){ if(pre.getAttribute('src') !== src) pre.setAttribute('src', src); }
+    else pre.removeAttribute('src');
+    pre.hidden = !src;
+  }
+  const empty = document.getElementById('chartLogoEmpty');
+  if(empty) empty.hidden = !!src;
+  const clear = document.getElementById('chartLogoClear');
+  if(clear) clear.hidden = !src;
+}
+(()=>{
+  const img = document.getElementById('brandLogo');
+  if(!img) return;
+  img.addEventListener('error', ()=>{
+    if(!img.getAttribute('src')) return;
+    img.dataset.failed = img.getAttribute('src');
+    img.hidden = true;
+    const mark = document.getElementById('wordmark');
+    if(mark) mark.hidden = false;
+  });
+})();
 /* Taken when the field is left, as one edit. Empty means the setting is absent,
    so the platform's name returns. */
 [['chartTitleField', 'title'], ['chartDescField', 'description'], ['chartAboutField', 'about']].forEach(([id, key])=>{

@@ -1110,3 +1110,84 @@
     check('…and a file without one leaves none from the chart it replaced', out.taglineGone, String(out.taglineGone));
     check('the settings a file carries are the ones its schema names', !out.unknownToPage.length && !out.unknownToSchema.length, JSON.stringify(out));
   });
+
+  await scenario("the chart's own logo on the top bar in place of its name", async () => {
+    /* A picture made in the page, noisy enough to be past 2 KB, as the file the owner picks. */
+    const png = await page.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 300; c.height = 80;
+      const g = c.getContext('2d');
+      for(let i = 0; i < 400; i++){ g.fillStyle = `hsl(${i * 37 % 360},60%,50%)`; g.fillRect(i * 7 % 300, i * 13 % 80, 6, 6); }
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    await page.evaluate(() => { SETTINGS.title = 'Rivers of the North'; delete SETTINGS.logo; rebuildChart(); });
+    const before = await page.evaluate(() => ({mark: !document.getElementById('wordmark').hidden,
+      logo: !document.getElementById('brandLogo').hidden}));
+    await page.locator('#aboutToggle').click();
+    await page.locator('#aboutChartEdit summary').click();
+    const empty = await page.evaluate(() => !document.getElementById('chartLogoEmpty').hidden && document.getElementById('chartLogoClear').hidden);
+    await page.setInputFiles('#chartLogoFile', {name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64')});
+    await page.waitForFunction(() => !!SETTINGS.logo, null, {timeout: 5000}).catch(() => {});
+    await page.waitForTimeout(150);
+    const r = await page.evaluate(async () => {
+      const wait = ms => new Promise(ok => setTimeout(ok, ms));
+      const out = {};
+      const img = document.getElementById('brandLogo');
+      out.kept = /^data:image\/png;base64,/.test(SETTINGS.logo || '');
+      out.shown = !img.hidden && img.getAttribute('src') === SETTINGS.logo && document.getElementById('wordmark').hidden;
+      out.alt = img.alt;
+      out.loaded = img.complete && img.naturalWidth === 300;
+      out.preview = !document.getElementById('chartLogoImage').hidden && document.getElementById('chartLogoEmpty').hidden
+        && !document.getElementById('chartLogoClear').hidden;
+      out.dirty = isDirty();
+      out.inFile = JSON.parse(chartFileText()).settings.logo === SETTINGS.logo;
+      const lifted = await liftMedia({chart: chartFileText()});
+      const sentLogo = JSON.parse(lifted.parts.chart).settings.logo;
+      out.lifted = /^media\/[0-9a-f]{64}\.png$/.test(sentLogo) && !!lifted.files[sentLogo];
+      const logo = SETTINGS.logo;
+      undoLastEdit(); await wait(50);
+      out.undone = SETTINGS.logo === undefined && img.hidden && !document.getElementById('wordmark').hidden;
+      redoLastEdit(); await wait(50);
+      out.redone = SETTINGS.logo === logo && !img.hidden;
+      /* What is not a picture is no logo; an SVG is one, and stays inside the chart rather than going as a file. */
+      const file = s => chartText({format: DATA_FORMAT, nodes: [{id: 'g1', label: 'One'}], settings: s});
+      importChartFromText(file({title: 'Imported', logo: 'javascript:alert(1)'})); await wait(50);
+      out.refusedScript = SETTINGS.logo === undefined && img.hidden;
+      const svg = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60">'
+        + '<rect width="200" height="60" fill="#c23b22"/>' + '<circle cx="30" cy="30" r="20" fill="#fff"/>'.repeat(60) + '</svg>');
+      importChartFromText(file({logo: svg})); await wait(50);
+      const svgSent = JSON.parse((await liftMedia({chart: chartFileText()})).parts.chart).settings.logo;
+      out.svgKept = SETTINGS.logo === svg && svgSent === svg;
+      importChartFromText(file({title: 'Imported', logo})); await wait(50);
+      out.imported = SETTINGS.logo === logo && !img.hidden && img.alt === 'Imported';
+      /* A logo that does not load gives the name back. */
+      importChartFromText(file({title: 'Broken', logo: 'data:image/png;base64,AAAA'})); await wait(200);
+      out.brokenName = img.hidden && !document.getElementById('wordmark').hidden
+        && document.getElementById('wordmark').textContent.includes('Broken');
+      importChartFromText(file({logo})); await wait(100);
+      out.againAfterBroken = !img.hidden;
+      /* A reader sees the logo and has nothing to change it with. */
+      document.body.classList.add('read-only');
+      out.reader = !img.hidden && getComputedStyle(document.getElementById('aboutChartEdit')).display === 'none';
+      document.body.classList.remove('read-only');
+      return out;
+    });
+    await page.locator('#chartLogoClear').click();
+    const cleared = await page.evaluate(() => SETTINGS.logo === undefined && document.getElementById('brandLogo').hidden
+      && !document.getElementById('wordmark').hidden && document.getElementById('chartLogoClear').hidden);
+    check('with no logo the top bar writes the name, and About offers to choose one', before.mark && !before.logo && empty,
+          JSON.stringify([before, empty]));
+    check('a picture chosen in About is the chart\'s logo, kept in its settings, and stands in place of the name',
+          r.kept && r.shown && r.loaded && r.dirty, JSON.stringify(r));
+    check('…named by the chart\'s name for whoever cannot see it, and shown in About with a way to take it off',
+          r.alt === 'Rivers of the North' && r.preview, JSON.stringify([r.alt, r.preview]));
+    check('the logo is in what Export and Save write, and Save sends it as a file beside the chart', r.inFile && r.lifted,
+          JSON.stringify([r.inFile, r.lifted]));
+    check('choosing it is a step of undo', r.undone && r.redone, JSON.stringify([r.undone, r.redone]));
+    check('a file\'s logo comes in with it, and one that is not a picture is none',
+          r.imported && r.refusedScript, JSON.stringify([r.imported, r.refusedScript]));
+    check('an SVG logo is kept, and Save sends it inside the chart, never as a file', r.svgKept, String(r.svgKept));
+    check('a logo that does not load gives the name back, and the next one shows', r.brokenName && r.againAfterBroken,
+          JSON.stringify([r.brokenName, r.againAfterBroken]));
+    check('a reader sees the logo and cannot change it', r.reader);
+    check('Take it off brings the name back', cleared);
+  });
