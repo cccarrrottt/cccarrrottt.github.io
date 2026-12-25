@@ -18,6 +18,7 @@ Releases before 0.9.0 were not numbered.
 - Import and Export, and the other menus of the top bar, open clear of the drawers' tabs.
 - The overview is sized by its corner, and keeps that size in this browser.
 - A line whose corners were set by hand is routed before the rest, so a line routed by itself steps round it instead of crossing it.
+- Entries carried together keep the line between them as it was carried only when that shape crosses no more lines than the line routed afresh would; otherwise it is routed again and no corners are written.
 - The ring a picture from Google Drive, Yandex Disk or Dropbox turns while it loads is as thick as MEGA's: the controls' thin stroke no longer reaches it.
 
 ## 0.38.9 — "Held where it stands" (2026-12-24)

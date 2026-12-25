@@ -9327,7 +9327,7 @@
     check('a junction carried along its bar moves where it is held, and its curved line keeps its shape',
           Math.abs((j1.at - j0.at) + 40) < 2 && j1.rel === j0.rel, JSON.stringify([j0, j1]));
   });
-  await scenario("a line routed by itself steps round one whose corners were set by hand", async () => {
+  await scenario("a line routed by itself steps round one whose corners were set by hand, and a carry keeps no shape that crosses more", async () => {
     const out = await page.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));
       const X = 41000, Y = 41000;
@@ -9351,10 +9351,14 @@
         return x > Math.min(H[0].x, H[1].x) + 1 && x < Math.max(H[0].x, H[1].x) - 1 &&
                y > Math.min(V[0].y, V[1].y) + 1 && y < Math.max(V[0].y, V[1].y) - 1;
       };
+      const own = calloutEdgeKey('hbP', 'hbQ');
+      const old = [[-265, 390], [-265, 408], [-130, 408], [-130, 553]].map(([x, y]) => ({x: X + x, y: Y + y}));
       return {crossings: free.reduce((n, f) => n + held.filter(h => cross(f, h)).length, 0),
+              pinCounts: [crossingsOf(old, own), crossingsOf(drawnRoutes.get(own).pts, own)],
               free: drawnRoutes.get(calloutEdgeKey('hbP', 'hbQ')).pts.map(q => [Math.round(q.x - X), Math.round(q.y - Y)]).join(' ')};
     });
     check('a line routed by itself does not cross one whose corners were set by hand when it can go round', out.crossings === 0, JSON.stringify(out));
+    check('…and a carry, which keeps a line\'s shape by writing its corners, counts what that shape would cross against its own route', out.pinCounts[0] === 2 && out.pinCounts[1] === 0, JSON.stringify(out.pinCounts));
   });
   await scenario("a gradient carried on through a merge", async () => {
     const out = await page.evaluate(async () => {
