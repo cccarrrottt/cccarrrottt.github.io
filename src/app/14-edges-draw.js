@@ -362,6 +362,19 @@ function redrawEdges(){
      as it was last frame is not drawn at all (keepCarriedDrawing). */
   const carrying = !!dragRouteHold;
   const prevDefs = carrying ? carriedDefs : null;
+  /* A line whose corners were set by hand cannot step aside, so it is routed
+     first: every line routed after it knows where it runs and counts what it
+     would cross. Drawn in its own turn, as before. */
+  const firstRouted = new Map();
+  if(!carrying) structEdges.forEach(e=>{
+    if(merged.has(e) || !ports.get(e)) return;
+    const style = edgeStyleFor(e.from, e.to);
+    if(!Array.isArray(style.bends) || !style.bends.length) return;
+    const a = nodes.get(e.from), b = nodes.get(e.to);
+    if(!a || !b) return;
+    const before = routedSegments.length;
+    firstRouted.set(e, {routed: routeEdge(a, b, style, ports.get(e)), registered: routedSegments.length > before});
+  });
   structEdges.forEach(e=>{
     const key = 'e\u0001' + e.from + '\u0001' + e.to;
     const a0 = !merged.has(e) && nodes.get(e.from), b0 = a0 && nodes.get(e.to);
@@ -382,11 +395,12 @@ function redrawEdges(){
     const style = edgeStyleFor(e.from, e.to);
     stash = carryStash(ports.get(e), style);
     const before = routedSegments.length;
-    const routed = held || routeEdge(a,b,style,ports.get(e));
+    const early = firstRouted.get(e);
+    const routed = held || (early && early.routed) || routeEdge(a,b,style,ports.get(e));
     /* Kept for the next carry (seedCarryRoutes), so its first frame reuses
        drawings instead of routing everything. */
     if(stash) stash.result = routed;
-    if(!carrying && ports.get(e)) notePassRoute(e, ports.get(e), style, routed, routedSegments.length > before);
+    if(!carrying && ports.get(e)) notePassRoute(e, ports.get(e), style, routed, early ? early.registered : routedSegments.length > before);
     const { d, angleDeg, pts, ignored } = routed;
     if(ignored) redrawEdges.ignored.add(calloutEdgeKey(e.from, e.to));
     const dash = DASH_PATTERNS[style.dash];

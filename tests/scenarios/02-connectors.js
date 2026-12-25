@@ -9327,6 +9327,35 @@
     check('a junction carried along its bar moves where it is held, and its curved line keeps its shape',
           Math.abs((j1.at - j0.at) + 40) < 2 && j1.rel === j0.rel, JSON.stringify([j0, j1]));
   });
+  await scenario("a line routed by itself steps round one whose corners were set by hand", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 41000, Y = 41000;
+      applyEdit(() => {
+        workingNodes.push(['hbP', 'P', null, null, null, null, {pos: [X - 290, Y + 370], size: [50, 20]}]);
+        workingNodes.push(['hbQ', 'Q', 'hbP', null, null, null, {pos: [X - 175, Y + 553], size: [90, 12]}]);
+        workingNodes.push(['hbR', 'R', null, null, null, null, {pos: [X - 175, Y + 344]}]);
+        workingNodes.push(['hbS', 'S', 'hbR', null, null, null, {pos: [X + 109, Y + 549]}]);
+        setEdgeStyleOverride('hbP', 'hbQ', Object.assign({}, edgeStyleFor('hbP', 'hbQ'), {fromSide: 'bottom', toSide: 'top'}));
+        setEdgeStyleOverride('hbR', 'hbS', Object.assign({}, edgeStyleFor('hbR', 'hbS'), {routing: 'curve', fromSide: 'left', toSide: 'bottom',
+          bends: [[X - 190.5, Y + 425.8], [X + 88.4, Y + 425.8], [X + 88.4, Y + 593.1]]}));
+      });
+      routeLast = null; rebuildChart(); await wait(120);
+      const segs = k => { const p = drawnRoutes.get(k).pts; return p.slice(1).map((q, i) => [p[i], q]); };
+      const free = segs(calloutEdgeKey('hbP', 'hbQ')), held = segs(calloutEdgeKey('hbR', 'hbS'));
+      const cross = ([a, b], [c, d]) => {
+        const h1 = Math.abs(a.y - b.y) < 0.5, h2 = Math.abs(c.y - d.y) < 0.5;
+        if(h1 === h2) return false;
+        const [H, V] = h1 ? [[a, b], [c, d]] : [[c, d], [a, b]];
+        const x = V[0].x, y = H[0].y;
+        return x > Math.min(H[0].x, H[1].x) + 1 && x < Math.max(H[0].x, H[1].x) - 1 &&
+               y > Math.min(V[0].y, V[1].y) + 1 && y < Math.max(V[0].y, V[1].y) - 1;
+      };
+      return {crossings: free.reduce((n, f) => n + held.filter(h => cross(f, h)).length, 0),
+              free: drawnRoutes.get(calloutEdgeKey('hbP', 'hbQ')).pts.map(q => [Math.round(q.x - X), Math.round(q.y - Y)]).join(' ')};
+    });
+    check('a line routed by itself does not cross one whose corners were set by hand when it can go round', out.crossings === 0, JSON.stringify(out));
+  });
   await scenario("a gradient carried on through a merge", async () => {
     const out = await page.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));

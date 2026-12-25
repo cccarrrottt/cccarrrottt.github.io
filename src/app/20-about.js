@@ -16,6 +16,7 @@ const VERSION_LOG = [
 'The pencil writes as thick as is picked beside it, from 1 to 12; the choice is kept in this browser.',
 'Import and Export, and the other menus of the top bar, open clear of the drawers\' tabs.',
 'The overview is sized by its corner, and keeps that size in this browser.',
+'A line whose corners were set by hand is routed before the rest, so a line routed by itself steps round it instead of crossing it.',
 'The ring a picture from Google Drive, Yandex Disk or Dropbox turns while it loads is as thick as MEGA\'s: the controls\' thin stroke no longer reaches it.'
   ]},
   {v:'0.38.9', date:'2026-12-24', title:'Held where it stands', notes:[
