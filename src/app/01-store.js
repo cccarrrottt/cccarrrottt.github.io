@@ -259,9 +259,9 @@ function hexColors(list){
   return out.length ? out : null;
 }
 
-const EDGE_WEIGHTS = [0.5, 1.5, 2, 3];
+const EDGE_WEIGHTS = [0.5, 1.5, 2, 2.5, 3];
 const DEFAULT_EDGE_STYLE = { routing: 'orthogonal', dash: 'solid', arrow: true, arrowIn: false, weight: 1,
-                             teeOut: false, teeIn: false, openOut: false, openIn: false, barEnd: null,
+                             teeOut: false, teeIn: false, openOut: false, openIn: false, barEnd: null, plane: null,
                              sinusoid: false, note: '', notePos: 'above', noteAt: 0.5,
                              noteBg: null, bends: null, bendSides: null,
                              noteDir: null, noteLen: null,
@@ -289,6 +289,8 @@ function edgeStyleFor(from, to){
        'oout'. Its own field, because `arrow` defaults on and lineages are bare. */
     barEnd: ['out', 'tout', 'oout'].includes(o.barEnd) ? o.barEnd : null,
     sinusoid: !!o.sinusoid,
+    /* In front of the lines it crosses, or behind them: it goes over them or under. */
+    plane: ['front', 'back'].includes(o.plane) ? o.plane : null,
     /* How heavy the line is, as times the stock weight; 1 is the absence of the field. */
     weight: EDGE_WEIGHTS.includes(+o.weight) ? +o.weight : 1,
     note: typeof o.note === 'string' ? o.note : '',

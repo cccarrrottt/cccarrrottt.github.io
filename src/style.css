@@ -429,10 +429,6 @@
   .pipette-swatch{position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:2px;
     border:1px solid var(--panel);box-shadow:0 0 0 1px var(--line);}
   .pipette-swatch[hidden]{display:none;}
-  .tool-btn.ink-width[hidden]{display:none;}
-  .tool-btn.ink-width{margin-left:-2px;}
-  .tb-drop-item .ink-width-line{width:48px;height:14px;vertical-align:middle;margin-right:6px;}
-  .tb-drop-item .ink-width-line + span{font-family:'IBM Plex Mono',monospace;font-size:10px;}
   .hex-reset.pipette-reset{margin-left:-4px;align-self:center;}
   .hex-reset.pipette-reset[hidden]{display:none;}
   /* The proposed look, worn or not (54-fluent-skin.js). */
@@ -1984,6 +1980,11 @@
     font-family:'IBM Plex Mono',monospace;}
   .tb-drop-item:hover{background:var(--panel-2);}
   .tb-drop-item.on{background:var(--accent);color:#fff;}
+  .tb-drop.weights{min-width:0;gap:2px;}
+  .tb-drop.weights .tb-drop-item{display:flex;align-items:center;justify-content:center;min-width:30px;height:22px;padding:0 4px;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink-dim);font-size:11px;}
+  .tb-drop.weights .tb-drop-item:hover{color:var(--ink);border-color:var(--accent);}
+  .tb-drop.weights .tb-drop-item.on{color:var(--accent-ink);background:var(--accent);border-color:var(--accent);}
   .tb-rule-sample{text-decoration-thickness:1.5px;text-underline-offset:3px;font-family:'IBM Plex Sans',sans-serif;}
 
   /* ---- picking an archetype by its picture -------------------------
@@ -4079,8 +4080,9 @@
     .detail.full{max-height:min(88dvh, var(--sheet-room, 88dvh));}
     /* While a finger holds the heading the sheet is where the finger is. */
     .detail.sheet-dragging{transition:transform 180ms ease;}
-    .detail-head{position:relative;touch-action:none;cursor:grab;padding-top:18px;}
-    .detail-head::before{content:'';position:absolute;top:6px;left:50%;width:36px;height:4px;
+    /* Only the entry's sheet is moved by its heading, so only it shows the bar. */
+    .detail > .detail-head{position:relative;touch-action:none;cursor:grab;padding-top:18px;}
+    .detail > .detail-head::before{content:'';position:absolute;top:6px;left:50%;width:36px;height:4px;
       margin-left:-18px;border-radius:2px;background:var(--line);}
     .add-fab{right:12px;bottom:12px;}
     /* Under the open sheet there is nowhere for it to stand. */
@@ -4531,7 +4533,7 @@ body.read-only img, body.read-only video, .media-viewer img{-webkit-touch-callou
 @keyframes menu-drop{ from{opacity:0;transform:translateY(-4px) scale(0.98);} to{opacity:1;transform:none;} }
 @keyframes menu-rise{ from{opacity:0;transform:translateY(4px) scale(0.98);} to{opacity:1;transform:none;} }
 .style-bar-drop.open .style-bar-drop-list, .style-bar.bar-drop .style-bar-drop-list,
-.file-popover.open, .free-menu.open, .tag-menu:not([hidden]), .bg-menu:not([hidden]), .tb-drop:not([hidden]),
+.file-popover.open, .free-menu.open, .edge-popover.open, .tag-menu:not([hidden]), .bg-menu:not([hidden]), .tb-drop:not([hidden]),
 .key-icon-menu, .key-add-menu{
   animation:menu-drop .15s cubic-bezier(.2,.8,.2,1);transform-origin:top left;
 }
@@ -4545,18 +4547,25 @@ body.read-only img, body.read-only video, .media-viewer img{-webkit-touch-callou
 @keyframes window-rise{ from{opacity:0;transform:translateY(10px) scale(0.97);} to{opacity:1;transform:none;} }
 @keyframes window-sink{ from{opacity:1;transform:none;} to{opacity:0;transform:translateY(8px) scale(0.97);} }
 @keyframes menu-lift{ from{opacity:1;transform:none;} to{opacity:0;transform:translateY(-4px) scale(0.98);} }
-.about-overlay.open{animation:veil-in .16s ease;}
-.about-overlay.open > *{animation:window-rise .2s cubic-bezier(.2,.8,.2,1);}
-.about-overlay.leaving{display:flex;pointer-events:none;animation:veil-out .14s ease forwards;}
-.about-overlay.leaving > *{animation:window-sink .14s ease forwards;}
-.tb-drop[hidden].leaving{display:block;pointer-events:none;animation:menu-lift .12s ease forwards;}
+.about-overlay.open, .ask-overlay.open, .crop-overlay.open{animation:veil-in .16s ease;}
+.about-overlay.open > *, .ask-overlay.open > *{animation:window-rise .2s cubic-bezier(.2,.8,.2,1);}
+.about-overlay.leaving, .ask-overlay.leaving, .crop-overlay.leaving{display:flex;pointer-events:none;animation:veil-out .14s ease forwards;}
+.about-overlay.leaving > *, .ask-overlay.leaving > *{animation:window-sink .14s ease forwards;}
+.edge-popover.leaving{display:flex;pointer-events:none;animation:menu-lift .12s ease forwards;transform-origin:top left;}
+.tb-drop[hidden].leaving{display:block !important;pointer-events:none;animation:menu-lift .12s ease forwards;}
 .tb-drop.up[hidden].leaving{transform-origin:bottom left;}
 .file-popover.leaving{display:flex;pointer-events:none;animation:menu-lift .12s ease forwards;transform-origin:top left;}
+.key-icon-menu.leaving{pointer-events:none;animation:menu-lift .12s ease forwards;}
+.free-menu.leaving{display:flex;pointer-events:none;animation:menu-lift .12s ease forwards;transform-origin:top left;}
+.style-bar-drop.leaving .style-bar-drop-list{display:flex;pointer-events:none;animation:menu-lift .12s ease forwards;}
+.studio-panel:not([hidden]){animation:window-rise .2s cubic-bezier(.2,.8,.2,1);}
+.studio-panel[hidden].leaving{display:flex !important;pointer-events:none;animation:window-sink .14s ease forwards;}
+.tag-menu[hidden].leaving, .bg-menu[hidden].leaving, .touch-menu[hidden].leaving{display:flex !important;pointer-events:none;animation:menu-lift .12s ease forwards;}
 @media (prefers-reduced-motion: reduce){
-  .about-overlay, .about-overlay > *, .file-popover, .tb-drop{animation:none !important;}
-  .tb-drop[hidden].leaving{display:none;}
+  .about-overlay, .about-overlay > *, .ask-overlay, .ask-overlay > *, .crop-overlay, .edge-popover, .file-popover, .tb-drop, .studio-panel{animation:none !important;}
+  .tb-drop[hidden].leaving, .studio-panel[hidden].leaving, .tag-menu[hidden].leaving, .bg-menu[hidden].leaving, .touch-menu[hidden].leaving{display:none !important;}
   :where(button, [role="button"], .icon-btn, .node-style-btn){transition:none;}
-  .style-bar-drop-list, .file-popover, .free-menu, .tag-menu, .bg-menu, .touch-menu, .tb-drop,
+  .style-bar-drop-list, .file-popover, .free-menu, .edge-popover, .tag-menu, .bg-menu, .touch-menu, .tb-drop,
   .key-icon-menu, .key-add-menu{animation:none !important;}
 }
 

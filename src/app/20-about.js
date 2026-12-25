@@ -3,9 +3,21 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.39.0';
+const APP_VERSION = '0.39.2';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.39.2', date:'2026-12-25', title:'Over and under', notes:[
+'A template made from an SVG is sized as a drawn figure is: empty, it is its outline round one grid cell, and with words it closes on them. The words stand in the middle of the template, or, where its middle is open or narrow, in the roomiest place it has.',
+'The scenario studio, the connector\'s menu, the tags\', the background\'s and the long-press menus, the menu of a free picture and the style bar\'s lists now go away as they came, as the top bar\'s lists do again: they were shut at once.',
+'On a phone, the bar that says a heading can be dragged is on the entry\'s sheet only, not on About, the Node manager or the other windows.',
+'On a phone, opening or closing a drawer leaves the menu of new entries open.',
+'The pencil\'s thickness is offered by pressing the pencil again, as the border\'s weights are offered: ×0.5 to ×3, the last pick kept in this browser. Pressed with the list open, the pencil is put down.',
+'A border and a line ×2.5 as heavy are kept: the style bar offered them, and the chart dropped them.',
+'The stub between a portrait and its card starts at the edge of its outer ring and stops at the card\'s, instead of lying over a ring of another colour.',
+'A connector can be set in front of the lines it crosses, or behind them, from the style bar. In front, it hops over them, or with hops off is drawn over them; behind, they hop over it.',
+'MEGA\'s window shows the way down to a folder as the other drives\' window does.',
+'The overview shown again is its own size in its corner.'
+  ]},
   {v:'0.39.0', date:'2026-12-24', title:'Gone as it came', notes:[
 'Carrying a merge\'s junction or a sum\'s operator along its bar keeps the shape of a curved line out of it: the corner it is held by rides with it.',
 'A line in a merge or a sum that wears a gradient carries all of its colours on: into the merged line\'s gradient, the entry it leads to, and the joins and operators on the bar.',
@@ -1348,6 +1360,12 @@ function setSaveState(kind, msg){
 /* A window or a top bar's menu goes as it came: kept on the page while it
    fades (.leaving), then let go. Hooked once every part has made its own. */
 const WINDOW_LEAVE_MS = 140;
+/* A menu made for one opening fades before it is taken off the page. */
+function leaveThenRemove(m){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){ m.remove(); return; }
+  m.classList.add('leaving');
+  setTimeout(()=> m.remove(), WINDOW_LEAVE_MS);
+}
 setTimeout(()=>{
   const watch = new MutationObserver(list=> list.forEach(m=>{
     const t = m.target;
@@ -1357,6 +1375,17 @@ setTimeout(()=>{
     t.classList.add('leaving');
     setTimeout(()=> t.classList.remove('leaving'), WINDOW_LEAVE_MS);
   }));
-  document.querySelectorAll('.about-overlay, .file-popover').forEach(e=>
+  document.querySelectorAll('.about-overlay, .ask-overlay, .crop-overlay, .file-popover, .free-menu, .edge-popover, .style-bar-drop').forEach(e=>
     watch.observe(e, {attributes: true, attributeFilter: ['class'], attributeOldValue: true}));
+  /* Panels and menus shut by `hidden`, wherever and whenever they are made. */
+  const HIDDEN_LEAVERS = '.studio-panel, .tag-menu, .bg-menu, .touch-menu';
+  new MutationObserver(list=> list.forEach(m=>{
+    const t = m.target;
+    if(!t.matches || !t.matches(HIDDEN_LEAVERS)) return;
+    if(!t.hidden){ if(t.classList.contains('leaving')) t.classList.remove('leaving'); return; }
+    if(m.oldValue !== null || t.classList.contains('leaving')) return;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    t.classList.add('leaving');
+    setTimeout(()=>{ if(t.classList.contains('leaving')) t.classList.remove('leaving'); }, WINDOW_LEAVE_MS);
+  })).observe(document.body, {attributes: true, attributeFilter: ['hidden'], attributeOldValue: true, subtree: true});
 }, 0);

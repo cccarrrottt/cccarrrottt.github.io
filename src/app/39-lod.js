@@ -353,14 +353,14 @@ function drawMinimap(){
   c.strokeRect(v.x0 * fit.k + fit.ox + 0.75, v.y0 * fit.k + fit.oy + 0.75,
                Math.max(2, (v.x1 - v.x0) * fit.k - 1.5), Math.max(2, (v.y1 - v.y0) * fit.k - 1.5));
 }
-/* Shown and hidden by its bar button; moved by its grip, back in the corner
-   when shown again. */
+/* Shown and hidden by its bar button; moved by its grip and sized by its
+   corner, back in the corner at its own size when shown again. */
 function setMinimap(open){
   const p = document.getElementById('minimapPanel');
   if(!p) return;
   p.classList.toggle('open', !!open);
   p.hidden = !open;
-  p.style.left = p.style.top = p.style.right = p.style.bottom = '';
+  p.style.left = p.style.top = p.style.right = p.style.bottom = p.style.width = p.style.height = '';
   const btn = document.getElementById('minimapToggle');
   if(btn){ btn.classList.toggle('active', !!open); btn.setAttribute('aria-pressed', open ? 'true' : 'false'); }
   try{ localStorage.setItem(MINIMAP_KEY, open ? '1' : '0'); }catch(e){}
@@ -395,12 +395,6 @@ function setMinimap(open){
   }
   const size = document.getElementById('minimapSize');
   if(p && size){
-    /* Sized by its corner, and kept that size in this browser. */
-    const SIZE_KEY = MINIMAP_KEY + '.size';
-    try{
-      const kept = JSON.parse(localStorage.getItem(SIZE_KEY) || 'null');
-      if(kept && kept.w >= MINIMAP_MIN_W && kept.h >= MINIMAP_MIN_H){ p.style.width = kept.w + 'px'; p.style.height = kept.h + 'px'; }
-    }catch(e){}
     let from = null;
     size.addEventListener('pointerdown', ev=>{
       ev.stopPropagation(); ev.preventDefault();
@@ -417,11 +411,7 @@ function setMinimap(open){
       p.style.width = Math.round(w) + 'px'; p.style.height = Math.round(h) + 'px';
       drawMinimap();
     });
-    const drop = ()=>{
-      if(!from) return;
-      from = null;
-      try{ localStorage.setItem(SIZE_KEY, JSON.stringify({w: p.offsetWidth, h: p.offsetHeight})); }catch(e){}
-    };
+    const drop = ()=>{ from = null; };
     size.addEventListener('pointerup', drop);
     size.addEventListener('pointercancel', drop);
   }

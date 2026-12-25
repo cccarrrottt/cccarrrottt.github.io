@@ -1,6 +1,6 @@
 # Rizomatica API
 
-**Version 0.39.0** — see `CHANGELOG.md` (generated, like the history in the
+**Version 0.39.2** — see `CHANGELOG.md` (generated, like the history in the
 chart's About panel, from `VERSION_LOG` in `src/app/20-about.js`).
 
 Rizomatica API is a platform that draws, edits and publishes an interactive
@@ -185,7 +185,7 @@ node tools/shards.js [src]        the same in four parallel shards
 node tests/regression.js --only=callout   one scenario by name
 ```
 
-The browser suite is 241 named scenarios, independent of one another.
+The browser suite is 244 named scenarios, independent of one another.
 
 ## Licence
 

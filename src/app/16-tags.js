@@ -372,7 +372,7 @@ keyIconFile.addEventListener('change', ()=>{
     .catch(err=> flashStatus(String(err && err.message || err)));
 });
 let keyIconMenu = null;
-function closeKeyIconMenu(){ if(keyIconMenu){ keyIconMenu.remove(); keyIconMenu = null; } }
+function closeKeyIconMenu(){ if(keyIconMenu){ leaveThenRemove(keyIconMenu); keyIconMenu = null; } }
 document.addEventListener('pointerdown', ev=>{
   if(keyIconMenu && !keyIconMenu.contains(ev.target) && !(ev.target.closest && ev.target.closest('.key-sample-btn'))) closeKeyIconMenu();
 }, true);

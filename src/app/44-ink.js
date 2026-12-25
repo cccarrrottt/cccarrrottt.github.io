@@ -155,5 +155,11 @@ svg.addEventListener('pointercancel', inkUp, true);
 document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && inkTool) setInkTool(null); });
 ['inkPen', 'inkEraser'].forEach((id, i)=>{
   const b = document.getElementById(id);
-  if(b) b.addEventListener('click', ev=>{ ev.stopPropagation(); setInkTool(i ? 'eraser' : 'pen'); });
+  /* The pencil in the hand, pressed again, offers its thickness; pressed
+     with the list open, it is put down. */
+  if(b) b.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    if(!i && inkTool === 'pen' && !b.classList.contains('dropped')){ openInkWidths(b); return; }
+    setInkTool(i ? 'eraser' : 'pen');
+  });
 });

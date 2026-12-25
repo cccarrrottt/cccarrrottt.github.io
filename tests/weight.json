@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 216071,
-  "page": 20312,
+  "reader": 217441,
+  "page": 20268,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -212,6 +212,14 @@
       "reader": 216071,
       "page": 20312,
       "why": "0.39.0, list of 24.12 evening: windows that leave as they came, the overview sized by its corner, the pencil's thickness, a gradient carried through a merge; run by every reader"
+    },
+    {
+      "date": "2026-12-25",
+      "version": "0.39.2",
+      "reader": 217441,
+      "page": 20268,
+      "why": "0.39.2 (list, 2026-12-25): a template's room for its words, a connector in front or behind, windows and menus that leave as they came",
+      "notLazy": "the room a template keeps for its words and where they stand (figureFit, figureLayout), the order lines are drawn in and who hops (drawHops), and the fade of every window a reader opens are all drawn or run on a reader's page"
     }
   ]
 }

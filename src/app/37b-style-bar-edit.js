@@ -111,7 +111,7 @@ function syncStyleBarRows(){
   if(!rows.stack.hidden){
     rows.border.hidden = rows.frame.hidden = rows.corners.hidden = true;
     rows.leader.hidden = rows.leaderForm.hidden = true;
-    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = true;
+    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = rows.edgePlane.hidden = true;
     rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = rows.cardBg.hidden = rows.mathOp.hidden = true;
     light(rows.stack, (n.z || 0) < 0 ? 'behind' : '');
     styleBar.hidden = false;
@@ -122,7 +122,7 @@ function syncStyleBarRows(){
     rows.align.hidden = true;
     rows.border.hidden = rows.frame.hidden = rows.corners.hidden = true;
     rows.leader.hidden = rows.leaderForm.hidden = true;
-    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = true;
+    rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = rows.edgePlane.hidden = true;
     rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = rows.cardBg.hidden = rows.mathOp.hidden = true;
     light(rows.decor, decorStyleOf(decorOn));
     styleBar.hidden = false;
@@ -130,7 +130,7 @@ function syncStyleBarRows(){
     return;
   }
   rows.leader.hidden = rows.leaderForm.hidden = !callout;
-  rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = t.kind !== 'edge';
+  rows.edgeLine.hidden = rows.endIn.hidden = rows.endOut.hidden = rows.edgeW.hidden = rows.edgePlane.hidden = t.kind !== 'edge';
   rows.noteSide.hidden = rows.noteAlong.hidden = rows.noteBg.hidden = t.kind !== 'note';
   /* A sum's sign has only its sign to choose: it stays on its line. */
   rows.mathOp.hidden = !(t.kind === 'note' && isMathEdge(t.from, t.to));
@@ -147,6 +147,7 @@ function syncStyleBarRows(){
     rows.corners.hidden = false;
     light(rows.edgeLine, style.sinusoid ? 'sinusoid' : style.dash);
     light(rows.edgeW, String(style.weight || 1));
+    light(rows.edgePlane, style.plane || '');
     /* A curve and a straight line have no elbows, and a wave is drawn
        through them; the corners are greyed where they would change
        nothing. */
@@ -402,7 +403,9 @@ function applyStyleBar(group, value){
     applyEdit(()=> edgeGroupFor(t.from, t.to).forEach(({from, to})=>{
       const kept = edgeStyleFor(from, to);
       const change = {};
-      if(group === 'edgeW'){
+      if(group === 'edgePlane'){
+        change.plane = here.plane === value ? undefined : value;
+      } else if(group === 'edgeW'){
         change.weight = EDGE_WEIGHTS.includes(+value) ? +value : undefined;
       } else if(group === 'edgeLine'){
         change.sinusoid = value === 'sinusoid' || undefined;

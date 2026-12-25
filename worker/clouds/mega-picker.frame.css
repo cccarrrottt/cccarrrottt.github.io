@@ -7,7 +7,11 @@ form.in input{font:inherit;padding:7px 9px;border:1px solid #ccc;border-radius:6
 button{font:inherit;padding:6px 12px;border:1px solid #ccc;border-radius:6px;background:#f5f5f5;cursor:pointer}
 button.go{background:#d9272e;border-color:#d9272e;color:#fff}button:disabled{opacity:.5;cursor:default}
 .bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid #eee;flex-wrap:wrap}
-.trail button{border:none;background:none;padding:2px 4px;color:#555}
+.trail{gap:2px;padding:6px 10px}
+.trail button{border:none;background:none;padding:2px 4px;font-size:12px;color:#4c586e;border-radius:4px}
+.trail button + button::before{content:'› ';color:#8291a8}
+.trail button:hover:not(:disabled){color:#c23b22}
+.trail button:disabled{color:#222;opacity:1}
 .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:12px;align-content:start}
 .cell{border:1px solid #e3e3e3;border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;cursor:pointer;background:#fff;text-align:left}
 .cell.on{border-color:#c23b22;box-shadow:0 0 0 2px rgba(194,59,34,.3)}

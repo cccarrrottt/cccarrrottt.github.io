@@ -3019,3 +3019,22 @@
     const again = await page.evaluate(()=> document.documentElement.getAttribute('data-skin'));
     check('…so the page opens in it again', again === 'fluent', String(again));
   });
+
+  await scenario("a drawer's tab leaves the add menu open, and only the entry's sheet shows a handle", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      openAddFab();
+      const tab = document.querySelector('.side-tab-handle');
+      tab.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+      const kept = document.getElementById('addFab').classList.contains('open');
+      document.body.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+      const shut = !document.getElementById('addFab').classList.contains('open');
+      await wait(20);
+      /* The handle rule is for the entry's sheet; About's heading has none. */
+      const rule = [...document.styleSheets].flatMap(s => { try{ return [...s.cssRules]; }catch(e){ return []; } })
+        .flatMap(r => r.cssRules ? [...r.cssRules] : [r]).find(r => r.selectorText && /detail-head::before/.test(r.selectorText));
+      return {kept, shut, rule: rule && rule.selectorText};
+    });
+    check('a drawer\'s tab pressed leaves the add menu open; the chart pressed shuts it', out.kept && out.shut, JSON.stringify(out));
+    check('…and the bar that says "drag me" is only on the entry\'s sheet', out.rule === '.detail > .detail-head::before', JSON.stringify(out));
+  });

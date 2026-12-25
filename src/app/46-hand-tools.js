@@ -276,31 +276,17 @@ function setInkTool(tool){
   const pen = document.getElementById('inkPen'), er = document.getElementById('inkEraser');
   if(pen){ pen.classList.toggle('active', inkTool === 'pen'); pen.setAttribute('aria-pressed', inkTool === 'pen' ? 'true' : 'false'); }
   if(er){ er.classList.toggle('active', inkTool === 'eraser'); er.setAttribute('aria-pressed', inkTool === 'eraser' ? 'true' : 'false'); }
-  const wb = document.getElementById('inkWidth');
-  if(wb) wb.hidden = inkTool !== 'pen';
-  if(inkTool !== 'pen') closeTbDrop();
+  closeTbDrop();
 }
-/* The pencil's thickness, picked from lines drawn as thick as they write. */
-const INK_WIDTHS = [1, 2, 3, 5, 8, 12];
-function showInkWidth(){
-  const line = document.querySelector('#inkWidth line');
-  if(line) line.setAttribute('stroke-width', String(Math.min(8, inkWidth)));
-}
-{
-  const wb = document.getElementById('inkWidth');
-  if(wb){
-    try{ const kept = +localStorage.getItem('rizomatica.inkWidth'); if(INK_WIDTHS.includes(kept)) inkWidth = kept; }catch(e){}
-    showInkWidth();
-    wb.addEventListener('mousedown', ev=> ev.stopPropagation());
-    wb.addEventListener('click', ev=>{
-      ev.stopPropagation();
-      openTbDrop(wb, INK_WIDTHS.map(w=>({value: w, title: String(w),
-        html: `<svg class="ink-width-line" viewBox="0 0 48 14" aria-hidden="true"><line x1="5" y1="7" x2="43" y2="7" stroke="currentColor" stroke-linecap="round" stroke-width="${Math.min(12, w)}"/></svg><span>${w}</span>`})),
-        inkWidth, w=>{
-          inkWidth = w;
-          try{ localStorage.setItem('rizomatica.inkWidth', String(w)); }catch(e){}
-          showInkWidth();
-        });
-    });
-  }
+/* The pencil's thickness, offered as a border's is: the same times of its
+   own, the last pick kept. */
+const INK_WIDTHS = WEIGHT_TIMES.map(k=> k * INK_WIDTH);
+try{ const kept = +localStorage.getItem('rizomatica.inkWidth'); if(INK_WIDTHS.includes(kept)) inkWidth = kept; }catch(e){}
+function openInkWidths(pen){
+  openTbDrop(pen, WEIGHT_TIMES.map(k=>({value: k * INK_WIDTH, title: 'The pencil ' + weightLabel(k) + ' as heavy',
+    html: strokeLabel(weightLabel(k))})),
+    inkWidth, w=>{
+      inkWidth = w;
+      try{ localStorage.setItem('rizomatica.inkWidth', String(w)); }catch(e){}
+    }, 'weights');
 }
