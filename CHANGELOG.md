@@ -12,6 +12,10 @@ Releases before 0.9.0 were not numbered.
 - Each chart has its own file, kept beside the main one in charts/ and made by its first Save, with its own history of edits, its own suggestions and its own pictures. The owner and the editors edit every chart; a chart taken off the list keeps its file and its history.
 - The write service keeps the list in the site repository's variable RIZOMATICA_CHARTS, and every request about a chart names it, so a Save, a suggestion or a picture goes to the chart it was made on.
 
+## 0.39.1 — "On trial" (2026-12-25)
+
+- The look key beside About switches between the current look and the one on trial in place of Fluent: the page's keys and layout in softer frames, a pressed key tinted rather than filled, words in the sans and numbers in the mono, Fluent's icons, and words on the top keys on a wide screen. The chart's words are drawn exactly as before in it; under Fluent they took the page's letter spacing.
+
 ## 0.39.0 — "Gone as it came" (2026-12-24)
 
 - Carrying a merge's junction or a sum's operator along its bar keeps the shape of a curved line out of it: the corner it is held by rides with it.

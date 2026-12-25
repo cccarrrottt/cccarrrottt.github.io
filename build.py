@@ -156,7 +156,7 @@ APP_PARTS = [
     '51-switch.js',
     '52-templates.js',
     '53-glyphs.js',
-    '54-fluent-skin.js',
+    '54-trial-look.js',
 ]
 # The editing parts, which the published site does not hand a reader.
 #
@@ -212,7 +212,7 @@ LAZY_PARTS = [
     '36c-place.js',
     '36d-save.js',
     '36e-charts.js',
-    '54-fluent-skin.js',
+    '54-trial-look.js',
 ]
 # Where a lazy part stood in the site's program, and where it starts in the
 # editor's file. Legal comments, so esbuild keeps them; inlineSiteFiles
