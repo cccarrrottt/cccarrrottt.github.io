@@ -135,6 +135,7 @@ APP_PARTS = [
     '36b-faults.js',
     '36c-place.js',
     '36d-save.js',
+    '36e-charts.js',
     '37-style-bar.js',
     '37b-style-bar-edit.js',
     '38-touch.js',
@@ -210,6 +211,7 @@ LAZY_PARTS = [
     '36b-faults.js',
     '36c-place.js',
     '36d-save.js',
+    '36e-charts.js',
     '54-trial-look.js',
 ]
 # Where a lazy part stood in the site's program, and where it starts in the

@@ -641,7 +641,7 @@ async function loadPublicSuggestions(){
   try{
     // On the site the service reads them, so the chart's repository may be private.
     if(ON_SITE && SITE_API){
-      const res = await fetch(SITE_API + '/suggestions/open');
+      const res = await fetch(siteUrl('/suggestions/open'));
       const got = res.ok ? await res.json() : null;
       if(!got || !Array.isArray(got.suggestions)){ renderSuggestions('The suggestions could not be fetched.'); return; }
       got.suggestions.forEach(x=> out.push(x));

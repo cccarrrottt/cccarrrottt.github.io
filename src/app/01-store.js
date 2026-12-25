@@ -46,14 +46,22 @@ function setDataPlace(text){
    nothing, as build.py and the service write it. */
 const NO_CHART = '0'.repeat(40);
 const ON_SITE = atSite(location.href);
+/* One of the owner's other charts, named by `?c=` (RIZOMATICA_CHARTS, the
+   service's charts.js); every request about the chart carries it. */
+const CHART_SLUG = (()=>{
+  const c = ON_SITE && SITE_API ? new URLSearchParams(location.search).get('c') : null;
+  return c && /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(c) ? c : '';
+})();
+function withQuery(url, q){ return url + (url.includes('?') ? '&' : '?') + q; }
+function siteUrl(path){ return CHART_SLUG ? withQuery(SITE_API + path, 'c=' + CHART_SLUG) : SITE_API + path; }
 /* On the site a file beside the chart comes from the service, which answers
    the site's pages only; the chart keeps naming it `media/…`. */
 function shownSrc(src){
-  return ON_SITE && SITE_API && typeof src === 'string' && src.startsWith('media/') ? SITE_API + '/' + src : src;
+  return ON_SITE && SITE_API && typeof src === 'string' && src.startsWith('media/') ? siteUrl('/' + src) : src;
 }
 function chartSrcOf(href){
   const at = SITE_API + '/media/';
-  return SITE_API && typeof href === 'string' && href.startsWith(at) ? href.slice(SITE_API.length + 1) : href;
+  return SITE_API && typeof href === 'string' && href.startsWith(at) ? href.slice(SITE_API.length + 1).replace(/\?c=[\w-]+$/, '') : href;
 }
 /* Faults in a reader's browser go to the write service's log (POST /report),
    only on the site. A few per load, each once; never the session. sendBeacon so
@@ -113,7 +121,8 @@ let siteSuggestions = null;
 const DATA_SHA = (()=>{
   const m = document.querySelector('meta[name="rizomatica-data-sha"]');
   const v = m && m.getAttribute('content');
-  return v && /^[0-9a-f]{40}$/.test(v) ? v : null;
+  // Built with the main chart: another one's id comes with it from the service.
+  return v && /^[0-9a-f]{40}$/.test(v) && !CHART_SLUG ? v : null;
 })();
 
 function storageOk(){
@@ -189,7 +198,7 @@ function splitRecordOf(rec){
 const CHART_IN = (()=>{
   const el = document.getElementById(CHART_ELEMENT_ID);
   let c = null;
-  if(el){
+  if(el && !CHART_SLUG){
     try{ c = chartOfJson(JSON.parse(el.textContent)); }
     catch(e){ console.error('the chart in this page is not JSON that parses: ' + e.message); }
   }

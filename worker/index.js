@@ -12,6 +12,8 @@
      GET  /history      the chart file's commits, for anybody
      GET  /chart        the chart file as it is now, and its id, for anybody
      GET  /chart-at     the chart file at one commit, for anybody
+     GET  /charts       the owner's other charts, for anybody (charts.js)
+     POST /charts       adds, renames or takes one off, as the owner
      POST /suggest      opens an issue, as the signed-in reader
      POST /resolve      closes one, as the owner
      POST /report       a reader's fault, logged and counted
@@ -23,6 +25,9 @@
      /cloud/…           the owner's drives (CLOUDS, clouds/index.js)
 
    The commit is the publish: CI builds the site from it.
+
+   `?c=<slug>` on any of these names one of the owner's other charts
+   (RIZOMATICA_CHARTS); without it, the main one.
 
    A suggestion is an issue, not part of the chart, so it costs no rebuild
    and is written under the reader's own account. A marker in its body
@@ -67,8 +72,9 @@ import {missingConfig} from './config.js';
 import {clearFaults, faults, report} from './faults.js';
 import {fromTheSite, mediaFile, NOT_HERE} from './media.js';
 import {chartAt, chartNow, history, openSuggestions} from './reading.js';
+import {CHART_SLUG, changeCharts, charts} from './charts.js';
 import {cors, json} from './http.js';
-import {place, places} from './place.js';
+import {livePlace, place, places} from './place.js';
 import {save} from './save.js';
 import {setupBack, setupPage, withKeptApp} from './setup.js';
 import {resolve, suggest, suggestions} from './suggestions.js';
@@ -117,6 +123,17 @@ export default {
       if(missing.length) return json({error: onlyApp
         ? `sign-in is not set up yet. The owner opens ${url.origin}/setup to set it up.`
         : 'the save service is not set up: ' + missing.join(', ') + '. Set it in Cloudflare, Worker → Settings → Variables and Secrets, as a Secret.'}, 503, h);
+      const slug = url.searchParams.get('c');
+      if(slug){
+        if(!CHART_SLUG.test(slug)) return json({error: 'which chart?'}, 400, h);
+        env = Object.assign({}, env, {chart: slug});
+        // What anybody reads is read where that chart is; the rest ask as who they are.
+        if(request.method === 'GET' && (READS.has(url.pathname) || url.pathname === '/chart' || url.pathname.startsWith('/media/')))
+          env = await livePlace(env, null, true);
+      }
+      if(request.method === 'GET' && url.pathname === '/charts') return await keptBriefly(request, async () =>
+        json(await charts(env), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=' + CHART_NOW_KEPT_S})), '/charts');
+      if(request.method === 'POST' && url.pathname === '/charts') return json(withSession(await changeCharts(env, request, ctx)), 200, h);
       if(request.method === 'GET' && url.pathname === '/login') return await login(env, url);
       if(request.method === 'GET' && url.pathname === '/callback') return await callback(env, url);
       if(request.method === 'GET' && url.pathname === '/me') return json(withSession(await me(env, request, ctx)), 200, h);
@@ -129,7 +146,7 @@ export default {
       if(request.method === 'GET' && url.pathname === '/history') return await keptBriefly(request, async () =>
         json(await history(env, url), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=' + READ_KEPT_S})), readKey);
       if(request.method === 'GET' && url.pathname === '/chart') return await keptBriefly(request, async () =>
-        json(await chartNow(env), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=' + CHART_NOW_KEPT_S})));
+        json(await chartNow(env), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=' + CHART_NOW_KEPT_S})), readKey);
       if(request.method === 'GET' && url.pathname === '/chart-at') return await keptBriefly(request, async () =>
         new Response(await chartAt(env, url), {status: 200, headers: Object.assign({'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600'}, h)}), readKey);
       if(request.method === 'GET' && url.pathname === '/suggestions/open') return await keptBriefly(request, async () =>
@@ -178,6 +195,7 @@ export default {
 export * from './config.js';
 export * from './seal.js';
 export * from './chart.js';
+export * from './charts.js';
 export * from './merge.js';
 export * from './http.js';
 export * from './github.js';

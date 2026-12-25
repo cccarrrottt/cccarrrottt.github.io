@@ -11,7 +11,10 @@ The copies are kept in the service's KV namespace (binding COPIES), under
 the original's name, so the page names a file the one way it always has.
 A file over PART goes in parts, each its own key.
 
-    python3 tools/bake.py <media dir>     make what is missing, drop what no file names
+    python3 tools/bake.py <media dir>…    make what is missing, drop what no file names
+
+Every chart's pictures share the one namespace, so every chart's media/
+is named in one run: a name is its bytes, and one no folder has is dropped.
     python3 tools/bake.py --check         make copies of made-up files and look at them
 
 Needs Pillow and ffmpeg; the upload needs CLOUDFLARE_API_TOKEN and
@@ -163,7 +166,7 @@ def script_name():
     return m.group(1)
 
 
-def run(media):
+def run(*dirs):
     token, account = os.environ.get('CLOUDFLARE_API_TOKEN'), os.environ.get('CLOUDFLARE_ACCOUNT_ID')
     if not token or not account:
         print('No Cloudflare secrets: no copies are made, and the service passes on the originals.')
@@ -173,8 +176,13 @@ def run(media):
     if not ns:
         print(f'The service has no {BINDING} namespace yet; it is made when the service is deployed.')
         return 0
-    files = sorted(p.name for p in Path(media).iterdir()
-                   if NAME.match(p.name) and NAME.match(p.name).group(1) in IMAGES | VIDEOS) if Path(media).is_dir() else []
+    where = {}
+    for media in dirs:
+        if Path(media).is_dir():
+            for p in Path(media).iterdir():
+                if NAME.match(p.name) and NAME.match(p.name).group(1) in IMAGES | VIDEOS:
+                    where.setdefault(p.name, p)
+    files = sorted(where)
     keys = cf.keys(ns)
     have = {owner_of(k) for k in keys if k.startswith(PREFIX) and ':' not in k[len(PREFIX):]}
     made = 0
@@ -182,10 +190,10 @@ def run(media):
         for name in files:
             if name in have:
                 continue
-            out, kind = bake(Path(media) / name, work)
+            out, kind = bake(where[name], work)
             data = out.read_bytes()
             cf.put(ns, records(name, data, kind))
-            print(f'{name}: {(Path(media) / name).stat().st_size} -> {len(data)} bytes, {kind}')
+            print(f'{name}: {where[name].stat().st_size} -> {len(data)} bytes, {kind}')
             made += 1
     gone = [k for k in keys if owner_of(k) not in set(files)]
     if gone:
@@ -264,7 +272,7 @@ def check():
 if __name__ == '__main__':
     if sys.argv[1:] == ['--check']:
         sys.exit(check())
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(2)
-    sys.exit(run(sys.argv[1]))
+    sys.exit(run(*sys.argv[1:]))

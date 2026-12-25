@@ -1,8 +1,8 @@
 import {appReady, appTokenFor} from './github.js';
 import {httpError} from './http.js';
 import {blobSha} from './chart.js';
-import {EMPTY_CHART_TEXT, NO_CHART, dataOf, livePlace, parseDataPlace, sameRepo} from './place.js';
-import {readSuggestion} from './suggestions.js';
+import {EMPTY_CHART_TEXT, NO_CHART, dataOf, livePlace, parseDataPlace, placeText, sameRepo} from './place.js';
+import {readSuggestion, ofThisChart} from './suggestions.js';
 import {SUGGESTION_PAGES} from './config.js';
 
 /* What any reader may see of the chart's repository — the file's history, the
@@ -96,10 +96,11 @@ export async function chartNow(env){
   const token = await appReading(env, d.repo, 'contents');
   const res = await ask(`https://api.github.com/repos/${d.repo}/contents/${path(d.path)}?ref=${encodeURIComponent(d.branch)}`,
                         token, 'application/vnd.github.raw+json');
-  if(res.status === 404) return {sha: NO_CHART, chart: EMPTY_CHART_TEXT};
+  const data = placeText(d);
+  if(res.status === 404) return {sha: NO_CHART, chart: EMPTY_CHART_TEXT, data};
   if(!res.ok) throw httpError(502, `GitHub answered ${res.status}.`);
   const chart = await res.text();
-  return {sha: await blobSha(chart), chart};
+  return {sha: await blobSha(chart), chart, data};
 }
 
 /* GET /suggestions/open: what a reader who is not signed in sees. */
@@ -111,7 +112,7 @@ export async function openSuggestions(env){
     const res = await ask(`https://api.github.com/repos/${repo}/issues?state=open&per_page=100&page=${n}`, token);
     if(!res.ok) throw httpError(res.status === 404 ? 404 : 502, `GitHub answered ${res.status}.`);
     const got = await res.json();
-    for(const issue of Array.isArray(got) ? got : []){ const one = readSuggestion(issue); if(one) out.push(one); }
+    for(const issue of Array.isArray(got) ? got : []){ const one = readSuggestion(issue); if(one && ofThisChart(env, one)) out.push(one); }
     if(!Array.isArray(got) || got.length < 100) break;
   }
   return {suggestions: out};
