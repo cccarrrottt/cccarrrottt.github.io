@@ -1,10 +1,9 @@
 /* =========================================================================
-   THE FLUENT LOOK, TO COMPARE
-   The proposed style laid over the page and taken off again, so the two can
-   be weighed on the same chart: Fluent 2's greys, type and keys, the bar in
-   two rows with words on its keys, the drawers' tabs as a rail, and
-   Microsoft's Fluent UI System Icons (MIT, see NOTICE) in place of ours.
-   Only the page around the chart changes; what is drawn stays as it was. */
+   THE LOOK ON TRIAL
+   A second look laid over the page and taken off again, so the two can be
+   weighed on the same chart: the page's keys and layout in softer frames,
+   the sans for words, and Microsoft's Fluent UI System Icons (MIT, see
+   NOTICE) in place of ours. Only the page around the chart changes. */
 const SKIN_KEY = 'rizomatica.skin';
 // Each key's icon, by the control that wears it: `id`, or `id.class` for a
 // key with two (the theme's sun and moon), and the search and undo by place.
@@ -36,116 +35,79 @@ const FLUENT_ICONS = {
   'keyTab': 'M2 4.5c0-.28.22-.5.5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5m0 10c0-.28.22-.5.5-.5h10a.5.5 0 0 1 0 1h-10a.5.5 0 0 1-.5-.5M2.5 9a.5.5 0 0 0 0 1h15a.5.5 0 0 0 0-1z',
   'mediaTab': 'M11.5 7.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2M3 6a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zm3-2a2 2 0 0 0-2 2v6q0 .56.28 1.02l3.3-3.31a2 2 0 0 1 2.83 0l3.31 3.3A2 2 0 0 0 14 12V6a2 2 0 0 0-2-2zm3.7 6.41a1 1 0 0 0-1.4 0l-3.32 3.31A2 2 0 0 0 6 14h6a2 2 0 0 0 1.02-.28zM8 17a3 3 0 0 1-2.24-1h6.74a3.5 3.5 0 0 0 3.5-3.5V5.76A3 3 0 0 1 17 8v4.5a4.5 4.5 0 0 1-4.5 4.5z',
 };
-// The words a key carries in the Fluent bar, where there is room for them.
+// The words a key carries, where there is room for them.
 const FLUENT_LABELS = {
   themeToggle: 'Dark', lodToggle: 'Patches', minimapToggle: 'Overview', readerToggle: 'As a reader',
   studioToggle: 'Scenarios', filesToggle: 'My files', commentsToggle: 'Suggestions', fileToggle: 'Export',
   aboutToggle: 'About', guideToggle: 'Guides', hopsToggle: 'Hops', gridToggle: 'Grid', inkPen: 'Pencil',
   inkEraser: 'Eraser', pipetteTool: 'Eyedropper', areaTool: 'Select', stylePaintTool: 'Style brush'
 };
-const FLUENT_CSS = `
-:root[data-skin="fluent"]{
-  --fl-font:'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,'Noto Sans','Helvetica Neue',Arial,sans-serif,'Noto Color Emoji';
-  --fl-bar:#fafafa;--fl-stroke:#e0e0e0;--fl-stroke-2:#d1d1d1;--fl-hover:#f0f0f0;--fl-press:#e0e0e0;
-  --fl-text:#242424;--fl-text-2:#424242;--fl-text-3:#616161;--fl-field:#f5f5f5;
-  --panel-2:#f5f5f5;--line:#e0e0e0;--ink-dim:#424242;--ink-faint:#707070;
-  --shadow:0 8px 16px rgba(0,0,0,0.14),0 0 2px rgba(0,0,0,0.12);
-  --head-font:var(--fl-font);
+
+// The page's keys and layout, with Fluent's icons, the sans and softer frames.
+const MIDDLE_CSS = `
+:root[data-skin="middle"]{
+  --mid-font:'IBM Plex Sans',system-ui,sans-serif,'Noto Color Emoji';
+  --mid-key:#ffffff;--mid-edge:#d5dbe3;--mid-edge-2:#b9c2cf;--mid-hover:#f3f5f8;--mid-row:#f7f8fa;
+  --mid-lit:rgba(194,59,34,0.10);--mid-lit-edge:rgba(194,59,34,0.45);
+  --shadow:0 6px 18px rgba(20,28,43,0.10),0 0 1px rgba(20,28,43,0.18);
 }
-:root[data-skin="fluent"][data-theme="dark"]{
-  --fl-bar:#292929;--fl-stroke:#3d3d3d;--fl-stroke-2:#525252;--fl-hover:#3d3d3d;--fl-press:#333;
-  --fl-text:#fff;--fl-text-2:#d6d6d6;--fl-text-3:#adadad;--fl-field:#1f1f1f;
-  --panel-2:#333;--line:#3d3d3d;--ink-dim:#d6d6d6;--ink-faint:#9e9e9e;
-  --shadow:0 8px 16px rgba(0,0,0,0.28),0 0 2px rgba(0,0,0,0.24);
+:root[data-skin="middle"][data-theme="dark"]{
+  --mid-key:#1f2630;--mid-edge:#3a4453;--mid-edge-2:#566173;--mid-hover:#283140;--mid-row:#171c24;
+  --mid-lit:rgba(226,87,61,0.16);--mid-lit-edge:rgba(226,87,61,0.55);
 }
-:root[data-skin="fluent"] svg#canvas{--desk:#f0f0f0;}
-:root[data-skin="fluent"] body,
-:root[data-skin="fluent"] body :where(:not(#canvas, #canvas *, .brand .mark, .brand .mark *, .note-overlay-body, .note-overlay-body *, .emoji, .lang-chip-label, .tb-caps-glyph, .mini-toolbar [data-wrap])){
-  font-family:var(--fl-font) !important;letter-spacing:normal !important;text-transform:none !important;
+/* The page's words in the sans; numbers keep the mono, so counts and coordinates still line up. */
+:root[data-skin="middle"] body,
+:root[data-skin="middle"] body :where(:not(#canvas, #canvas *, .brand .mark, .brand .mark *, .note-overlay-body, .note-overlay-body *, .emoji, .lang-chip-label, .tb-caps-glyph, .mini-toolbar [data-wrap], .topbar-stats, .topbar-stats *, .coord, .coord *, .count, .legend-group-count, .media-kind-count)){
+  font-family:var(--mid-font) !important;
 }
-:root[data-skin="fluent"] .topbar{background:var(--fl-bar);border-bottom:1px solid var(--fl-stroke);}
-:root[data-skin="fluent"] .brand .mark{font-size:21px;}
-:root[data-skin="fluent"] .brand .sub{font-size:12px;color:var(--fl-text-3);}
-:root[data-skin="fluent"] .icon-btn,
-:root[data-skin="fluent"] .tool-btn,
-:root[data-skin="fluent"] .toolrow .topbar-tools button{
-  height:32px;min-width:32px;width:auto;padding:0 6px;gap:6px;
-  display:inline-flex;align-items:center;justify-content:center;
-  background:transparent;border:1px solid transparent;border-radius:4px;box-shadow:none;
-  color:var(--fl-text-2);font-size:14px;line-height:20px;
+:root[data-skin="middle"] svg#canvas, :root[data-skin="middle"] .note-overlay-body{font-family:'IBM Plex Sans',system-ui,sans-serif;}
+:root[data-skin="middle"] .topbar{background:var(--panel);}
+:root[data-skin="middle"] .toolrow{background:var(--mid-row);}
+:root[data-skin="middle"] .icon-btn,
+:root[data-skin="middle"] .tool-btn,
+:root[data-skin="middle"] .toolrow .topbar-tools button{
+  background:var(--mid-key);border:1px solid var(--mid-edge);border-radius:6px;color:var(--ink-dim);
+  box-shadow:0 1px 2px rgba(20,28,43,0.07);gap:6px;transition:background .12s, border-color .12s, color .12s;
 }
-:root[data-skin="fluent"] .icon-btn:hover,
-:root[data-skin="fluent"] .tool-btn:hover,
-:root[data-skin="fluent"] .toolrow .topbar-tools button:hover{background:var(--fl-hover);color:var(--fl-text);border-color:transparent;}
-:root[data-skin="fluent"] .icon-btn:active,
-:root[data-skin="fluent"] .tool-btn:active,
-:root[data-skin="fluent"] .toolrow .topbar-tools button:active{background:var(--fl-press);}
-:root[data-skin="fluent"] .icon-btn.active,
-:root[data-skin="fluent"] .icon-btn[aria-pressed="true"],
-:root[data-skin="fluent"] .tool-btn.active,
-:root[data-skin="fluent"] .tool-btn[aria-pressed="true"],
-:root[data-skin="fluent"] .toolrow .topbar-tools button[aria-pressed="true"]{
-  background:var(--fl-press);color:var(--accent);border-color:transparent;
+:root[data-skin="middle"] .icon-btn:hover,
+:root[data-skin="middle"] .tool-btn:hover,
+:root[data-skin="middle"] .toolrow .topbar-tools button:hover{background:var(--mid-hover);border-color:var(--mid-edge-2);color:var(--ink);}
+:root[data-skin="middle"] .icon-btn.active,
+:root[data-skin="middle"] .icon-btn[aria-pressed="true"],
+:root[data-skin="middle"] .tool-btn.active,
+:root[data-skin="middle"] .tool-btn[aria-pressed="true"],
+:root[data-skin="middle"] .toolrow .topbar-tools button[aria-pressed="true"]{
+  background:var(--mid-lit);border-color:var(--mid-lit-edge);color:var(--accent);
 }
-:root[data-skin="fluent"] .toolrow .touch-tools button{border-radius:4px !important;}
-:root[data-skin="fluent"] .fl-icon{width:20px !important;height:20px !important;flex:0 0 auto;}
-:root[data-skin="fluent"] [data-fl-label]::after{content:attr(data-fl-label);white-space:nowrap;}
-:root[data-skin="fluent"] .toolrow-sep{height:20px;background:var(--fl-stroke);margin:0 4px;}
-:root[data-skin="fluent"] .search-wrap input{
-  height:32px;padding:0 10px 0 36px;font-size:14px;color:var(--fl-text);
-  background:var(--fl-field);border:1px solid transparent;border-bottom:1px solid var(--fl-stroke-2);border-radius:4px;
-}
-:root[data-skin="fluent"] .search-wrap input:focus{background:var(--panel);border-color:var(--fl-stroke-2);border-bottom:2px solid var(--accent);}
-:root[data-skin="fluent"] .search-wrap > svg{left:9px;top:6px;width:20px;height:20px;color:var(--fl-text-3);}
-:root[data-skin="fluent"] .search-results{border-radius:8px;border-color:var(--fl-stroke);}
-:root[data-skin="fluent"] .topbar-stats{flex-direction:row;gap:12px;font-size:12px;color:var(--fl-text-3);}
-:root[data-skin="fluent"] .save-btn{width:auto;height:32px;padding:0 16px;border-radius:4px;font-size:14px;font-weight:600;}
-:root[data-skin="fluent"] .save-btn:disabled{background:var(--fl-hover);border-color:transparent;color:#bdbdbd;}
-:root[data-skin="fluent"] .save-state, :root[data-skin="fluent"] .view-badge{border-radius:4px;font-size:12px;}
-:root[data-skin="fluent"] .owner-btn{border-radius:4px;font-size:14px;}
-:root[data-skin="fluent"] .owner-avatar{width:32px;height:32px;}
-:root[data-skin="fluent"] .coord, :root[data-skin="fluent"] .minimap-float{border-radius:4px;border-color:var(--fl-stroke);}
-:root[data-skin="fluent"] .side-tab-body{border-color:var(--fl-stroke);}
+:root[data-skin="middle"] .toolrow .touch-tools button:first-child{border-radius:6px 0 0 6px;}
+:root[data-skin="middle"] .toolrow .touch-tools button:last-child{border-radius:0 6px 6px 0;}
+:root[data-skin="middle"] .fl-icon{width:19px !important;height:19px !important;flex:0 0 auto;}
+:root[data-skin="middle"] .toolrow .fl-icon{width:17px !important;height:17px !important;}
+:root[data-skin="middle"] .search-wrap input{background:var(--mid-key);border:1px solid var(--mid-edge);border-radius:8px;font-size:13.5px;}
+:root[data-skin="middle"] .search-wrap input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--mid-lit);}
+:root[data-skin="middle"] .search-wrap > svg{width:17px;height:17px;top:50%;transform:translateY(-50%);}
+:root[data-skin="middle"] .search-results{border-radius:8px;}
+:root[data-skin="middle"] .save-btn{border-radius:6px;font-weight:600;}
+:root[data-skin="middle"] .save-state, :root[data-skin="middle"] .view-badge{border-radius:6px;}
+:root[data-skin="middle"] .coord, :root[data-skin="middle"] .minimap-float{border-radius:6px;border-color:var(--mid-edge);}
+:root[data-skin="middle"] .side-tab-handle{border-color:var(--mid-edge);border-radius:0 8px 8px 0;}
+:root[data-skin="middle"] .side-tab-handle svg{width:18px;height:18px;}
+:root[data-skin="middle"] .side-tab.open .side-tab-handle{color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);border-radius:0;}
+:root[data-skin="middle"] .side-tab-body{border-color:var(--mid-edge);border-radius:0 10px 10px 0;}
 @media (min-width: 721px){
-  :root[data-skin="fluent"] .topbar{gap:4px 6px;padding:6px 12px 0;}
-  :root[data-skin="fluent"] body.read-only .topbar{padding-bottom:0;}
-  /* The second row: what was the first row's keys, and then the tools. */
-  :root[data-skin="fluent"] .topbar::after{content:'';order:9;flex:0 0 calc(100% + 24px);height:1px;margin:2px -12px 0;background:var(--fl-stroke);}
-  :root[data-skin="fluent"] .topbar > .icon-btn{order:10;width:auto;height:32px;margin:4px 0;box-shadow:none;}
-  :root[data-skin="fluent"] #studioToggle, :root[data-skin="fluent"] #filesToggle, :root[data-skin="fluent"] #aboutToggle{margin-left:8px;}
-  :root[data-skin="fluent"] .toolrow{order:20;flex:1 1 auto;margin:0 0 0 8px;padding:4px 0;border-top:0;background:transparent;
-    border-left:1px solid var(--fl-stroke);padding-left:8px;}
-  :root[data-skin="fluent"] .search-wrap{flex:1 1 280px;max-width:480px;margin:0 auto;}
-  :root[data-skin="fluent"] .save-btn{width:auto;height:32px;}
-  :root[data-skin="fluent"] .owner-face > .owner-btn.as-face{width:32px;height:32px;border-radius:4px;}
-  :root[data-skin="fluent"] .owner-avatar{width:32px;height:32px;}
-  :root[data-skin="fluent"] .save-state{bottom:8px;}
-  /* The drawers' tabs as a rail down the edge, each drawer the rail's height. */
-  :root[data-skin="fluent"] .side-tabs{top:0;bottom:0;width:48px;background:var(--fl-bar);border-right:1px solid var(--fl-stroke);pointer-events:auto;}
-  :root[data-skin="fluent"] .side-tab{position:static;height:auto;}
-  :root[data-skin="fluent"] .side-tab-handle,
-  :root[data-skin="fluent"] .side-tab.open .side-tab-handle{
-    left:4px;width:40px;height:40px;border:0;border-radius:4px;background:transparent;box-shadow:none;color:var(--fl-text-2);
-  }
-  :root[data-skin="fluent"] #tagsTab{top:6px;}
-  :root[data-skin="fluent"] #refsTab{top:50px;}
-  :root[data-skin="fluent"] #keyTab{top:94px;}
-  :root[data-skin="fluent"] #mediaTab{top:138px;}
-  :root[data-skin="fluent"] .side-tab-handle:hover{background:var(--fl-hover);color:var(--fl-text);}
-  :root[data-skin="fluent"] .side-tab.open .side-tab-handle{background:var(--fl-press);color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);}
-  :root[data-skin="fluent"] .side-tab-handle svg{width:20px;height:20px;}
-  :root[data-skin="fluent"] .side-tab-body{left:48px;top:0;bottom:0;width:272px;border:0;border-right:1px solid var(--fl-stroke);
-    border-radius:0;box-shadow:4px 0 8px rgba(0,0,0,0.06);}
-  :root[data-skin="fluent"] .coord{left:60px;}
-  :root[data-skin="fluent"] .minimap-float{left:60px;}
+  :root[data-skin="middle"] .save-btn{width:auto;padding:0 16px;font-size:13px;}
+  :root[data-skin="middle"] .topbar-stats{flex-direction:row;gap:12px;align-items:center;}
+  :root[data-skin="middle"] .topbar > .icon-btn[data-fl-label]{width:auto;padding:0 11px;}
+  :root[data-skin="middle"] [data-fl-label]::after{content:attr(data-fl-label);white-space:nowrap;font-size:13px;}
 }
-@media (max-width: 1279px){
-  :root[data-skin="fluent"] [data-fl-label]::after{display:none;}
+@media (max-width: 1599px){
+  :root[data-skin="middle"] [data-fl-label]::after{display:none;}
+  :root[data-skin="middle"] .topbar > .icon-btn[data-fl-label]{width:40px;padding:0;}
 }
-@media (max-width: 1699px){
-  :root[data-skin="fluent"] .toolrow [data-fl-label]::after{display:none;}
-}
+:root[data-skin="middle"] .toolrow [data-fl-label]::after{display:none;}
 `;
+// Each look the key steps through, in order, and its sheet.
+const SKINS = [['classic', 'Classic', ''], ['middle', 'Middle', MIDDLE_CSS]];
 
 function fluentIconHosts(){
   const found = [];
@@ -165,15 +127,23 @@ function fluentIconHosts(){
 // Each Fluent icon put in, and the drawing it stands in for.
 const skinSwapped = new Map();
 let skinStyle = null;
-function wearSkin(fluent){
+function skinNow(){ return document.documentElement.getAttribute('data-skin') || 'classic'; }
+function wearSkin(name){
+  const look = SKINS.find(k=> k[0] === name) || SKINS[0];
   const root = document.documentElement;
-  if(fluent === (root.getAttribute('data-skin') === 'fluent')) return;
-  if(fluent){
+  if(look[0] === skinNow()) return;
+  for(const [svg, old] of skinSwapped) if(svg.isConnected) svg.replaceWith(old);
+  skinSwapped.clear();
+  document.querySelectorAll('[data-fl-label]').forEach(b=> b.removeAttribute('data-fl-label'));
+  root.removeAttribute('data-skin');
+  if(skinStyle) skinStyle.remove();
+  skinStyle = null;
+  if(look[2]){
     skinStyle = document.createElement('style');
-    skinStyle.id = 'fluentSkin';
-    skinStyle.textContent = FLUENT_CSS;
+    skinStyle.id = 'trialLook';
+    skinStyle.textContent = look[2];
     document.head.appendChild(skinStyle);
-    root.setAttribute('data-skin', 'fluent');
+    root.setAttribute('data-skin', look[0]);
     for(const [old, d] of fluentIconHosts()){
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 20 20');
@@ -190,16 +160,10 @@ function wearSkin(fluent){
       const btn = document.getElementById(id);
       if(btn) btn.setAttribute('data-fl-label', words);
     }
-  }else{
-    for(const [svg, old] of skinSwapped) if(svg.isConnected) svg.replaceWith(old);
-    skinSwapped.clear();
-    document.querySelectorAll('[data-fl-label]').forEach(b=> b.removeAttribute('data-fl-label'));
-    root.removeAttribute('data-skin');
-    if(skinStyle) skinStyle.remove();
-    skinStyle = null;
   }
-  try{ localStorage.setItem(SKIN_KEY, fluent ? 'fluent' : 'classic'); }catch(e){}
-  skinToggle.setAttribute('aria-pressed', fluent ? 'true' : 'false');
+  try{ localStorage.setItem(SKIN_KEY, look[0]); }catch(e){}
+  skinToggle.textContent = look[1];
+  skinToggle.setAttribute('aria-pressed', look[2] ? 'true' : 'false');
   // The bar changes height, and the view is sized from what is left.
   window.dispatchEvent(new Event('resize'));
 }
@@ -207,16 +171,19 @@ const skinToggle = document.createElement('button');
 skinToggle.type = 'button';
 skinToggle.className = 'icon-btn skin-toggle';
 skinToggle.id = 'skinToggle';
-skinToggle.textContent = 'Fluent';
-skinToggle.title = 'Try the proposed Fluent look; press again for the current one';
+skinToggle.textContent = 'Classic';
+skinToggle.title = 'The look of the page: press to switch between the current one and the one on trial';
 skinToggle.setAttribute('aria-pressed', 'false');
-skinToggle.onclick = ()=> wearSkin(document.documentElement.getAttribute('data-skin') !== 'fluent');
+skinToggle.onclick = ()=>{
+  const i = SKINS.findIndex(k=> k[0] === skinNow());
+  wearSkin(SKINS[(i + 1) % SKINS.length][0]);
+};
 // Beside About, not with the tools: in the reader's view too, and in reach on a phone.
 {
   const about = document.getElementById('aboutToggle');
   if(about) about.after(skinToggle);
   let saved = null;
   try{ saved = localStorage.getItem(SKIN_KEY); }catch(e){}
-  if(saved === 'fluent') wearSkin(true);
+  if(saved && saved !== 'classic') wearSkin(saved);
   else window.dispatchEvent(new Event('resize'));
 }
