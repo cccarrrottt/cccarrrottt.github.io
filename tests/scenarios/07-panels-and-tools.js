@@ -2985,37 +2985,40 @@
     check('…and a set naming such an entry is carried without it', r.set === 'ok' && r.carried === r.a, JSON.stringify(r));
   });
 
-  await scenario("the Fluent look is worn and taken off again", async () => {
+  await scenario("the look on trial is worn and taken off again", async () => {
     const r = await page.evaluate(()=>{
       const bar = ()=> document.querySelector('.topbar').innerHTML;
-      const before = bar();
+      const widths = ()=>{ rebuildChart(); let w = 0; document.querySelectorAll('#viewport .node text').forEach(t=>{ w += t.getBBox().width; }); return Math.round(w); };
+      const before = bar(), drawn = widths();
       document.getElementById('skinToggle').click();
       const on = {
         skin: document.documentElement.getAttribute('data-skin'),
         icons: document.querySelectorAll('.topbar .fl-icon, #sideTabs .fl-icon').length,
         wanted: Object.keys(FLUENT_ICONS).length,
-        sheet: !!document.getElementById('fluentSkin'),
+        sheet: !!document.getElementById('trialLook'),
         pressed: document.getElementById('skinToggle').getAttribute('aria-pressed'),
-        kept: localStorage.getItem(SKIN_KEY)
+        kept: localStorage.getItem(SKIN_KEY),
+        drawn: widths()
       };
       document.getElementById('skinToggle').click();
       const off = {
         skin: document.documentElement.getAttribute('data-skin'),
-        sheet: !!document.getElementById('fluentSkin'),
+        sheet: !!document.getElementById('trialLook'),
         same: bar() === before,
         kept: localStorage.getItem(SKIN_KEY)
       };
-      return {on, off};
+      return {on, off, drawn};
     });
-    check('the Fluent key puts an icon of the pack on every key it names, with its sheet',
-          r.on.skin === 'fluent' && r.on.sheet && r.on.pressed === 'true' && r.on.icons === r.on.wanted,
+    check('the look key puts an icon of the pack on every key it names, with its sheet',
+          r.on.skin === 'middle' && r.on.sheet && r.on.pressed === 'true' && r.on.icons === r.on.wanted,
           JSON.stringify(r.on));
+    check('…and the chart\'s words are drawn as wide as before it', r.on.drawn === r.drawn, `${r.on.drawn} against ${r.drawn}`);
     check('…and pressed again gives the bar back as it was, to the byte',
           r.off.skin === null && !r.off.sheet && r.off.same, JSON.stringify(r.off));
-    check('…and the choice is kept in this browser', r.on.kept === 'fluent' && r.off.kept === 'classic');
-    await page.evaluate(()=> localStorage.setItem(SKIN_KEY, 'fluent'));
+    check('…and the choice is kept in this browser', r.on.kept === 'middle' && r.off.kept === 'classic');
+    await page.evaluate(()=> localStorage.setItem(SKIN_KEY, 'middle'));
     await page.reload();
     await page.waitForFunction(()=> typeof wearSkin === 'function');
     const again = await page.evaluate(()=> document.documentElement.getAttribute('data-skin'));
-    check('…so the page opens in it again', again === 'fluent', String(again));
+    check('…so the page opens in it again', again === 'middle', String(again));
   });
