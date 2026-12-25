@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 215141,
-  "page": 20220,
+  "reader": 216071,
+  "page": 20312,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -205,6 +205,13 @@
       "reader": 215141,
       "page": 20220,
       "why": "A sum's sign laid out in strokes and its colours, a number's colour on the style bar; drawn by every reader"
+    },
+    {
+      "date": "2026-12-24",
+      "version": "0.39.0",
+      "reader": 216071,
+      "page": 20312,
+      "why": "0.39.0, list of 24.12 evening: windows that leave as they came, the overview sized by its corner, the pencil's thickness, a gradient carried through a merge; run by every reader"
     }
   ]
 }

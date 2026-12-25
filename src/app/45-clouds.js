@@ -535,7 +535,7 @@ function cloudRing(cls){
   ring.className = cls + ' wait';
   ring.setAttribute('role', 'progressbar');
   ring.setAttribute('aria-label', 'Loading');
-  ring.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="track" cx="12" cy="12" r="10"/>' +
+  ring.innerHTML = '<svg class="ring-svg" viewBox="0 0 24 24" aria-hidden="true"><circle class="track" cx="12" cy="12" r="10"/>' +
                    '<circle class="arc" cx="12" cy="12" r="10"/></svg>';
   const arc = ring.querySelector('.arc');
   arc.style.strokeDasharray = CLOUD_RING_LEN;

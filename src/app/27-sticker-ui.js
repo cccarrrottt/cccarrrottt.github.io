@@ -941,6 +941,7 @@ function openTbDrop(anchor, items, current, pick){
     tbDrop.appendChild(b);
   });
   tbDropFor = anchor;
+  tbDrop.classList.remove('leaving');
   anchor.classList.add('dropped');
   tbDrop.hidden = false;
   const r = anchor.getBoundingClientRect();
@@ -956,6 +957,10 @@ function openTbDrop(anchor, items, current, pick){
 function closeTbDrop(){
   if(tbDrop.hidden) return;
   tbDrop.hidden = true;
+  /* Shut at once for the program, seen folding back up for a moment. */
+  tbDrop.classList.add('leaving');
+  clearTimeout(tbDrop.leaveTimer);
+  tbDrop.leaveTimer = setTimeout(()=> tbDrop.classList.remove('leaving'), WINDOW_LEAVE_MS);
   if(tbDropFor) tbDropFor.classList.remove('dropped');
   tbDropFor = null;
 }
@@ -975,18 +980,22 @@ function dressSelect(sel){
   face.type = 'button';
   face.className = sel.className + ' select-face';
   face.title = sel.title || '';
+  if(sel.getAttribute('aria-label')) face.setAttribute('aria-label', sel.getAttribute('aria-label'));
   sel.classList.add('tb-native');
   const show = ()=>{
     const o = sel.options[sel.selectedIndex];
     face.innerHTML = '<span class="select-face-text"></span>' + CARET_SVG;
     face.firstChild.textContent = o ? o.textContent : '';
     face.disabled = sel.disabled;
+    face.hidden = sel.hidden;
   };
   /* Set from code too, as the panels do on opening. */
   const own = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value');
   Object.defineProperty(sel, 'value', {configurable: true, get(){ return own.get.call(this); },
                                        set(v){ own.set.call(this, v); show(); }});
   sel.addEventListener('change', show);
+  /* …and when its options are put in afresh. */
+  new MutationObserver(show).observe(sel, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'hidden']});
   face.addEventListener('click', ev=>{
     ev.stopPropagation();
     openTbDrop(face, [...sel.options].filter(o=> !o.hidden).map(o=>({value: o.value, html: escapeHtml(o.textContent)})),
@@ -996,6 +1005,19 @@ function dressSelect(sel){
   show();
   return face;
 }
+/* Every other <select> the editor puts up is dressed too, so no list opens
+   in the browser's own window; a hidden one stays as it is. */
+function dressAll(root){
+  (root.matches && root.matches('select') ? [root] : root.querySelectorAll ? [...root.querySelectorAll('select')] : [])
+    .forEach(sel=>{ if(!sel.hidden && !sel.classList.contains('tb-native') && sel.isConnected) dressSelect(sel); });
+}
+setTimeout(()=>{
+  dressAll(document);
+  new MutationObserver(list=> list.forEach(m=>{
+    if(m.target.namespaceURI === 'http://www.w3.org/2000/svg') return;
+    m.addedNodes.forEach(n=>{ if(n.nodeType === 1 && n.namespaceURI !== 'http://www.w3.org/2000/svg') dressAll(n); });
+  })).observe(document.body, {childList: true, subtree: true});
+}, 0);
 /* A face's name as the list shows it: the name only. */
 function faceName(f){ return String(f.label || f.key).replace(/\s*\([^)]*\)\s*$/, ''); }
 const CARET_SVG = '<svg class="tb-caret" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1.4L5 5.4L9 1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';

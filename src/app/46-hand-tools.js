@@ -1,7 +1,8 @@
 /* ---- The eyedropper, the style brush and what a new entry starts as
    Two more tools in the hand beside the pencil and eraser, taken up and put
    down the same way. */
-var handTool = null;              // 'pipette' | 'paint' | null
+var handTool = null;
+const PIPETTE_HOLD_MS = 500;              // 'pipette' | 'paint' | null
 var paintLook = null;             // {kind:'node'|'edge', look}
 const NODE_LOOK_KEYS = ['colors', 'bg', 'border', 'decor', 'square', 'font', 'fontSize', 'align', 'hatch'];
 const EDGE_LOOK_KEYS = ['routing', 'dash', 'arrow', 'arrowIn', 'teeOut', 'teeIn', 'openOut', 'openIn', 'sinusoid',
@@ -218,6 +219,33 @@ document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && handTool) s
   }
 });
 
+/* On a phone a long press on the eyedropper holding a colour copies its code
+   again; Safari sends no contextmenu, so the finger is timed. */
+{
+  const tool = document.getElementById('pipetteTool');
+  let held = null, copied = false;
+  const copyTaken = ()=>{
+    copied = true;
+    try{ if(navigator.clipboard) navigator.clipboard.writeText(inkColour).catch(()=>{}); }catch(e){}
+    flashStatus(`Colour copied: ${inkColour}`);
+  };
+  if(tool){
+    tool.addEventListener('pointerdown', ev=>{
+      copied = false;
+      if(ev.pointerType !== 'touch' || !inkColour) return;
+      clearTimeout(held);
+      held = setTimeout(copyTaken, PIPETTE_HOLD_MS);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t=> tool.addEventListener(t, ()=> clearTimeout(held)));
+    tool.addEventListener('contextmenu', ev=>{
+      if(!inkColour || !matchMedia('(pointer: coarse)').matches) return;
+      ev.preventDefault();
+      clearTimeout(held);
+      if(!copied) copyTaken();
+    });
+    tool.addEventListener('click', ev=>{ if(copied){ copied = false; ev.stopImmediatePropagation(); } }, true);
+  }
+}
 {
   const back = document.getElementById('pipetteReset');
   if(back){
@@ -248,4 +276,31 @@ function setInkTool(tool){
   const pen = document.getElementById('inkPen'), er = document.getElementById('inkEraser');
   if(pen){ pen.classList.toggle('active', inkTool === 'pen'); pen.setAttribute('aria-pressed', inkTool === 'pen' ? 'true' : 'false'); }
   if(er){ er.classList.toggle('active', inkTool === 'eraser'); er.setAttribute('aria-pressed', inkTool === 'eraser' ? 'true' : 'false'); }
+  const wb = document.getElementById('inkWidth');
+  if(wb) wb.hidden = inkTool !== 'pen';
+  if(inkTool !== 'pen') closeTbDrop();
+}
+/* The pencil's thickness, picked from lines drawn as thick as they write. */
+const INK_WIDTHS = [1, 2, 3, 5, 8, 12];
+function showInkWidth(){
+  const line = document.querySelector('#inkWidth line');
+  if(line) line.setAttribute('stroke-width', String(Math.min(8, inkWidth)));
+}
+{
+  const wb = document.getElementById('inkWidth');
+  if(wb){
+    try{ const kept = +localStorage.getItem('rizomatica.inkWidth'); if(INK_WIDTHS.includes(kept)) inkWidth = kept; }catch(e){}
+    showInkWidth();
+    wb.addEventListener('mousedown', ev=> ev.stopPropagation());
+    wb.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      openTbDrop(wb, INK_WIDTHS.map(w=>({value: w, title: String(w),
+        html: `<svg class="ink-width-line" viewBox="0 0 48 14" aria-hidden="true"><line x1="5" y1="7" x2="43" y2="7" stroke="currentColor" stroke-linecap="round" stroke-width="${Math.min(12, w)}"/></svg><span>${w}</span>`})),
+        inkWidth, w=>{
+          inkWidth = w;
+          try{ localStorage.setItem('rizomatica.inkWidth', String(w)); }catch(e){}
+          showInkWidth();
+        });
+    });
+  }
 }

@@ -150,8 +150,11 @@ function buildStudio(){
     fold.type = 'button';
     fold.title = scnFolded.has(s.id) ? 'Unfold this scenario' : 'Fold this scenario away';
     fold.addEventListener('click', ()=>{
-      if(scnFolded.has(s.id)) scnFolded.delete(s.id); else scnFolded.add(s.id);
-      buildStudio();
+      const shutting = !scnFolded.has(s.id);
+      foldWithMotion(card, shutting, ()=>{
+        if(shutting) scnFolded.add(s.id); else scnFolded.delete(s.id);
+        buildStudio();
+      }, ()=> body.children[si]);
     });
     top.appendChild(fold);
     const name = scnEl('input', 'scn-name');

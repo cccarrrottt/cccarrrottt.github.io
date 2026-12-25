@@ -361,3 +361,46 @@
     check('hands-on: …and the page opens on it again', label === 'Kept by Ctrl+S', JSON.stringify(label));
   });
 
+
+  await scenario("hands-on: the pencil's thickness, an overview sized by its corner, a menu that leaves as it came, lists of the page's own", async () => {
+    await page.locator('#inkPen').click();
+    await page.locator('#inkWidth').click();
+    const listed = await page.locator('.tb-drop .tb-drop-item').count();
+    await page.locator('.tb-drop .tb-drop-item[data-value="8"]').click();
+    const r = await page.evaluate(() => svg.getBoundingClientRect().toJSON());
+    await page.mouse.move(r.x + r.width * 0.4, r.y + r.height * 0.4); await page.mouse.down();
+    await page.mouse.move(r.x + r.width * 0.5, r.y + r.height * 0.45, {steps: 6}); await page.mouse.up();
+    const w = await page.evaluate(() => { const s = inkStrokes(); return s.length && s[s.length - 1].w; });
+    check('hands-on: the pencil writes as thick as is picked beside it', listed === 6 && w === 8, `${listed} widths, stroke ${w}`);
+    await page.keyboard.press('Escape');
+    check('hands-on: …and the pick goes with the pencil', await until(() => document.getElementById('inkWidth').hidden));
+
+    await page.locator('#minimapToggle').click();
+    const before = await page.locator('#minimapPanel').boundingBox();
+    const grip = await page.locator('#minimapSize').boundingBox();
+    await page.mouse.move(grip.x + 8, grip.y + 8); await page.mouse.down();
+    await page.mouse.move(grip.x + 108, grip.y - 20, {steps: 6}); await page.mouse.up();
+    const after = await page.locator('#minimapPanel').boundingBox();
+    check('hands-on: the overview is sized by its corner', after.width > before.width + 90, `${before.width} → ${after.width}`);
+
+    await page.locator('#fileToggle').click();
+    await until(() => document.getElementById('filePopover').classList.contains('open'));
+    const clear = await page.evaluate(() => {
+      const p = document.getElementById('filePopover').getBoundingClientRect();
+      return [...document.querySelectorAll('.side-tab-handle')].every(t => { const r = t.getBoundingClientRect(); return r.right <= p.left || r.bottom <= p.top || r.top >= p.bottom; });
+    });
+    check('hands-on: Import and Export open clear of the drawers\' tabs', clear);
+    await page.locator('#fileClose').click();
+    const leaving = await page.evaluate(() => document.getElementById('filePopover').classList.contains('leaving'));
+    check('hands-on: …and fade as they go, then are gone', leaving && await until(() => !document.getElementById('filePopover').matches('.open, .leaving')));
+
+    await page.evaluate(() => { const s = document.createElement('select'); s.id = 'probeSelect'; s.innerHTML = '<option value="a">A</option><option value="b">B</option>'; document.getElementById('studioPanel').before(s); });
+    const dressed = await until(() => { const s = document.getElementById('probeSelect'); return s.classList.contains('tb-native') && s.nextElementSibling.classList.contains('select-face'); });
+    check('hands-on: a list the editor puts up opens as the page\'s own, not the browser\'s', dressed);
+    const ringWeight = await page.evaluate(() => {
+      const cell = document.createElement('button'); cell.className = 'file-cell cloud-item';
+      const ring = cloudRing('cloud-ring'); cell.appendChild(ring); document.body.appendChild(cell);
+      const w = getComputedStyle(ring.querySelector('.track')).strokeWidth; cell.remove(); return w;
+    });
+    check('hands-on: a drive\'s loading ring keeps its own weight inside a button, as MEGA\'s does', ringWeight === '3px', ringWeight);
+  });

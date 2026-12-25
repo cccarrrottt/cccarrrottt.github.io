@@ -817,10 +817,12 @@ window.addEventListener('mousemove', e=>{
     }
     if(bar){
       const origin = k === 'x' ? st.originX : st.originY;
-      const centre = origin + (k === 'x' ? offX : offY) + len/2;
+      const held = st.heldAt0 !== null && st.heldAt0 !== undefined;
+      const centre = (held ? st.heldAt0 : origin + len/2) + (k === 'x' ? offX : offY);
       const kept = Math.max(bar.lo, Math.min(bar.hi, centre));
       if(Math.abs(kept - centre) > 1e-6) lined = false;
       if(k === 'x') offX += kept - centre; else offY += kept - centre;
+      if(held && st.node.bar) st.node.bar.at = +(st.heldAt0 + (k === 'x' ? offX : offY)).toFixed(2);
     }
     if(!lined) clearGuides();
   }
@@ -881,9 +883,11 @@ window.addEventListener('mouseup', ()=>{
     // bar the carry fixed, since nothing has been done.
     if(owed) redrawEdges();
     carryBends(st, 0, 0);
+    if(st.heldAt0 !== null && st.heldAt0 !== undefined && st.node.bar) st.node.bar.at = st.heldAt0;
     unfixAmalgamBars(st.barsFixed);
     return;
   }
+  if(st.alongBar && st.node.bar && Number.isFinite(st.node.bar.at)) writeBarSpec(st.node.id, st.node.bar);
   /* Bends no longer needed go with the drop (pruneHandBends), in the same undo
      step. */
   const ids = new Set(st.members.map(m=> m.id));

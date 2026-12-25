@@ -3,9 +3,23 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.38.9';
+const APP_VERSION = '0.39.0';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.39.0', date:'2026-12-24', title:'Gone as it came', notes:[
+'Carrying a merge\'s junction or a sum\'s operator along its bar keeps the shape of a curved line out of it: the corner it is held by rides with it.',
+'A line in a merge or a sum that wears a gradient carries all of its colours on: into the merged line\'s gradient, the entry it leads to, and the joins and operators on the bar.',
+'The Node manager, the maker of a node of your own, About and every other window, and the menus of the top bar, go away as they came, fading and sinking, rather than vanishing.',
+'No list on the editor\'s panels opens in the browser\'s own window any more: the scenario studio\'s, the background\'s, the switch\'s and the rest unfold as the style bar\'s do, and fold back up. A scenario folds open and shut over a moment.',
+'The button that forgets the eyedropper\'s colour is the reset drawn everywhere else. On a phone, a long press on the eyedropper copies the colour it holds.',
+'On a phone, with the top bar folded, the tagline sits close above the toolbar under it.',
+'The pencil writes as thick as is picked beside it, from 1 to 12; the choice is kept in this browser.',
+'Import and Export, and the other menus of the top bar, open clear of the drawers\' tabs.',
+'The overview is sized by its corner, and keeps that size in this browser.',
+'A line whose corners were set by hand is routed before the rest, so a line routed by itself steps round it instead of crossing it.',
+'Entries carried together keep the line between them as it was carried only when that shape crosses no more lines than the line routed afresh would; otherwise it is routed again and no corners are written.',
+'The ring a picture from Google Drive, Yandex Disk or Dropbox turns while it loads is as thick as MEGA\'s: the controls\' thin stroke no longer reaches it.'
+  ]},
   {v:'0.38.9', date:'2026-12-24', title:'Held where it stands', notes:[
 'A merge carried away leaves its junction where it stands on the bar, as a sum leaves its operator, and the line routes freely after it.',
 'A sum\'s result carried clear across its bar is met from its own side: the line leaves the operator towards it instead of going up and round.',
@@ -1331,3 +1345,18 @@ function setSaveState(kind, msg){
   saveStateEl.title = msg;
 }
 
+/* A window or a top bar's menu goes as it came: kept on the page while it
+   fades (.leaving), then let go. Hooked once every part has made its own. */
+const WINDOW_LEAVE_MS = 140;
+setTimeout(()=>{
+  const watch = new MutationObserver(list=> list.forEach(m=>{
+    const t = m.target;
+    if(t.classList.contains('open')){ if(t.classList.contains('leaving')) t.classList.remove('leaving'); return; }
+    if(!(m.oldValue || '').split(/\s+/).includes('open') || t.classList.contains('leaving')) return;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    t.classList.add('leaving');
+    setTimeout(()=> t.classList.remove('leaving'), WINDOW_LEAVE_MS);
+  }));
+  document.querySelectorAll('.about-overlay, .file-popover').forEach(e=>
+    watch.observe(e, {attributes: true, attributeFilter: ['class'], attributeOldValue: true}));
+}, 0);
