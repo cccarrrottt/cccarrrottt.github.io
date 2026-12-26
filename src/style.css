@@ -2399,6 +2399,11 @@
   .place-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
   .place-buttons a{margin-left:auto;}
   .place-said:empty{display:none;}
+  .about-charts ul{margin:0 0 8px;padding:0;list-style:none;}
+  .about-charts li{padding:3px 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+  .about-charts a[aria-current]{font-weight:600;color:var(--ink);}
+  .about-charts li .editor-btn{font-size:11.5px;padding:2px 8px;}
+  .about-charts .place-form{margin-top:8px;}
   @media (max-width: 520px){ .place-form{grid-template-columns:1fr;} }
   .about-faults{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;}
   .about-faults h3{margin:0 0 6px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;}

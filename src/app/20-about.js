@@ -3,10 +3,10 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.39.2';
+const APP_VERSION = '0.40.1';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
-  {v:'0.39.2', date:'2026-12-25', title:'Over and under', notes:[
+  {v:'0.40.1', date:'2026-12-25', title:'Over and under', notes:[
 'A template made from an SVG is sized as a drawn figure is: empty, it is its outline round one grid cell, and with words it closes on them. The words stand in the middle of the template, or, where its middle is open or narrow, in the roomiest place it has.',
 'The scenario studio, the connector\'s menu, the tags\', the background\'s and the long-press menus, the menu of a free picture and the style bar\'s lists now go away as they came, as the top bar\'s lists do again: they were shut at once.',
 'On a phone, the bar that says a heading can be dragged is on the entry\'s sheet only, not on About, the Node manager or the other windows.',
@@ -17,6 +17,11 @@ const VERSION_LOG = [
 'A connector can be set in front of the lines it crosses, or behind them, from the style bar. In front, it hops over them, or with hops off is drawn over them; behind, they hop over it.',
 'MEGA\'s window shows the way down to a folder as the other drives\' window does.',
 'The overview shown again is its own size in its corner.'
+  ]},
+  {v:'0.40.0', date:'2026-12-25', title:'More than one', notes:[
+'The owner keeps more than one chart on the site. About lists them, and the owner adds a chart there by its name and an address, renames one, or takes it off the list. Each opens at the site\'s address with ?c= and its own address after it; the main chart stays where it was.',
+'Each chart has its own file, kept beside the main one in charts/ and made by its first Save, with its own history of edits, its own suggestions and its own pictures. The owner and the editors edit every chart; a chart taken off the list keeps its file and its history.',
+'The write service keeps the list in the site repository\'s variable RIZOMATICA_CHARTS, and every request about a chart names it, so a Save, a suggestion or a picture goes to the chart it was made on.'
   ]},
   {v:'0.39.1', date:'2026-12-25', title:'On trial', notes:[
 'The look key beside About switches between the current look and the one on trial in place of Fluent: the page\'s keys and layout in softer frames, a pressed key tinted rather than filled, words in the sans and numbers in the mono, Fluent\'s icons, and words on the top keys on a wide screen. The chart\'s words are drawn exactly as before in it; under Fluent they took the page\'s letter spacing.'

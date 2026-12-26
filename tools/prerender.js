@@ -61,8 +61,10 @@ function snapshotInPage(){
    counts the top bar will show. Kept in
    step with openingView and centreViewOn (18-canvas-gestures.js), VIEW_KEY
    and STORE_KEY (01-store.js) and setTheme; the suite checks the two land
-   in the same place. */
+   in the same place. Another of the owner's charts (CHART_SLUG) is not the
+   one drawn here, so it is taken away. */
 const place = stats => `(function(){try{
+if(/[?&]c=/.test(location.search)){var p=document.getElementById('prerendered');if(p)p.remove();return;}
 ['statNodes','statEdges','statClusters'].forEach(function(id,i){document.getElementById(id).textContent=${JSON.stringify(stats.map(String))}[i];});
 var key=location.pathname+location.search||'default',v=null,x=0,y=0,s=1,t=null;
 try{v=JSON.parse(localStorage.getItem('rizomatica.view:'+key)||localStorage.getItem('rizomatica.view')||'null');}catch(e){}

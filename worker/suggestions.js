@@ -11,11 +11,13 @@ import {dataOf, livePlace} from './place.js';
    words; its JSON is URI-encoded so an entry id cannot close the comment. */
 /* `titled`: the issue's title is the reader's own, read from the issue so an
    edit on GitHub shows here. */
-/* `by`: the reader, when the app opens the issue for them. */
-export function suggestionBody(text, entry, kind, titled, by){
+/* `by`: the reader, when the app opens the issue for them; `chart`: one of
+   the owner's other charts, which share the repository's issues. */
+export function suggestionBody(text, entry, kind, titled, by, chart){
   const mark = {entry: entry || null, kind};
   if(titled) mark.titled = true;
   if(by) mark.by = by;
+  if(chart) mark.chart = chart;
   return text + '\n\n<!-- ' + SUGGESTION_MARK + encodeURIComponent(JSON.stringify(mark)) + ' -->';
 }
 /* An issue as the page wants it, or null if not a suggestion. The last marker
@@ -40,8 +42,10 @@ export function readSuggestion(issue){
   return {number: issue.number, kind: mark.kind, entry: typeof mark.entry === 'string' ? mark.entry : null,
           title: t ? (t.startsWith(head) ? t.slice(head.length) : t).trim() || null : null,
           text: issue.body.slice(0, at).replace(/\s+$/, ''), login: authorOf(issue, mark),
-          at: String(issue.created_at || '').slice(0, 10), url: issue.html_url};
+          at: String(issue.created_at || '').slice(0, 10), url: issue.html_url,
+          chart: typeof mark.chart === 'string' ? mark.chart : ''};
 }
+export function ofThisChart(env, one){ return (one.chart || '') === (env.chart || ''); }
 
 export async function suggestions(env, request, ctx){
   const s = await session(env, request, ctx, 'reader');
@@ -53,7 +57,7 @@ export async function suggestions(env, request, ctx){
                          'GitHub refused: the sign-in app may not read this repository\'s issues.');
     for(const issue of got){
       const one = readSuggestion(issue);
-      if(one) out.push(Object.assign(one, {mine: String(one.login).toLowerCase() === String(s.login).toLowerCase()}));
+      if(one && ofThisChart(env, one)) out.push(Object.assign(one, {mine: String(one.login).toLowerCase() === String(s.login).toLowerCase()}));
     }
     if(got.length < 100) break;
   }
@@ -80,7 +84,7 @@ export async function suggest(env, request, ctx){
   if(!s.owner) await withinSuggestionLimits(env, s, app);
   const issue = await gh(app || s.gh, `/repos/${dataOf(env).repo}/issues`, {method: 'POST', body: JSON.stringify({
     title: `${kind}: ${title || (entry && label ? label : 'the chart')}`,
-    body: suggestionBody(text, entry, body.kind, !!title, app ? s.login : null)
+    body: suggestionBody(text, entry, body.kind, !!title, app ? s.login : null, env.chart)
   })}, 'GitHub refused: the sign-in app may not open issues here. It needs the Issues permission.');
   return {suggestion: Object.assign(readSuggestion(issue) || {}, {mine: true})};
 }

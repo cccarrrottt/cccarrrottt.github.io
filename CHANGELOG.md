@@ -6,7 +6,7 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
-## 0.39.2 — "Over and under" (2026-12-25)
+## 0.40.1 — "Over and under" (2026-12-25)
 
 - A template made from an SVG is sized as a drawn figure is: empty, it is its outline round one grid cell, and with words it closes on them. The words stand in the middle of the template, or, where its middle is open or narrow, in the roomiest place it has.
 - The scenario studio, the connector's menu, the tags', the background's and the long-press menus, the menu of a free picture and the style bar's lists now go away as they came, as the top bar's lists do again: they were shut at once.
@@ -18,6 +18,12 @@ Releases before 0.9.0 were not numbered.
 - A connector can be set in front of the lines it crosses, or behind them, from the style bar. In front, it hops over them, or with hops off is drawn over them; behind, they hop over it.
 - MEGA's window shows the way down to a folder as the other drives' window does.
 - The overview shown again is its own size in its corner.
+
+## 0.40.0 — "More than one" (2026-12-25)
+
+- The owner keeps more than one chart on the site. About lists them, and the owner adds a chart there by its name and an address, renames one, or takes it off the list. Each opens at the site's address with ?c= and its own address after it; the main chart stays where it was.
+- Each chart has its own file, kept beside the main one in charts/ and made by its first Save, with its own history of edits, its own suggestions and its own pictures. The owner and the editors edit every chart; a chart taken off the list keeps its file and its history.
+- The write service keeps the list in the site repository's variable RIZOMATICA_CHARTS, and every request about a chart names it, so a Save, a suggestion or a picture goes to the chart it was made on.
 
 ## 0.39.1 — "On trial" (2026-12-25)
 

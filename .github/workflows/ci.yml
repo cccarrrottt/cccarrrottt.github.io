@@ -749,4 +749,5 @@ jobs:
         run: |
           pip install --quiet pillow==12.3.0
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
-          python3 tools/bake.py "$MEDIA"
+          # The owner's other charts are kept in charts/<slug>/ beside the main one.
+          python3 tools/bake.py "$MEDIA" "$(dirname "$MEDIA")"/charts/*/media
