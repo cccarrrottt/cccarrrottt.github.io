@@ -441,8 +441,6 @@ function keepKeyFocus(attr, id){
   if(again && again !== document.activeElement) again.focus({preventScroll: true});
 }
 const PORT_CATCH_R = 6;
-// A split's ports: how far out from its middle, how big, and the hand's reach.
-const SPLIT_PORT_HIT = 3.4;
 function litPortNear(g, side, ev, ring){
   g.querySelectorAll('.fixed-port.lit').forEach(c=> c.classList.remove('lit'));
   if(!side || !ev) return;
@@ -2007,25 +2005,23 @@ const drawOne = (n)=>{
     }
     /* A link to the entry, copied from beside it, so even a link node's address
        can be had. Just past the right edge near the top, shown with the grips. */
-    /* A split's ports: the sides of the square its dot is drawn in, washed in
-       as an entry's edges are. A line is drawn out of one; the dot itself only
+    /* A split's ports are a portrait's: strips on the sides of the square its
+       dot is drawn in, caught along the whole side — outside the dot, which
        carries the split along its line. */
     if(isSplit){
       const ports = el('g', {class:'node-handles split-ports'}, controls);
-      const cx = n.x + n.w/2, cy = n.y + n.h/2;
-      const colour = portRingColor(n, 0) || (n.colors && n.colors[0]) || null;
-      const half = Math.max(n.w, n.h)/2, R = half + BAND_W/2;
-      const out = {top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0]};
+      const colour = portRingColor(n, 0) || (n.colors && n.colors[0]) || 'var(--ink)';
+      const dot = g.querySelector(':scope > circle.bio-ring');
+      const side0 = Math.max(n.w, n.h, dot ? 2 * +dot.getAttribute('r') : 0);
+      const box = {x: n.x + n.w/2 - side0/2, y: n.y + n.h/2 - side0/2, w: side0};
       PORT_SIDES.forEach(side=>{
-        const [ox, oy] = out[side];
-        const a0 = {x: cx + ox * R - oy * R, y: cy + oy * R - ox * R};
-        const a1 = {x: cx + ox * R + oy * R, y: cy + oy * R + ox * R};
-        const hit = {x: cx + ox * (R + 1), y: cy + oy * (R + 1)};
+        const band = sideBandRect(box, side0, side, 0, BAND_HIT_DEFAULT);
+        const hit = Object.assign({}, band.hit), out = BAND_HIT_DEFAULT / 2;
+        if(side === 'top') hit.y -= out; else if(side === 'bottom') hit.y += out;
+        else if(side === 'left') hit.x -= out; else hit.x += out;
         const hg = el('g', {class:'node-handle split-port', 'data-side': side, 'data-ring': 0, 'data-id': n.id}, ports);
-        el('circle', {class:'node-handle-hit', cx: hit.x.toFixed(2), cy: hit.y.toFixed(2), r: SPLIT_PORT_HIT}, hg);
-        el('path', {class:'node-handle-band wave split-port-band',
-                    d: `M${a0.x.toFixed(2)},${a0.y.toFixed(2)} L${a1.x.toFixed(2)},${a1.y.toFixed(2)}`,
-                    style: `fill:none;stroke:${colour || 'var(--ink)'};stroke-width:${BAND_W};stroke-linecap:square;`}, hg);
+        el('rect', Object.assign({class:'node-handle-hit'}, hit), hg);
+        el('rect', Object.assign({class:'node-handle-band split-port-band', style:`fill:${colour};`}, band.show), hg);
         el('title', {}, hg).textContent = 'Drag from this port to draw a line out of the split';
         hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, colour));
         hg.addEventListener('click', ev=> ev.stopPropagation());

@@ -6,6 +6,13 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.42.5 — "Out of the cut" (2026-12-26)
+
+- A figure card cut to its picture is cut off at the rule, and the picture grows out of the cut as a box of its own proportions; the words stay in what is left of the figure.
+- A card with a picture can no longer be made so small that the picture is gone.
+- A split's ports are a portrait's: a strip on each side of the square its dot is drawn in, caught along the whole side.
+- A template's words stand in the middle of the roomiest place the outline has for them, so the figure is no larger than it needs to be, and they keep clear of the outline.
+
 ## 0.42.4 — "Inside the figure" (2026-12-26)
 
 - A card laid out in a figure keeps its picture whole in the room the figure holds words in, so it grows and shrinks with the figure, and a template resized out of its proportion is drawn as its proportion makes it, bands and all.

@@ -8819,8 +8819,8 @@
       /* Its ports are an entry's edges: a band each side, in the line's colour. */
       nodeControlsOn(dot);
       const bands = [...document.querySelectorAll(`.node[data-id="${dot}"] .split-port .node-handle-band`)];
-      out.port = [bands.length, bands[0] ? getComputedStyle(bands[0]).strokeWidth : '', bands[0] ? getComputedStyle(bands[0]).opacity : '',
-                  bands[0] ? bands[0].style.stroke : ''];
+      out.port = [bands.length, bands[0] ? Math.min(+bands[0].getAttribute('width'), +bands[0].getAttribute('height')) + 'px' : '', bands[0] ? getComputedStyle(bands[0]).opacity : '',
+                  bands[0] ? bands[0].style.fill : ''];
 
       /* A character's card and its line at the rim's weight. */
       const widths = id => {
@@ -9502,7 +9502,7 @@
   });
 
 
-  await scenario("an entry's own ports are one set across its borders, a split's ports square its dot, the grips over the tabs", async () => {
+  await scenario("an entry's own ports are one set across its borders, a split's ports are a portrait's, the grips over the tabs", async () => {
     const out = await page.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));
       const X = 45000, Y = 45000, out = {};
@@ -9539,7 +9539,13 @@
         workingNodes.push(['pq3', 'K', 'pq2', null, null, null, {pos: [X + 400, Y + 300]}]);
       });
       rebuildChart(); await wait(80); nodeControlsOn('pq2');
-      out.split = [...document.querySelectorAll('.node[data-id="pq2"] .split-port-band')].map(b => /^M[\d.,-]+ L[\d.,-]+$/.test(b.getAttribute('d'))).join();
+      /* …drawn and caught as a portrait's are: a strip on each side of its square, caught along the side. */
+      const side0 = 2 * +document.querySelector('.node[data-id="pq2"] > circle.bio-ring').getAttribute('r');
+      out.split = [...document.querySelectorAll('.node[data-id="pq2"] .split-port')].map(h => {
+        const band = h.querySelector('.node-handle-band'), hit = h.querySelector('.node-handle-hit');
+        const long = Math.max(+band.getAttribute('width'), +band.getAttribute('height'));
+        return band.tagName === 'rect' && hit.tagName === 'rect' && Math.abs(long - side0) < 0.01;
+      }).join();
       return out;
     });
     check('a port taken on one border is closed on the others, its mark gone from every border',
@@ -9547,5 +9553,5 @@
     check('…a line drawn to the other border near it takes the nearest port open there, and its own border may still share it', out.ringPick === 1 && out.samePick === 0, JSON.stringify(out));
     check('…the corner grips are drawn over the tabs', out.gripsLast, JSON.stringify(out));
     check('…each border\'s port dots wear its colour, and grown they do not reach the next border\'s', out.dotInks === 'rgb(32, 36, 43)|rgb(42, 157, 143)' && out.apart, JSON.stringify(out));
-    check('a split\'s ports are the straight sides of a square round its dot', out.split === 'true,true,true,true', JSON.stringify(out));
+    check('a split\'s ports are a portrait\'s: strips on the sides of the square its dot is drawn in, caught along each side', out.split === 'true,true,true,true', JSON.stringify(out));
   });

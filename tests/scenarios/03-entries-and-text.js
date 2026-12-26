@@ -10656,6 +10656,10 @@
         return {x: +i.getAttribute('x') - n.x, y: +i.getAttribute('y') - n.y, w: +i.getAttribute('width'), h: +i.getAttribute('height'), W: n.w, H: n.h, top: n.cardTop,
                 back: !!document.querySelector(`.node[data-id="${id}"] .card-img-backdrop`)}; };
       const out = {a: pic1('fc1'), b: pic1('fc2'), c: pic1('fc3'), d: pic1('fc4')};
+      /* Wide words in a T stand in its bar, in the middle of it, not in the narrow stem. */
+      const tee = figureOf({name: 'Tee', d: 'M0 0 L100 0 L100 30 L60 30 L60 100 L40 100 L40 30 L0 30 Z', ar: 1});
+      const tb = figureFit(tee, 4 * GRID, GRID), tl = figureLayout(tee, tb.w, tb.h);
+      out.tee = {cx: +(tl.cx / tb.w).toFixed(3), cy: +(tl.cy / tb.h).toFixed(3)};
       out.pop = boxMayHaveCard('rect', fig) || hasSideCard(Object.assign({}, nodes.get('fc1'), {popCard: true, popText: 'Words'}));
       /* Cut, the outline above the rule is the picture's own box, and the rest is the figure below it. */
       const n4 = nodes.get('fc4'), cut = n4.y + n4.cardTop;
@@ -10680,4 +10684,5 @@
       !d.back && Math.abs(d.w / d.h - 1.5) < 0.02 && Math.abs(d.y + d.h - d.top) < 1.5 && out.appendix && out.body, JSON.stringify(out));
     check('a card\'s picture is never made so small that it is gone', out.least.every(v => v >= 20), JSON.stringify(out));
     check('a figure is offered no pop-up card', out.pop === false, JSON.stringify(out));
+    check('a template\'s words stand in the middle of the roomiest place for their proportion', Math.abs(out.tee.cx - 0.5) < 0.02 && out.tee.cy < 0.3, JSON.stringify(out.tee));
   });
