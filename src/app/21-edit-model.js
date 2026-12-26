@@ -290,6 +290,7 @@ function cleanSettings(o){
     if(v) out[k] = v;
   });
   if(typeof o.logo === 'string' && pictureSrcOk(o.logo)) out.logo = o.logo;
+  if(LOGO_PLACES.includes(o.logoPlace) && o.logoPlace !== 'left') out.logoPlace = o.logoPlace;
   return out;
 }
 /* Puts a file's settings in place of the open chart's: what the file does

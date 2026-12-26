@@ -204,3 +204,11 @@ logoFile.addEventListener('change', ()=>{
 });
 document.getElementById('chartLogoPick').addEventListener('click', ()=> logoFile.click());
 document.getElementById('chartLogoClear').addEventListener('click', ()=> setChartLogo(''));
+document.getElementById('chartLogoPlace').addEventListener('click', e=>{
+  const b = e.target.closest('[data-logo-place]');
+  if(!b || readOnlyView) return;
+  const place = b.dataset.logoPlace === 'left' ? undefined : b.dataset.logoPlace;
+  if(place === SETTINGS.logoPlace) return;
+  applyEdit(()=>{ if(place) SETTINGS.logoPlace = place; else delete SETTINGS.logoPlace; });
+  showChartWords();
+});

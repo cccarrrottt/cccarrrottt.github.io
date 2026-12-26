@@ -54,6 +54,9 @@ const CHART_SLUG = (()=>{
 })();
 function withQuery(url, q){ return url + (url.includes('?') ? '&' : '?') + q; }
 function siteUrl(path){ return CHART_SLUG ? withQuery(SITE_API + path, 'c=' + CHART_SLUG) : SITE_API + path; }
+/* Where the chart's logo may stand against its name (settings.logoPlace);
+   the first is where it stands when the chart does not say. */
+const LOGO_PLACES = ['left', 'right', 'above', 'below', 'alone'];
 /* On the site a file beside the chart comes from the service, which answers
    the site's pages only; the chart keeps naming it `media/…`. */
 function shownSrc(src){

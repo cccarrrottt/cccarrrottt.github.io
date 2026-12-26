@@ -3,9 +3,13 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.41.1';
+const APP_VERSION = '0.42.0';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.42.0', date:'2026-12-26', title:'Side by side', notes:[
+'The chart\'s logo and its name are no longer one or the other: the logo stands left of the name, and the owner chooses in About where it stands instead: right of the name, above it, below it, or alone in its place.',
+'The place is kept in the chart\'s settings with the logo, so Save, Import and Export carry it; a logo that does not load gives the name back wherever it stood.'
+  ]},
   {v:'0.41.1', date:'2026-12-25', title:'Over and under', notes:[
 'A template made from an SVG is sized as a drawn figure is: empty, it is its outline round one grid cell, and with words it closes on them. The words stand in the middle of the template, or, where its middle is open or narrow, in the roomiest place it has.',
 'The scenario studio, the connector\'s menu, the tags\', the background\'s and the long-press menus, the menu of a free picture and the style bar\'s lists now go away as they came, as the top bar\'s lists do again: they were shut at once.',
@@ -1143,14 +1147,22 @@ function showChartWords(){
     if(f && document.activeElement !== f) f.value = SETTINGS && typeof SETTINGS[key] === 'string' ? SETTINGS[key] : '';
   });
 }
-/* settings.logo, when there is one, stands on the top bar in place of the
-   wordmark, which stays for a logo that fails to load. */
+/* settings.logo, when there is one, stands on the top bar beside the
+   wordmark where settings.logoPlace says, or alone in its place; the
+   wordmark comes back for a logo that fails to load. */
 function chartLogo(){
   const v = SETTINGS && SETTINGS.logo;
   return typeof v === 'string' && pictureSrcOk(v) ? v : '';
 }
+function logoPlace(){
+  const v = SETTINGS && SETTINGS.logoPlace;
+  return LOGO_PLACES.includes(v) ? v : 'left';
+}
 function showLogo(name){
   const logo = chartLogo();
+  const place = logoPlace();
+  const head = document.getElementById('brandHead');
+  if(head) head.dataset.place = place;
   const src = logo ? shownSrc(logo) : '';
   const img = document.getElementById('brandLogo');
   const mark = document.getElementById('wordmark');
@@ -1160,7 +1172,12 @@ function showLogo(name){
     img.alt = name;
     img.hidden = !src || img.dataset.failed === src;
   }
-  if(mark) mark.hidden = !!(img && !img.hidden);
+  if(mark) mark.hidden = !!(img && !img.hidden) && place === 'alone';
+  const places = document.getElementById('chartLogoPlace');
+  if(places){
+    places.hidden = !src;
+    places.querySelectorAll('[data-logo-place]').forEach(b=> b.setAttribute('aria-pressed', String(b.dataset.logoPlace === place)));
+  }
   const pre = document.getElementById('chartLogoImage');
   if(pre){
     if(src){ if(pre.getAttribute('src') !== src) pre.setAttribute('src', src); }

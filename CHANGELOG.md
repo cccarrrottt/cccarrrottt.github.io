@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.42.0 — "Side by side" (2026-12-26)
+
+- The chart's logo and its name are no longer one or the other: the logo stands left of the name, and the owner chooses in About where it stands instead: right of the name, above it, below it, or alone in its place.
+- The place is kept in the chart's settings with the logo, so Save, Import and Export carry it; a logo that does not load gives the name back wherever it stood.
+
 ## 0.41.1 — "Over and under" (2026-12-25)
 
 - A template made from an SVG is sized as a drawn figure is: empty, it is its outline round one grid cell, and with words it closes on them. The words stand in the middle of the template, or, where its middle is open or narrow, in the roomiest place it has.
