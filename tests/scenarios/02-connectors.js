@@ -9521,6 +9521,13 @@
       const p = portOnSide(n, 'top', 0, 3, 1);
       out.ringPick = ownPortOnSide(n, 'top', p, 1);
       out.samePick = ownPortOnSide(n, 'top', portOnSide(n, 'top', 0, 3, 0), 0);
+      /* Each border's dots are its colour, and lit they stay off the next border's. */
+      const dots = [...document.querySelectorAll('.node[data-id="pr1"] .fixed-port[data-port="top-1"]')];
+      out.dotInks = dots.map(c => getComputedStyle(c).stroke).join('|');
+      dots.forEach(c => c.classList.add('lit'));
+      const boxes = dots.map(c => c.getBoundingClientRect());
+      out.apart = boxes.length === 2 && (boxes[0].top >= boxes[1].bottom || boxes[1].top >= boxes[0].bottom);
+      dots.forEach(c => c.classList.remove('lit'));
       /* The grips are drawn after the tabs. */
       const g = document.querySelector('.node[data-id="pr1"]');
       const kids = [...g.children];
@@ -9539,5 +9546,6 @@
       out.marks === '0:top-1,0:top-2,1:top-1,1:top-2' && out.catches === '0:top-0,0:top-1,0:top-2,1:top-1,1:top-2', JSON.stringify(out));
     check('…a line drawn to the other border near it takes the nearest port open there, and its own border may still share it', out.ringPick === 1 && out.samePick === 0, JSON.stringify(out));
     check('…the corner grips are drawn over the tabs', out.gripsLast, JSON.stringify(out));
+    check('…each border\'s port dots wear its colour, and grown they do not reach the next border\'s', out.dotInks === 'rgb(32, 36, 43)|rgb(42, 157, 143)' && out.apart, JSON.stringify(out));
     check('a split\'s ports are the straight sides of a square round its dot', out.split === 'true,true,true,true', JSON.stringify(out));
   });

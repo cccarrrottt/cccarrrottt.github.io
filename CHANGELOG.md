@@ -6,6 +6,13 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.42.4 — "Inside the figure" (2026-12-26)
+
+- A card laid out in a figure keeps its picture whole in the room the figure holds words in, so it grows and shrinks with the figure, and a template resized out of its proportion is drawn as its proportion makes it, bands and all.
+- Cut the frame to the picture works on a figure card: the picture stands on the rule at its own proportions, with nothing filled round it.
+- A figure offers no pop-up card, in the entry's panel or in the node maker.
+- An entry's port dots wear the colour of their border, and on several borders they are small enough not to run into one another.
+
 ## 0.42.3 — "One set of ports" (2026-12-26)
 
 - A split's ports are the sides of the square its dot is drawn in.

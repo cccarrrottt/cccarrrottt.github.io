@@ -4290,8 +4290,8 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .node.own-ports:has(.node-handle.drop-target[data-side="right"]) .fixed-port[data-side="right"],
 .node.own-ports:has(.node-handle.drop-target[data-side="bottom"]) .fixed-port[data-side="bottom"],
 .node.own-ports:has(.node-handle.drop-target[data-side="left"]) .fixed-port[data-side="left"],
-.fixed-port.near{transform:scale(1.7);}
-.fixed-port.near{stroke:var(--accent);display:inline !important;}
+.fixed-port.near{transform:scale(var(--port-grow, 1.7));}
+.fixed-port.near{stroke:var(--accent) !important;display:inline !important;}
 .node-style-btn.tpl{position:relative;}
 /* A tile's pen and cross are the small corner buttons My files has (.sticker-
    del), shown on hover, always without a pointer. */

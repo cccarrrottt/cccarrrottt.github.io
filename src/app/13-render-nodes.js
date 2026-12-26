@@ -805,7 +805,13 @@ const drawOne = (n)=>{
   const rawManual = (turned && n.size) ? {w: n.size.h, h: n.size.w} : n.size;
   /* A size set by hand on a figure card is the outline's; the bands are
      laid out in the box it holds, worked out back from it. */
-  const manual = (cardFig && rawManual) ? figureInnerOf(cardFig, rawManual.w, rawManual.h, true) : rawManual;
+  /* A template keeps its proportion, so the size is first brought to it
+     as the outline would be, or the box inside would not follow it. */
+  const figAr = cardFig && cardFig.runs ? (cardFig.ar || 1) : 0;
+  const figManual = (figAr && rawManual)
+    ? (rawManual.w / rawManual.h < figAr ? {w: rawManual.h * figAr, h: rawManual.h} : {w: rawManual.w, h: rawManual.w / figAr})
+    : rawManual;
+  const manual = (cardFig && figManual) ? figureInnerOf(cardFig, figManual.w, figManual.h, true) : rawManual;
   /* Text is never folded by the measurer: it breaks only where typed. The box
      widens to its maximum, then clips. */
   const noWrap = !isCalloutShape;
@@ -1348,16 +1354,21 @@ const drawOne = (n)=>{
        (cardShape), so a rippled card's picture stops at the ripple. */
     /* A picture pulled in from the sides stands in the middle of its band; at
        full width it reaches the border. */
-    const bandW = w;
+    /* On a figure card the picture stands whole in the room the figure
+       holds words in, so it scales with the figure and no corner of the
+       outline eats it; the band above the rule is filled behind it. */
+    const bandW = cardFig ? cW : w;
     const imgW = Math.max(0, Math.min(bandW, n.cardImgW == null ? bandW : n.cardImgW));
-    const imgX = n.x + (w - imgW)/2;
+    const imgX = (cardFig ? cX : n.x) + (bandW - imgW)/2;
     /* Down to the rule, not across it: the rule is see-through. */
     const ruleCut = cardImgB < n.y + h - 0.5 ? ruleW / 2 : 0;
     const bandY = n.y, bandH = Math.max(0, cardImgB - bandY - ruleCut);
+    const roomY = cardFig ? Math.min(cY, cardImgB) : bandY;
+    const roomH = Math.max(0, cardImgB - roomY - ruleCut);
     /* As deep as it was made, in the middle of its band — which is the
        whole band unless the card was sized by hand round it. */
-    const imgH = Math.min(bandH, n.cardImgH == null ? bandH : n.cardImgH);
-    const imgY = bandY + (bandH - imgH) / 2;
+    const imgH = Math.min(roomH, n.cardImgH == null ? roomH : n.cardImgH);
+    const imgY = roomY + (roomH - imgH) / 2;
     /* Cut to the picture: the frame goes round a picture smaller than its band
        and steps out to the bands under it. Ground, clip, border and ports all
        take this one outline (n.cardCutRun, borderProfileOf). */
@@ -1365,6 +1376,9 @@ const drawOne = (n)=>{
        slot, so no empty margin stays inside the frame. */
     /* Not on a figure card: the figure is its outline already. */
     const cutting = !!(n.cardCut && !n.cardCrop && n.image && cardImgB > n.y + 0.5 && !cardFig);
+    /* A figure is its own outline, so cutting there leaves the picture at
+       its own proportions with nothing filled round it. */
+    const figCut = !!(cardFig && n.cardCut && !n.cardCrop && n.image);
     let picX = imgX, picY = imgY, picW = imgW, picH = imgH;
     if(cutting){
       const r = imageAspect(n.image);
@@ -1373,6 +1387,15 @@ const drawOne = (n)=>{
         picX = imgX + (imgW - picW) / 2;
       }
       picY = bandY + bandH - picH;
+    }
+    /* …and on a figure the picture stands on the rule, as a cut one does. */
+    if(figCut){
+      const r = imageAspect(n.image);
+      if(r > 0 && imgW > 0 && imgH > 0){
+        if(imgW * r <= imgH){ picH = imgW * r; } else { picW = imgH / r; }
+        picX = imgX + (imgW - picW) / 2;
+        picY = roomY + roomH - picH;
+      }
     }
     const cutPts = (cutting && (picW < w - 0.5 || picY > n.y + 0.5))
       ? (picW < w - 0.5
@@ -1425,7 +1448,7 @@ const drawOne = (n)=>{
          picture, enlarged and blurred, inside a viewport of the band so the
          blur stops at the rule. */
       const r = imageAspect(n.image);
-      const fills = !!cutPts || (bleed === 0 && imgW >= bandW - 0.5 && imgH >= bandH - 0.5
+      const fills = !!cutPts || figCut || (bleed === 0 && imgW >= bandW - 0.5 && imgH >= bandH - 0.5
                   && (n.cardCrop || (r && Math.abs(imgW * r - imgH) < 1)));
       if(!fills && imgH > 0.5){
         const blurId = defId('cardblur-', n.id);
@@ -2018,11 +2041,17 @@ const drawOne = (n)=>{
   if(n.ports && !isFree && !isLinkNode && !isSplit){
     const pm = el('g', {class: 'fixed-ports', 'aria-hidden': 'true'}, g);
     g.classList.add('own-ports');
-    for(let ring = 0; ring < ringCountOf(n); ring++) PORT_SIDES.forEach(side=>{
+    /* Each border's dots wear its colour, and are small enough, grown too,
+       to stay off the next border's. */
+    const rings = ringCountOf(n), room = ringStepFor(n) / 2 - 0.25;
+    const r = rings > 1 ? Math.min(2.2, room - 0.55) : 2.2;
+    if(rings > 1) pm.style.setProperty('--port-grow', Math.max(1, Math.min(1.7, room / (r + 0.55))).toFixed(2));
+    for(let ring = 0; ring < rings; ring++) PORT_SIDES.forEach(side=>{
       for(let i = 0; i < (n.ports[side] || 0); i++){
         const p = portOnSide(n, side, i, n.ports[side], ring);
-        el('circle', {class: 'fixed-port', 'data-side': side, 'data-port': side + '-' + i, 'data-ring': ring,
-                      cx: (+p.x).toFixed(2), cy: (+p.y).toFixed(2), r: 2.2}, pm);
+        const c = el('circle', {class: 'fixed-port', 'data-side': side, 'data-port': side + '-' + i, 'data-ring': ring,
+                      cx: (+p.x).toFixed(2), cy: (+p.y).toFixed(2), r: +r.toFixed(2)}, pm);
+        if(ringColors[ring]) c.style.stroke = ringColors[ring];
       }
     });
   }

@@ -145,7 +145,7 @@ function commitNodeEdit(){
     /* Only a portrait keeps a card, so the choice goes with the archetype
        rather than lingering on an entry that has no card at all. */
     const pop = newShape !== 'ellipse' && editPopCardCheck && editPopCardCheck.checked &&
-                boxMayHaveCard(newShape);
+                boxMayHaveCard(newShape, opts.figure);
     if(pop) opts.popCard = true; else delete opts.popCard;
     const popWords = editPopText ? editPopText.value.trim() : '';
     if(pop && popWords) opts.popText = popWords; else delete opts.popText;

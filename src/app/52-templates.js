@@ -319,6 +319,10 @@ function buildMaker(){
       grid.querySelectorAll('.maker-figure.on').forEach(x=> x.classList.remove('on'));
       b.classList.add('on');
       makerSet('figure', p.value || undefined);
+      /* A figure has no pop-up card: it is no plain box. */
+      const pop = makerSheet.querySelector('.maker-pop-switch');
+      if(pop) pop.hidden = !!p.value;
+      if(p.value && pop){ pop.querySelector('input').checked = false; makerSet('popCard', undefined); }
     });
     grid.appendChild(b);
   });
@@ -469,8 +473,9 @@ function buildMaker(){
   section('Multi-connecting', d.opts.multi === true, on=> makerSet('multi', on ? true : undefined))
     .classList.add('maker-multi-switch');
   /* A card beside it, as a character has; its words are the entry's own. */
-  section('A pop-up card', d.opts.popCard === true, on=> makerSet('popCard', on ? true : undefined))
-    .classList.add('maker-pop-switch');
+  const popSwitch = section('A pop-up card', d.opts.popCard === true && !d.opts.figure, on=> makerSet('popCard', on ? true : undefined));
+  popSwitch.classList.add('maker-pop-switch');
+  popSwitch.hidden = !!d.opts.figure;
   /* Its ports, side by side, once asked for: a count on any side fixes
      every side, the rest at none. */
   const portsOn = !!cleanPorts(d.opts.ports) || !!d.portsAsked;

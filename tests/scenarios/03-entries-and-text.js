@@ -10642,3 +10642,29 @@
     check('the card and its stub grow from where the stub meets the portrait, never moved off it',
       out && /^matrix\(0\.9/.test(out.hiddenT) && /^0px /.test(out.origin) && Math.abs(out.left - out.stub) < 0.5, JSON.stringify(out));
   });
+  await scenario("a figure's card scales as one, cuts to its picture, and has no pop-up card", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const c = document.createElement('canvas'); c.width = 30; c.height = 20;
+      const x = c.getContext('2d'); x.fillStyle = '#36c'; x.fillRect(0, 0, 30, 20);
+      const pic = c.toDataURL('image/png');
+      const fig = {name: 'Helm', d: 'M10 0 L22 30 L78 30 L90 0 L100 35 L92 55 L95 75 L80 100 L20 100 L5 75 L8 55 L0 35 Z', ar: 1};
+      const mk = (id, x, size, more) => [id, 'Knight', null, null, null, null, Object.assign({pos: [46000 + x, 46000], figure: fig, card: true, image: pic, size}, more || {})];
+      applyEdit(() => { workingNodes.push(mk('fc1', 0, [140, 140]), mk('fc2', 300, [280, 280]), mk('fc3', 700, [280, 180]), mk('fc4', 1100, [280, 280], {cardCut: true})); });
+      rebuildChart(); await wait(120);
+      const pic1 = id => { const n = nodes.get(id), i = document.querySelector(`.node[data-id="${id}"] image:not(.card-img-backdrop image)`);
+        return {x: +i.getAttribute('x') - n.x, y: +i.getAttribute('y') - n.y, w: +i.getAttribute('width'), h: +i.getAttribute('height'), W: n.w, H: n.h, top: n.cardTop,
+                back: !!document.querySelector(`.node[data-id="${id}"] .card-img-backdrop`)}; };
+      const out = {a: pic1('fc1'), b: pic1('fc2'), c: pic1('fc3'), d: pic1('fc4')};
+      out.pop = boxMayHaveCard('rect', fig) || hasSideCard(Object.assign({}, nodes.get('fc1'), {popCard: true, popText: 'Words'}));
+      return out;
+    });
+    const {a, b, c, d} = out;
+    check('a figure card\'s picture stands in the room the figure holds words in, inside its outline',
+      b.x > 0 && b.y > 0 && b.x + b.w < b.W && b.back, JSON.stringify(out));
+    check('…and grows with the figure, a template kept to its proportion whatever size it is given',
+      b.w > a.w * 1.6 && c.W === b.W && c.H === b.H && Math.abs(c.w - b.w) < 0.5 && Math.abs(c.top - b.top) < 0.5, JSON.stringify(out));
+    check('cut to the picture, a figure card shows the picture at its own proportions on the rule, nothing filled round it',
+      !d.back && Math.abs(d.w / d.h - 1.5) < 0.02 && Math.abs(d.y + d.h - d.top) < 1.5, JSON.stringify(out));
+    check('a figure is offered no pop-up card', out.pop === false, JSON.stringify(out));
+  });

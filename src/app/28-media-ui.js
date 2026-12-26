@@ -520,7 +520,8 @@ function syncBioCardField(select){
   if(!editBioCardField) return;
   const shape = (select && select.value) || 'rect';
   const portrait = shape === 'ellipse';
-  const boxed = boxMayHaveCard(shape);
+  const sel = selectedId != null ? nodes.get(selectedId) : null;
+  const boxed = boxMayHaveCard(shape, sel && sel.figure);
   if(editPopCardField) editPopCardField.style.display = boxed ? '' : 'none';
   const pop = boxed && editPopCardCheck && editPopCardCheck.checked;
   if(editPopText) editPopText.style.display = pop ? '' : 'none';

@@ -212,11 +212,12 @@ function hasSideCard(n){
   if(!n) return false;
   const shape = n.shape || 'rect';
   if(shape === 'ellipse') return true;
-  return !!n.popCard && boxMayHaveCard(shape) && !!String(n.popText || '').trim();
+  return !!n.popCard && boxMayHaveCard(shape, n.figure) && !!String(n.popText || '').trim();
 }
-/* The shapes a pop-up card may be asked for on. */
-function boxMayHaveCard(shape){
-  return !isFreeShape(shape) && !['ellipse', 'split', 'link', 'callout'].includes(shape);
+/* The shapes a pop-up card may be asked for on: plain boxes, not a figure
+   drawn in their place. */
+function boxMayHaveCard(shape, figure){
+  return !figure && !isFreeShape(shape) && !['ellipse', 'split', 'link', 'callout'].includes(shape);
 }
 function quarterTurnOf(n){
   if(!n || !n.rot || !quarterTurnable(n)) return 0;

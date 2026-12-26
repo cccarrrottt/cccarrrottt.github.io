@@ -3,9 +3,14 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.42.3';
+const APP_VERSION = '0.42.4';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.42.4', date:'2026-12-26', title:'Inside the figure', notes:[
+'A card laid out in a figure keeps its picture whole in the room the figure holds words in, so it grows and shrinks with the figure, and a template resized out of its proportion is drawn as its proportion makes it, bands and all.',
+'Cut the frame to the picture works on a figure card: the picture stands on the rule at its own proportions, with nothing filled round it.',
+'A figure offers no pop-up card, in the entry\'s panel or in the node maker.',
+'An entry\'s port dots wear the colour of their border, and on several borders they are small enough not to run into one another.']},
   {v:'0.42.3', date:'2026-12-26', title:'One set of ports', notes:[
 'A split\'s ports are the sides of the square its dot is drawn in.',
 'An entry\'s corner grips are drawn over its tabs, so a tab no longer hides one.',
