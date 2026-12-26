@@ -6,6 +6,12 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.45.0 — "Lines of their own" (2026-12-26)
+
+- The chart's file is form 8: each line is a record of its own in connectors, from one entry to another with how it is drawn, rather than an entry naming its parent with its look kept apart in edgeStyles. A second line between the same two says again: 2, and an entry's word for its line is each line's label.
+- A chart of an older form opens as before and is written in form 8 at its next Save or Export, each of the owner's charts on its own; a draft, a Save waiting in the outbox and a look back at an old save read as they did.
+- Two lines drawn into one entry on two devices are merged as two records, where they used to collide as one entry changed twice; a save of form 8 on a chart still of form 7 is merged with it in form 8, and a page from before form 8 is asked to reload rather than save over one.
+
 ## 0.42.4 — "Inside the figure" (2026-12-26)
 
 - A card laid out in a figure keeps its picture whole in the room the figure holds words in, so it grows and shrinks with the figure, and a template resized out of its proportion is drawn as its proportion makes it, bands and all.

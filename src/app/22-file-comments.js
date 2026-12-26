@@ -195,7 +195,7 @@ function chartJsonOf(text){
   const settings = Object.assign({}, c.settings || {});
   delete settings.format;
   const records = (c.nodes || []).map(it=> recordOfEntry(entryInMemory(it)));
-  return {
+  return connectorsLifted({
     $schema: SITE_BASE + '/chart.schema.json',
     format: DATA_FORMAT,
     nodes: records.filter(r=> r.shape !== 'split'),
@@ -203,7 +203,7 @@ function chartJsonOf(text){
     splits: records.filter(r=> r.shape === 'split').map(splitRecordOf),
     edgeStyles: c.edgeStyles || [], stickers: c.stickers || [], media: c.media || [],
     comments: c.comments || [], tagCats: c.tagCats || [], refs: c.refs || [], settings
-  };
+  });
 }
 
 fileImportInput.addEventListener('change', ()=>{
