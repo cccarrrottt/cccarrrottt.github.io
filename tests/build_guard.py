@@ -732,6 +732,47 @@ def main():
     check('and the same chart published as data beside the site',
           r.returncode == 0 and json.loads((tmp / 'dist' / 'site' / 'chart.json').read_text(encoding='utf-8'))['settings'].get('title') == 'Kept elsewhere')
 
+    # The owner's other charts (RIZOMATICA_CHARTS): each a page of its own at
+    # c/<slug>/ saying its words to a link's preview and sending a reader on
+    # to ?c=<slug>, with its chart.json beside it when the checkout has it.
+    second = tmp / 'away' / 'data' / 'charts' / 'second'
+    (second / 'media').mkdir(parents=True)
+    logo = 'e' * 64 + '.png'
+    (second / 'media' / logo).write_bytes(b'logo')
+    (second / 'chart.json').write_text(json.dumps({'nodes': [], 'settings': {
+        'title': 'The <second>', 'description': 'Says "this"', 'logo': 'media/' + logo}}), encoding='utf-8')
+    listed = json.dumps([{'slug': 'second', 'title': 'Listed', 'data': 'o/d/data/charts/second/chart.json@main'},
+                         {'slug': 'far', 'title': 'Far away', 'data': 'x/y/chart.json@main'},
+                         {'slug': '../up', 'title': 'x', 'data': 'o/d/up.json'}])
+    r = run(tmp, extra_env={'RIZOMATICA_CHART': str(away / 'chart.json'), 'RIZOMATICA_DATA': 'o/d/data/chart.json@main',
+                            'RIZOMATICA_CHARTS': listed})
+    site = tmp / 'dist' / 'site'
+    page = (site / 'c' / 'second' / 'index.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
+    check('each of the other charts has a page saying its own words to a link\'s preview',
+          '<title>The &lt;second&gt;</title>' in page and 'og:title" content="The &lt;second&gt;"' in page
+          and 'og:description" content="Says &quot;this&quot;"' in page and '/c/second/og-image.png"' in page
+          and (site / 'c' / 'second' / 'og-image.png').exists(), r.stdout + r.stderr)
+    go = re.search(r'<script>(.*?)</script>', page)
+    policy = re.search(r"script-src ('sha256-[^']+')", page)
+    check('which sends a reader on to it, by a script the page\'s own policy lets run',
+          bool(go and policy) and "'../../?c=second'" in go.group(1)
+          and policy.group(1) == "'sha256-" + base64.b64encode(hashlib.sha256(go.group(1).encode()).digest()).decode() + "'"
+          and 'url=../../?c=second' in page)
+    check('with the chart as data beside it',
+          json.loads((site / 'c' / 'second' / 'chart.json').read_text(encoding='utf-8'))['settings']['title'] == 'The <second>')
+    cards = json.loads((tmp / 'dist' / 'chart-cards.json').read_text(encoding='utf-8')) if r.returncode == 0 else []
+    check('and a card to draw with its logo',
+          [c['slug'] for c in cards] == ['second', 'far'] and cards[0]['logo'] == 'data:image/png;base64,' + base64.b64encode(b'logo').decode())
+    check('a chart kept where the build cannot read it still has its page, under its listed name, and no data',
+          'og:title" content="Far away"' in (site / 'c' / 'far' / 'index.html').read_text(encoding='utf-8')
+          and not (site / 'c' / 'far' / 'chart.json').exists() and not (site / 'up').exists() and not (tmp / 'dist' / 'up').exists())
+    lost = (site / '404.html').read_text(encoding='utf-8') if r.returncode == 0 else ''
+    go = re.search(r'<script>(.*?)</script>', lost)
+    policy = re.search(r"script-src ('sha256-[^']+')", lost)
+    check('an address of a chart the site was not yet built for opens it anyway',
+          bool(go and policy) and policy.group(1) == "'sha256-" + base64.b64encode(hashlib.sha256(go.group(1).encode()).digest()).decode() + "'"
+          and "'/?c='" in go.group(1))
+
     # A fork's chart before its first Save is no file at all (data/chart.json
     # in a repository that has never saved): the page draws an empty chart
     # and says it was built from nothing, which is what the service finds.

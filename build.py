@@ -840,9 +840,139 @@ def build_site(head_rest, css, body, chart, app_js, data_sha):
     (out / 'chart.json').write_text(published, encoding='utf-8')
     if not (out / OG_IMAGE).exists():
         sys.exit(f'build: src/site/{OG_IMAGE} is missing; the preview names it (tools/og-image.js makes it)')
+    chart_pages(out, origin, title)
     print(f'  dist/site/index.html   {len(page):>8,} chars, '
           f'{names["app"]} {sizes["app"]:,}, {editor_name} {sizes["editor"]:,}, {names["style"]} {sizes["style"]:,}'
           + ('' if esbuild_path() else ' (not minified: no esbuild)'))
+
+
+# The owner's other charts (RIZOMATICA_CHARTS, worker/charts.js) live at
+# ?c=<slug> of the one page, and a crawler that reads a link's preview runs
+# no script, so it would only ever see the main chart's words. Each gets a
+# page of its own at c/<slug>/ that says its words and sends a reader on.
+CHART_SLUG_RE = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?')
+DATA_PLACE_RE = re.compile(r'([\w.-]+/[\w.-]+)/((?:[^@\s/]+/)*[^@\s/]+\.json)(?:@([^@\s]+))?')
+CHART_CARDS = DIST / 'chart-cards.json'
+LOGO_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'gif': 'image/gif',
+              'webp': 'image/webp', 'svg': 'image/svg+xml'}
+
+
+def listed_charts():
+    """RIZOMATICA_CHARTS as CI hands it over, each with the file it names
+    when that is in the checkout beside the main chart; None for a file
+    this build cannot reach."""
+    raw = os.environ.get('RIZOMATICA_CHARTS', '').strip()
+    if not raw:
+        return []
+    try:
+        listed = json.loads(raw)
+    except ValueError:
+        sys.exit('build: RIZOMATICA_CHARTS is not JSON')
+    data = site_config()['data']
+    m = DATA_PLACE_RE.fullmatch(data) if data else None
+    main_repo, main_path, main_branch = (m.group(1), m.group(2), m.group(3) or '') if m else \
+        (site_config()['repo'], 'src/chart.json', '')
+    named = chart_file().resolve().as_posix()
+    root = Path(named[:-len(main_path)]) if named.endswith('/' + main_path) else None
+    charts, seen = [], set()
+    for c in listed if isinstance(listed, list) else []:
+        slug = c.get('slug') if isinstance(c, dict) else None
+        if not isinstance(slug, str) or not CHART_SLUG_RE.fullmatch(slug) or slug in seen:
+            continue
+        seen.add(slug)
+        d = DATA_PLACE_RE.fullmatch(str(c.get('data') or ''))
+        f = None
+        branch = d.group(3) or '' if d else ''
+        if d and root and d.group(1).lower() == main_repo.lower() \
+                and (not branch or not main_branch or branch == main_branch) \
+                and '..' not in d.group(2).split('/'):
+            f = root / d.group(2)
+        charts.append({'slug': slug, 'title': str(c.get('title') or '').strip(), 'file': f})
+    return charts
+
+
+def logo_uri(logo, chart_dir):
+    """settings.logo as a data: URI for the card, or None."""
+    if not isinstance(logo, str):
+        return None
+    if logo.startswith('data:image/'):
+        return logo
+    m = re.fullmatch(r'media/[0-9a-f]{64}\.([a-z0-9]+)', logo)
+    if m and m.group(1) in LOGO_TYPES and (chart_dir / logo).is_file():
+        return f'data:{LOGO_TYPES[m.group(1)]};base64,' + base64.b64encode((chart_dir / logo).read_bytes()).decode('ascii')
+    return None
+
+
+def script_hash(text):
+    return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode('utf-8')).digest()).decode('ascii') + "'"
+
+
+def chart_page(origin, slug, title, description, site_title):
+    """c/<slug>/index.html: the chart's words for a link's preview, and on
+    to ?c=<slug> of the page, with the rest of the address kept."""
+    go = (f"var q=location.search.replace(/^\\?/,'');"
+          f"location.replace('../../?c={slug}'+(q?'&'+q:'')+location.hash);")
+    said = (f'<meta name="description" content="{html_attr(description)}">\n'
+            f'<meta property="og:description" content="{html_attr(description)}">\n') if description else ''
+    return ('<!DOCTYPE html>\n<html><head><meta charset="utf-8">\n'
+            f'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src {script_hash(go)}">\n'
+            f'<title>{html.escape(title, quote=False)}</title>\n'
+            + said +
+            '<meta property="og:type" content="website">\n'
+            f'<meta property="og:site_name" content="{html_attr(site_title)}">\n'
+            f'<meta property="og:title" content="{html_attr(title)}">\n'
+            f'<meta property="og:url" content="{origin}/c/{slug}/">\n'
+            f'<meta property="og:image" content="{origin}/c/{slug}/{OG_IMAGE}">\n'
+            '<meta property="og:image:width" content="1200">\n'
+            '<meta property="og:image:height" content="630">\n'
+            '<meta name="twitter:card" content="summary_large_image">\n'
+            '<link rel="alternate" type="application/json" href="chart.json">\n'
+            f'<noscript><meta http-equiv="refresh" content="0; url=../../?c={slug}"></noscript>\n'
+            f'<script>{go}</script>\n'
+            f'</head><body><p><a href="../../?c={slug}">{html.escape(title, quote=False)}</a></p></body></html>\n')
+
+
+def chart_pages(out, origin, site_title):
+    """A page and the chart as data for each of the owner's other charts,
+    and the cards tools/chart-cards.js draws for their previews. Until it
+    draws one, a chart's preview shows the site's."""
+    charts = listed_charts()
+    # A link to a chart the site has not been built for yet still opens it.
+    lost = ("var m=/^(.*)\\/c\\/([a-z0-9-]{1,40})\\/?$/.exec(location.pathname);"
+            "if(m)location.replace(m[1]+'/?c='+m[2]+location.search.replace(/^\\?/,'&')+location.hash);")
+    (out / '404.html').write_text(
+        '<!DOCTYPE html>\n<html><head><meta charset="utf-8">\n'
+        f'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src {script_hash(lost)}">\n'
+        f'<title>{html.escape(site_title, quote=False)}</title>\n<script>{lost}</script>\n'
+        f'</head><body><p>There is nothing at this address. <a href="{origin}/">The chart</a></p></body></html>\n', encoding='utf-8')
+    cards = []
+    for c in charts:
+        f = c['file']
+        text = read(f) if f and f.is_file() else EMPTY_CHART_TEXT
+        try:
+            settings = json.loads(text).get('settings') or {}
+        except (ValueError, AttributeError):
+            settings = {}
+        word = lambda k: settings.get(k).strip() if isinstance(settings, dict) and isinstance(settings.get(k), str) else ''
+        title = word('title') or c['title'] or c['slug']
+        description = word('description')
+        here = out / 'c' / c['slug']
+        here.mkdir(parents=True)
+        (here / 'index.html').write_text(chart_page(origin, c['slug'], title, description, site_title), encoding='utf-8')
+        if f is not None:
+            published = re.sub(r'("\$schema":\s*")[^"]*(/chart\.schema\.json")',
+                               lambda m: m.group(1) + origin + m.group(2), text, count=1)
+            (here / 'chart.json').write_text(published, encoding='utf-8')
+        else:
+            print(f'  c/{c["slug"]}/: its chart is kept where this build cannot read it; no chart.json')
+        shutil.copyfile(out / OG_IMAGE, here / OG_IMAGE)
+        cards.append({'slug': c['slug'], 'title': title, 'description': description,
+                      'logo': logo_uri(settings.get('logo') if isinstance(settings, dict) else None, f.parent if f else ROOT)})
+    if not charts:
+        CHART_CARDS.unlink(missing_ok=True)
+        return
+    CHART_CARDS.write_text(json.dumps(cards, ensure_ascii=False), encoding='utf-8')
+    print(f'  dist/site/c/            {len(charts)} chart page(s)')
 
 
 EMBED_FRAMES = (" https://www.youtube-nocookie.com https://player.vimeo.com https://rutube.ru"

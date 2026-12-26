@@ -21,11 +21,48 @@ function slugOf(title){
   return String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
 }
 
-function paintChartsEditing(list){
+/* Who of the service's EDITORS edits which chart: none until named here. */
+function paintChartEditors(li, slug, pool, named){
+  if(!pool.length) return;
+  const who = document.createElement('span');
+  who.className = 'chart-editors';
+  who.textContent = named.length ? named.join(', ') : 'no editors';
+  const pick = document.createElement('button');
+  pick.type = 'button'; pick.className = 'editor-btn'; pick.textContent = 'Editors';
+  pick.title = 'Who of the service\'s EDITORS may edit this chart';
+  pick.onclick = ()=>{
+    const box = document.createElement('fieldset');
+    box.className = 'chart-editors-pick';
+    pool.forEach(login=>{
+      const l = document.createElement('label');
+      const tick = document.createElement('input');
+      tick.type = 'checkbox'; tick.value = login;
+      tick.checked = named.some(n=> n.toLowerCase() === login.toLowerCase());
+      l.append(tick, ' ' + login);
+      box.appendChild(l);
+    });
+    const keep = document.createElement('button');
+    keep.type = 'button'; keep.className = 'editor-btn'; keep.textContent = 'Keep';
+    keep.onclick = ()=> changeCharts({editors: {slug, logins: [...box.querySelectorAll('input:checked')].map(t=> t.value)}});
+    box.appendChild(keep);
+    pick.replaceWith(box);
+  };
+  li.append(' ', who, ' ', pick);
+}
+
+async function paintChartsEditing(list){
   if(!aboutCharts) return;
+  let editors = null;
+  try{
+    const answer = await siteRequest('/charts/editors');
+    if(answer && answer.res.ok) editors = answer.body;
+  }catch(e){}
+  const pool = editors && Array.isArray(editors.pool) ? editors.pool : [];
+  const namedOn = slug=> !editors ? [] : !slug ? editors.main || []
+    : ((editors.charts || []).find(c=> c.slug === slug) || {}).editors || [];
   aboutCharts.querySelectorAll('li').forEach(li=>{
     const slug = li.dataset.slug;
-    if(!slug) return;
+    if(!slug){ paintChartEditors(li, '', pool, namedOn('')); return; }
     const c = list.find(x=> x.slug === slug) || {title: ''};
     const rename = document.createElement('button');
     rename.type = 'button'; rename.className = 'editor-btn'; rename.textContent = 'Rename';
@@ -50,6 +87,7 @@ function paintChartsEditing(list){
       remove.textContent = 'Take it off?';
     };
     li.append(' ', rename, ' ', remove);
+    paintChartEditors(li, slug, pool, namedOn(slug));
   });
   const form = document.createElement('form');
   form.className = 'place-form';
@@ -61,7 +99,7 @@ function paintChartsEditing(list){
   title.oninput = ()=>{ if(!slugTyped) slug.value = slugOf(title.value); };
   slug.oninput = ()=>{ slugTyped = true; };
   const label = (words, field)=>{ const l = document.createElement('label'); l.append(words, field); return l; };
-  form.append(label('A new chart\'s name', title), label('Its address, after ?c=', slug));
+  form.append(label('A new chart\'s name', title), label('Its address, after c/', slug));
   const buttons = document.createElement('div');
   buttons.className = 'place-buttons';
   const add = document.createElement('button');

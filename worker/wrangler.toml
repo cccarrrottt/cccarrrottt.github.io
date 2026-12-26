@@ -69,6 +69,9 @@ OWNERS = "cccarrrottt"
 # them an editor has to be a collaborator with Write, and Write lets them
 # change the code and the workflows too — everything this service holds
 # back from an editor would be held back only by the page.
+# An editor edits only the charts the owner names them on, in About
+# (RIZOMATICA_MAIN_EDITORS, and a chart's `editors` in RIZOMATICA_CHARTS),
+# which the service reads as the app: without the app, no editor edits.
 EDITORS = ""
 ALLOWED_ORIGINS = "https://encyclopediarizomatica.github.io"
 

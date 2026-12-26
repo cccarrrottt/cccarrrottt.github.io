@@ -14,6 +14,13 @@ Releases before 0.9.0 were not numbered.
 - In any frame of another site the page never signs in and never uses a session kept in the browser, so a page around it cannot lay its own buttons over the editor's.
 - A link to an entry of one of the other charts (`?c=` with `#entry=`) opens that entry once the chart has come.
 
+## 0.43.0 — "Each its own page" (2026-12-26)
+
+- Each of the owner's other charts has a page of its own on the site, at c/<slug>/: a link to it shows that chart's name, description and a card with its logo, and opens the chart. Its chart.json is published beside it, as the main chart's is beside the site.
+- A link to a chart added since the site was last built still opens it.
+- The service's EDITORS are the people who may be given a chart; the owner names, in About, which charts each of them edits, the main one included. An editor named on none edits nothing.
+- Adding, renaming or taking a chart off the list publishes the site again, so its page follows.
+
 ## 0.42.4 — "Inside the figure" (2026-12-26)
 
 - A card laid out in a figure keeps its picture whole in the room the figure holds words in, so it grows and shrinks with the figure, and a template resized out of its proportion is drawn as its proportion makes it, bands and all.
