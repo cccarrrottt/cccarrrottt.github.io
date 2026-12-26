@@ -3,9 +3,12 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.42.1';
+const APP_VERSION = '0.42.2';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.42.2', date:'2026-12-26', title:'Where it meets', notes:[
+'A character\'s card opens growing out of its portrait: the card and its stub no longer move off the portrait as they come.',
+'Lines crossing near their ends hop for as long as the arch fits: the room kept for an arrowhead was counted twice, and a point the route repeats, or one on a straight run, was taken for a turn the hop had to keep off.']},
   {v:'0.42.1', date:'2026-12-26', title:'All of a piece', notes:[
 'A line with no colour of its own that leaves a merged entry runs in that entry\'s colours, as a gradient, and a joint on the next merge\'s bar holds every colour of the two lineages it joins.',
 'Unfolding a scenario in the scenario studio no longer makes the window\'s bottom jump.',

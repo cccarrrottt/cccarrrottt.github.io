@@ -10624,3 +10624,21 @@
     check('a tab of an entry with an ordinary border keeps its stroke', out.thin && out.thin.stroke === '1.6px', JSON.stringify(out));
     check('…a heavier border draws its tabs as heavy, and wider by what that adds', out.heavy && out.heavy.stroke === '4.8px' && out.heavy.w > out.thin.w, JSON.stringify(out));
   });
+
+
+  await scenario("a portrait's card comes out of the portrait without leaving it", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      applyEdit(() => { workingNodes.push(['pc1', 'Card', null, null, null, 'ellipse', {pos: [44000, 44000], image: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', bio: 'Words'}]); });
+      rebuildChart(); await wait(80);
+      openBioCard('pc1', true);
+      const g = document.querySelector('.bio-card-g[data-id="pc1"]');
+      if(!g) return null;
+      const css = getComputedStyle(g), stub = g.querySelector('.bio-stub'), box = g.getBBox();
+      const rest = document.createElement('style'); rest.textContent = '.bio-card-g{transition:none !important}'; document.head.appendChild(rest);
+      g.classList.remove('shown'); const hiddenT = getComputedStyle(g).transform; g.classList.add('shown'); rest.remove();
+      return {origin: css.transformOrigin, hiddenT, left: +box.x.toFixed(2), stub: stub && +Math.min(+stub.getAttribute('x1'), +stub.getAttribute('x2')).toFixed(2)};
+    });
+    check('the card and its stub grow from where the stub meets the portrait, never moved off it',
+      out && /^matrix\(0\.9/.test(out.hiddenT) && /^0px /.test(out.origin) && Math.abs(out.left - out.stub) < 0.5, JSON.stringify(out));
+  });

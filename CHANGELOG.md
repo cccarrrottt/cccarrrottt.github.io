@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.42.2 — "Where it meets" (2026-12-26)
+
+- A character's card opens growing out of its portrait: the card and its stub no longer move off the portrait as they come.
+- Lines crossing near their ends hop for as long as the arch fits: the room kept for an arrowhead was counted twice, and a point the route repeats, or one on a straight run, was taken for a turn the hop had to keep off.
+
 ## 0.42.1 — "All of a piece" (2026-12-26)
 
 - A line with no colour of its own that leaves a merged entry runs in that entry's colours, as a gradient, and a joint on the next merge's bar holds every colour of the two lineages it joins.

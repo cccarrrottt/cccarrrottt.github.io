@@ -9474,3 +9474,29 @@
     check('…set in front, the lineage hops over the line instead', out.hopsFront === 'ha>hx' && out.arch, JSON.stringify(out));
     check('a carried entry\'s old place no longer holds a route that went round it', out.stale.join() === 'true,false,false', JSON.stringify(out));
   });
+
+
+  await scenario("lines crossing close to their ends still hop, whatever points the route repeats", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const out = [];
+      for(const L of [400, 60, 44]){
+        const X = 43000, Y = 43000;
+        applyEdit(() => {
+          ['hs1', 'hs2', 'hs3', 'hs4'].forEach(id => { const i = workingNodes.findIndex(n => idOf(n) === id); if(i >= 0) workingNodes.splice(i, 1); });
+          workingNodes.push(['hs1', 'A', null, null, null, null, {pos: [X, Y]}]);
+          workingNodes.push(['hs2', 'B', 'hs1', null, null, null, {pos: [X + L, Y]}]);
+          workingNodes.push(['hs3', 'C', null, null, null, null, {pos: [X + L / 2, Y - L / 2 - 40]}]);
+          workingNodes.push(['hs4', 'D', 'hs3', null, null, null, {pos: [X + L / 2, Y + L / 2 + 40]}]);
+        });
+        refill(EDGE_STYLES, EDGE_STYLES.filter(s => !/^hs/.test(s.from)).concat([
+          {from: 'hs1', to: 'hs2', fromSide: 'right', toSide: 'left'}, {from: 'hs3', to: 'hs4', fromSide: 'bottom', toSide: 'top'}]));
+        drawnEdges = new Map(); routeLast = null; rebuildChart(); await wait(120);
+        out.push(L + ':' + hoppedLines.filter(h => /^hs/.test(h.line.from)).map(h => h.line.from).join());
+      }
+      out.push(straightRun([{x: 0, y: 0}, {x: 5, y: 0}, {x: 5, y: 0}, {x: 9, y: 0.2}, {x: 9, y: 9}]).map(p => p.x + ',' + p.y).join(' '));
+      return out;
+    });
+    check('a level line crossing an upright one hops, long or short, while its arch fits before the head', out.slice(0, 3).join() === '400:hs1,60:hs1,44:hs1', JSON.stringify(out));
+    check('…a repeated point, or one on a straight run, is not a turn the hop keeps off', out[3] === '0,0 9,0.2 9,9', JSON.stringify(out));
+  });
