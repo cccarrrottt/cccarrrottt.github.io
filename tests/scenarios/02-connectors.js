@@ -8844,8 +8844,8 @@
     });
     check('a picked split steps nothing else back', r.dimmed === 0, String(r.dimmed));
     check('…and glows as a picked line does', /drop-shadow|sel-halo/.test(r.glow), r.glow);
-    check('a split\'s ports are drawn as an entry\'s edges: four bands of the edge\'s weight, washed in only when pointed at',
-          r.port[0] === 4 && r.port[1] === '2.6px' && r.port[2] === '0' && !!r.port[3], JSON.stringify(r.port));
+    check('a split\'s ports are four thin bands, washed in only when pointed at',
+          r.port[0] === 4 && r.port[1] === '0.6px' && r.port[2] === '0' && !!r.port[3], JSON.stringify(r.port));
     check('a character\'s card and its line are as heavy as the portrait\'s rim, at any weight',
           r.plain.every(w => Math.abs(w - r.plain[0]) < 0.01) && r.heavy.every(w => Math.abs(w - r.heavy[0]) < 0.01) && r.heavy[0] > r.plain[0],
           JSON.stringify([r.plain, r.heavy]));
@@ -9539,12 +9539,15 @@
         workingNodes.push(['pq3', 'K', 'pq2', null, null, null, {pos: [X + 400, Y + 300]}]);
       });
       rebuildChart(); await wait(80); nodeControlsOn('pq2');
-      /* …drawn and caught as a portrait's are: a strip on each side of its square, caught along the side. */
-      const side0 = 2 * +document.querySelector('.node[data-id="pq2"] > circle.bio-ring').getAttribute('r');
+      /* …drawn and caught as a portrait's are: a thin strip on each side of a square standing clear of the dot. */
+      const r = +document.querySelector('.node[data-id="pq2"] > circle.bio-ring').getAttribute('r');
+      const pn = nodes.get('pq2'), mx = pn.x + pn.w / 2, my = pn.y + pn.h / 2;
       out.split = [...document.querySelectorAll('.node[data-id="pq2"] .split-port')].map(h => {
         const band = h.querySelector('.node-handle-band'), hit = h.querySelector('.node-handle-hit');
-        const long = Math.max(+band.getAttribute('width'), +band.getAttribute('height'));
-        return band.tagName === 'rect' && hit.tagName === 'rect' && Math.abs(long - side0) < 0.01;
+        const bw = +band.getAttribute('width'), bh = +band.getAttribute('height');
+        const bx = +band.getAttribute('x'), by = +band.getAttribute('y');
+        const gap = bw < bh ? Math.min(Math.abs(bx - mx), Math.abs(bx + bw - mx)) - r : Math.min(Math.abs(by - my), Math.abs(by + bh - my)) - r;
+        return band.tagName === 'rect' && hit.tagName === 'rect' && Math.min(bw, bh) <= 1 && gap >= 1;
       }).join();
       return out;
     });
@@ -9553,5 +9556,5 @@
     check('…a line drawn to the other border near it takes the nearest port open there, and its own border may still share it', out.ringPick === 1 && out.samePick === 0, JSON.stringify(out));
     check('…the corner grips are drawn over the tabs', out.gripsLast, JSON.stringify(out));
     check('…each border\'s port dots wear its colour, and grown they do not reach the next border\'s', out.dotInks === 'rgb(32, 36, 43)|rgb(42, 157, 143)' && out.apart, JSON.stringify(out));
-    check('a split\'s ports are a portrait\'s: strips on the sides of the square its dot is drawn in, caught along each side', out.split === 'true,true,true,true', JSON.stringify(out));
+    check('a split\'s ports are a portrait\'s: thin strips on the sides of a square clear of its dot, caught along each side', out.split === 'true,true,true,true', JSON.stringify(out));
   });
