@@ -593,24 +593,45 @@ function flushPendingCallouts(){
 const HOP_R = 4.5, HOP_R_DOUBLE = 6;
 const HOP_MIN_ANGLE = 35;          // degrees between the two lines
 let hoppedLines = [];
+/* A route's points without repeats and without those on a straight run between
+   their neighbours: such a point is no turn, and a crossing beside it must not be kept off it. */
+function straightRun(all){
+  const pts = all.filter((p, i)=> !i || Math.hypot(p.x - all[i-1].x, p.y - all[i-1].y) >= 0.5);
+  if(pts.length < 3) return pts.length > 1 ? pts : all;
+  // Every point left out lies on the chord that stands for it, so a curve stays one.
+  const onChord = (a, c, b)=>{
+    const dx = c.x - a.x, dy = c.y - a.y, len = Math.hypot(dx, dy);
+    const t = ((b.x - a.x) * dx + (b.y - a.y) * dy) / (len * len);
+    return t > 0 && t < 1 && Math.abs((b.x - a.x) * dy - (b.y - a.y) * dx) / len < 0.35;
+  };
+  const out = [pts[0]];
+  let skipped = [];
+  for(let i = 1; i < pts.length - 1; i++){
+    const a = out[out.length - 1], c = pts[i+1], run = skipped.concat([pts[i]]);
+    if(run.every(b=> onChord(a, c, b))) skipped = run;
+    else { out.push(pts[i]); skipped = []; }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
 function hopSegments(line){
-  const out = [];
+  const out = [], pts = line.hopPts || (line.hopPts = straightRun(line.pts));
   let at = 0;
-  for(let i = 1; i < line.pts.length; i++){
-    const a = line.pts[i-1], b = line.pts[i];
+  for(let i = 1; i < pts.length; i++){
+    const a = pts[i-1], b = pts[i];
     const len = Math.hypot(b.x - a.x, b.y - a.y);
-    if(len >= 0.5) out.push({a, b, len, at, i, first: i === 1, last: i === line.pts.length - 1});
+    if(len >= 0.5) out.push({a, b, len, at, i, first: i === 1, last: i === pts.length - 1});
     at += len;
   }
   return out;
 }
-function segCross(a, b, c, d){
+function segCross(a, b, c, d, atEnds){
   const rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y;
   const den = rx * sy - ry * sx;
   if(Math.abs(den) < 1e-9) return null;
   const t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / den;
   const u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / den;
-  if(t <= 0 || t >= 1 || u <= 0 || u >= 1) return null;
+  if(t <= 0 || t >= 1 || u < 0 || u > 1 || (!atEnds && (u === 0 || u === 1))) return null;
   return {t, u, x: a.x + rx * t, y: a.y + ry * t};
 }
 /* An entry's own port that a connector meets is not marked: the line's end is
@@ -623,18 +644,23 @@ function hideTakenOwnPorts(ports){
     document.head.appendChild(takenPortsSheet);
   }
   const rules = [];
-  const mark = (n, p)=>{
-    if(!n || !n.ports || !p) return;
-    PORT_SIDES.forEach(side=>{
-      const k = n.ports[side] || 0;
-      for(let i = 0; i < k; i++){
-        const q = portOnSide(n, side, i, k, 0);
-        if(Math.hypot(q.x - p.x, q.y - p.y) < 1.5)
-          rules.push(`.node[data-id="${cssEscape(n.id)}"] .fixed-port[data-port="${side}-${i}"]`);
-      }
-    });
+  ownPortsTaken = new Map();
+  const mark = (n, p, e)=>{
+    if(!n || !n.ports || !p || !Number.isInteger(p.slot) || p.slots !== n.ports[p.side]) return;
+    const key = p.side + '-' + p.slot;
+    if(!ownPortsTaken.has(n.id)) ownPortsTaken.set(n.id, new Map());
+    const at = ownPortsTaken.get(n.id);
+    if(!at.has(key)) at.set(key, []);
+    at.get(key).push({ring: p.ring || 0, edge: calloutEdgeKey(e.from, e.to)});
   };
-  if(ports) ports.forEach((rec, e)=>{ mark(nodes.get(e.from), rec.p1); mark(nodes.get(e.to), rec.p2); });
+  if(ports) ports.forEach((rec, e)=>{ mark(nodes.get(e.from), rec.p1, e); mark(nodes.get(e.to), rec.p2, e); });
+  /* Its mark goes on every border, and a border it is not on can no longer
+     be drawn from it. */
+  ownPortsTaken.forEach((at, id)=> at.forEach((list, key)=>{
+    const node = `.node[data-id="${cssEscape(id)}"]`;
+    rules.push(`${node} .fixed-port[data-port="${key}"]`);
+    rules.push(`${node} .port-catch[data-port="${key}"]` + [...new Set(list.map(x=> x.ring))].map(r=> `:not([data-ring="${r}"])`).join(''));
+  }));
   const text = rules.length ? rules.join(',\n') + '{display:none;}' : '';
   if(takenPortsSheet.textContent !== text) takenPortsSheet.textContent = text;
 }
@@ -672,27 +698,30 @@ function drawHops(lines){
     const r = isDoubleDash(line.style) ? HOP_R_DOUBLE : HOP_R;
     const hops = [];
     hopSegments(line).forEach(seg=>{
-      const level = Math.abs(seg.b.y - seg.a.y) < 0.01, upright = Math.abs(seg.b.x - seg.a.x) < 0.01;
+      // Level or upright to within half a unit: a route rounded off its grid still is.
+      const level = Math.abs(seg.b.y - seg.a.y) < 0.5, upright = !level && Math.abs(seg.b.x - seg.a.x) < 0.5;
       if(!level && !upright) return;
-      // Clear of the turn at either end, and of the line's own ends.
-      const clearA = seg.first ? (line.style.arrowIn ? ARROW_LEN : 0) + 1 : line.cornerR;
-      const clearB = seg.last ? (line.style.arrow ? ARROW_LEN : 0) + 1 : line.cornerR;
+      /* Clear of the turn at either end, and of the line's own ends; the
+         drawn line already stops where a head begins. */
+      const clearA = seg.first ? 1 : line.cornerR;
+      const clearB = seg.last ? 1 : line.cornerR;
       const keepA = clearA + r + 1, keepB = clearB + r + 1;
       if(seg.len <= keepA + keepB) return;
       const seen = new Set(), here = [];
       bandsOf(seg.a, seg.b).forEach(k=> (bands.get(k) || []).forEach(c=>{
         if(seen.has(c) || c.key === key) return;
         seen.add(c);
-        const x = segCross(seg.a, seg.b, c.a, c.b);
+        // A crossing on one of the crossed line's own points counts too.
+        const x = segCross(seg.a, seg.b, c.a, c.b, true);
         if(!x) return;
         const along = x.t * seg.len;
         if(along < keepA || seg.len - along < keepB) return;
         // At a fair angle: |sin| between the two at least that of HOP_MIN_ANGLE.
         const cos = Math.abs(((seg.b.x - seg.a.x) * (c.b.x - c.a.x) + (seg.b.y - seg.a.y) * (c.b.y - c.a.y)) / (seg.len * c.len));
         if(cos > cosMin) return;
-        // Clear of the crossed line's ends and heads too.
-        const onC = c.at + x.u * c.len;
-        if(onC < ARROW_LEN + r || c.total - onC < ARROW_LEN + r) return;
+        // Clear of the crossed line's ends, and of its heads where it has them.
+        const onC = c.at + x.u * c.len, cs = edgeStyleFor(c.from, c.to);
+        if(onC < (cs.arrowIn ? ARROW_LEN : 0) + r + 1 || c.total - onC < (cs.arrow ? ARROW_LEN : 0) + r + 1) return;
         /* Who goes over: a line set in front of the other, else the level
            one of two that could both hop; an upright line hops only over
            one that cannot. */
@@ -700,7 +729,7 @@ function drawHops(lines){
         if(ahead < 0) return;
         if(!ahead && upright){
           const other = own.has(c.key) && lines.find(l=> calloutEdgeKey(l.from, l.to) === c.key);
-          const otherLevel = Math.abs(c.b.y - c.a.y) < 0.01;
+          const otherLevel = Math.abs(c.b.y - c.a.y) < 0.5;
           if(other && otherLevel) return;
           if(!other && Math.abs(c.b.y - c.a.y) < Math.abs(c.b.x - c.a.x)) return;
         }
@@ -787,7 +816,8 @@ function seatHops(line, hops, r){
     const cut = (i)=> shown.filter(h=> h.leg === i).map(h=> h.cmds).join('');
     if(line.style.routing === 'straight')
       return `M${f(line.pts[0])}${cut(1)} L${f(line.pts[line.pts.length - 1])}`;
-    return roundedPath(line.off ? line.pts.map(p=> ({x: p.x - off.x, y: p.y - off.y})) : line.pts, line.cornerR, cut) + (line.after || '');
+    const pts = line.hopPts || line.pts;
+    return roundedPath(line.off ? pts.map(p=> ({x: p.x - off.x, y: p.y - off.y})) : pts, line.cornerR, cut) + (line.after || '');
   };
   const rec = {line, list, build, shown: null};
   hoppedLines.push(rec);

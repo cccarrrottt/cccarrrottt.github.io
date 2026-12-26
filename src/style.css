@@ -328,11 +328,12 @@
   .editor-field.field-off .rich-surface{background:var(--panel-2);cursor:default;}
   .bio-card-g{
     opacity:0;
-    transform:translateX(-6px);
-    transition:opacity 140ms ease, transform 160ms cubic-bezier(0.2,0.9,0.3,1.25);
+    /* Grows out of the portrait: its stub's end stays on the ring. */
+    transform:scaleX(0.92);
+    transition:opacity 140ms ease, transform 160ms cubic-bezier(0.2,0.9,0.3,1);
     transform-box:fill-box;transform-origin:left center;
   }
-  .bio-card-g.shown{opacity:1;transform:translateX(0);}
+  .bio-card-g.shown{opacity:1;transform:none;}
   .bio-stub-gap{stroke:var(--paper);}
   /* A card steps back with the portrait it belongs to — see
      paintBioCardDim. Written with both classes so it beats `.shown`, which
@@ -342,8 +343,8 @@
   .bio-card-halo{display:none;pointer-events:none;}
   .bio-card-g.focused > .bio-card-halo{display:inline;filter:var(--halo, url(#sel-halo));}
   .bio-card-halo *{fill:#000 !important;stroke:#000 !important;opacity:1 !important;}
-  .bio-card-g.flip{transform:translateX(6px);transform-origin:right center;}
-  .bio-card-g.flip.shown{transform:translateX(0);}
+  .bio-card-g.flip{transform-origin:right center;}
+  .bio-card-g.flip.shown{transform:none;}
   @media (prefers-reduced-motion: reduce){
     .bio-card-g{transition:none;}
   }
@@ -4289,8 +4290,8 @@ ruby > rt{font-weight:400;font-style:normal;color:var(--rt-ink, var(--ink));font
 .node.own-ports:has(.node-handle.drop-target[data-side="right"]) .fixed-port[data-side="right"],
 .node.own-ports:has(.node-handle.drop-target[data-side="bottom"]) .fixed-port[data-side="bottom"],
 .node.own-ports:has(.node-handle.drop-target[data-side="left"]) .fixed-port[data-side="left"],
-.fixed-port.near{transform:scale(1.7);}
-.fixed-port.near{stroke:var(--accent);display:inline !important;}
+.fixed-port.near{transform:scale(var(--port-grow, 1.7));}
+.fixed-port.near{stroke:var(--accent) !important;display:inline !important;}
 .node-style-btn.tpl{position:relative;}
 /* A tile's pen and cross are the small corner buttons My files has (.sticker-
    del), shown on hover, always without a pointer. */

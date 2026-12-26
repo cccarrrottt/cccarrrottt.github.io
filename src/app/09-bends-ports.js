@@ -394,18 +394,27 @@ function sideWithPorts(n, side, other){
   });
   return best;
 }
-/* The entry's own port on `side` nearest a point, or null if that side's ports
-   are not fixed. */
-function ownPortOnSide(n, side, w){
+/* The entry's own port on `side` nearest a point, of those this border may
+   take, or null if that side's ports are not fixed or all are taken elsewhere. */
+function ownPortOnSide(n, side, w, ring){
   const k = n && n.ports && n.ports[side];
   if(!k || !w) return null;
-  let best = 0, d = Infinity;
+  let best = null, d = Infinity;
   for(let i = 0; i < k; i++){
-    const p = portOnSide(n, side, i, k, 0);
+    if(!ownPortOpen(n, side, i, ring || 0)) continue;
+    const p = portOnSide(n, side, i, k, ring || 0);
     const q = Math.hypot(p.x - w.x, p.y - w.y);
     if(q < d){ d = q; best = i; }
   }
   return best;
+}
+/* A fixed port is one place on its side, whichever border meets it: a
+   connector on one border closes it on the others. Filled each pass from the
+   seats drawn (hideTakenOwnPorts): key "side-i" -> [{ring, edge}]. */
+var ownPortsTaken = new Map();
+function ownPortOpen(n, side, i, ring, edgeKey){
+  const t = n && (ownPortsTaken.get(n.id) || new Map()).get(side + '-' + i);
+  return !t || t.every(x=> x.ring === ring || (edgeKey && x.edge === edgeKey));
 }
 function resolvePorts(edgesList, sideOverrides){
   const ends = [];   // one entry per edge end

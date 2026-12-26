@@ -1109,7 +1109,7 @@ window.addEventListener('mouseup', e=>{
     fromSide: st.fromSide, toSide: hit.side,
     fromRing: st.fromRing, toRing: hit.ring,
     fromPort: st.fromPort,
-    toPort: caught ? +caught[1] : ownPortOnSide(hit.node, hit.side, clientToWorld(e.clientX, e.clientY)),
+    toPort: caught ? +caught[1] : ownPortOnSide(hit.node, hit.side, clientToWorld(e.clientX, e.clientY), hit.ring),
     color: st.color
   });
 });

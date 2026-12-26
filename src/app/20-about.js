@@ -3,9 +3,21 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.42.1';
+const APP_VERSION = '0.42.4';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.42.4', date:'2026-12-26', title:'Inside the figure', notes:[
+'A card laid out in a figure keeps its picture whole in the room the figure holds words in, so it grows and shrinks with the figure, and a template resized out of its proportion is drawn as its proportion makes it, bands and all.',
+'Cut the frame to the picture works on a figure card: the picture stands on the rule at its own proportions, with nothing filled round it.',
+'A figure offers no pop-up card, in the entry\'s panel or in the node maker.',
+'An entry\'s port dots wear the colour of their border, and on several borders they are small enough not to run into one another.']},
+  {v:'0.42.3', date:'2026-12-26', title:'One set of ports', notes:[
+'A split\'s ports are the sides of the square its dot is drawn in.',
+'An entry\'s corner grips are drawn over its tabs, so a tab no longer hides one.',
+'An entry with ports of its own shows them on every border, as one set: a port a connector takes on one border closes on the others, and a line drawn to another border takes the nearest port still open there.']},
+  {v:'0.42.2', date:'2026-12-26', title:'Where it meets', notes:[
+'A character\'s card opens growing out of its portrait: the card and its stub no longer move off the portrait as they come.',
+'Lines crossing near their ends hop for as long as the arch fits: the room kept for an arrowhead was counted twice, and a point the route repeats, or one on a straight run, was taken for a turn the hop had to keep off.']},
   {v:'0.42.1', date:'2026-12-26', title:'All of a piece', notes:[
 'A line with no colour of its own that leaves a merged entry runs in that entry\'s colours, as a gradient, and a joint on the next merge\'s bar holds every colour of the two lineages it joins.',
 'Unfolding a scenario in the scenario studio no longer makes the window\'s bottom jump.',
