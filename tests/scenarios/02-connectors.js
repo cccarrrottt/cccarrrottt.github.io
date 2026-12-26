@@ -8816,10 +8816,11 @@
       out.glow = face ? getComputedStyle(face).filter : '';
       deselect(); await wait(30);
 
-      /* Its ports are an entry's own ports: the same ring, the same weight. */
+      /* Its ports are an entry's edges: a band each side, in the line's colour. */
       nodeControlsOn(dot);
-      const pd = document.querySelector(`.node[data-id="${dot}"] .split-port-dot`);
-      out.port = [+pd.getAttribute('r'), getComputedStyle(pd).strokeWidth, pd.getAttribute('style') || ''];
+      const bands = [...document.querySelectorAll(`.node[data-id="${dot}"] .split-port .node-handle-band`)];
+      out.port = [bands.length, bands[0] ? getComputedStyle(bands[0]).strokeWidth : '', bands[0] ? getComputedStyle(bands[0]).opacity : '',
+                  bands[0] ? bands[0].style.stroke : ''];
 
       /* A character's card and its line at the rim's weight. */
       const widths = id => {
@@ -8843,8 +8844,8 @@
     });
     check('a picked split steps nothing else back', r.dimmed === 0, String(r.dimmed));
     check('…and glows as a picked line does', /drop-shadow|sel-halo/.test(r.glow), r.glow);
-    check('a split\'s ports are drawn as an entry\'s own: 2.2 across, 1.1 of ink, no colour of their own',
-          r.port[0] === 2.2 && r.port[1] === '1.1px' && !/stroke/.test(r.port[2]), JSON.stringify(r.port));
+    check('a split\'s ports are drawn as an entry\'s edges: four bands of the edge\'s weight, washed in only when pointed at',
+          r.port[0] === 4 && r.port[1] === '2.6px' && r.port[2] === '0' && !!r.port[3], JSON.stringify(r.port));
     check('a character\'s card and its line are as heavy as the portrait\'s rim, at any weight',
           r.plain.every(w => Math.abs(w - r.plain[0]) < 0.01) && r.heavy.every(w => Math.abs(w - r.heavy[0]) < 0.01) && r.heavy[0] > r.plain[0],
           JSON.stringify([r.plain, r.heavy]));
@@ -9422,4 +9423,54 @@
     check('…the level one set behind: the upright one hops over it, and is drawn over it', out.back === 'pu1>pu2' && out.backOrder === 'upright over', JSON.stringify(out));
     check('…with no hops, a line set in front is drawn over the one it crosses', out.flat === '' && out.flatBefore === 'upright over' && out.flatOrder === 'level over', JSON.stringify(out));
     check('…and the choice is kept in the chart, from a button of the style bar', out.kept === 'front' && out.button, JSON.stringify(out));
+  });
+
+
+  await scenario("a line out of a merge wears the merge's colours, a joint holds both lineages', a lineage in front hops, a detour follows a carried entry", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 41000, Y = 41000, out = {};
+      applyEdit(() => {
+        workingNodes.push(['ga', 'A', null, null, null, null, {pos: [X, Y], colors: ['#2222cc']}]);
+        workingNodes.push(['gb', 'B', null, null, null, null, {pos: [X + 200, Y], colors: ['#22cc22']}]);
+        workingNodes.push(['gx', 'X', ['ga', 'gb'], null, null, null, {pos: [X + 100, Y + 150], merge: true}]);
+        workingNodes.push(['gp', 'P', null, null, null, null, {pos: [X - 150, Y + 150], colors: ['#cc22cc']}]);
+        workingNodes.push(['gy', 'Y', ['gp', 'gx'], null, null, null, {pos: [X, Y + 320], merge: true}]);
+      });
+      rebuildChart(); await wait(120);
+      const stops = el => { const m = el && (el.getAttribute('stroke') || el.getAttribute('fill') || '').match(/url\(#([^)]+)\)/);
+        const g = m && document.getElementById(m[1]); return g ? [...g.querySelectorAll('stop')].map(s => s.getAttribute('stop-color')).join() : null; };
+      out.line = stops(document.querySelector('path.edge[data-from="gx"][data-to="gy"]'));
+      out.joint = [...document.querySelectorAll('.amalgam-joint[data-to="gy"]')].map(j => j.dataset.pair && stops(j) || j.getAttribute('fill'));
+
+      /* A lineage set in front hops over a level line it crosses. */
+      applyEdit(() => {
+        workingNodes.push(['ha', 'A', null, null, null, null, {pos: [X + 1000, Y - 300]}]);
+        workingNodes.push(['hb', 'B', null, null, null, null, {pos: [X + 1300, Y]}]);
+        workingNodes.push(['hx', 'X', ['ha', 'hb'], null, null, null, {pos: [X + 1150, Y + 400], merge: true}]);
+        workingNodes.push(['hl', 'L', null, null, null, null, {pos: [X + 800, Y - 150]}]);
+        workingNodes.push(['hr', 'R', 'hl', null, null, null, {pos: [X + 1500, Y - 150]}]);
+      });
+      EDGE_STYLES.push({from: 'hl', to: 'hr', routing: 'orthogonal', fromSide: 'right', toSide: 'left'});
+      drawnEdges = new Map(); rebuildChart(); await wait(120);
+      const hops = () => hoppedLines.map(h => h.line.from + '>' + h.line.to).sort().join();
+      out.hopsPlain = hops();
+      setEdgeStyleOverride('ha', 'hx', Object.assign({}, edgeStyleFor('ha', 'hx'), {plane: 'front'}));
+      drawnEdges = new Map(); rebuildChart(); await wait(120);
+      out.hopsFront = hops();
+      out.arch = /C/.test(document.querySelector('path.edge[data-from="ha"][data-to="hx"]').getAttribute('d'));
+
+      /* A route that went round an entry that has since moved is made again. */
+      const route = [{x: 0, y: 0}, {x: 0, y: -40}, {x: 100, y: -40}, {x: 100, y: 0}];
+      const then = [{id: 'o', x: 30, y: -20, w: 40, h: 30}];
+      out.stale = [staleDetour(route, then, [{id: 'o', x: 30, y: 300, w: 40, h: 30}]),
+                   staleDetour(route, then, then),
+                   staleDetour(route, [{id: 'o', x: 600, y: 600, w: 40, h: 30}], [{id: 'o', x: 700, y: 600, w: 40, h: 30}])];
+      return out;
+    });
+    check('a line with no colour of its own out of a merge runs in the merge\'s colours', out.line === '#2222cc,#22cc22', JSON.stringify(out));
+    check('…and the joint on the next merge\'s bar holds every colour of the two lineages it joins', JSON.stringify(out.joint) === JSON.stringify(['#cc22cc,#2222cc,#22cc22']), JSON.stringify(out));
+    check('a lineage of a merge is not raised by itself: the level line hops over it', out.hopsPlain === 'hl>hr', JSON.stringify(out));
+    check('…set in front, the lineage hops over the line instead', out.hopsFront === 'ha>hx' && out.arch, JSON.stringify(out));
+    check('a carried entry\'s old place no longer holds a route that went round it', out.stale.join() === 'true,false,false', JSON.stringify(out));
   });

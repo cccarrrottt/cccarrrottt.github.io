@@ -56,13 +56,31 @@ function colourAtTarget(t){
 }
 /* A colour taken goes to the clipboard, the button's corner and the pencil,
    until ↺ gives the pencil its own ink back. */
+/* A finger's press grants no right to the clipboard until it lifts, so a code
+   taken on the way down is written on the way up. */
+function copyColourCode(c){
+  const write = ()=>{
+    const old = ()=>{
+      const t = document.createElement('textarea');
+      t.value = c; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(t); t.select();
+      try{ document.execCommand('copy'); }catch(e){}
+      t.remove();
+    };
+    try{ if(navigator.clipboard) navigator.clipboard.writeText(c).catch(old); else old(); }catch(e){ old(); }
+  };
+  const ua = navigator.userActivation;
+  if(!ua || ua.isActive){ write(); return; }
+  const up = ()=>{ ['pointerup', 'touchend', 'click'].forEach(t=> document.removeEventListener(t, up, true)); write(); };
+  ['pointerup', 'touchend', 'click'].forEach(t=> document.addEventListener(t, up, true));
+}
 function takeColour(c){
   const sw = document.getElementById('pipetteSwatch');
   if(sw){ sw.hidden = false; sw.style.background = c; }
   const back = document.getElementById('pipetteReset');
   if(back) back.hidden = false;
   inkColour = c;
-  try{ if(navigator.clipboard) navigator.clipboard.writeText(c).catch(()=>{}); }catch(e){}
+  copyColourCode(c);
   flashStatus(`Colour copied: ${c} — the pencil writes in it`);
 }
 function forgetTakenColour(){
@@ -226,7 +244,7 @@ document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && handTool) s
   let held = null, copied = false;
   const copyTaken = ()=>{
     copied = true;
-    try{ if(navigator.clipboard) navigator.clipboard.writeText(inkColour).catch(()=>{}); }catch(e){}
+    copyColourCode(inkColour);
     flashStatus(`Colour copied: ${inkColour}`);
   };
   if(tool){
@@ -236,7 +254,7 @@ document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && handTool) s
       clearTimeout(held);
       held = setTimeout(copyTaken, PIPETTE_HOLD_MS);
     });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t=> tool.addEventListener(t, ()=> clearTimeout(held)));
+    ['pointerup', 'pointerleave'].forEach(t=> tool.addEventListener(t, ()=> clearTimeout(held)));
     tool.addEventListener('contextmenu', ev=>{
       if(!inkColour || !matchMedia('(pointer: coarse)').matches) return;
       ev.preventDefault();

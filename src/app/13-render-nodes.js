@@ -69,8 +69,12 @@ function tabReachOf(n){
   if(shape === 'link' || shape === 'split') return 0;
   const chips = !!n.multiLang && shape !== 'ellipse';
   const link = !!(n.link && safeUrl(n.link));
-  return chips || link ? CHIP_TAB_H + NODE_BORDER_W / 2 : 0;
+  return chips || link ? CHIP_TAB_H + tabGrowOf(n) + NODE_BORDER_W / 2 : 0;
 }
+/* A tab's outline is as heavy as the border it grows out of, and grows outward
+   by what that adds, so what it holds keeps its room. */
+function tabWeightOf(n){ return borderStyleOf(n) === 'double' ? dblLineOf(n) : borderWOf(n); }
+function tabGrowOf(n, w){ return Math.max(0, (w || tabWeightOf(n)) - NODE_BORDER_W); }
 /* The cut for those tabs: everything outside the outermost ripple, its
    stroke included, so a tab stops where the drawn border begins. */
 /* The chip row on an entry's top border, or on a portrait's card. `base` from
@@ -80,6 +84,7 @@ function drawLangChipRow(n, g, base, o){
   const CHIP_IDLE = 0.82;             // how much smaller an unselected chip is
   const CHIP_R = 2.5;                 // rounded rectangle, not a pill
   const activeIdxNow = activeLangTab.get(n.id) ?? null;
+  const grow = tabGrowOf(n, o.weight);
   /* The default text's chip is a US flag. */
   const langTabList = Array.isArray(n.langTabs) ? n.langTabs : [];
   const chipLabels = [DEFAULT_LANG_CHIP, ...langTabList.map(t=> flagForCode(t.tag) || t.tag)];
@@ -92,23 +97,24 @@ function drawLangChipRow(n, g, base, o){
   if(o.mask) chipGroup.setAttribute('mask', o.mask);
   // Solid, as the border it grows out of is (solidInk).
   if(o.ink) chipGroup.style.setProperty('--tab-ink', solidInk(o.ink));
+  if(o.weight && o.weight !== NODE_BORDER_W) chipGroup.style.setProperty('--tab-w', +o.weight.toFixed(2));
   chipLabels.forEach((lbl, idx)=>{
     const tabIdx = idx===0 ? null : idx-1;
     const isActive = tabIdx === activeIdxNow;
     const k = isActive ? 1 : CHIP_IDLE;
     const fs = CHIP_FS * k, hh = CHIP_H * k;
     const textW = measureText(lbl, {fontSize:fs, family: isFlag(lbl) ? EMOJI_FAMILY : undefined});
-    const chipW = Math.max(hh, textW + CHIP_PAD*k*2);
+    const chipW = Math.max(hh, textW + CHIP_PAD*k*2) + grow;
     const cx = cursorX + chipW/2;
     // Standing on the border: every tab's foot on the same line, in it.
-    const th = hh + base.sink;
+    const th = hh + base.sink + grow/2;
     const cy = base.y + TAB_SINK - th/2;
     const chipG = el('g', {class:'lang-chip' + (isActive ? ' active' : ''),
                            transform:`translate(${cx},${cy})`}, chipGroup);
     if(o.holes) n.tabHoles.push({x: cx - chipW/2, y: cy - th/2, w: chipW, h: th, r: CHIP_R});
     el('path', {d: tabOutline(chipW, th, CHIP_R), class:'lang-chip-bg',
                 'data-w': +chipW.toFixed(2), 'data-h': +th.toFixed(2), 'data-r': CHIP_R}, chipG);
-    const chipLabelEl = el('text', {x:0, y:2.1*k - base.sink/2, 'text-anchor':'middle', 'font-size':fs,
+    const chipLabelEl = el('text', {x:0, y:2.1*k - base.sink/2 + grow/4, 'text-anchor':'middle', 'font-size':fs,
                                     class:'lang-chip-label' + (isFlag(lbl) ? ' emoji' : '')}, chipG);
     chipLabelEl.textContent = lbl;
     el('title',{},chipG).textContent = idx===0 ? 'Show the default text' : `Show the "${lbl}" text`;
@@ -434,7 +440,7 @@ function keepKeyFocus(attr, id){
 }
 const PORT_CATCH_R = 6;
 // A split's ports: how far out from its middle, how big, and the hand's reach.
-const SPLIT_PORT_OUT = 8, SPLIT_PORT_R = 2.2, SPLIT_PORT_HIT = 3.4;
+const SPLIT_PORT_HIT = 3.4;
 function litPortNear(g, side, ev){
   g.querySelectorAll('.fixed-port.lit').forEach(c=> c.classList.remove('lit'));
   if(!side || !ev) return;
@@ -1780,7 +1786,8 @@ const drawOne = (n)=>{
     // The same sizes langChipsSpan measures the row by.
     const base = tabBaseOf(n);
     const tabMask = tabMaskFor(n, h);
-    chipGroup = drawLangChipRow(n, g, base, {mask: tabMask, ink: tabInkOf(ringColors), holes: true});
+    chipGroup = drawLangChipRow(n, g, base, {mask: tabMask, ink: tabInkOf(ringColors), holes: true,
+                                                 weight: tabWeightOf(n)});
     // How far the chips reach along the top edge, for the panel and tests; they
     // are drawn over the strip (sideBandRect).
     n.chipLeft = base.left + 2; n.chipRight = chipGroup.chipRight;
@@ -1941,20 +1948,23 @@ const drawOne = (n)=>{
     }
     /* A link to the entry, copied from beside it, so even a link node's address
        can be had. Just past the right edge near the top, shown with the grips. */
-    /* A split's ports: four small dots around it when pointed at. A line is
-       drawn out of one of them; the dot itself only carries the split along its
-       line. */
+    /* A split's ports: a quarter of a band round it to each side, washed in as
+       an entry's edges are. A line is drawn out of one; the dot itself only
+       carries the split along its line. */
     if(isSplit){
       const ports = el('g', {class:'node-handles split-ports'}, controls);
       const cx = n.x + n.w/2, cy = n.y + n.h/2;
-      const colour = (n.colors && n.colors[0]) || null;
-      const away = {top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0]};
+      const colour = portRingColor(n, 0) || (n.colors && n.colors[0]) || null;
+      const away = {top: -90, right: 0, bottom: 90, left: 180};
+      const R = Math.max(n.w, n.h)/2 + BAND_W/2;
+      const at = (deg, rr)=> ({x: cx + Math.cos(deg * Math.PI / 180) * rr, y: cy + Math.sin(deg * Math.PI / 180) * rr});
       PORT_SIDES.forEach(side=>{
-        const x = cx + away[side][0] * SPLIT_PORT_OUT, y = cy + away[side][1] * SPLIT_PORT_OUT;
+        const mid = away[side], a0 = at(mid - 38, R), a1 = at(mid + 38, R), hit = at(mid, R + 1);
         const hg = el('g', {class:'node-handle split-port', 'data-side': side, 'data-ring': 0, 'data-id': n.id}, ports);
-        el('circle', {class:'node-handle-hit', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_HIT}, hg);
-        /* Drawn as an entry's own port is (.fixed-port): paper and ink, whatever colour the line is. */
-        el('circle', {class:'split-port-dot', cx: x.toFixed(2), cy: y.toFixed(2), r: SPLIT_PORT_R}, hg);
+        el('circle', {class:'node-handle-hit', cx: hit.x.toFixed(2), cy: hit.y.toFixed(2), r: SPLIT_PORT_HIT}, hg);
+        el('path', {class:'node-handle-band wave split-port-band',
+                    d: `M${a0.x.toFixed(2)},${a0.y.toFixed(2)} A${R.toFixed(2)},${R.toFixed(2)} 0 0 1 ${a1.x.toFixed(2)},${a1.y.toFixed(2)}`,
+                    style: `fill:none;stroke:${colour || 'var(--ink)'};stroke-width:${BAND_W};`}, hg);
         el('title', {}, hg).textContent = 'Drag from this port to draw a line out of the split';
         hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, colour));
         hg.addEventListener('click', ev=> ev.stopPropagation());
@@ -2020,18 +2030,20 @@ const drawOne = (n)=>{
        chips (tabBaseOf). */
     const base = tabBaseOf(n);
     const linkInk = tabInkOf(ringColors);
-    const lh = LINK_TAB + base.sink;
+    const linkW = tabWeightOf(n), tabGrow = tabGrowOf(n, linkW);
+    const lw = LINK_TAB + tabGrow, lh = LINK_TAB + base.sink + tabGrow/2;
     const tabMask = tabMaskFor(n, h);
     if(tabMask) linkWrap.setAttribute('mask', tabMask);
     const lg = el('g',{class:'node-link',
-      transform: `translate(${base.right - 2 - LINK_TAB/2},${base.y + TAB_SINK - lh/2})`}, linkWrap);
-    n.tabHoles.push({x: base.right - 2 - LINK_TAB, y: base.y + TAB_SINK - lh, w: LINK_TAB, h: lh, r: 2.5});
-    el('path',{d: tabOutline(LINK_TAB, lh, 2.5), class:'node-link-bg',
-               'data-w': LINK_TAB, 'data-h': lh}, lg);
+      transform: `translate(${base.right - 2 - lw/2},${base.y + TAB_SINK - lh/2})`}, linkWrap);
+    n.tabHoles.push({x: base.right - 2 - lw, y: base.y + TAB_SINK - lh, w: lw, h: lh, r: 2.5});
+    el('path',{d: tabOutline(lw, lh, 2.5), class:'node-link-bg',
+               'data-w': +lw.toFixed(2), 'data-h': +lh.toFixed(2)}, lg);
     const arrow = el('path',{d:'M-1.6,1.9 L1.6,-1.3 M-0.5,-1.3 L1.6,-1.3 L1.6,0.8', fill:'none',
                class:'node-link-arrow'}, lg);
-    if(base.sink) arrow.setAttribute('transform', `translate(0,${-base.sink/2})`);
+    if(base.sink || tabGrow) arrow.setAttribute('transform', `translate(0,${(-base.sink/2 + tabGrow/4).toFixed(2)})`);
     if(linkInk) lg.style.setProperty('--tab-ink', solidInk(linkInk));
+    if(linkW !== NODE_BORDER_W) lg.style.setProperty('--tab-w', +linkW.toFixed(2));
     const inner = entryLinkTarget(n.link);
     /* A link to another entry keeps the arrow rather than this chart's own
        icon. */

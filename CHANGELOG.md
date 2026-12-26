@@ -6,6 +6,18 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.41.2 — "All of a piece" (2026-12-26)
+
+- A line with no colour of its own that leaves a merged entry runs in that entry's colours, as a gradient, and a joint on the next merge's bar holds every colour of the two lineages it joins.
+- Unfolding a scenario in the scenario studio no longer makes the window's bottom jump.
+- Every window, menu and list now comes and goes with motion: the style bar, the long-press menu, the overview, the picture viewer, the player, the ways to pick an area, the stickers and every folding heading.
+- A portrait's stub and its card light as one, with no gap between them at any weight, and the card's light no longer lies over the portrait.
+- A connector of a merge set in front hops over the lines it crosses, as any other connector does.
+- A connector that went round an entry is routed again while the entry is carried away, not when it is dropped.
+- The tabs of an entry and of its card are as heavy as its border, and grow with it, so what they hold keeps its room.
+- On a phone, the colour the pipette takes is copied when the finger is lifted.
+- A split's ports are drawn as an entry's are: a band on each side, shown when pointed at.
+
 ## 0.41.1 — "Over and under" (2026-12-25)
 
 - A template made from an SVG is sized as a drawn figure is: empty, it is its outline round one grid cell, and with words it closes on them. The words stand in the middle of the template, or, where its middle is open or narrow, in the roomiest place it has.

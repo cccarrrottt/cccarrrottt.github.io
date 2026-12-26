@@ -684,6 +684,8 @@ function foldWithMotion(section, shutting, change, again){
   change();
   const s = again ? again() : section;
   if(!s || !s.isConnected) return;
+  /* Lists are dressed on the next microtask; measured before, the end height is off. */
+  dressAll(s);
   const to = s.offsetHeight;
   if(to <= shutH + 1) return;
   s.style.overflow = 'hidden';

@@ -78,6 +78,20 @@ function seatCardHalo(g, on){
     halo.appendChild(c);
   });
   haloLight(halo, g, 'card:' + g.dataset.id);
+  /* Not over the portrait, whose own light it would darken: the two glow as one. */
+  const n = nodes.get(g.dataset.id), base = document.getElementById('sel-halo');
+  if(n && (n.shape || '') === 'ellipse' && base && base.parentNode){
+    const id = defId('card-halo-cut-', g.dataset.id);
+    let m = document.getElementById(id);
+    if(!m){ m = document.createElementNS(NS, 'mask'); m.id = id; m.setAttribute('maskUnits', 'userSpaceOnUse'); base.parentNode.appendChild(m); }
+    const R = n.w/2 + Math.max(0, ((n.colors && n.colors.length) || 1) - 1) * RING_STEP + bioRimWOf(n)/2;
+    const cx = n.x + n.w/2, cy = n.y + n.h/2;
+    ['x', 'y'].forEach(a=> m.setAttribute(a, '-100000'));
+    ['width', 'height'].forEach(a=> m.setAttribute(a, '200000'));
+    m.innerHTML = `<rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff"/>` +
+                  `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${R.toFixed(2)}" fill="#000"/>`;
+    halo.setAttribute('mask', `url(#${id})`);
+  }
   g.insertBefore(halo, g.firstChild);
 }
 // Builds the card with the node renderer's own primitives.
@@ -198,7 +212,8 @@ function drawOneBioCard(n, already){
      its troughs would dip into them; the line reaches out to it. */
   const ripplePad = wavy ? POCKET_AMP + 1 : 0;
   const ringsOut = Math.max(0, ((n.colors && n.colors.length) || 1) - 1) * (RING_STEP + (dbl ? 2 * dblOffOf(n) : 0));
-  const cardRailOut = ringsOut + (dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : wavy ? ripplePad : rimW / 2);
+  /* Into the card's outer frame, to the middle of its line, so no hairline of paper shows at the seam. */
+  const cardRailOut = ringsOut + (dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : wavy ? ripplePad : 0);
   const stub = {x1: flip ? n.x + rim : n.x + n.w - rim, y1: cy,
                 x2: flip ? x + w + cardRailOut : x - cardRailOut, y2: cy};
   const rippled = wavy;
@@ -262,8 +277,10 @@ function drawOneBioCard(n, already){
   /* Its language chips stand on the card's top edge, at its left
      corner, as an entry's stand on its own. */
   if(tabbed){
-    const out = (cardRings.length - 1) * RING_STEP + (dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : rippled ? ripplePad + POCKET_AMP : 0.5);
-    drawLangChipRow(n, g, {y: y - out, sink: 0, left: x - (cardRings.length - 1) * RING_STEP}, {ink: tabInkOf(cardRings)});
+    /* …on its outer edge, however heavy the frame, as an entry's do. */
+    const out = (cardRings.length - 1) * RING_STEP + (dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : rippled ? ripplePad + POCKET_AMP : rimW / 2);
+    drawLangChipRow(n, g, {y: y - out, sink: 0, left: x - (cardRings.length - 1) * RING_STEP},
+                    {ink: tabInkOf(cardRings), weight: dbl ? dblLineOf(n) : rimW});
   }
   if(already) g.classList.add('shown');
   else requestAnimationFrame(()=> g.classList.add('shown'));

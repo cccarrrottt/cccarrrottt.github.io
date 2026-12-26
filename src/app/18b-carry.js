@@ -61,7 +61,9 @@ function queueDragRedraw(st){
     // The frames round what is carried, which move with it.
     refitArraysForDrag([...moving]).forEach(id=> moving.add(id));
     const budget = st ? carryBudget(st) : null;
-    dragRouteHold = st ? {memo: st.routeMemo, moving, budget} : null;
+    if(st && !st.routeOrigin) st.routeOrigin = st.members.filter(m=> m.node)
+      .map(m=> ({id: m.id, x: m.originX, y: m.originY, w: m.node.w, h: m.node.h}));
+    dragRouteHold = st ? {memo: st.routeMemo, moving, budget, origin: st.routeOrigin} : null;
     try{ redrawEdges(); }
     finally{ dragRouteHold = null; }
     applyVisibility({edgesOnly: true});

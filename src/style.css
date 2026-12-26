@@ -1004,7 +1004,7 @@
   .node-link{cursor:pointer;}
   /* A tab's outline continues the entry's border, so it has the border's
      weight (1.6, NODE_BORDER_W). */
-  .node-link-bg{fill:var(--paper);stroke:var(--tab-ink,var(--accent));stroke-width:1.6;stroke-linejoin:round;}
+  .node-link-bg{fill:var(--paper);stroke:var(--tab-ink,var(--accent));stroke-width:calc(var(--tab-w, 1.6) * 1px);stroke-linejoin:round;}
   /* A tab's open foot reaches into the border it grows out of by half its
      outline: ended flush with the border's
      outer edge, the two met on a seam the paper showed through. */
@@ -1025,10 +1025,10 @@
     fill:color-mix(in srgb, var(--link-ink,var(--accent)) 22%, var(--paper)) !important;
   }
   .lang-chip{cursor:pointer;}
-  .lang-chip-bg{fill:var(--paper);stroke:var(--tab-ink,var(--line));stroke-width:1.6;stroke-linejoin:round;}
+  .lang-chip-bg{fill:var(--paper);stroke:var(--tab-ink,var(--line));stroke-width:calc(var(--tab-w, 1.6) * 1px);stroke-linejoin:round;}
   .lang-chip-label.emoji{font-family:var(--emoji);}
   .lang-chip-label{fill:var(--tab-ink,var(--ink-dim,var(--ink)));font-family:'IBM Plex Sans',sans-serif,'Noto Color Emoji';font-weight:600;pointer-events:none;user-select:none;}
-  .lang-chip:hover .lang-chip-bg{stroke-width:2.2;}
+  .lang-chip:hover .lang-chip-bg{stroke-width:calc(var(--tab-w, 1.6) * 1px + 0.6px);}
   /* The tab being shown is the bigger one, washed in its ink. Its outline
      does not change: filled solid, the outline vanished into the fill and
      the tab read as a block of a different colour from the border it
@@ -1106,12 +1106,6 @@
   .amalgam-bar-hit.across-y{cursor:ns-resize;}
   .amalgam-bar-hit.across-x{cursor:ew-resize;}
   .split-hit{fill:transparent;stroke:none;pointer-events:all;}
-  /* A split's ports come out round it as it is pointed at. */
-  .split-port-dot{fill:var(--paper);stroke:var(--ink);stroke-width:1.1;opacity:0;transition:opacity .15s ease, transform 110ms ease;
-    transform-box:fill-box;transform-origin:center;}
-  .node-split:hover .split-port-dot, body.touch-input .node-split.selected .split-port-dot,
-  svg.connector-dragging .node-split .split-port-dot{opacity:1;}
-  .split-port:hover .split-port-dot, svg.connector-dragging .split-port.drop-target .split-port-dot{transform:scale(1.7);}
   body.read-only .split-ports{display:none;}
   body.read-only .node-split, body.read-only .node-split *{cursor:default;}
   .amalgam-junction-hit{fill:transparent;stroke:none;pointer-events:all;cursor:move;}
@@ -4549,7 +4543,7 @@ body.read-only img, body.read-only video, .media-viewer img{-webkit-touch-callou
 @keyframes menu-rise{ from{opacity:0;transform:translateY(4px) scale(0.98);} to{opacity:1;transform:none;} }
 .style-bar-drop.open .style-bar-drop-list, .style-bar.bar-drop .style-bar-drop-list,
 .file-popover.open, .free-menu.open, .edge-popover.open, .tag-menu:not([hidden]), .bg-menu:not([hidden]), .tb-drop:not([hidden]),
-.key-icon-menu, .key-add-menu{
+.key-icon-menu, .key-add-menu, .touch-menu:not([hidden]), .sticker-picker.open, .style-bar:not([hidden]){
   animation:menu-drop .15s cubic-bezier(.2,.8,.2,1);transform-origin:top left;
 }
 .style-bar-drop.drop-up .style-bar-drop-list, .touch-menu:not([hidden]), .tb-drop.up:not([hidden]){
@@ -4575,10 +4569,22 @@ body.read-only img, body.read-only video, .media-viewer img{-webkit-touch-callou
 .style-bar-drop.leaving .style-bar-drop-list{display:flex;pointer-events:none;animation:menu-lift .12s ease forwards;}
 .studio-panel:not([hidden]){animation:window-rise .2s cubic-bezier(.2,.8,.2,1);}
 .studio-panel[hidden].leaving{display:flex !important;pointer-events:none;animation:window-sink .14s ease forwards;}
-.tag-menu[hidden].leaving, .bg-menu[hidden].leaving, .touch-menu[hidden].leaving{display:flex !important;pointer-events:none;animation:menu-lift .12s ease forwards;}
+.tag-menu[hidden].leaving, .bg-menu[hidden].leaving, .touch-menu[hidden].leaving, .style-bar[hidden].leaving{display:flex !important;pointer-events:none;animation:menu-lift .12s ease forwards;}
+.sticker-picker.leaving{display:block;pointer-events:none;animation:menu-lift .12s ease forwards;}
+.minimap-float:not([hidden]){animation:veil-in .2s ease;}
+.minimap-float[hidden].leaving{display:flex !important;pointer-events:none;animation:veil-out .14s ease forwards;}
+/* Centred by a transform, so it only fades. */
+.area-modes:not([hidden]), .media-viewer:not([hidden]){animation:veil-in .16s ease;}
+.media-viewer[hidden].leaving{display:flex !important;pointer-events:none;animation:veil-out .14s ease forwards;}
+.picture-player:not([hidden]){animation:menu-rise .15s cubic-bezier(.2,.8,.2,1);}
+.picture-player[hidden].leaving{display:flex !important;pointer-events:none;animation:menu-lift .12s ease forwards;}
+.area-modes[hidden].leaving{display:flex !important;pointer-events:none;animation:veil-out .14s ease forwards;}
 @media (prefers-reduced-motion: reduce){
   .about-overlay, .about-overlay > *, .ask-overlay, .ask-overlay > *, .crop-overlay, .edge-popover, .file-popover, .tb-drop, .studio-panel{animation:none !important;}
-  .tb-drop[hidden].leaving, .studio-panel[hidden].leaving, .tag-menu[hidden].leaving, .bg-menu[hidden].leaving, .touch-menu[hidden].leaving{display:none !important;}
+  .tb-drop[hidden].leaving, .studio-panel[hidden].leaving, .tag-menu[hidden].leaving, .bg-menu[hidden].leaving, .touch-menu[hidden].leaving,
+  .style-bar[hidden].leaving, .minimap-float[hidden].leaving, .area-modes[hidden].leaving, .media-viewer[hidden].leaving, .picture-player[hidden].leaving{display:none !important;}
+  .sticker-picker.leaving{display:none;}
+  .minimap-float, .area-modes, .style-bar, .sticker-picker, .media-viewer, .picture-player{animation:none !important;}
   :where(button, [role="button"], .icon-btn, .node-style-btn){transition:none;}
   .style-bar-drop-list, .file-popover, .free-menu, .edge-popover, .tag-menu, .bg-menu, .touch-menu, .tb-drop,
   .key-icon-menu, .key-add-menu{animation:none !important;}

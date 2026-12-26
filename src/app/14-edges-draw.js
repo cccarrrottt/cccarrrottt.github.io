@@ -117,7 +117,11 @@ function heldRoute(e, a, b, style, rec){
   const key = edgePairKey(e.from, e.to);
   const sig = heldRouteSig(rec, style);
   const kept = hold.memo.get(key);
-  if(kept && kept.sig === sig && !kept.pts.some((q, i)=>{
+  /* Where the carried entries stood when the route was made: a route that
+     went round one of them is made again once it has moved away. */
+  const now = carriedBoxes(hold);
+  const freed = kept && staleDetour(kept.pts, kept.near || hold.origin, now);
+  if(kept && kept.sig === sig && !freed && !kept.pts.some((q, i)=>{
        const r = kept.pts[i+1];
        return r && [...hold.moving].some(id=>{
          const m = nodes.get(id);
@@ -129,8 +133,24 @@ function heldRoute(e, a, b, style, rec){
   }
   const before = routedSegments.length;
   const result = routeEdge(a, b, style, rec);
-  hold.memo.set(key, {sig, result, pts: result.pts, registered: routedSegments.length > before});
+  hold.memo.set(key, {sig, result, pts: result.pts, registered: routedSegments.length > before, near: now});
   return result;
+}
+function carriedBoxes(hold){
+  if(!hold.boxes) hold.boxes = [...hold.moving].map(id=> nodes.get(id)).filter(Boolean)
+    .map(m=> ({id: m.id, x: m.x, y: m.y, w: m.w, h: m.h}));
+  return hold.boxes;
+}
+/* Whether a route hugs a box that has since moved a cell or more: it went round it. */
+function staleDetour(pts, then, now){
+  if(!then || !pts) return false;
+  const pad = 2 * GRID;
+  return then.some(b=>{
+    const c = now.find(q=> q.id === b.id);
+    if(!c || Math.hypot(c.x - b.x, c.y - b.y) < GRID) return false;
+    return pts.some((q, i)=>{ const r = pts[i+1];
+      return r && segHitsBox(q.x, q.y, r.x, r.y, b.x - pad, b.y - pad, b.x + b.w + pad, b.y + b.h + pad); });
+  });
 }
 /* …and is not drawn at all while it would come out the same: drawing every
    connector each frame of a carry was most of a phone's frame. */
@@ -410,7 +430,9 @@ function redrawEdges(){
     const { d, angleDeg, pts, ignored } = routed;
     if(ignored) redrawEdges.ignored.add(calloutEdgeKey(e.from, e.to));
     const dash = DASH_PATTERNS[style.dash];
-    const grad = style.gradient;
+    /* An uncoloured connector out of a merge runs in the merge's colours. */
+    const inks = style.gradient || style.colorFixed ? null : edgeInks(e.from, e.to, style);
+    const grad = style.gradient || (inks && inks.length > 1 ? inks : null);
     /* A connector with no colour of its own takes the border ring it leaves
        from, as an amalgam's members do. */
     const edgeColor = style.colorFixed ? style.color
@@ -519,8 +541,9 @@ function redrawEdges(){
     const wrote = carrying ? carryLogStart() : null;
     let owner;
     edgeGradFor = defId('edgegrad-', gkey); edgeGradOf = 0;
+    lineageHops = hopLines;
     try{ owner = edgeDrawing(pass, gkey, ()=> drawAmalgam(list, ports)); }
-    finally{ carriedRoutes = null; carryLogStop(wrote); edgeGradFor = null; }
+    finally{ carriedRoutes = null; carryLogStop(wrote); edgeGradFor = null; lineageHops = null; }
     if(owner && stash) owner.carry = stashDrawnGroup(stash, wrote, list);
     if(carrying && owner) carryDrew(gkey, performance.now() - began);
   });
@@ -764,7 +787,7 @@ function seatHops(line, hops, r){
     const cut = (i)=> shown.filter(h=> h.leg === i).map(h=> h.cmds).join('');
     if(line.style.routing === 'straight')
       return `M${f(line.pts[0])}${cut(1)} L${f(line.pts[line.pts.length - 1])}`;
-    return roundedPath(line.off ? line.pts.map(p=> ({x: p.x - off.x, y: p.y - off.y})) : line.pts, line.cornerR, cut);
+    return roundedPath(line.off ? line.pts.map(p=> ({x: p.x - off.x, y: p.y - off.y})) : line.pts, line.cornerR, cut) + (line.after || '');
   };
   const rec = {line, list, build, shown: null};
   hoppedLines.push(rec);
