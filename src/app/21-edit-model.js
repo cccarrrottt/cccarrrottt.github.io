@@ -279,6 +279,7 @@ function cleanSettings(o){
   const scenarios = cleanScenarios(o.scenarios);
   if(scenarios.length) out.scenarios = scenarios;
   if(o.hops === false) out.hops = false;
+  if(o.embed === false) out.embed = false;
   const background = cleanBackground(o.background);
   if(background) out.background = background;
   const nodeTemplates = cleanNodeTemplates(o.nodeTemplates);

@@ -1623,3 +1623,135 @@
   check('no uncaught page errors for the owner on another chart', owner.page.errors.length === 0, owner.page.errors.join(' | '));
   await owner.c.close();
   });
+
+  await scenario("the chart embedded in another site's page", async () => {
+  if(MODE === 'src'){
+    check('the site serves the built file, so there is nothing to check from src', true);
+    return;
+  }
+  const config = fs.readFileSync(path.join(ROOT, 'src', 'app', '00-config.js'), 'utf8');
+  const SITE_ORIGIN = /^\s*site: '([^']+)'/m.exec(config)[1];
+  const SITE_API = /^\s*api: '([^']*)'/m.exec(config)[1];
+  const HOST = 'https://someone-elses.example';
+  const SITE_BUILT = path.join(DIR, 'site');
+  const html = fs.readFileSync(path.join(SITE_BUILT, 'index.html'), 'utf8');
+  const siteFile = name => /^[\w.-]+$/.test(name) && fs.existsSync(path.join(SITE_BUILT, name)) ? fs.readFileSync(path.join(SITE_BUILT, name)) : null;
+  const {chartText} = await import(require('url').pathToFileURL(path.join(ROOT, 'worker', 'node.mjs')).href).then(m => m.default);
+  const format = Number(/const DATA_FORMAT = (\d+)/.exec(fs.readFileSync(path.join(ROOT, 'src', 'app', '02-model.js'), 'utf8'))[1]);
+  const api = {asked: [], authorized: [], settings: {title: 'The second chart'}};
+  const open = async (frameSrc, session) => {
+    const c = await browser.newContext({viewport: {width: 1200, height: 800}, serviceWorkers: 'block'});
+    const quiet = r => r.fulfill({status: 200, contentType: 'text/css', body: ''});
+    await c.route('https://fonts.googleapis.com/**', quiet);
+    await c.route('https://fonts.gstatic.com/**', quiet);
+    await c.route(HOST + '/**', r => r.fulfill({status: 200, contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><title>A post</title><p>Look:</p><iframe id="f" src="${frameSrc}" width="900" height="560" style="border:0"></iframe><div style="height:2000px"></div>`}));
+    await c.route(SITE_ORIGIN + '/**', r => {
+      const u = new URL(r.request().url());
+      const beside = /\.(js|css)$/.exec(u.pathname) && siteFile(u.pathname.slice(1));
+      if(beside) return r.fulfill({status: 200, contentType: u.pathname.endsWith('.css') ? 'text/css' : 'text/javascript', body: beside});
+      return r.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: html});
+    });
+    await c.route(SITE_API + '/**', async r => {
+      const q = r.request(), u = new URL(q.url());
+      const cors = {'Access-Control-Allow-Origin': SITE_ORIGIN, 'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+                    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'};
+      const reply = (status, body) => r.fulfill({status, headers: cors, contentType: 'application/json', body: JSON.stringify(body)});
+      if(q.method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
+      api.asked.push(q.method() + ' ' + u.pathname + u.search);
+      if(q.headers()['authorization']) api.authorized.push(u.pathname);
+      if(u.pathname === '/chart') return reply(200, {sha: 'a'.repeat(40), data: 'alice/rizomatica/data/charts/second/chart.json@main',
+        chart: chartText({format, nodes: [{id: 's1', label: 'Only in the second', pos: [0, 0]}], settings: api.settings})});
+      if(u.pathname === '/suggestions/open') return reply(200, {suggestions: []});
+      if(u.pathname === '/me') return reply(200, {owner: true, login: 'alice', sha: 'a'.repeat(40), media: true});
+      return reply(404, {error: 'not found'});
+    });
+    if(session) await c.addInitScript(() => { try{ localStorage.setItem('rizomatica.site.session', 'good-session'); }catch(e){} });
+    const page = await c.newPage();
+    page.errors = [];
+    page.on('pageerror', e => page.errors.push(e.message));
+    return {c, page};
+  };
+  const frameOf = async page => {
+    await page.waitForSelector('#f');
+    const frame = await (await page.$('#f')).contentFrame();
+    await frame.waitForFunction(() => typeof workingNodes !== 'undefined' && workingNodes.some(n => idOf(n) === 's1'), null, {timeout: 15000}).catch(() => {});
+    await frame.waitForTimeout(400);
+    return frame;
+  };
+
+  const host = await open(SITE_ORIGIN + '/?c=second&embed#entry=s1', true);
+  await host.page.goto(HOST + '/');
+  const frame = await frameOf(host.page);
+  const seen = await frame.evaluate(() => {
+    const bar = document.querySelector('.topbar');
+    const out = document.getElementById('embedOpen');
+    return {embed: EMBED, framed: IN_FRAME, readOnly: readOnlyView, cls: document.documentElement.classList.contains('embed'),
+            bar: bar ? getComputedStyle(bar).display : 'none', drawn: [...document.querySelectorAll('#nodeLayer .node')].map(n => n.dataset.id),
+            open: !out.hidden, href: out.getAttribute('href'), name: out.textContent.trim(), picked: selectedId,
+            session: siteSession(), ownerBtn: document.getElementById('ownerBtn').hidden};
+  });
+  check('an embedded chart is drawn read-only inside another site\'s page, with no bar',
+        seen.embed && seen.framed && seen.readOnly && seen.cls && seen.bar === 'none' && seen.drawn.join() === 's1', JSON.stringify(seen));
+  check('it opens at the entry its address names', seen.picked === 's1', JSON.stringify(seen));
+  check('its name in the corner is the way to its own page, out of the frame',
+        seen.open && seen.name === 'The second chart' && seen.href === SITE_ORIGIN + '/?c=second#entry=s1', JSON.stringify(seen));
+  check('in the frame nobody is signed in, even with a session in storage, and nothing asks who',
+        seen.session === null && seen.ownerBtn && !api.asked.some(a => /\/me\b/.test(a)) && api.authorized.length === 0,
+        JSON.stringify({seen, asked: api.asked, authorized: api.authorized}));
+  check('and it asks for its own chart by name', api.asked.some(a => /^GET \/chart\?c=second$/.test(a)), api.asked.join(' | '));
+  const wheel = await frame.evaluate(async () => {
+    const svg = document.getElementById('canvas'), r = svg.getBoundingClientRect();
+    const at = {clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true};
+    const s0 = vs;
+    const plain = new WheelEvent('wheel', Object.assign({deltaY: -200}, at));
+    svg.dispatchEvent(plain);
+    const s1 = vs;
+    const hint = document.getElementById('embedHint').classList.contains('show');
+    svg.dispatchEvent(new WheelEvent('wheel', Object.assign({deltaY: -200, ctrlKey: true}, at)));
+    return {s0, s1, s2: vs, hint, kept: plain.defaultPrevented};
+  });
+  check('the wheel over it scrolls the page around it and says how to zoom; Ctrl and the wheel zoom',
+        wheel.s1 === wheel.s0 && !wheel.kept && wheel.hint && wheel.s2 > wheel.s0, JSON.stringify(wheel));
+  check('no uncaught page errors in an embedded chart', host.page.errors.length === 0, host.page.errors.join(' | '));
+  await host.c.close();
+
+  api.asked.length = 0; api.authorized.length = 0;
+  const framed = await open(SITE_ORIGIN + '/?c=second', true);
+  await framed.page.goto(HOST + '/');
+  const plainFrame = await frameOf(framed.page);
+  const plain = await plainFrame.evaluate(() => ({embed: EMBED, framed: IN_FRAME, readOnly: readOnlyView,
+    bar: getComputedStyle(document.querySelector('.topbar')).display}));
+  check('the site\'s own page in another site\'s frame keeps its bar but stays a reader\'s, with no sign-in asked',
+        !plain.embed && plain.framed && plain.readOnly && plain.bar !== 'none' && !api.asked.some(a => /\/me\b/.test(a)) && api.authorized.length === 0,
+        JSON.stringify({plain, asked: api.asked}));
+  await framed.c.close();
+
+  api.settings = {title: 'The second chart', embed: false};
+  const shut = await open(SITE_ORIGIN + '/?c=second&embed', false);
+  await shut.page.goto(HOST + '/');
+  const shutFrame = await frameOf(shut.page);
+  const closed = await shutFrame.evaluate(() => ({box: !document.getElementById('embedClosed').hidden,
+    canvas: getComputedStyle(document.getElementById('canvas')).visibility, href: document.getElementById('embedClosedOpen').getAttribute('href')}));
+  check('a chart its owner keeps to its own site shows another site only the way to it',
+        closed.box && closed.canvas === 'hidden' && closed.href === SITE_ORIGIN + '/?c=second', JSON.stringify(closed));
+  await shut.c.close();
+
+  api.settings = {title: 'The second chart'};
+  const reader = await open('about:blank', false);
+  await reader.page.goto(SITE_ORIGIN + '/?c=second');
+  await reader.page.waitForFunction(() => typeof workingNodes !== 'undefined' && workingNodes.some(n => idOf(n) === 's1'), null, {timeout: 15000}).catch(() => {});
+  const code = await reader.page.evaluate(async () => {
+    document.getElementById('aboutToggle').click();
+    const btn = document.getElementById('embedCodeToggle');
+    const shown = !btn.hidden;
+    btn.click();
+    await new Promise(r => setTimeout(r, 100));
+    return {shown, box: !document.getElementById('aboutEmbed').hidden, code: document.getElementById('embedCode').value};
+  });
+  check('a reader on the site is given the code that embeds the chart, this one by name',
+        code.shown && code.box && code.code.includes(`src="${SITE_ORIGIN}/?c=second&amp;embed"`) && /title="The second chart"/.test(code.code),
+        JSON.stringify(code));
+  check('no uncaught page errors for a reader asking for the code', reader.page.errors.length === 0, reader.page.errors.join(' | '));
+  await reader.c.close();
+  });

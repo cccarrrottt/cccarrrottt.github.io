@@ -2421,6 +2421,35 @@
   .about-charts .chart-editors{font-size:11.5px;color:var(--ink-dim);}
   .chart-editors-pick{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0;padding:4px 8px;
     border:1px solid var(--line);border-radius:6px;font-size:12px;}
+  /* The code to embed the chart, under the button that shows it. */
+  .about-embed{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:var(--ink-dim);}
+  .about-embed p{margin:0 0 8px;}
+  .about-embed textarea{width:100%;box-sizing:border-box;font:12px/1.45 'IBM Plex Mono', monospace;color:var(--ink);
+    background:var(--paper, transparent);border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:vertical;}
+  .about-embed-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 0 !important;}
+  .about-embed-row label{display:inline-flex;align-items:center;gap:5px;}
+  .about-check{flex-direction:row !important;align-items:center;gap:6px !important;}
+  /* The chart in another site's page (?embed): no bar, nothing to edit,
+     its name in a corner as the way to its own page. */
+  html.embed .topbar, html.embed .add-fab, html.embed .skip-link{display:none !important;}
+  .embed-open{position:absolute;right:10px;bottom:10px;z-index:30;display:inline-flex;align-items:center;gap:6px;
+    max-width:min(60%, 320px);padding:5px 10px;border:1px solid var(--line);border-radius:999px;
+    background:var(--panel, #fff);color:var(--ink);font-size:12.5px;font-weight:600;text-decoration:none;
+    box-shadow:0 1px 4px rgba(0,0,0,.12);}
+  .embed-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .embed-open svg{flex:none;color:var(--ink-dim);}
+  .embed-open:hover, .embed-open:focus-visible{border-color:var(--accent);}
+  .embed-open:hover svg{color:var(--accent);}
+  .embed-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:31;pointer-events:none;
+    padding:10px 16px;border-radius:8px;background:rgba(20,22,26,.78);color:#fff;font-size:14px;
+    opacity:0;transition:opacity .2s;}
+  .embed-hint.show{opacity:1;}
+  .embed-closed{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:4px;background:var(--paper);color:var(--ink-dim);font-size:14px;text-align:center;padding:20px;}
+  .embed-closed[hidden]{display:none;}
+  .embed-closed p{margin:0;}
+  .embed-closed a{color:var(--accent);font-weight:600;}
+  html.embed-shut #canvas, html.embed-shut .side-tabs, html.embed-shut .detail{visibility:hidden;}
   @media (max-width: 520px){ .place-form{grid-template-columns:1fr;} }
   .about-faults{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;}
   .about-faults h3{margin:0 0 6px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;}

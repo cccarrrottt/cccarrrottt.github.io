@@ -62,9 +62,12 @@ function snapshotInPage(){
    step with openingView and centreViewOn (18-canvas-gestures.js), VIEW_KEY
    and STORE_KEY (01-store.js) and setTheme; the suite checks the two land
    in the same place. Another of the owner's charts (CHART_SLUG) is not the
-   one drawn here, so it is taken away. */
+   one drawn here, so it is taken away. An embedded chart (EMBED) has no bar,
+   so it is marked before the canvas is measured. */
 const place = stats => `(function(){try{
-if(/[?&]c=/.test(location.search)){var p=document.getElementById('prerendered');if(p)p.remove();return;}
+var q=new URLSearchParams(location.search),em=q.has('embed')&&q.get('embed')!=='0';
+if(em)document.documentElement.classList.add('embed');
+if(q.has('c')){var p=document.getElementById('prerendered');if(p)p.remove();return;}
 ['statNodes','statEdges','statClusters'].forEach(function(id,i){document.getElementById(id).textContent=${JSON.stringify(stats.map(String))}[i];});
 var key=location.pathname+location.search||'default',v=null,x=0,y=0,s=1,t=null;
 try{v=JSON.parse(localStorage.getItem('rizomatica.view:'+key)||localStorage.getItem('rizomatica.view')||'null');}catch(e){}
@@ -72,6 +75,7 @@ if(v&&isFinite(v.x)&&isFinite(v.y)&&isFinite(v.s)&&v.s>0){x=v.x;y=v.y;s=Math.min
 var r=document.getElementById('canvas').getBoundingClientRect();
 document.getElementById('prerenderedView').setAttribute('transform','translate('+(r.width/2-x*s)+','+(r.height/2-y*s)+') scale('+s+')');
 try{t=localStorage.getItem('rizomatica.theme');}catch(e){}
+if(em&&/^(dark|light)$/.test(q.get('theme')||''))t=q.get('theme');
 if(t==='dark')document.documentElement.setAttribute('data-theme','dark');
 }catch(e){}})();`;
 

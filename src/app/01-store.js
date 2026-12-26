@@ -52,6 +52,30 @@ const CHART_SLUG = (()=>{
   const c = ON_SITE && SITE_API ? new URLSearchParams(location.search).get('c') : null;
   return c && /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(c) ? c : '';
 })();
+/* The chart shown in another page's frame (?embed, the code About gives):
+   a reader's page with nothing of the bar but a way to its own page.
+   `theme=dark|light` beside it matches the page around it. */
+const EMBED = (()=>{
+  const q = new URLSearchParams(location.search);
+  return q.has('embed') && q.get('embed') !== '0';
+})();
+const EMBED_THEME = EMBED ? (/^(dark|light)$/.exec(new URLSearchParams(location.search).get('theme') || '') || [''])[0] : '';
+/* Inside another site's frame nobody signs in or edits, embedded or not:
+   the page around could lay its own layer over the controls. */
+const IN_FRAME = (()=>{
+  try{ return window.top !== window.self && window.top.location.origin !== location.origin; }catch(e){ return true; }
+})();
+if(EMBED) document.documentElement.classList.add('embed');
+/* This page as its own, out of a frame: the address an embed's way out and
+   a copied link go to. */
+function ownPageHref(href){
+  let u;
+  try{ u = new URL(href || location.href); }catch(e){ return href || location.href; }
+  if(!u.searchParams.has('embed')) return u.href;
+  u.searchParams.delete('embed');
+  u.searchParams.delete('theme');
+  return u.href;
+}
 function withQuery(url, q){ return url + (url.includes('?') ? '&' : '?') + q; }
 function siteUrl(path){ return CHART_SLUG ? withQuery(SITE_API + path, 'c=' + CHART_SLUG) : SITE_API + path; }
 /* Where the chart's logo may stand against its name (settings.logoPlace);

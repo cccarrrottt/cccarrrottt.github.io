@@ -3,9 +3,15 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.43.0';
+const APP_VERSION = '0.44.0';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.44.0', date:'2026-12-26', title:'In another page', notes:[
+'A chart can be shown in a page of another site: About has an Embed button with the code to paste, for the main chart or any other, opened at the picked entry if asked. Inside that page the chart is read-only for everybody, with its pictures, without the top bar, and its name in the corner opens its own page.',
+'In another site\'s page the wheel scrolls that page, and Ctrl (\u2318 on a Mac) with the wheel, or a pinch, zooms the chart. `theme=dark` or `theme=light` in the address matches the page around it.',
+'The owner can keep a chart to its own site: a box under the chart\'s name in About. Another site\'s page then shows only a link to it.',
+'In any frame of another site the page never signs in and never uses a session kept in the browser, so a page around it cannot lay its own buttons over the editor\'s.',
+'A link to an entry of one of the other charts (`?c=` with `#entry=`) opens that entry once the chart has come.']},
   {v:'0.43.0', date:'2026-12-26', title:'Each its own page', notes:[
 'Each of the owner\'s other charts has a page of its own on the site, at c/<slug>/: a link to it shows that chart\'s name, description and a card with its logo, and opens the chart. Its chart.json is published beside it, as the main chart\'s is beside the site.',
 'A link to a chart added since the site was last built still opens it.',
@@ -1173,6 +1179,102 @@ function showChartWords(){
     const f = document.getElementById(id);
     if(f && document.activeElement !== f) f.value = SETTINGS && typeof SETTINGS[key] === 'string' ? SETTINGS[key] : '';
   });
+  showEmbed();
+}
+/* ---- The chart in another site's page (?embed) ----
+   Read-only there whoever looks (EMBED, 01-store.js), with its name as the
+   way to its own page; settings.embed === false shows only that way. A
+   frame cannot be refused from Pages, which sends no headers, so the page
+   refuses to draw in one instead. */
+function embedShut(){ return !!(SETTINGS && SETTINGS.embed === false); }
+function embedSrc(entryId){
+  const c = CHART_SLUG || new URLSearchParams(location.search).get('c');
+  return location.origin + location.pathname + '?' + (c ? 'c=' + encodeURIComponent(c) + '&' : '') + 'embed' +
+    (entryId && nodes.has(entryId) ? '#entry=' + encodeURIComponent(entryId) : '');
+}
+function embedCode(){
+  const pick = document.getElementById('embedEntry');
+  const title = chartWord('title') || APP_NAME;
+  return `<iframe src="${escapeHtml(embedSrc(pick && pick.checked ? selectedId : ''))}" title="${escapeHtml(title)}" ` +
+    'width="100%" height="600" style="border:0" loading="lazy" allowfullscreen></iframe>';
+}
+function showEmbed(){
+  const shut = embedShut();
+  const btn = document.getElementById('embedCodeToggle');
+  const box = document.getElementById('aboutEmbed');
+  if(btn){
+    btn.hidden = EMBED || shut || !/^https?:$/.test(location.protocol);
+    if(btn.hidden && box){ box.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  }
+  if(box && !box.hidden){
+    const code = document.getElementById('embedCode');
+    const pick = document.getElementById('embedEntry');
+    if(pick){ pick.disabled = !selectedId; if(!selectedId) pick.checked = false; }
+    if(code) code.value = embedCode();
+  }
+  const field = document.getElementById('chartEmbedField');
+  if(field) field.checked = !shut;
+  if(!EMBED) return;
+  const closed = shut && window.top !== window.self;
+  document.documentElement.classList.toggle('embed-shut', closed);
+  const open = document.getElementById('embedOpen');
+  if(open){
+    open.hidden = closed;
+    open.href = ownPageHref();
+    open.title = 'Open the chart on its own page';
+    const name = document.getElementById('embedOpenName');
+    const title = chartWord('title') || APP_NAME;
+    if(name && name.textContent !== title) name.textContent = title;
+  }
+  const shutBox = document.getElementById('embedClosed');
+  if(shutBox) shutBox.hidden = !closed;
+  const shutOpen = document.getElementById('embedClosedOpen');
+  if(shutOpen) shutOpen.href = ownPageHref();
+}
+(()=>{
+  const btn = document.getElementById('embedCodeToggle');
+  const box = document.getElementById('aboutEmbed');
+  if(btn && box) btn.addEventListener('click', ()=>{
+    box.hidden = !box.hidden;
+    btn.setAttribute('aria-expanded', String(!box.hidden));
+    showEmbed();
+  });
+  const pick = document.getElementById('embedEntry');
+  if(pick) pick.addEventListener('change', showEmbed);
+  const copy = document.getElementById('embedCopy');
+  if(copy) copy.addEventListener('click', async ()=>{
+    const code = document.getElementById('embedCode');
+    let copied = false;
+    try{ await navigator.clipboard.writeText(embedCode()); copied = true; }catch(e){}
+    if(!copied && code){ code.focus(); code.select(); }
+    copy.textContent = copied ? 'Copied' : 'Selected: press Ctrl+C';
+    clearTimeout(copy.timer);
+    copy.timer = setTimeout(()=>{ copy.textContent = 'Copy'; }, 1600);
+  });
+  // The way out goes to the entry that is open, if one is.
+  const open = document.getElementById('embedOpen');
+  if(open) ['pointerdown', 'focus'].forEach(t=> open.addEventListener(t, ()=>{
+    open.href = selectedId && nodes.has(selectedId) ? entryLink(selectedId) : ownPageHref();
+  }));
+  const field = document.getElementById('chartEmbedField');
+  if(field) field.addEventListener('change', ()=>{
+    if(field.checked === !embedShut()) return;
+    applyEdit(()=>{ if(field.checked) delete SETTINGS.embed; else SETTINGS.embed = false; });
+    showChartWords();
+  });
+})();
+/* The wheel over an embedded chart scrolls the page around it; this says how
+   to zoom instead, for a moment. */
+let embedHintTimer = 0;
+function embedWheelHint(){
+  const hint = document.getElementById('embedHint');
+  if(!hint) return;
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+  hint.textContent = mac ? 'Hold \u2318 and scroll to zoom' : 'Hold Ctrl and scroll to zoom';
+  hint.hidden = false;
+  hint.classList.add('show');
+  clearTimeout(embedHintTimer);
+  embedHintTimer = setTimeout(()=> hint.classList.remove('show'), 1400);
 }
 /* settings.logo, when there is one, stands on the top bar beside the
    wordmark where settings.logoPlace says, or alone in its place; the

@@ -515,8 +515,8 @@ function markReadOnly(){
 }
 /* On the site every visitor starts as a reader from the first frame; the owner
    is let back in by markEditable once the service confirms them (SITE_API,
-   36-site-owner). */
-if(ON_SITE) markReadOnly();
+   36-site-owner). An embedded chart is a reader's wherever it is. */
+if(ON_SITE || EMBED) markReadOnly();
 /* The owner's look at the chart as a reader: markReadOnly, and back without
    throwing anything unsaved away. */
 let readerPreview = false;
@@ -969,6 +969,7 @@ function markEditable(){
   if(!readOnlyView) return;
   // A tab looking back at an older version stays a look (48-history.js).
   if(lookBackSha()) return;
+  if(EMBED) return;
   /* On the site the editing parts come in a file of their own; a page
      asked to become an editor before it has them gets them first. */
   if(window.RIZOMATICA_EDITOR){ loadEditorParts().then(ok=>{ if(ok) markEditable(); }); return; }
