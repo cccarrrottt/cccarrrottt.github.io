@@ -165,7 +165,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 252 named scenarios, and they do not depend on one another —
+The suite is 253 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -367,6 +367,18 @@ site") and `build_guard`:
   moved from the page. About lists them (`loadCharts`); the owner adds,
   renames and takes them off the list there (`36e-charts.js`, lazy). The
   copies job bakes every chart's `media/`.
+- **A chart may be shown in another site's page**: `?embed` (with `?c=`
+  for another chart, `theme=` to match the page around it), the code
+  About's Embed gives (`embedCode`, `20-about.js`). `EMBED` makes the page
+  a reader's wherever it is, without the bar, its name in a corner as the
+  way to its own page (`ownPageHref`); there the wheel scrolls the page
+  around it and Ctrl zooms. Pages sends no headers, so no
+  `frame-ancestors`: `settings.embed === false` is the page refusing to
+  draw in another site's frame, not a lock. In any such frame
+  (`IN_FRAME`, `01-store.js`), embedded or not, `siteSession` answers
+  nothing and nothing signs in: a request there could renew the session,
+  which GitHub allows once, and a page around the editor could lay its own
+  buttons over it.
 - **What the chart is called is the chart's**, not the platform's:
   `settings.title`, `settings.description`, `settings.tagline` (the line
   under the wordmark: none when the chart has none) and `settings.about`, written in

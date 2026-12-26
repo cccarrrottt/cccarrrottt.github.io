@@ -6,6 +6,14 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.44.0 — "In another page" (2026-12-26)
+
+- A chart can be shown in a page of another site: About has an Embed button with the code to paste, for the main chart or any other, opened at the picked entry if asked. Inside that page the chart is read-only for everybody, with its pictures, without the top bar, and its name in the corner opens its own page.
+- In another site's page the wheel scrolls that page, and Ctrl (⌘ on a Mac) with the wheel, or a pinch, zooms the chart. `theme=dark` or `theme=light` in the address matches the page around it.
+- The owner can keep a chart to its own site: a box under the chart's name in About. Another site's page then shows only a link to it.
+- In any frame of another site the page never signs in and never uses a session kept in the browser, so a page around it cannot lay its own buttons over the editor's.
+- A link to an entry of one of the other charts (`?c=` with `#entry=`) opens that entry once the chart has come.
+
 ## 0.42.4 — "Inside the figure" (2026-12-26)
 
 - A card laid out in a figure keeps its picture whole in the room the figure holds words in, so it grows and shrinks with the figure, and a template resized out of its proportion is drawn as its proportion makes it, bands and all.

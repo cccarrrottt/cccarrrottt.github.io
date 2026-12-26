@@ -455,7 +455,7 @@ function entryLink(id){
   const n = nodes.get(id);
   if(!n) return '';
   const tab = activeLangTab.get(id);
-  return location.href.split('#')[0] + '#entry=' + encodeURIComponent(id) +
+  return ownPageHref().split('#')[0] + '#entry=' + encodeURIComponent(id) +
     (tab != null && n.multiLang && Array.isArray(n.langTabs) && n.langTabs[tab] ? '&tab=' + (tab + 1) : '');
 }
 function entryFromHash(hash){

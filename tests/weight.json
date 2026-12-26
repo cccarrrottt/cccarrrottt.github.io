@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 220276,
-  "page": 20674,
+  "reader": 221798,
+  "page": 21156,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -249,6 +249,14 @@
       "reader": 220276,
       "page": 20674,
       "why": "0.42.2 and 0.42.3: hops near line ends (straightRun), a card grown from its portrait, own ports as one set across borders, a split's square ports, grips over tabs"
+    },
+    {
+      "date": "2026-12-26",
+      "version": "0.44.0",
+      "reader": 221798,
+      "page": 21156,
+      "why": "0.44.0: the chart in another site's page (?embed: EMBED, IN_FRAME, ownPageHref, its corner link, wheel hint and closed notice), About's Embed code and the owner's box that keeps a chart to its site",
+      "notLazy": "an embedded chart is a reader's page, so all of ?embed runs for readers; the Embed code in About is offered to every reader; only the owner's box handler (a few lines) could go lazy"
     }
   ]
 }

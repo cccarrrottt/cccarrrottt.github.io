@@ -43,10 +43,14 @@ function setSiteRemember(said){
     else localStorage.setItem(SITE_REMEMBER_KEY, said ? '1' : '0');
   }catch(e){}
 }
+/* A frame never carries the session: a request there could renew it, which
+   GitHub allows once, and leave the owner's own tab with one that is spent. */
 function siteSession(){
+  if(EMBED || IN_FRAME) return null;
   try{ return localStorage.getItem(SITE_SESSION_KEY) || sessionStorage.getItem(SITE_SESSION_KEY) || null; }catch(e){ return null; }
 }
 function setSiteSession(token){
+  if(EMBED || IN_FRAME) return;
   try{
     const brief = siteRememberSaid() === '0';
     localStorage.removeItem(SITE_SESSION_KEY);
@@ -161,7 +165,8 @@ function placeOwnerBtn(){
 }
 function updateOwnerBtn(){
   if(!ownerBtn) return;
-  ownerBtn.hidden = !(ON_SITE && SITE_API);
+  // GitHub's sign-in will not open in a frame, and nobody signs in there.
+  ownerBtn.hidden = !(ON_SITE && SITE_API) || EMBED || IN_FRAME;
   const who = siteOwner || siteReader;
   ownerBtn.innerHTML = who ? SIGN_OUT_DOOR_SVG : GITHUB_MARK_SVG;
   ownerBtn.setAttribute('aria-label', who ? 'Sign out' : 'Sign in');
@@ -235,6 +240,8 @@ function takeLiveChart(){
     siteBase = body.sha;
     if(savedParts) savedParts = snapshotParts();
     rebuildChart();
+    // An address naming an entry of a chart that came only now (`?c=`) is answered now.
+    if(!selectedId) openEntryFromHash();
     return true;
   })();
   return liveChartAsked;
