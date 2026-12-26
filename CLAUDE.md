@@ -363,10 +363,23 @@ site") and `build_guard`:
   takes its own from `/chart`, and names it on every request to the
   service (`siteUrl`), which resolves it in `livePlace` — so a Save, the
   history, a suggestion (its marker's `chart`) and a picture are that
-  chart's. The owner and `EDITORS` edit all of them; only the main one is
+  chart's. The owner edits all of them; only the main one is
   moved from the page. About lists them (`loadCharts`); the owner adds,
   renames and takes them off the list there (`36e-charts.js`, lazy). The
-  copies job bakes every chart's `media/`.
+  copies job bakes every chart's `media/`. Each has a page at
+  `c/<slug>/` (`chart_pages`, `build.py`; CI hands the list over as
+  `RIZOMATICA_CHARTS`) that says its own title and description to a link's
+  preview, with a card `tools/chart-cards.js` draws from its logo, and sends
+  a reader on to `?c=<slug>`, keeping the rest of the address; its
+  `chart.json` is beside it, and the site's `404.html` sends an address of
+  a chart not yet built for the same way. A change to the list publishes
+  again.
+- **Who edits which chart is the owner's to say.** `EDITORS` is the pool;
+  an editor edits only a chart the owner has named them on in About
+  (`namedHere`, `worker/charts.js`: a chart's `editors` in
+  `RIZOMATICA_CHARTS`, the main one's in `RIZOMATICA_MAIN_EDITORS`), read as
+  the app, so an editor named nowhere — or a service with no app — edits
+  nothing.
 - **What the chart is called is the chart's**, not the platform's:
   `settings.title`, `settings.description`, `settings.tagline` (the line
   under the wordmark: none when the chart has none) and `settings.about`, written in

@@ -31,7 +31,10 @@ const INK = '#141c2b', ACCENT = '#c23b22', PAPER = '#ffffff', FAINT = '#8291a8';
 const BOXES = [[70, 255, 120, 70], [262, 140, 120, 70], [262, 370, 120, 70],
                [454, 70, 96, 56], [454, 214, 96, 56], [454, 404, 96, 56], [454, 490, 96, 56]];
 const LINKS = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6]];
-function card(){
+/* `chart`, for one of the owner's other charts (tools/chart-cards.js): its
+   name, its description and its logo, which stands where the drawing does. */
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function card(chart){
   const mid = b => [b[0], b[1] + b[3] / 2];
   const lines = LINKS.map(([a, b]) => {
     const A = BOXES[a], B = BOXES[b];
@@ -39,6 +42,16 @@ function card(){
     return `<path d="M${x0} ${y0} H${xm} V${y1} H${x1}"/>`;
   }).join('');
   const boxes = BOXES.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9"/>`).join('');
+  const drawing = chart && chart.logo
+    ? `<img class="logo" src="${esc(chart.logo)}" alt="">`
+    : `<svg width="1200" height="630" viewBox="0 0 1200 630">
+  <g fill="none" stroke="${ACCENT}" stroke-width="7">${lines}</g>
+  <g fill="${PAPER}">${boxes}</g>
+</svg>`;
+  const words = chart
+    ? `<div class="words fit"><div class="mark">${esc(chart.title)}</div>${chart.description ? `<div class="sub said">${esc(chart.description)}</div>` : ''}</div>`
+    : `<div class="words"><div class="mark">Encyclopedia<span>·</span><br>Rizomatica</div>
+<div class="sub">A cartography<br>of crossed realities</div></div>`;
   return `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${FONTS}">
 <style>
   html,body{margin:0;width:1200px;height:630px;background:${INK};overflow:hidden;}
@@ -47,22 +60,43 @@ function card(){
   .mark{font:800 92px/0.9 'Big Shoulders Display',sans-serif;color:${PAPER};text-transform:uppercase;letter-spacing:1px;}
   .mark span{color:${ACCENT};}
   .sub{font:500 21px/1.4 'IBM Plex Mono',monospace;color:${FAINT};text-transform:uppercase;letter-spacing:2.5px;margin-top:26px;}
+  .fit{right:60px;}
+  .fit .mark{overflow-wrap:anywhere;}
+  .said{text-transform:none;letter-spacing:0.5px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;}
+  .logo{position:absolute;left:60px;top:60px;width:520px;height:510px;object-fit:contain;}
 </style></head><body>
-<svg width="1200" height="630" viewBox="0 0 1200 630">
-  <g fill="none" stroke="${ACCENT}" stroke-width="7">${lines}</g>
-  <g fill="${PAPER}">${boxes}</g>
-</svg>
-<div class="words"><div class="mark">Encyclopedia<span>·</span><br>Rizomatica</div>
-<div class="sub">A cartography<br>of crossed realities</div></div>
+${drawing}
+${words}
 </body></html>`;
 }
 
-(async () => {
+/* A chart's name is as long as its owner made it: set as large as fits. */
+async function fitWords(page){
+  await page.evaluate(() => {
+    const mark = document.querySelector('.fit .mark');
+    if(!mark) return;
+    const tall = () => {
+      const kids = [...mark.parentNode.children];
+      return kids[kids.length - 1].getBoundingClientRect().bottom - kids[0].getBoundingClientRect().top;
+    };
+    for(let px = 92; px > 30 && (tall() > 510 || mark.scrollWidth > mark.clientWidth); px -= 4)
+      mark.style.fontSize = px + 'px';
+  });
+}
+
+async function openBrowser(){
   const PINNED = '/opt/pw-browsers/chromium';
+  const exe = process.env.PRERENDER_BROWSER || (fs.existsSync(PINNED) ? PINNED : null);
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-  const browser = await chromium.launch(Object.assign(
-    fs.existsSync(PINNED) ? {executablePath: PINNED} : {},
-    proxy ? {proxy: {server: proxy}} : {}));
+  return chromium.launch(Object.assign(exe ? {executablePath: exe} : {channel: 'chrome'},
+                                       proxy ? {proxy: {server: proxy}} : {}));
+}
+
+module.exports = {card, fitWords, openBrowser};
+
+if(require.main === module) (async () => {
+  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const browser = await openBrowser();
   const ctx = await browser.newContext({viewport: {width: 1200, height: 630}, deviceScaleFactor: 1,
                                         ignoreHTTPSErrors: !!proxy});
   const page = await ctx.newPage();

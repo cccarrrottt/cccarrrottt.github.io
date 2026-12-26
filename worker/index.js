@@ -13,7 +13,9 @@
      GET  /chart        the chart file as it is now, and its id, for anybody
      GET  /chart-at     the chart file at one commit, for anybody
      GET  /charts       the owner's other charts, for anybody (charts.js)
-     POST /charts       adds, renames or takes one off, as the owner
+     POST /charts       adds, renames or takes one off, or names its
+                        editors, as the owner
+     GET  /charts/editors  EDITORS, and which chart names whom, as the owner
      POST /suggest      opens an issue, as the signed-in reader
      POST /resolve      closes one, as the owner
      POST /report       a reader's fault, logged and counted
@@ -34,7 +36,8 @@
    (suggestionBody), not a label, makes it one: GitHub drops the labels of
    anyone who cannot push.
 
-   Who may write is decided here (OWNERS, EDITORS, read on every request)
+   Who may write is decided here (OWNERS, EDITORS, read on every request,
+   and the charts the owner has named each editor on: charts.js)
    and again by GitHub, since the commit is made with the owner's own App
    token. An editor's save keeps the repository's settings except the ink;
    with GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY set it is committed by the app
@@ -72,7 +75,7 @@ import {missingConfig} from './config.js';
 import {clearFaults, faults, report} from './faults.js';
 import {fromTheSite, mediaFile, NOT_HERE} from './media.js';
 import {chartAt, chartNow, history, openSuggestions} from './reading.js';
-import {CHART_SLUG, changeCharts, charts} from './charts.js';
+import {CHART_SLUG, changeCharts, chartEditors, charts} from './charts.js';
 import {cors, json} from './http.js';
 import {livePlace, place, places} from './place.js';
 import {save} from './save.js';
@@ -133,6 +136,7 @@ export default {
       }
       if(request.method === 'GET' && url.pathname === '/charts') return await keptBriefly(request, async () =>
         json(await charts(env), 200, Object.assign({}, h, {'Cache-Control': 'public, max-age=' + CHART_NOW_KEPT_S})), '/charts');
+      if(request.method === 'GET' && url.pathname === '/charts/editors') return json(withSession(await chartEditors(env, request, ctx)), 200, h);
       if(request.method === 'POST' && url.pathname === '/charts') return json(withSession(await changeCharts(env, request, ctx)), 200, h);
       if(request.method === 'GET' && url.pathname === '/login') return await login(env, url);
       if(request.method === 'GET' && url.pathname === '/callback') return await callback(env, url);

@@ -1531,6 +1531,7 @@
       if(u.pathname === '/me') return reply(200, {owner: true, login: 'alice', sha: api.sha, media: true, data: slug === 'second' ? SECOND : 'alice/rizomatica/data/chart.json@main'});
       if(u.pathname === '/faults') return reply(200, {kept: true, faults: []});
       if(u.pathname === '/suggestions') return reply(200, {suggestions: []});
+      if(u.pathname === '/charts/editors') return reply(200, {pool: ['bob', 'carol'], main: ['bob'], charts: [{slug: 'second', title: 'The second chart', editors: []}]});
       if(u.pathname === '/charts'){ api.changes.push(JSON.parse(q.postData())); return reply(200, {charts: [{slug: 'second', title: 'The second chart'}]}); }
       if(u.pathname === '/save'){
         const body = JSON.parse(q.postData());
@@ -1571,8 +1572,8 @@
     return {hidden: box.hidden, links: [...box.querySelectorAll('a')].map(a => a.textContent + ' ' + a.getAttribute('href') + (a.getAttribute('aria-current') ? ' *' : '')),
             form: !!box.querySelector('form')};
   });
-  check('About lists the main chart and the others, this one marked, and offers a reader nothing to change',
-        !listed.hidden && listed.links.length === 2 && /\/\?c=second \*$/.test(listed.links[1]) && /^The main chart /.test(listed.links[0]) && !listed.form,
+  check('About lists the main chart and the others, each at its own page, this one marked, and offers a reader nothing to change',
+        !listed.hidden && listed.links.length === 2 && /\/c\/second\/ \*$/.test(listed.links[1]) && /^The main chart /.test(listed.links[0]) && !listed.form,
         JSON.stringify(listed));
   check('no uncaught page errors for a reader of another chart', reader.page.errors.length === 0, reader.page.errors.join(' | '));
   await reader.c.close();
@@ -1601,12 +1602,24 @@
     const proposed = slug.value;
     box.querySelector('form button[type=submit]').click();
     await new Promise(r => setTimeout(r, 500));
-    return {proposed, buttons: [...box.querySelectorAll('li .editor-btn')].map(b => b.textContent)};
+    const buttons = [...box.querySelectorAll('li .editor-btn')].map(b => b.textContent);
+    const named = [...box.querySelectorAll('li .chart-editors')].map(n => n.textContent);
+    const second = box.querySelector('li[data-slug="second"]');
+    [...second.querySelectorAll('.editor-btn')].find(b => b.textContent === 'Editors').click();
+    const ticks = [...second.querySelectorAll('.chart-editors-pick input')];
+    ticks.find(t => t.value === 'carol').checked = true;
+    [...second.querySelectorAll('.chart-editors-pick .editor-btn')].find(b => b.textContent === 'Keep').click();
+    await new Promise(r => setTimeout(r, 500));
+    return {proposed, buttons, named, ticks: ticks.map(t => t.value)};
   });
   check('the owner adds a chart from About, its address made from its name',
         added.proposed === 'a-third-chart' && JSON.stringify(api.changes[0]) === JSON.stringify({add: {slug: 'a-third-chart', title: 'A third chart'}}),
         JSON.stringify({added, changes: api.changes}));
-  check('and may rename the others or take them off the list', added.buttons.join() === 'Rename,Take off the list', JSON.stringify(added));
+  check('and may rename the others or take them off the list, and name editors on each, the main one too',
+        added.buttons.join() === 'Editors,Rename,Take off the list,Editors' && added.named.join() === 'bob,no editors', JSON.stringify(added));
+  check('the editors are picked from the service\'s EDITORS and named on one chart',
+        added.ticks.join() === 'bob,carol' && JSON.stringify(api.changes[1]) === JSON.stringify({editors: {slug: 'second', logins: ['carol']}}),
+        JSON.stringify(api.changes));
   check('no uncaught page errors for the owner on another chart', owner.page.errors.length === 0, owner.page.errors.join(' | '));
   await owner.c.close();
   });
