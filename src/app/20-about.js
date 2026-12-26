@@ -3,9 +3,13 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.42.2';
+const APP_VERSION = '0.42.3';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
+  {v:'0.42.3', date:'2026-12-26', title:'One set of ports', notes:[
+'A split\'s ports are the sides of the square its dot is drawn in.',
+'An entry\'s corner grips are drawn over its tabs, so a tab no longer hides one.',
+'An entry with ports of its own shows them on every border, as one set: a port a connector takes on one border closes on the others, and a line drawn to another border takes the nearest port still open there.']},
   {v:'0.42.2', date:'2026-12-26', title:'Where it meets', notes:[
 'A character\'s card opens growing out of its portrait: the card and its stub no longer move off the portrait as they come.',
 'Lines crossing near their ends hop for as long as the arch fits: the room kept for an arrowhead was counted twice, and a point the route repeats, or one on a straight run, was taken for a turn the hop had to keep off.']},

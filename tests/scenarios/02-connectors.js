@@ -9500,3 +9500,44 @@
     check('a level line crossing an upright one hops, long or short, while its arch fits before the head', out.slice(0, 3).join() === '400:hs1,60:hs1,44:hs1', JSON.stringify(out));
     check('…a repeated point, or one on a straight run, is not a turn the hop keeps off', out[3] === '0,0 9,0.2 9,9', JSON.stringify(out));
   });
+
+
+  await scenario("an entry's own ports are one set across its borders, a split's ports square its dot, the grips over the tabs", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 45000, Y = 45000, out = {};
+      applyEdit(() => {
+        workingNodes.push(['pr1', 'Ports', null, null, null, null, {pos: [X, Y], colors: ['#20242b', '#2a9d8f'], ports: {top: 3}, multiLang: true}]);
+        workingNodes.push(['pr2', 'Above', 'pr1', null, null, null, {pos: [X - 200, Y - 200]}]);
+      });
+      EDGE_STYLES.push({from: 'pr1', to: 'pr2', fromSide: 'top', fromPort: 0});
+      drawnEdges = new Map(); rebuildChart(); await wait(120);
+      nodeControlsOn('pr1');
+      const shown = sel => [...document.querySelectorAll(`.node[data-id="pr1"] ${sel}`)].filter(c => getComputedStyle(c).display !== 'none')
+        .map(c => c.dataset.ring + ':' + c.dataset.port).sort().join();
+      out.marks = shown('.fixed-port');
+      out.catches = shown('.port-catch');
+      const n = nodes.get('pr1');
+      const p = portOnSide(n, 'top', 0, 3, 1);
+      out.ringPick = ownPortOnSide(n, 'top', p, 1);
+      out.samePick = ownPortOnSide(n, 'top', portOnSide(n, 'top', 0, 3, 0), 0);
+      /* The grips are drawn after the tabs. */
+      const g = document.querySelector('.node[data-id="pr1"]');
+      const kids = [...g.children];
+      out.gripsLast = kids.indexOf(g.querySelector(':scope > .node-grips')) > kids.indexOf(g.querySelector(':scope > .lang-chips'));
+      /* A split's ports are the four sides of a square round the dot. */
+      applyEdit(() => {
+        workingNodes.push(['pq1', 'P', null, null, null, null, {pos: [X + 400, Y]}]);
+        workingNodes.push(['pq2', '', 'pq1', null, null, 'split', {pos: [X + 400, Y + 150]}]);
+        workingNodes.push(['pq3', 'K', 'pq2', null, null, null, {pos: [X + 400, Y + 300]}]);
+      });
+      rebuildChart(); await wait(80); nodeControlsOn('pq2');
+      out.split = [...document.querySelectorAll('.node[data-id="pq2"] .split-port-band')].map(b => /^M[\d.,-]+ L[\d.,-]+$/.test(b.getAttribute('d'))).join();
+      return out;
+    });
+    check('a port taken on one border is closed on the others, its mark gone from every border',
+      out.marks === '0:top-1,0:top-2,1:top-1,1:top-2' && out.catches === '0:top-0,0:top-1,0:top-2,1:top-1,1:top-2', JSON.stringify(out));
+    check('…a line drawn to the other border near it takes the nearest port open there, and its own border may still share it', out.ringPick === 1 && out.samePick === 0, JSON.stringify(out));
+    check('…the corner grips are drawn over the tabs', out.gripsLast, JSON.stringify(out));
+    check('a split\'s ports are the straight sides of a square round its dot', out.split === 'true,true,true,true', JSON.stringify(out));
+  });

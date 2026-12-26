@@ -792,11 +792,9 @@
       /* 6: the corner grips lie over the side strips, and the style bar's
          bridge stops short of them. */
       selectNode('pa'); nodeControlsOn('pa'); await wait(60);
-      { const ctl = document.querySelector('.node[data-id="pa"] .node-controls');
-        const kids = [...ctl.children];
-        const lastStrip = kids.map(c=> c.classList.contains('node-handle')).lastIndexOf(true);
-        const firstGrip = kids.findIndex(c=> c.classList.contains('node-resize'));
-        out.gripsOver = firstGrip > lastStrip;
+      { const g = document.querySelector('.node[data-id="pa"]');
+        const strips = [...g.querySelectorAll('.node-handle')], grip = g.querySelector('.node-resize');
+        out.gripsOver = !!grip && strips.length > 0 && strips.every(h=> h.compareDocumentPosition(grip) & Node.DOCUMENT_POSITION_FOLLOWING);
         openStyleBar({kind: 'node', id: 'pa'}); await wait(30);
         out.bridge = parseFloat(styleBar.style.getPropertyValue('--bridge-l')) > 0; }
       deselect();

@@ -644,18 +644,23 @@ function hideTakenOwnPorts(ports){
     document.head.appendChild(takenPortsSheet);
   }
   const rules = [];
-  const mark = (n, p)=>{
-    if(!n || !n.ports || !p) return;
-    PORT_SIDES.forEach(side=>{
-      const k = n.ports[side] || 0;
-      for(let i = 0; i < k; i++){
-        const q = portOnSide(n, side, i, k, 0);
-        if(Math.hypot(q.x - p.x, q.y - p.y) < 1.5)
-          rules.push(`.node[data-id="${cssEscape(n.id)}"] .fixed-port[data-port="${side}-${i}"]`);
-      }
-    });
+  ownPortsTaken = new Map();
+  const mark = (n, p, e)=>{
+    if(!n || !n.ports || !p || !Number.isInteger(p.slot) || p.slots !== n.ports[p.side]) return;
+    const key = p.side + '-' + p.slot;
+    if(!ownPortsTaken.has(n.id)) ownPortsTaken.set(n.id, new Map());
+    const at = ownPortsTaken.get(n.id);
+    if(!at.has(key)) at.set(key, []);
+    at.get(key).push({ring: p.ring || 0, edge: calloutEdgeKey(e.from, e.to)});
   };
-  if(ports) ports.forEach((rec, e)=>{ mark(nodes.get(e.from), rec.p1); mark(nodes.get(e.to), rec.p2); });
+  if(ports) ports.forEach((rec, e)=>{ mark(nodes.get(e.from), rec.p1, e); mark(nodes.get(e.to), rec.p2, e); });
+  /* Its mark goes on every border, and a border it is not on can no longer
+     be drawn from it. */
+  ownPortsTaken.forEach((at, id)=> at.forEach((list, key)=>{
+    const node = `.node[data-id="${cssEscape(id)}"]`;
+    rules.push(`${node} .fixed-port[data-port="${key}"]`);
+    rules.push(`${node} .port-catch[data-port="${key}"]` + [...new Set(list.map(x=> x.ring))].map(r=> `:not([data-ring="${r}"])`).join(''));
+  }));
   const text = rules.length ? rules.join(',\n') + '{display:none;}' : '';
   if(takenPortsSheet.textContent !== text) takenPortsSheet.textContent = text;
 }

@@ -435,10 +435,10 @@ function beginConnectorDrag(ev, n, side, ring, ringColor, port){
   ev.preventDefault();
   /* From an entry with fixed ports, the line leaves from the port it was drawn
      from and stays there. */
-  const own = Number.isInteger(port) ? port : ownPortOnSide(n, side, clientToWorld(ev.clientX, ev.clientY));
+  const own = Number.isInteger(port) ? port : ownPortOnSide(n, side, clientToWorld(ev.clientX, ev.clientY), ring);
   connectorDragState = {
     from: n, fromSide: side, fromRing: ring || 0, color: ringColor || null, fromPort: own,
-    start: own != null ? portOnSide(n, side, own, n.ports[side], 0) : portOnSide(n, side, 0, 1, ring || 0)
+    start: own != null ? portOnSide(n, side, own, n.ports[side], ring || 0) : portOnSide(n, side, 0, 1, ring || 0)
   };
   svg.classList.add('connector-dragging');
   // The rubber band wears the colour the finished connector will have.

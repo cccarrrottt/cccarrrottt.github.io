@@ -6,6 +6,12 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.42.3 — "One set of ports" (2026-12-26)
+
+- A split's ports are the sides of the square its dot is drawn in.
+- An entry's corner grips are drawn over its tabs, so a tab no longer hides one.
+- An entry with ports of its own shows them on every border, as one set: a port a connector takes on one border closes on the others, and a line drawn to another border takes the nearest port still open there.
+
 ## 0.42.2 — "Where it meets" (2026-12-26)
 
 - A character's card opens growing out of its portrait: the card and its stub no longer move off the portrait as they come.

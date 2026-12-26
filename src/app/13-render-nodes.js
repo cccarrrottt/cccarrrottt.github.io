@@ -278,9 +278,11 @@ function drawingSig(pieces){
      the connectors is the same markup in another place. */
   const layers = ENTRY_LAYERS();
   let text = pieces.map(p=>{
-    const c = p.querySelector(':scope > .node-controls');
-    return layers.indexOf(p.parentNode) + ':' +
-      (c && c.firstChild ? p.outerHTML.replace(c.outerHTML, '<g class="node-controls"></g>') : p.outerHTML);
+    let html = p.outerHTML;
+    p.querySelectorAll(':scope > .node-controls').forEach(c=>{
+      if(c.firstChild) html = html.replace(c.outerHTML, c.classList.contains('node-grips') ? '' : '<g class="node-controls"></g>');
+    });
+    return layers.indexOf(p.parentNode) + ':' + html;
   }).join('\u0002');
   const ids = [];
   pieces.forEach(p=>{
@@ -441,12 +443,14 @@ function keepKeyFocus(attr, id){
 const PORT_CATCH_R = 6;
 // A split's ports: how far out from its middle, how big, and the hand's reach.
 const SPLIT_PORT_HIT = 3.4;
-function litPortNear(g, side, ev){
+function litPortNear(g, side, ev, ring){
   g.querySelectorAll('.fixed-port.lit').forEach(c=> c.classList.remove('lit'));
   if(!side || !ev) return;
   const at = clientToWorld(ev.clientX, ev.clientY);
   let best = null, bd = Infinity;
-  g.querySelectorAll(`.fixed-port[data-side="${side}"]`).forEach(c=>{
+  const n = nodes.get(g.dataset.id);
+  g.querySelectorAll(`.fixed-port[data-side="${side}"][data-ring="${ring || 0}"]`).forEach(c=>{
+    if(n && !ownPortOpen(n, side, +c.dataset.port.split('-')[1], ring || 0)) return;
     const d = Math.hypot(+c.getAttribute('cx') - at.x, +c.getAttribute('cy') - at.y);
     if(d < bd){ bd = d; best = c; }
   });
@@ -1801,6 +1805,8 @@ const drawOne = (n)=>{
   const controls = el('g', {class:'node-controls'}, g);
   nodeControlsWanted.set(n.id, ()=>{
     const n = liveN();
+    // The corner grips go over the tabs, which are raised above the edge strips.
+    const grips = el('g', {class:'node-controls node-grips'}, g);
     /* An array is as big as what it holds, and a split is a point: neither has
        grips or strips. */
     if(!isArray && !isSplit){
@@ -1815,7 +1821,7 @@ const drawOne = (n)=>{
       CORNERS.forEach(c=>{
         const grip = el('g', {class:'node-resize node-resize-' + c.key,
           'data-corner': c.key,
-          transform:`translate(${c.x},${c.y}) scale(${c.sx},${c.sy})`}, controls);
+          transform:`translate(${c.x},${c.y}) scale(${c.sx},${c.sy})`}, grips);
         /* A dot on the corner, half outside the box, so even the smallest entry
            keeps its middle for dragging. */
         el('circle', {cx:0, cy:0, r:RESIZE_DOT_HIT, class:'node-resize-hit'}, grip);
@@ -1920,51 +1926,51 @@ const drawOne = (n)=>{
         hg.addEventListener('click', ev=> ev.stopPropagation());
         /* With ports of its own, only the port nearest the hand is lit. */
         if(n.ports){
-          hg.addEventListener('mousemove', ev=> litPortNear(g, side, ev));
+          hg.addEventListener('mousemove', ev=> litPortNear(g, side, ev, ring));
           hg.addEventListener('mouseleave', ()=> litPortNear(g, null));
         }
       });
     });
-    /* Corner grips over the side strips, so a corner is the grip's. */
-    controls.querySelectorAll(':scope > .node-resize').forEach(c=> controls.appendChild(c));
-    /* Each own port has a round catch over the grips, doing what the side's
-       strip does. */
+    /* Each own port has a round catch on every border, doing what the
+       side's strip does. */
     if(handles && n.ports && !isFree && !isLinkNode && !isSplit){
       const catches = el('g', {class:'port-catches'}, handles);
-      PORT_SIDES.forEach(side=>{
+      ringColors.forEach((ringColor, ring)=> PORT_SIDES.forEach(side=>{
         if(side === takenSide) return;
         for(let i = 0; i < (n.ports[side] || 0); i++){
-          const p = portOnSide(n, side, i, n.ports[side], 0);
-          const hg = el('g', {class:'node-handle port-catch', 'data-side': side, 'data-ring': 0, 'data-id': n.id,
+          const p = portOnSide(n, side, i, n.ports[side], ring);
+          const hg = el('g', {class:'node-handle port-catch', 'data-side': side, 'data-ring': ring, 'data-id': n.id,
                               'data-port': side + '-' + i}, catches);
           el('circle', {class:'node-handle-hit', cx: (+p.x).toFixed(2), cy: (+p.y).toFixed(2), r: PORT_CATCH_R}, hg);
           el('title', {}, hg).textContent = `Drag from this port to connect`;
-          hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, ringColors[0], i));
+          hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, ring, ringColor, i));
           hg.addEventListener('click', ev=> ev.stopPropagation());
-          hg.addEventListener('mousemove', ev=> litPortNear(g, side, ev));
+          hg.addEventListener('mousemove', ev=> litPortNear(g, side, ev, ring));
           hg.addEventListener('mouseleave', ()=> litPortNear(g, null));
         }
-      });
+      }));
     }
     /* A link to the entry, copied from beside it, so even a link node's address
        can be had. Just past the right edge near the top, shown with the grips. */
-    /* A split's ports: a quarter of a band round it to each side, washed in as
-       an entry's edges are. A line is drawn out of one; the dot itself only
+    /* A split's ports: the sides of the square its dot is drawn in, washed in
+       as an entry's edges are. A line is drawn out of one; the dot itself only
        carries the split along its line. */
     if(isSplit){
       const ports = el('g', {class:'node-handles split-ports'}, controls);
       const cx = n.x + n.w/2, cy = n.y + n.h/2;
       const colour = portRingColor(n, 0) || (n.colors && n.colors[0]) || null;
-      const away = {top: -90, right: 0, bottom: 90, left: 180};
-      const R = Math.max(n.w, n.h)/2 + BAND_W/2;
-      const at = (deg, rr)=> ({x: cx + Math.cos(deg * Math.PI / 180) * rr, y: cy + Math.sin(deg * Math.PI / 180) * rr});
+      const half = Math.max(n.w, n.h)/2, R = half + BAND_W/2;
+      const out = {top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0]};
       PORT_SIDES.forEach(side=>{
-        const mid = away[side], a0 = at(mid - 38, R), a1 = at(mid + 38, R), hit = at(mid, R + 1);
+        const [ox, oy] = out[side];
+        const a0 = {x: cx + ox * R - oy * R, y: cy + oy * R - ox * R};
+        const a1 = {x: cx + ox * R + oy * R, y: cy + oy * R + ox * R};
+        const hit = {x: cx + ox * (R + 1), y: cy + oy * (R + 1)};
         const hg = el('g', {class:'node-handle split-port', 'data-side': side, 'data-ring': 0, 'data-id': n.id}, ports);
         el('circle', {class:'node-handle-hit', cx: hit.x.toFixed(2), cy: hit.y.toFixed(2), r: SPLIT_PORT_HIT}, hg);
         el('path', {class:'node-handle-band wave split-port-band',
-                    d: `M${a0.x.toFixed(2)},${a0.y.toFixed(2)} A${R.toFixed(2)},${R.toFixed(2)} 0 0 1 ${a1.x.toFixed(2)},${a1.y.toFixed(2)}`,
-                    style: `fill:none;stroke:${colour || 'var(--ink)'};stroke-width:${BAND_W};`}, hg);
+                    d: `M${a0.x.toFixed(2)},${a0.y.toFixed(2)} L${a1.x.toFixed(2)},${a1.y.toFixed(2)}`,
+                    style: `fill:none;stroke:${colour || 'var(--ink)'};stroke-width:${BAND_W};stroke-linecap:square;`}, hg);
         el('title', {}, hg).textContent = 'Drag from this port to draw a line out of the split';
         hg.addEventListener('mousedown', ev=> beginConnectorDrag(ev, liveN(), side, 0, colour));
         hg.addEventListener('click', ev=> ev.stopPropagation());
@@ -2012,10 +2018,10 @@ const drawOne = (n)=>{
   if(n.ports && !isFree && !isLinkNode && !isSplit){
     const pm = el('g', {class: 'fixed-ports', 'aria-hidden': 'true'}, g);
     g.classList.add('own-ports');
-    PORT_SIDES.forEach(side=>{
+    for(let ring = 0; ring < ringCountOf(n); ring++) PORT_SIDES.forEach(side=>{
       for(let i = 0; i < (n.ports[side] || 0); i++){
-        const p = portOnSide(n, side, i, n.ports[side], 0);
-        el('circle', {class: 'fixed-port', 'data-side': side, 'data-port': side + '-' + i,
+        const p = portOnSide(n, side, i, n.ports[side], ring);
+        el('circle', {class: 'fixed-port', 'data-side': side, 'data-port': side + '-' + i, 'data-ring': ring,
                       cx: (+p.x).toFixed(2), cy: (+p.y).toFixed(2), r: 2.2}, pm);
       }
     });
