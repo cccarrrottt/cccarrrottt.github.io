@@ -513,9 +513,9 @@ const componentMeta = []; // [{ids, origin:{x,y}, bbox}]
    optsOf, setField…; older list-form entries are still read. DATA_FORMAT: 1
    list, 2 record, 3 merge as a property (migrateAmalgams), 4 small split dots
    (migrateSplitDots), 5 ids n1, n2… (migrateShortIds), 6 splits in their own
-   list, 7 negative lever steps. Steps are MIGRATIONS below; a file with a
+   list, 7 negative lever steps, 8 lines in their own list. Steps are MIGRATIONS below; a file with a
    higher number is refused. */
-const DATA_FORMAT = 7;
+const DATA_FORMAT = 8;
 let workingNodes = NODES.map(entryInMemory);
 
 /* Hub and local multiverse were shapes; they become a plain box with the tag,
@@ -644,7 +644,10 @@ const MIGRATIONS = [
      moves in the page. The number makes older pages refuse such a file. */
   {upTo: 5, run(){ return 0; }},
   /* Levers may count down; the number makes older pages refuse such a file. */
-  {upTo: 6, run(){ return 0; }}
+  {upTo: 6, run(){ return 0; }},
+  /* Lines get their own list in the file (connectorsLifted, connectorsLowered);
+     nothing moves in the page. */
+  {upTo: 7, run(){ return 0; }}
 ];
 /* Ids become n1, n2… (newEntryId): every id is renamed at once and every place
    holding one rewritten. Former ids are kept in SETTINGS.formerIds so old

@@ -10365,7 +10365,7 @@
       const dot = splitEdgeAt('l8a', 'l8b', 0.5);
       await wait(150);
       const file = JSON.parse(chartFileText());
-      out.splitApart = !file.nodes.some(n=> n.id === dot) && (file.splits || []).some(sp=> sp.id === dot && sp.from === 'l8a') && file.format === DATA_FORMAT;
+      out.splitApart = !file.nodes.some(n=> n.id === dot) && (file.splits || []).some(sp=> sp.id === dot && !('from' in sp)) && file.connectors.some(x=> x.from === 'l8a' && x.to === dot) && file.format === DATA_FORMAT;
       const back = chartOfJson(file);
       out.splitRead = back.nodes.some(n=> n.id === dot && n.shape === 'split' && n.parent === 'l8a');
       out.splitBar = styleBarWants(nodes.get(dot));
@@ -10413,7 +10413,7 @@
     check('a switch\'s step is never nought and always fits its range, and runs down a range written from its larger end',
           r.laid === '1/1/3 1/1/3 -7/4.5/3 5/-2/3', r.laid);
     check('…and it is always square', r.leverSquare);
-    check('a split is kept in a list of its own in the file, and read back as the point it is', r.splitApart && r.splitRead, JSON.stringify([r.splitApart, r.splitRead]));
+    check('a split is kept in a list of its own in the file, its line in a connector, and read back as the point it is', r.splitApart && r.splitRead, JSON.stringify([r.splitApart, r.splitRead]));
     check('…with no bar of an entry\'s, and nothing to copy', !r.splitBar && r.splitCopied === false, JSON.stringify([r.splitBar, r.splitCopied]));
     check('an entry made with Multi-connecting on is joined to the same entry again, by a connector of its own',
           r.again === null && r.twice === '["l8s","l8s~~2"]' && r.apart && r.oneLineage === 'l8s' && r.templateKeeps,
@@ -10512,7 +10512,7 @@
       /* The file is made from the values: what it says is what the page holds, and it reads back the same. */
       const text = chartFileText(), file = JSON.parse(text);
       out.fromValues = file.nodes.length + file.splits.length === workingNodes.length && file.format === DATA_FORMAT
-        && file.edgeStyles.length === EDGE_STYLES.length && JSON.stringify(file) === JSON.stringify(chartFileOf());
+        && connectorsLowered(file).edgeStyles.length === EDGE_STYLES.length && JSON.stringify(file) === JSON.stringify(chartFileOf());
       out.noRegions = !/@@EDIT/.test(text) && typeof chartDataOnly === 'undefined' && typeof serializeNodes === 'undefined';
       return out;
     });

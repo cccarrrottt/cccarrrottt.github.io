@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 221154,
-  "page": 20674,
+  "reader": 222070,
+  "page": 20673,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -252,10 +252,17 @@
     },
     {
       "date": "2026-12-26",
+      "version": "0.42.4",
+      "reader": 221247,
+      "page": 20673,
+      "why": "Form 8: lines as records in the file — the core reads and writes connectors (connectorsLifted, connectorsLowered); every reader reads the file, and Export writes it"
+    },
+    {
+      "date": "2026-12-26",
       "version": "0.42.5",
-      "reader": 221154,
-      "page": 20674,
-      "why": "0.42.4 and 0.42.5: a figure card's picture in its room, cut at the rule with the picture growing out of the cut; a card picture's least depth; port dots by border; split ports as a portrait's; template words in the roomiest place"
+      "reader": 222070,
+      "page": 20673,
+      "why": "0.42.4 and 0.42.5: a figure card's picture in its room, cut at the rule with the picture growing out of the cut; a card picture's least depth; port dots by border; split ports as thin strips off the dot; template words in the roomiest place"
     }
   ]
 }

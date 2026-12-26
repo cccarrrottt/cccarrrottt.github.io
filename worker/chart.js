@@ -8,7 +8,7 @@ import {enc} from './config.js';
 /* The file's shape is the core's (src/core/chart.js); what is the service's
    alone is below. */
 import {CHART_KEYS} from '../src/core/chart.js';
-export {CHART_KEYS, chartText, baseIdOf} from '../src/core/chart.js';
+export {CHART_KEYS, CONNECTORS_FORM, chartText, baseIdOf, connectorsLifted} from '../src/core/chart.js';
 
 /* Every list of a chart is one of records, and each record is named by
    what CHART_LISTS says; that name is what a merge goes by. */
@@ -16,6 +16,10 @@ export const CHART_LISTS = {
   nodes: e => e.id,
   // Points on connectors, apart from the entries since form 6.
   splits: e => e.id,
+  // A line by its two ends; a second one between them as "A~~2".
+  connectors: e => (typeof e.from === 'string' && typeof e.to === 'string')
+    ? e.from + (Number.isInteger(e.again) && e.again > 1 ? '~~' + e.again : '') + '\u0000' + e.to : null,
+  // Before form 8: a line's look, apart from the line.
   edgeStyles: e => (typeof e.from === 'string' && typeof e.to === 'string') ? e.from + '\u0000' + e.to : null,
   stickers: e => e.key,
   media: e => e.key,

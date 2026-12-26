@@ -8,7 +8,7 @@
   "properties": {
     "$schema": {"type": "string"},
     "format": {"title": "the chart’s form",
-      "description": "Which form the records are written in. 2 is records with their fields named; 3 has a merge as an entry's merge field rather than an amalgam shape; 4 a split dot the size of a callout's point; 5 short ids; 6 splits in a list of their own rather than among the entries. 7 a lever's steps that may be negative. A page migrates an older form when it reads it, and refuses a newer one.",
+      "description": "Which form the records are written in. 2 is records with their fields named; 3 has a merge as an entry's merge field rather than an amalgam shape; 4 a split dot the size of a callout's point; 5 short ids; 6 splits in a list of their own rather than among the entries. 7 a lever's steps that may be negative; 8 lines as records of their own in connectors, rather than an entry's parent and a look in edgeStyles. A page migrates an older form when it reads it, and refuses a newer one.",
       "type": "integer", "minimum": 1
     },
     "nodes": {"title": "entries",
@@ -17,16 +17,20 @@
       "items": {"$ref": "#/definitions/entry"}
     },
     "splits": {"title": "split points",
-      "description": "Points on connectors where a line divides (0.30.9): not entries. Each continues the line from `from`, and the lines out of it are those of the entries that name it as their parent, with their own looks in edgeStyles.",
+      "description": "Points on connectors where a line divides (0.30.9): not entries. The line into it and the lines out of it are connectors to and from its id.",
       "type": "array",
       "items": {"type": "object", "required": ["id"],
                 "properties": {"id": {"$ref": "#/definitions/id"},
-                               "from": {"$ref": "#/definitions/id", "description": "The entry or split the line into it comes from."},
+                               "from": {"$ref": "#/definitions/id", "description": "Before form 8: the entry or split the line into it comes from."},
                                "pos": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "description": "Where it stands: the top-left of its dot."},
                                "colors": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "description": "The line's colour it wears."}}}
     },
+    "connectors": {"title": "connectors",
+      "description": "The lines, one record each (form 8): from one entry or split to another, with how it is drawn. The lines into an entry are its parents, in the order they are listed. A line with an empty `from` is a merge's arrow out of its bar.",
+      "type": "array", "items": {"$ref": "#/definitions/connector"}
+    },
     "edgeStyles": {"title": "connector styles",
-      "description": "How a connector between two entries is drawn, for the connectors that are not drawn the default way.",
+      "description": "Before form 8: how a connector between two entries is drawn, for the connectors that are not drawn the default way; the connector itself was the entry's parent.",
       "type": "array", "items": {"$ref": "#/definitions/edgeStyle"}
     },
     "stickers": {"title": "stickers", "type": "array", "items": {"$ref": "#/definitions/sticker"}},
@@ -57,10 +61,10 @@
         "id": {"$ref": "#/definitions/id"},
         "label": {"type": "string", "description": "What the entry says, in the page's markup ({{…}} stickers and readings, [[…]] links, citations)."},
         "parent": {
-          "description": "The entry or entries it descends from; a line is drawn from each. One named again, \"A~~2\", is a second line from A (0.31.1).",
+          "description": "Before form 8: the entry or entries it descends from; a line is drawn from each. One named again, \"A~~2\", is a second line from A (0.31.1).",
           "oneOf": [{"$ref": "#/definitions/id"}, {"type": "array", "items": {"$ref": "#/definitions/id"}}]
         },
-        "edgeLabel": {"type": "string", "description": "What the line from its parents says."},
+        "edgeLabel": {"type": "string", "description": "Before form 8: what the line from its parents says (now a connector's label)."},
         "note": {"type": "string", "description": "The entry's longer text, shown when it is opened."},
         "shape": {
           "type": "string",
@@ -139,6 +143,14 @@
         "math": {"enum": ["number", "result"], "description": "A number to count with, or the result worked out from the numbers drawn into it, by the operators on their connectors (0.30.0)."},
         "ports": {"type": "object", "additionalProperties": false, "properties": {"top": {"type": "integer", "minimum": 0, "maximum": 16}, "right": {"type": "integer", "minimum": 0, "maximum": 16}, "bottom": {"type": "integer", "minimum": 0, "maximum": 16}, "left": {"type": "integer", "minimum": 0, "maximum": 16}},
                   "description": "How many ports each side has, evenly spaced; connectors meet the entry only there (0.28.0)."}
+      }
+    },
+    "connector": {
+      "description": "A line, and how it is drawn.",
+      "allOf": [{"$ref": "#/definitions/edgeStyle"}],
+      "properties": {
+        "again": {"type": "integer", "minimum": 2, "description": "The second, third… line between the same two."},
+        "label": {"type": "string", "description": "The entry's word for its line, shown in the text version."}
       }
     },
     "edgeStyle": {
