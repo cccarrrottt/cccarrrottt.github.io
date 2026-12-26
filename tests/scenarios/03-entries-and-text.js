@@ -10605,3 +10605,22 @@
     check('every weight of the style bar\'s lists is one a border or a line keeps', out.borders && out.lines, JSON.stringify(out));
     check('a portrait\'s stub starts at its outer ring, not over it', out.stub, JSON.stringify(out));
   });
+
+
+  await scenario("an entry's tabs are as heavy as its border and grow by it, and a portrait's light stays off the portrait", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 42000, Y = 42000, out = {};
+      applyEdit(() => {
+        workingNodes.push(['tw1', 'Thin', null, null, null, null, {pos: [X, Y], multiLang: [{lang: 'en', label: 'Thin'}, {lang: 'ru', label: 'Тонкий'}]}]);
+        workingNodes.push(['tw2', 'Heavy', null, null, null, null, {pos: [X + 300, Y], borderW: 4.8, multiLang: [{lang: 'en', label: 'Heavy'}, {lang: 'ru', label: 'Тяжёлый'}]}]);
+      });
+      rebuildChart(); await wait(120);
+      const chip = id => document.querySelector(`.node[data-id="${id}"] .lang-chip-bg`);
+      const w = id => { const c = chip(id); return c && {stroke: getComputedStyle(c).strokeWidth, w: +c.getAttribute('data-w') || c.getBBox().width}; };
+      out.thin = w('tw1'); out.heavy = w('tw2');
+      return out;
+    });
+    check('a tab of an entry with an ordinary border keeps its stroke', out.thin && out.thin.stroke === '1.6px', JSON.stringify(out));
+    check('…a heavier border draws its tabs as heavy, and wider by what that adds', out.heavy && out.heavy.stroke === '4.8px' && out.heavy.w > out.thin.w, JSON.stringify(out));
+  });

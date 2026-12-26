@@ -6,6 +6,18 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.42.1 — "All of a piece" (2026-12-26)
+
+- A line with no colour of its own that leaves a merged entry runs in that entry's colours, as a gradient, and a joint on the next merge's bar holds every colour of the two lineages it joins.
+- Unfolding a scenario in the scenario studio no longer makes the window's bottom jump.
+- Every window, menu and list now comes and goes with motion: the style bar, the long-press menu, the overview, the picture viewer, the player, the ways to pick an area, the stickers and every folding heading.
+- A portrait's stub and its card light as one, with no gap between them at any weight, and the card's light no longer lies over the portrait.
+- A connector of a merge set in front hops over the lines it crosses, as any other connector does.
+- A connector that went round an entry is routed again while the entry is carried away, not when it is dropped.
+- The tabs of an entry and of its card are as heavy as its border, and grow with it, so what they hold keeps its room.
+- On a phone, the colour the pipette takes is copied when the finger is lifted.
+- A split's ports are drawn as an entry's are: a band on each side, shown when pointed at.
+
 ## 0.42.0 — "Side by side" (2026-12-26)
 
 - The chart's logo and its name are no longer one or the other: the logo stands left of the name, and the owner chooses in About where it stands instead: right of the name, above it, below it, or alone in its place.

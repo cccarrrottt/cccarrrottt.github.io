@@ -58,10 +58,26 @@ function portRingColor(node, ring){
 /* The colour a connector arrives in and leaves in, as drawn: a gradient's last
    and first, its own colour, or its port's. */
 function edgeEndColor(from, to, end){
-  const style = edgeStyleFor(from, to);
-  if(style.gradient && style.gradient.length) return end === 'in' ? style.gradient[0] : style.gradient[style.gradient.length - 1];
-  if(style.colorFixed && style.color) return style.color;
-  return portRingColor(nodes.get(from), style.fromRing) || style.color || null;
+  const inks = edgeInks(from, to);
+  return end === 'in' ? inks[0] : inks[inks.length - 1];
+}
+/* Every colour a connector is drawn in, in order: its own gradient or colour,
+   else what it leaves: a merge's colours from a merge, a ring's from anything
+   else. `inkDepth` guards against merges that feed each other. */
+var inkDepth = 0;   // var: read while the first chart is drawn
+function edgeInks(from, to, style){
+  style = style || edgeStyleFor(from, to);
+  if(style.gradient && style.gradient.length) return style.gradient.slice();
+  if(style.colorFixed && style.color) return [style.color];
+  const a = nodes.get(from);
+  if(a && mergePainted(a) && (inkDepth || 0) < 16){
+    inkDepth = (inkDepth || 0) + 1;
+    try{
+      const cs = amalgamInheritedColors(a).filter(Boolean);
+      if(cs.length > 1) return cs;
+    } finally { inkDepth--; }
+  }
+  return [portRingColor(a, style.fromRing) || style.color || null];
 }
 /* The colour a split's line arrives in, following a chain of splits back;
    `depth` guards against loops. */
@@ -140,22 +156,22 @@ function amalgamInheritedColors(n){
     .filter((c, i, all)=> c !== all[i - 1]);
 }
 function amalgamMemberColor(e){
-  const style = edgeStyleFor(e.from, e.to);
-  /* A lineage painted as a gradient brings the colour it ARRIVES in: that
-     is the end that runs along the bar and into the merge. */
-  if(style.gradient && style.gradient.length) return style.gradient[style.gradient.length - 1];
-  if(style.colorFixed && style.color) return style.color;
-  // A lineage takes the colour of the ring it was pulled from, as every
-  // connector does.
-  return portRingColor(nodes.get(e.from), style.fromRing) || style.color || '#20242b';
+  /* A lineage brings the colour it ARRIVES in: the end that runs along the
+     bar and into the merge. */
+  const inks = edgeInks(e.from, e.to);
+  return inks[inks.length - 1] || '#20242b';
 }
 
 /* Every colour a lineage carries, its gradient's in order, so the merge goes on
    in all of them. */
+/* A lineage's paint: a gradient when it carries more than one colour. */
+function lineagePaint(e, style, pts, color){
+  const inks = edgeInks(e.from, e.to, style);
+  return inks.length > 1 ? makeEdgeGradient(inks, pts) : color;
+}
 function amalgamMemberColors(e){
-  const style = edgeStyleFor(e.from, e.to);
-  if(style.gradient && style.gradient.length) return style.gradient.slice();
-  return [amalgamMemberColor(e)];
+  const inks = edgeInks(e.from, e.to);
+  return inks.length > 1 ? inks : [amalgamMemberColor(e)];
 }
 function mergedInks(list){ return list.flatMap(amalgamMemberColors).filter((c, i, all)=> c !== all[i - 1]); }
 
@@ -442,6 +458,8 @@ function amalgamStem(geo, from, pnodes){
   const mid = knee(jP, perp(port));
   return {pts: [from, pt(jA, mid), pt(along(port), mid), {x: port.x, y: port.y}], port};
 }
+/* Where a merge's lineages put themselves to hop (drawHops), while it is drawn. */
+var lineageHops = null;
 /* A merge is drawn in named steps, each handing the next one record (the
    layout, `m`). */
 var barJointNow = null;
@@ -665,9 +683,11 @@ function amalgamSeams(m){
     if(Math.abs(jAt - junction) < AMALGAM_BEAD_CLEAR) continue;
     /* Never the same point twice: no beads stacked on one pixel. */
     if(joints.some(j=> Math.abs(j.at - jAt) < 0.75)) continue;
-    const pairAt = [amalgamMemberColor(members[i]), amalgamMemberColor(members[i+1])];
+    /* A joint holds every colour of the two lineages it joins, in bar order. */
+    const pairAt = amalgamMemberColors(members[i]).concat(amalgamMemberColors(members[i+1]))
+      .filter((c, k, all)=> c !== all[k - 1]);
     /* No bead at the bar's middle unless something changes there. */
-    if(Math.abs(jAt - seam) < 0.75 && pairAt[0] === pairAt[1]) continue;
+    if(Math.abs(jAt - seam) < 0.75 && pairAt.length < 2) continue;
     joints.push({at: jAt, pair: pairAt, i});
   }
   m.joints = joints;
@@ -802,7 +822,7 @@ function drawBarLineage(m, e, i){
     return polylinePath(run);
   };
   // A gradient runs the length of the lineage, bar stretch and all.
-  const paint = style.gradient ? makeEdgeGradient(style.gradient, notePts) : color;
+  const paint = lineagePaint(e, style, notePts, color);
   if(bar){
     const piece = style.sinusoid ? wavyPath([land, bar], 0, 0, true)
       : `M${land.x.toFixed(2)},${land.y.toFixed(2)} L${bar.x.toFixed(2)},${bar.y.toFixed(2)}`;
@@ -822,7 +842,12 @@ function drawBarLineage(m, e, i){
     attrs['stroke-dasharray'] = dash;
     if(cutIn) attrs['stroke-dashoffset'] = cutIn.toFixed(2);
   }
-  edgePath(attrs, style, edgeLayer);
+  const drawn = edgePath(attrs, style, edgeLayer);
+  /* A lineage set in front hops over what it crosses, as any connector does. */
+  if(lineageHops && style.plane === 'front' && !style.sinusoid && !swung && !curved && edgeCornerR(style) < CURVE_CORNER_R)
+    lineageHops.push({from: e.from, to: e.to, style, paint, dash, el: drawn, wave: null, pts: joined,
+                      after: d.slice(roundedPath(joined, edgeCornerR(style)).length),
+                      inner: isDoubleDash(style) ? drawn.nextElementSibling : null, cornerR: edgeCornerR(style)});
   drawRingCap(pts[0], paint, dash, e.from, e.to, isDoubleDash(style), d);
   drawMergeMemberEnds(e, style, pts, p1, paint, tail);
   /* The note is anchored on the line as seen, bar leg and all. */
@@ -901,7 +926,7 @@ function drawDepartedLineage(m, {e, how, start}){
   const e0 = tail && !style.sinusoid ? arrowTrimmed(start, end, tail.cut) : end;
   const d = style.sinusoid ? wavyPath(pts, cutIn, tail ? tail.cut : 0)
                            : `M${s0.x.toFixed(2)},${s0.y.toFixed(2)} L${e0.x.toFixed(2)},${e0.y.toFixed(2)}`;
-  const paint = style.gradient ? makeEdgeGradient(style.gradient, pts) : color;
+  const paint = lineagePaint(e, style, pts, color);
   const attrs = {class:'edge struct amalgam-member amalgam-direct', d, stroke: paint,
                  'data-from':e.from, 'data-to':e.to};
   if(dash){

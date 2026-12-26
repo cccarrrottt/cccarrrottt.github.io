@@ -1222,6 +1222,8 @@
       let longest = 0, waited = 0;
       for(const b of __budgets){
         waited += b.waited;
+        /* A line with nothing to draw this frame is not waiting. */
+        for(const k of [...streak.keys()]) if(!b.need.has(k)) streak.delete(k);
         for(const k of b.need.keys()){
           const n = b.chosen.has(k) ? 0 : (streak.get(k) || 0) + 1;
           streak.set(k, n); longest = Math.max(longest, n);

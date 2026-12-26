@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 218678,
-  "page": 20674,
+  "reader": 219675,
+  "page": 20672,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -234,6 +234,14 @@
       "reader": 218678,
       "page": 20674,
       "why": "0.42.0 and 0.41.0: the chart's own logo on the top bar beside its name, the place chosen in About (showLogo, LOGO_PLACES, the About markup and its styles); picking and placing are lazy (49-background.js)"
+    },
+    {
+      "date": "2026-12-26",
+      "version": "0.42.1",
+      "reader": 219675,
+      "page": 20672,
+      "why": "0.42.1: a merge's colours carried into its lines and joints, hops on lineages in front, a detour dropped while carrying, tabs grown by the border, split ports as bands, leaving motion for every window and folding heading",
+      "notLazy": "drawing a merge's lineages, its hops, tabs and split ports, and the motion of windows readers open, are what every reader draws or opens"
     }
   ]
 }
