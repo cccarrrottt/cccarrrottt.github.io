@@ -191,7 +191,7 @@ function borderProfileOf(n, ring){
   /* A figure's outline is somewhere else entirely, and the port goes there
      (see figureProfile): a decision is met at its points. */
   const fig = nodeFigure(n);
-  if(fig){
+  if(fig && !(n.card && n.cardBodyRun)){
     const grow = (ring || 0) * ringStepFor(n);
     return figureProfile(fig, {x: n.x - grow, y: n.y - grow, w: n.w + grow*2, h: n.h + grow*2});
   }

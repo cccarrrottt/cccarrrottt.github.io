@@ -958,8 +958,9 @@ const drawOne = (n)=>{
      wrapping callout's floor follows its width. */
   const inkW = maxInkW > 0 ? maxInkW + inkPad*2 : 0;
   const minUpright = (isRound || isImage) ? null
+    /* A card's picture never shrinks out of sight: it keeps a least depth. */
     : isCard ? {w: Math.max(GRID, Math.min(CARD_MAXW, Math.ceil(inkW))),
-                h: Math.max(GRID, cardHeadH + cardMedH + cardBodyH)}
+                h: Math.max(GRID, cardHeadH + cardMedH + cardBodyH + (hasPic ? CARD_IMG_MINH : 0))}
     : figBox ? {w: round2(figBox.w), h: round2(figBox.h)}
     : !(maxInkW > 0) ? {w: GRID, h: GRID}
     : {w: round2(Math.min(inkW, isTextbox ? TEXTBOX_MAXW : noWrap ? NODE_LINE_MAXW : inkW)),
@@ -1388,25 +1389,47 @@ const drawOne = (n)=>{
       }
       picY = bandY + bandH - picH;
     }
-    /* …and on a figure the picture stands on the rule, as a cut one does. */
-    if(figCut){
-      const r = imageAspect(n.image);
-      if(r > 0 && imgW > 0 && imgH > 0){
-        if(imgW * r <= imgH){ picH = imgW * r; } else { picW = imgH / r; }
-        picX = imgX + (imgW - picW) / 2;
-        picY = roomY + roomH - picH;
+    /* …and a figure is cut off at the rule, the picture growing out of the
+       cut at its own proportions, as wide as the cut lets it be. */
+    let figCutPts = null, figBody = null;
+    if(figCut && cardImgB > n.y + 0.5){
+      const r = imageAspect(n.image) || 0;
+      const below = clipRunBelow(figureLayout(cardFig, w, h).outline.map(p=> ({x: n.x + p.x, y: n.y + p.y})), cardImgB);
+      const on = q=> Math.abs(q.y - cardImgB) < 1e-6;
+      const mid = n.x + w / 2;
+      let at = -1, best = -1;
+      below.forEach((a, i)=>{
+        const b = below[(i + 1) % below.length];
+        if(!on(a) || !on(b)) return;
+        const span = Math.abs(b.x - a.x), lo = Math.min(a.x, b.x), hi = Math.max(a.x, b.x);
+        const score = (mid >= lo && mid <= hi ? 1e6 : 0) + span;
+        if(score > best){ best = score; at = i; }
+      });
+      if(at >= 0 && r > 0){
+        const a = below[at], b = below[(at + 1) % below.length];
+        const lo = Math.min(a.x, b.x), hi = Math.max(a.x, b.x);
+        const depth = cardImgB - ruleCut - n.y;
+        picW = Math.max(0, Math.min(hi - lo, depth / r)); picH = picW * r;
+        picX = Math.min(Math.max(mid - picW / 2, lo), hi - picW);
+        picY = cardImgB - ruleCut - picH;
+        const L = {x: picX, y: cardImgB}, R = {x: picX + picW, y: cardImgB};
+        const up = q=> ({x: q.x, y: picY});
+        const add = a.x < b.x ? [L, up(L), up(R), R] : [R, up(R), up(L), L];
+        figCutPts = below.slice(0, at + 1).concat(add, below.slice(at + 1));
+        figBody = below;
       }
     }
-    const cutPts = (cutting && (picW < w - 0.5 || picY > n.y + 0.5))
+    const cutPts = figCutPts || ((cutting && (picW < w - 0.5 || picY > n.y + 0.5))
       ? (picW < w - 0.5
           ? [{x:picX, y:picY}, {x:picX + picW, y:picY}, {x:picX + picW, y:cardImgB}, {x:n.x + w, y:cardImgB},
              {x:n.x + w, y:n.y + h}, {x:n.x, y:n.y + h}, {x:n.x, y:cardImgB}, {x:picX, y:cardImgB}]
           : [{x:n.x, y:picY}, {x:n.x + w, y:picY}, {x:n.x + w, y:n.y + h}, {x:n.x, y:n.y + h}])
-      : null;
+      : null);
     n.cardCutRun = cutPts ? cutPts.map(p=> ({x: (p.x - n.x) / w, y: (p.y - n.y) / h})) : null;
     /* A connector goes to the card's words, met where the bands under the
        picture begin. */
-    const bodyRun = cutPts ? [{x: 0, y: (cardImgB - n.y) / h}, {x: 1, y: (cardImgB - n.y) / h}, {x: 1, y: 1}, {x: 0, y: 1}] : null;
+    const bodyRun = figBody ? figBody.map(p=> ({x: (p.x - n.x) / w, y: (p.y - n.y) / h}))
+                  : cutPts ? [{x: 0, y: (cardImgB - n.y) / h}, {x: 1, y: (cardImgB - n.y) / h}, {x: 1, y: 1}, {x: 0, y: 1}] : null;
     /* A turned card is met at its outline, picture and words alike: the run is
        turned into the box the chart reasons with. */
     const turnRun = {90: q=> ({x: 1 - q.y, y: q.x}), 180: q=> ({x: 1 - q.x, y: 1 - q.y}), 270: q=> ({x: q.y, y: 1 - q.x})}[turn];
@@ -1420,7 +1443,7 @@ const drawOne = (n)=>{
     const cfRad = cardFig === 'storedData' ? ()=> 0 : rad;
     const figD = (i, grow)=> figureOutlineD(cardFig, n.x, n.y, Math.max(1, w), Math.max(1, h),
                                             {off: i - grow, r: cfRad(cfR + grow - i), wavy: isWavyFigure(n)});
-    const cardShape = (i)=> cardFig
+    const cardShape = (i)=> cardFig && !figCutPts
       ? {tag:'path', attrs:{d: figD(i, 0)}}
       : cutPts
       ? {tag:'path', attrs:{d: cutD(i, rad(5 - i))}}
@@ -1490,7 +1513,7 @@ const drawOne = (n)=>{
     /* A ring per further colour, stepping outward as an entry's do. */
     ringColors.slice(1).forEach((rc, k)=>{
       const grow = (k + 1) * ringStepFor(n);
-      borderRing(cardFig || cutPts || isWavy ? 'path' : 'rect', (ins)=> cardFig
+      borderRing(cardFig || cutPts || isWavy ? 'path' : 'rect', (ins)=> cardFig && !figCutPts
         ? {d: figD(ins, grow)}
         : cutPts
         ? {d: cutD(ins - grow, rad(5 + grow - ins))}
@@ -1514,13 +1537,22 @@ const drawOne = (n)=>{
     };
     if(cardImgB > n.y + 0.5 && n.image) rule(cardImgB);
     if(cardMedium || cardBody) rule(cardHeadB);
-    /* A figure's own lines (a subroutine's bars, a cylinder's lip). */
+    /* A figure's own lines (a subroutine's bars, a cylinder's lip), only
+       below the cut when it is cut. */
+    let partsIn = g;
+    if(figCutPts){
+      const below = el('clipPath', {id: defId('cardbelow-', n.id)}, nodeDefs);
+      el('path', {d: figurePolyD(figBody, 0, 0, true)}, below);
+      partsIn = el('g', {'clip-path': `url(#${below.id})`}, g);
+    }
+    const partsFrom = g.lastChild;
     if(cardFig) figureLayout(cardFig, w, h).parts.forEach(m=>
       borderRing('path', ()=>({d: figurePolyD(m, n.x, n.y, true)}), c,
                  bgFillStyle || 'fill:var(--panel);').classList.add('figure-part'));
+    if(partsIn !== g) while(partsFrom.nextSibling) partsIn.appendChild(partsFrom.nextSibling);
     if(cardFig) figureLayout(cardFig, w, h).marks.forEach(m=>
       el('path', {d: figurePolyD(m, n.x, n.y, false), stroke: c, class:'figure-mark',
-                  ...(borderDash ? {'stroke-dasharray': borderDash} : {})}, g));
+                  ...(borderDash ? {'stroke-dasharray': borderDash} : {})}, partsIn));
     // …and a rule between the middle band and the note only when there
     // are two bands down there to divide.
     if(cardMedium && cardBody) rule(cardMedB);

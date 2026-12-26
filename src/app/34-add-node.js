@@ -568,6 +568,17 @@ function runNormals(pts){
 }
 /* Every side moved in by d, each corner where the two moved sides meet —
    held to four times d at a needle-sharp point, as a stroke's miter is. */
+/* The part of a closed run at or below `y`, closed along that line. */
+function clipRunBelow(pts, y){
+  const out = [];
+  pts.forEach((a, i)=>{
+    const b = pts[(i + 1) % pts.length];
+    const ina = a.y >= y, inb = b.y >= y;
+    if(ina) out.push(a);
+    if(ina !== inb) out.push({x: a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y), y});
+  });
+  return out;
+}
 function offsetRun(pts, d){
   const N = runNormals(pts);
   const out = [];
