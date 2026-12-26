@@ -122,8 +122,14 @@
   }
   .brand .mark span{color:var(--accent);}
   .brand .mark[hidden], .brand .logo[hidden]{display:none;}
-  /* The chart's own logo, as tall as the wordmark and its line together. */
-  .brand .logo{display:block;height:34px;width:auto;max-width:240px;object-fit:contain;object-position:left center;}
+  /* The chart's logo beside its name, on the side settings.logoPlace says. */
+  .brand-head{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0;}
+  .brand-head[data-place="right"]{flex-direction:row-reverse;justify-content:flex-end;}
+  .brand-head[data-place="above"]{flex-direction:column;align-items:flex-start;gap:3px;}
+  .brand-head[data-place="below"]{flex-direction:column-reverse;align-items:flex-start;gap:3px;}
+  .brand .logo{display:block;height:30px;width:auto;max-width:240px;object-fit:contain;object-position:left center;flex:0 0 auto;}
+  .brand-head[data-place="above"] .logo, .brand-head[data-place="below"] .logo{height:24px;}
+  .brand-head[data-place="alone"] .logo{height:34px;}
   .brand .sub[hidden]{display:none;}
   .brand .sub{
     font-family:'IBM Plex Mono',monospace,'Noto Color Emoji';
@@ -2357,6 +2363,10 @@
     border:1px dashed var(--line);border-radius:4px;padding:3px;font-size:11px;color:var(--ink-dim);}
   .about-logo-preview img{max-height:100%;max-width:100%;object-fit:contain;}
   .about-logo-preview img[hidden], .about-logo-preview span[hidden], #chartLogoClear[hidden]{display:none;}
+  .about-logo-place{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
+  .about-logo-place[hidden]{display:none;}
+  .about-logo-place .editor-btn{padding:4px 8px;}
+  .about-logo-place .editor-btn[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink);}
   /* A comment read at full size. The card's own type, so the note looks
      like a page rather than like a widened form field, and the figures get
      the whole column. */
@@ -4020,7 +4030,10 @@
        the dot (the <wbr> in src/index.html): on one line the name ran
        under the search at 19px, and fitting it would take 12. */
     .brand .mark{font-size:18px;line-height:0.95;white-space:normal;}
-    .brand .logo{height:26px;max-width:100%;}
+    .brand .logo{height:22px;max-width:100%;}
+    .brand-head{gap:5px;}
+    .brand-head[data-place="above"] .logo, .brand-head[data-place="below"] .logo{height:18px;}
+    .brand-head[data-place="alone"] .logo{height:26px;}
     /* Under the wordmark, small, on up to two lines of the brand's width. */
     .brand .sub{font-size:7.5px;letter-spacing:0.6px;line-height:1.15;margin-top:1px;max-width:none;
       white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}

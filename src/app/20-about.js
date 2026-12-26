@@ -3,10 +3,10 @@
    ------------------------------------------------------------------ */
 /* This page's version, shown in About; the log below, newest first, is the only
    record and also generates CHANGELOG.md. */
-const APP_VERSION = '0.41.2';
+const APP_VERSION = '0.42.1';
 const APP_NAME = 'Rizomatica API';
 const VERSION_LOG = [
-  {v:'0.41.2', date:'2026-12-26', title:'All of a piece', notes:[
+  {v:'0.42.1', date:'2026-12-26', title:'All of a piece', notes:[
 'A line with no colour of its own that leaves a merged entry runs in that entry\'s colours, as a gradient, and a joint on the next merge\'s bar holds every colour of the two lineages it joins.',
 'Unfolding a scenario in the scenario studio no longer makes the window\'s bottom jump.',
 'Every window, menu and list now comes and goes with motion: the style bar, the long-press menu, the overview, the picture viewer, the player, the ways to pick an area, the stickers and every folding heading.',
@@ -16,6 +16,10 @@ const VERSION_LOG = [
 'The tabs of an entry and of its card are as heavy as its border, and grow with it, so what they hold keeps its room.',
 'On a phone, the colour the pipette takes is copied when the finger is lifted.',
 'A split\'s ports are drawn as an entry\'s are: a band on each side, shown when pointed at.']},
+  {v:'0.42.0', date:'2026-12-26', title:'Side by side', notes:[
+'The chart\'s logo and its name are no longer one or the other: the logo stands left of the name, and the owner chooses in About where it stands instead: right of the name, above it, below it, or alone in its place.',
+'The place is kept in the chart\'s settings with the logo, so Save, Import and Export carry it; a logo that does not load gives the name back wherever it stood.'
+  ]},
   {v:'0.41.1', date:'2026-12-25', title:'Over and under', notes:[
 'A template made from an SVG is sized as a drawn figure is: empty, it is its outline round one grid cell, and with words it closes on them. The words stand in the middle of the template, or, where its middle is open or narrow, in the roomiest place it has.',
 'The scenario studio, the connector\'s menu, the tags\', the background\'s and the long-press menus, the menu of a free picture and the style bar\'s lists now go away as they came, as the top bar\'s lists do again: they were shut at once.',
@@ -1153,14 +1157,22 @@ function showChartWords(){
     if(f && document.activeElement !== f) f.value = SETTINGS && typeof SETTINGS[key] === 'string' ? SETTINGS[key] : '';
   });
 }
-/* settings.logo, when there is one, stands on the top bar in place of the
-   wordmark, which stays for a logo that fails to load. */
+/* settings.logo, when there is one, stands on the top bar beside the
+   wordmark where settings.logoPlace says, or alone in its place; the
+   wordmark comes back for a logo that fails to load. */
 function chartLogo(){
   const v = SETTINGS && SETTINGS.logo;
   return typeof v === 'string' && pictureSrcOk(v) ? v : '';
 }
+function logoPlace(){
+  const v = SETTINGS && SETTINGS.logoPlace;
+  return LOGO_PLACES.includes(v) ? v : 'left';
+}
 function showLogo(name){
   const logo = chartLogo();
+  const place = logoPlace();
+  const head = document.getElementById('brandHead');
+  if(head) head.dataset.place = place;
   const src = logo ? shownSrc(logo) : '';
   const img = document.getElementById('brandLogo');
   const mark = document.getElementById('wordmark');
@@ -1170,7 +1182,12 @@ function showLogo(name){
     img.alt = name;
     img.hidden = !src || img.dataset.failed === src;
   }
-  if(mark) mark.hidden = !!(img && !img.hidden);
+  if(mark) mark.hidden = !!(img && !img.hidden) && place === 'alone';
+  const places = document.getElementById('chartLogoPlace');
+  if(places){
+    places.hidden = !src;
+    places.querySelectorAll('[data-logo-place]').forEach(b=> b.setAttribute('aria-pressed', String(b.dataset.logoPlace === place)));
+  }
   const pre = document.getElementById('chartLogoImage');
   if(pre){
     if(src){ if(pre.getAttribute('src') !== src) pre.setAttribute('src', src); }
@@ -1438,22 +1455,10 @@ setTimeout(()=>{
     t.classList.add('leaving');
     setTimeout(()=> t.classList.remove('leaving'), WINDOW_LEAVE_MS);
   }));
-  const CLASS_LEAVERS = '.about-overlay, .ask-overlay, .crop-overlay, .file-popover, .free-menu, .edge-popover, .style-bar-drop, .sticker-picker';
-  const watchIn = root=>{
-    if(root.nodeType !== 1 || root.namespaceURI === 'http://www.w3.org/2000/svg') return;
-    [root, ...root.querySelectorAll(CLASS_LEAVERS)].forEach(e=>{
-      if(e.matches(CLASS_LEAVERS) && !e.leaveWatched){
-        e.leaveWatched = true;
-        watch.observe(e, {attributes: true, attributeFilter: ['class'], attributeOldValue: true});
-      }
-    });
-  };
-  watchIn(document.body);
-  /* Windows a lazy part makes later go the same way. */
-  new MutationObserver(list=> list.forEach(m=> m.addedNodes.forEach(watchIn)))
-    .observe(document.body, {childList: true, subtree: true});
+  document.querySelectorAll('.about-overlay, .ask-overlay, .crop-overlay, .file-popover, .free-menu, .edge-popover, .style-bar-drop').forEach(e=>
+    watch.observe(e, {attributes: true, attributeFilter: ['class'], attributeOldValue: true}));
   /* Panels and menus shut by `hidden`, wherever and whenever they are made. */
-  const HIDDEN_LEAVERS = '.studio-panel, .tag-menu, .bg-menu, .touch-menu, .style-bar, .minimap-float, .area-modes, .media-viewer, .picture-player';
+  const HIDDEN_LEAVERS = '.studio-panel, .tag-menu, .bg-menu, .touch-menu';
   new MutationObserver(list=> list.forEach(m=>{
     const t = m.target;
     if(!t.matches || !t.matches(HIDDEN_LEAVERS)) return;
@@ -1463,13 +1468,4 @@ setTimeout(()=>{
     t.classList.add('leaving');
     setTimeout(()=>{ if(t.classList.contains('leaving')) t.classList.remove('leaving'); }, WINDOW_LEAVE_MS);
   })).observe(document.body, {attributes: true, attributeFilter: ['hidden'], attributeOldValue: true, subtree: true});
-  /* A <details> grows open and folds shut instead of jumping. */
-  document.addEventListener('click', ev=>{
-    const sum = ev.target.closest && ev.target.closest('summary');
-    const d = sum && sum.parentElement;
-    if(!d || d.tagName !== 'DETAILS' || sum !== d.firstElementChild) return;
-    ev.preventDefault();
-    const shutting = d.open;
-    foldWithMotion(d, shutting, ()=>{ d.open = !shutting; });
-  });
 }, 0);

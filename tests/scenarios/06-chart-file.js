@@ -1111,7 +1111,7 @@
     check('the settings a file carries are the ones its schema names', !out.unknownToPage.length && !out.unknownToSchema.length, JSON.stringify(out));
   });
 
-  await scenario("the chart's own logo on the top bar in place of its name", async () => {
+  await scenario("the chart's own logo on the top bar beside its name, where the owner puts it", async () => {
     /* A picture made in the page, noisy enough to be past 2 KB, as the file the owner picks. */
     const png = await page.evaluate(() => {
       const c = document.createElement('canvas'); c.width = 300; c.height = 80;
@@ -1133,7 +1133,11 @@
       const out = {};
       const img = document.getElementById('brandLogo');
       out.kept = /^data:image\/png;base64,/.test(SETTINGS.logo || '');
-      out.shown = !img.hidden && img.getAttribute('src') === SETTINGS.logo && document.getElementById('wordmark').hidden;
+      const mark = document.getElementById('wordmark');
+      const head = document.getElementById('brandHead');
+      const box = el => el.getBoundingClientRect();
+      out.shown = !img.hidden && img.getAttribute('src') === SETTINGS.logo && !mark.hidden
+        && head.dataset.place === 'left' && box(img).right <= box(mark).left;
       out.alt = img.alt;
       out.loaded = img.complete && img.naturalWidth === 300;
       out.preview = !document.getElementById('chartLogoImage').hidden && document.getElementById('chartLogoEmpty').hidden
@@ -1148,6 +1152,24 @@
       out.undone = SETTINGS.logo === undefined && img.hidden && !document.getElementById('wordmark').hidden;
       redoLastEdit(); await wait(50);
       out.redone = SETTINGS.logo === logo && !img.hidden;
+      /* Each place the owner presses puts the logo there against the name, and is a step of undo. */
+      const places = document.getElementById('chartLogoPlace');
+      out.placesOffered = !places.hidden && places.querySelector('[data-logo-place="left"]').getAttribute('aria-pressed') === 'true';
+      const press = async p => { places.querySelector(`[data-logo-place="${p}"]`).click(); await wait(60); };
+      await press('right');
+      out.right = SETTINGS.logoPlace === 'right' && !mark.hidden && box(img).left >= box(mark).right
+        && places.querySelector('[data-logo-place="right"]').getAttribute('aria-pressed') === 'true';
+      await press('above');
+      out.above = SETTINGS.logoPlace === 'above' && box(img).bottom <= box(mark).top + 1;
+      await press('below');
+      out.below = SETTINGS.logoPlace === 'below' && box(img).top >= box(mark).bottom - 1;
+      await press('alone');
+      out.alone = SETTINGS.logoPlace === 'alone' && mark.hidden && !img.hidden;
+      out.placeInFile = JSON.parse(chartFileText()).settings.logoPlace === 'alone';
+      undoLastEdit(); await wait(50);
+      out.placeUndone = SETTINGS.logoPlace === 'below' && !mark.hidden;
+      await press('left');
+      out.leftIsNoSetting = SETTINGS.logoPlace === undefined && head.dataset.place === 'left';
       /* What is not a picture is no logo; an SVG is one, and stays inside the chart rather than going as a file. */
       const file = s => chartText({format: DATA_FORMAT, nodes: [{id: 'g1', label: 'One'}], settings: s});
       importChartFromText(file({title: 'Imported', logo: 'javascript:alert(1)'})); await wait(50);
@@ -1157,14 +1179,16 @@
       importChartFromText(file({logo: svg})); await wait(50);
       const svgSent = JSON.parse((await liftMedia({chart: chartFileText()})).parts.chart).settings.logo;
       out.svgKept = SETTINGS.logo === svg && svgSent === svg;
-      importChartFromText(file({title: 'Imported', logo})); await wait(50);
-      out.imported = SETTINGS.logo === logo && !img.hidden && img.alt === 'Imported';
-      /* A logo that does not load gives the name back. */
-      importChartFromText(file({title: 'Broken', logo: 'data:image/png;base64,AAAA'})); await wait(200);
+      importChartFromText(file({title: 'Imported', logo, logoPlace: 'right'})); await wait(50);
+      out.imported = SETTINGS.logo === logo && !img.hidden && img.alt === 'Imported' && SETTINGS.logoPlace === 'right';
+      importChartFromText(file({logo, logoPlace: 'nowhere'})); await wait(50);
+      out.badPlace = SETTINGS.logoPlace === undefined && document.getElementById('brandHead').dataset.place === 'left';
+      /* A logo that does not load gives the name back, even where it stood alone. */
+      importChartFromText(file({title: 'Broken', logo: 'data:image/png;base64,AAAA', logoPlace: 'alone'})); await wait(200);
       out.brokenName = img.hidden && !document.getElementById('wordmark').hidden
         && document.getElementById('wordmark').textContent.includes('Broken');
-      importChartFromText(file({logo})); await wait(100);
-      out.againAfterBroken = !img.hidden;
+      importChartFromText(file({logo, logoPlace: 'alone'})); await wait(100);
+      out.againAfterBroken = !img.hidden && document.getElementById('wordmark').hidden;
       /* A reader sees the logo and has nothing to change it with. */
       document.body.classList.add('read-only');
       out.reader = !img.hidden && getComputedStyle(document.getElementById('aboutChartEdit')).display === 'none';
@@ -1176,15 +1200,19 @@
       && !document.getElementById('wordmark').hidden && document.getElementById('chartLogoClear').hidden);
     check('with no logo the top bar writes the name, and About offers to choose one', before.mark && !before.logo && empty,
           JSON.stringify([before, empty]));
-    check('a picture chosen in About is the chart\'s logo, kept in its settings, and stands in place of the name',
+    check('a picture chosen in About is the chart\'s logo, kept in its settings, and stands left of the name',
           r.kept && r.shown && r.loaded && r.dirty, JSON.stringify(r));
+    check('the owner puts it right of the name, above, below, or alone in its place',
+          r.placesOffered && r.right && r.above && r.below && r.alone, JSON.stringify(r));
+    check('the place is in the file, a step of undo, and left of the name is no setting',
+          r.placeInFile && r.placeUndone && r.leftIsNoSetting, JSON.stringify([r.placeInFile, r.placeUndone, r.leftIsNoSetting]));
     check('…named by the chart\'s name for whoever cannot see it, and shown in About with a way to take it off',
           r.alt === 'Rivers of the North' && r.preview, JSON.stringify([r.alt, r.preview]));
     check('the logo is in what Export and Save write, and Save sends it as a file beside the chart', r.inFile && r.lifted,
           JSON.stringify([r.inFile, r.lifted]));
     check('choosing it is a step of undo', r.undone && r.redone, JSON.stringify([r.undone, r.redone]));
-    check('a file\'s logo comes in with it, and one that is not a picture is none',
-          r.imported && r.refusedScript, JSON.stringify([r.imported, r.refusedScript]));
+    check('a file\'s logo and its place come in with it; one that is not a picture is none, and a place it does not know is left',
+          r.imported && r.refusedScript && r.badPlace, JSON.stringify([r.imported, r.refusedScript, r.badPlace]));
     check('an SVG logo is kept, and Save sends it inside the chart, never as a file', r.svgKept, String(r.svgKept));
     check('a logo that does not load gives the name back, and the next one shows', r.brokenName && r.againAfterBroken,
           JSON.stringify([r.brokenName, r.againAfterBroken]));
