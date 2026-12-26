@@ -289,6 +289,7 @@ function cleanSettings(o){
     const v = typeof o[k] === 'string' ? (k === 'about' ? o[k].replace(/\s+$/, '') : o[k].trim()) : '';
     if(v) out[k] = v;
   });
+  if(typeof o.logo === 'string' && pictureSrcOk(o.logo)) out.logo = o.logo;
   return out;
 }
 /* Puts a file's settings in place of the open chart's: what the file does

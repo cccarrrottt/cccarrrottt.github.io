@@ -262,6 +262,8 @@
                         "description": "One sentence of what the chart is (0.27.0), shown with a link to the site."},
         "tagline": {"type": "string", "maxLength": 300,
                     "description": "The line under the wordmark (0.32.3), in the markup an entry's words are written in. Absent, the page's own line."},
+        "logo": {"type": "string",
+                 "description": "The chart's own logo (0.41.0), a picture shown on the top bar in place of the name: media/<sha256>.<ext> or a data: URI, never an SVG file. Absent, the name is written there."},
         "about": {"type": "string",
                   "description": "What the chart is about, at the top of About (0.27.0), written in the markup a note is."}
       }
