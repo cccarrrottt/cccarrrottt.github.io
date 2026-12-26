@@ -103,11 +103,14 @@ DISTRIBUTING.md has the steps. By hand:
 
 ### Editors
 
-Add logins to `EDITORS` in `worker/wrangler.toml`. First give the service the
-app's `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` (the whole `.pem`): an
-editor's Save is then committed by the app and the editor needs no access to
-the repository. Without them the editor needs Write, which opens everything
-else too. The chart's settings and closing suggestions stay the owner's.
+Add logins to `EDITORS` in `worker/wrangler.toml`, then name each of them
+on the charts they edit, in About (the main chart's are kept in the
+variable `RIZOMATICA_MAIN_EDITORS`, another chart's in `RIZOMATICA_CHARTS`).
+An editor named on no chart edits nothing. The service reads who is named
+where as the app, so give it the app's `GITHUB_APP_ID` and
+`GITHUB_APP_PRIVATE_KEY` (the whole `.pem`): an editor's Save is then
+committed by the app and the editor needs no access to the repository. The
+chart's settings and closing suggestions stay the owner's.
 
 ### Cloud drives
 

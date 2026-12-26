@@ -1657,10 +1657,40 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   check('a service with no namespace says it keeps none, and lists none', r.status === 200 && body.kept === false && body.faults.length === 0,
         JSON.stringify(body));
 
-  /* An editor: someone the owner writes the chart with. */
-  const EENV = {...ENV, EDITORS: 'someone, TheOwner'};
+  /* An editor: someone the owner writes the chart with, and names on the
+     charts they may edit — which the service reads as the app. */
+  {
+    const {privateKey, publicKey} = nodeCrypto.generateKeyPairSync('rsa', {modulusLength: 2048});
+    const pem = privateKey.export({type: 'pkcs1', format: 'pem'});
+    check('a PKCS#1 key is read as the PKCS#8 it is wrapped into',
+          Buffer.from(w.pkcs8Of(pem)).equals(privateKey.export({type: 'pkcs8', format: 'der'})));
+    const plain = globalThis.fetch;
+    const asked = [];
+    globalThis.fetch = async (url, init) => {
+      const u = new URL(url), auth = ((init && init.headers && init.headers.Authorization) || '').replace('Bearer ', '');
+      if(u.pathname === '/repos/owner/site/installation' || /^\/app\/installations\//.test(u.pathname)){
+        const [h, b, sig] = auth.split('.');
+        const good = !!sig && nodeCrypto.verify('sha256', Buffer.from(h + '.' + b), publicKey, Buffer.from(sig, 'base64url'));
+        const claims = good ? JSON.parse(Buffer.from(b, 'base64url')) : {};
+        asked.push({path: u.pathname, good, iss: claims.iss, body: init && init.body ? JSON.parse(init.body) : null});
+        if(!good || claims.iss !== '12345' || claims.exp - claims.iat > 600) return new Response('{}', {status: 401});
+        if(u.pathname.endsWith('/installation')) return new Response(JSON.stringify({id: 77}), {status: 200});
+        return new Response(JSON.stringify({token: 'tok-app'}), {status: 201});
+      }
+      if(u.pathname === '/repos/owner/site/git/refs/heads/main') asked.push({path: 'ref', by: auth});
+      return plain(url, init);
+    };
+    gh.users['tok-app'] = 'rizomatica[bot]';
+  const EENV = {...ENV, EDITORS: 'someone, TheOwner, unnamed', GITHUB_APP_ID: '12345', GITHUB_APP_PRIVATE_KEY: pem.replace(/\n/g, '\\n')};
+  const AENV = EENV;
   const asEditor = (p, init) => svc.fetch(new Request(SVC + p, init), EENV);
   const ed = await session('someone');
+  w.forgetCharts();
+  r = await asEditor('/me', auth(ed));
+  body = await r.json();
+  check('an editor the owner has named on no chart edits none, the main one included', r.status === 403, r.status + ' ' + JSON.stringify(body));
+  gh.variables.set('RIZOMATICA_MAIN_EDITORS', 'Someone');
+  w.forgetCharts();
   r = await asEditor('/me', auth(ed));
   body = await r.json();
   check('an editor is told so, and is not an owner', r.status === 200 && body.editor === true && body.owner === false && !!body.sha,
@@ -1700,6 +1730,8 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   check('the same settings written in another order are not a change', r.status === 200 && !body.settingsKept, JSON.stringify(body).slice(0, 200));
   r = await edPost(await session('a-stranger'), {base: gitSha(gh.dataAt(gh.head)), chart: gh.dataAt(gh.head)});
   check('a login in neither list still cannot save', r.status === 403);
+  r = await edPost(await session('unnamed'), {base: gitSha(gh.dataAt(gh.head)), chart: edit(gh.dataAt(gh.head), c => c.refs.push({key: 'unnamed', title: 'x'}))});
+  check('nor can one of EDITORS the owner has not named on this chart', r.status === 403, r.status);
   r = await asEditor('/resolve', {method: 'POST', headers: {Authorization: 'Bearer ' + ed, Origin: SITE, 'Content-Type': 'application/json'},
                                   body: JSON.stringify({number: 2})});
   check('an editor cannot close a suggestion', r.status === 403, r.status);
@@ -1719,28 +1751,6 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
      nothing else, and the owner's saves still the owner's. The key is the
      PKCS#1 .pem GitHub hands out, which WebCrypto does not read as it is. */
   {
-    const {privateKey, publicKey} = nodeCrypto.generateKeyPairSync('rsa', {modulusLength: 2048});
-    const pem = privateKey.export({type: 'pkcs1', format: 'pem'});
-    check('a PKCS#1 key is read as the PKCS#8 it is wrapped into',
-          Buffer.from(w.pkcs8Of(pem)).equals(privateKey.export({type: 'pkcs8', format: 'der'})));
-    const AENV = {...EENV, GITHUB_APP_ID: '12345', GITHUB_APP_PRIVATE_KEY: pem.replace(/\n/g, '\\n')};
-    const plain = globalThis.fetch;
-    const asked = [];
-    globalThis.fetch = async (url, init) => {
-      const u = new URL(url), auth = ((init && init.headers && init.headers.Authorization) || '').replace('Bearer ', '');
-      if(u.pathname === '/repos/owner/site/installation' || /^\/app\/installations\//.test(u.pathname)){
-        const [h, b, sig] = auth.split('.');
-        const good = !!sig && nodeCrypto.verify('sha256', Buffer.from(h + '.' + b), publicKey, Buffer.from(sig, 'base64url'));
-        const claims = good ? JSON.parse(Buffer.from(b, 'base64url')) : {};
-        asked.push({path: u.pathname, good, iss: claims.iss, body: init && init.body ? JSON.parse(init.body) : null});
-        if(!good || claims.iss !== '12345' || claims.exp - claims.iat > 600) return new Response('{}', {status: 401});
-        if(u.pathname.endsWith('/installation')) return new Response(JSON.stringify({id: 77}), {status: 200});
-        return new Response(JSON.stringify({token: 'tok-app'}), {status: 201});
-      }
-      if(u.pathname === '/repos/owner/site/git/refs/heads/main') asked.push({path: 'ref', by: auth});
-      return plain(url, init);
-    };
-    gh.users['tok-app'] = 'rizomatica[bot]';
     const before = gh.dataAt(gh.head);
     r = await svc.fetch(new Request(SVC + '/save', {method: 'POST', headers: {Authorization: 'Bearer ' + ed, Origin: SITE,
       'Content-Type': 'application/json'}, body: JSON.stringify({base: gitSha(before), chart: edit(before, c => c.refs.push({key: 'by-app', title: 'Through the app'}))})}), AENV);
@@ -1892,6 +1902,29 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     r = await read('/chart?c=../x');
     check('and an address that is not one is refused', r.status === 400);
     const mainBefore = gh.dataAt(gh.head);
+    const edSecond = p => svc.fetch(new Request(SVC + p, {method: 'POST', headers: {Authorization: 'Bearer ' + ed, Origin: SITE,
+      'Content-Type': 'application/json'}, body: JSON.stringify({base: w.NO_CHART, chart: '{"nodes": []}'})}), AENV);
+    r = await edSecond('/save?c=second');
+    check('an editor of the main chart is not one of a chart they are not named on', r.status === 403, r.status);
+    r = await asOwner('/charts', {editors: {slug: 'second', logins: ['someone', 'a-stranger']}});
+    check('the owner names editors only from EDITORS', r.status === 400 && /a-stranger/.test((await r.json()).error), r.status);
+    r = await asOwner('/charts', {editors: {slug: 'second', logins: ['someone']}});
+    body = await r.json();
+    check('the owner names an editor on one chart',
+          r.status === 200 && JSON.stringify(body.charts[0].editors) === '["someone"]' && body.pool.includes('unnamed')
+          && JSON.parse(gh.variables.get('RIZOMATICA_CHARTS'))[0].editors[0] === 'someone', r.status + ' ' + JSON.stringify(body));
+    gh.variables.set('RIZOMATICA_MAIN_EDITORS', 'unnamed');
+    w.forgetCharts();
+    r = await svc.fetch(new Request(SVC + '/charts/editors', {headers: {Authorization: 'Bearer ' + s, Origin: SITE}}), AENV);
+    body = await r.json();
+    check('and reads who is named where', r.status === 200 && JSON.stringify(body.main) === '["unnamed"]' && body.charts[0].editors[0] === 'someone', JSON.stringify(body));
+    r = await svc.fetch(new Request(SVC + '/charts/editors', {headers: {Authorization: 'Bearer ' + ed, Origin: SITE}}), AENV);
+    check('which nobody else may', r.status === 403, r.status);
+    r = await read('/charts');
+    check('the list anybody reads names no editors', !/someone/.test(await r.text()));
+    r = await svc.fetch(new Request(SVC + '/me', {headers: {Authorization: 'Bearer ' + ed, Origin: SITE}}), AENV);
+    body = await r.json();
+    check('taken off the main chart, an editor is a reader there', r.status === 403 || (body.owner === false && !body.editor), r.status + ' ' + JSON.stringify(body));
     r = await svc.fetch(new Request(SVC + '/save?c=second', {method: 'POST', headers: {Authorization: 'Bearer ' + ed, Origin: SITE,
       'Content-Type': 'application/json'}, body: JSON.stringify({base: w.NO_CHART, chart: edit(mainBefore, c => { for(const k of Object.keys(c)) if(Array.isArray(c[k])) c[k] = []; c.settings = {}; c.refs = [{key: 'second', title: 'Only in the second'}]; })})}), AENV);
     body = await r.json();
@@ -1920,6 +1953,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     gh.variables.delete('RIZOMATICA_CHARTS');
     w.forgetCharts();
     globalThis.fetch = plain;
+  }
   }
 
   /* The marks on a drive file's address outlive a change of SESSION_SECRET

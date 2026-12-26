@@ -2418,6 +2418,9 @@
   .about-charts a[aria-current]{font-weight:600;color:var(--ink);}
   .about-charts li .editor-btn{font-size:11.5px;padding:2px 8px;}
   .about-charts .place-form{margin-top:8px;}
+  .about-charts .chart-editors{font-size:11.5px;color:var(--ink-dim);}
+  .chart-editors-pick{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0;padding:4px 8px;
+    border:1px solid var(--line);border-radius:6px;font-size:12px;}
   @media (max-width: 520px){ .place-form{grid-template-columns:1fr;} }
   .about-faults{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;}
   .about-faults h3{margin:0 0 6px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;}
