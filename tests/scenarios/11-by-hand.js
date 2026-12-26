@@ -364,16 +364,21 @@
 
   await scenario("hands-on: the pencil's thickness, an overview sized by its corner, a menu that leaves as it came, lists of the page's own", async () => {
     await page.locator('#inkPen').click();
-    await page.locator('#inkWidth').click();
-    const listed = await page.locator('.tb-drop .tb-drop-item').count();
-    await page.locator('.tb-drop .tb-drop-item[data-value="8"]').click();
+    await page.locator('#inkPen').click();
+    const listed = await page.locator('.tb-drop.weights .tb-drop-item').count();
+    await page.locator('.tb-drop .tb-drop-item[data-value="5"]').click();
+    const lifting = await page.evaluate(() => { const d = document.querySelector('.tb-drop'); return d.hidden && getComputedStyle(d).display !== 'none' && getComputedStyle(d).animationName; });
+    check('hands-on: a top bar\'s list is seen folding up as it goes', lifting === 'menu-lift', String(lifting));
     const r = await page.evaluate(() => svg.getBoundingClientRect().toJSON());
     await page.mouse.move(r.x + r.width * 0.4, r.y + r.height * 0.4); await page.mouse.down();
     await page.mouse.move(r.x + r.width * 0.5, r.y + r.height * 0.45, {steps: 6}); await page.mouse.up();
     const w = await page.evaluate(() => { const s = inkStrokes(); return s.length && s[s.length - 1].w; });
-    check('hands-on: the pencil writes as thick as is picked beside it', listed === 6 && w === 8, `${listed} widths, stroke ${w}`);
-    await page.keyboard.press('Escape');
-    check('hands-on: …and the pick goes with the pencil', await until(() => document.getElementById('inkWidth').hidden));
+    check('hands-on: the pencil pressed again offers the border\'s weights, and writes as thick as is picked', listed === 6 && w === 5, `${listed} widths, stroke ${w}`);
+    await page.locator('#inkPen').click();
+    const kept = await page.evaluate(() => { const on = document.querySelector('.tb-drop:not([hidden]) .tb-drop-item.on'); return on && on.dataset.value; });
+    await page.locator('#inkPen').click();
+    const down = await until(() => inkTool === null && document.querySelector('.tb-drop').hidden);
+    check('hands-on: …the list remembers the pick, and the pencil pressed with it open is put down', kept === '5' && down, `kept ${kept}, down ${down}`);
 
     await page.locator('#minimapToggle').click();
     const before = await page.locator('#minimapPanel').boundingBox();
@@ -382,6 +387,16 @@
     await page.mouse.move(grip.x + 108, grip.y - 20, {steps: 6}); await page.mouse.up();
     const after = await page.locator('#minimapPanel').boundingBox();
     check('hands-on: the overview is sized by its corner', after.width > before.width + 90, `${before.width} → ${after.width}`);
+    await page.locator('#minimapToggle').click();
+    await page.locator('#minimapToggle').click();
+    const again = await page.locator('#minimapPanel').boundingBox();
+    check('hands-on: …and shown again, it is its own size in its corner', Math.abs(again.width - before.width) < 1 && Math.abs(again.x - before.x) < 1, `${before.width} → ${after.width} → ${again.width}`);
+
+    await page.locator('#studioToggle').click();
+    await until(() => !document.getElementById('studioPanel').hidden);
+    await page.locator('#studioClose').click();
+    const going = await page.evaluate(() => { const p = document.getElementById('studioPanel'); return p.hidden && getComputedStyle(p).display !== 'none' && getComputedStyle(p).animationName; });
+    check('hands-on: the studio goes as it came, seen sinking before it is gone', going === 'window-sink' && await until(() => getComputedStyle(document.getElementById('studioPanel')).display === 'none'), String(going));
 
     await page.locator('#fileToggle').click();
     await until(() => document.getElementById('filePopover').classList.contains('open'));

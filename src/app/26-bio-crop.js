@@ -186,13 +186,19 @@ function drawOneBioCard(n, already){
   const dbl = borderKey === 'double';
   const outerR = n.w/2 + Math.max(0, ((n.colors && n.colors.length) || 1) - 1) * RING_STEP;
   const railOut = dbl ? dblOffOf(n) + dblLineOf(n) / 2 : 0;
-  const rim = n.w/2 - outerR - railOut;   // negative: outside the box, by the rings
+  /* From the rim's outer edge, so the stub never lies over a ring of another
+     colour; set in by the curve's fall across the stub's width, so its corners
+     still meet the circle. */
+  const edgeR = outerR + (dbl ? railOut : (wavy ? 0 : rimW / 2));
+  const stubW = dbl ? dblBandOf(n) : rimW;
+  const rim = n.w/2 - edgeR + (edgeR - Math.sqrt(Math.max(0, edgeR * edgeR - stubW * stubW / 4)));
   /* The card's rails both stand OUTSIDE its box: it is closed a pixel off
      its words, and a rail inside that box would sit on them. */
   /* A rippled frame stands a ripple and a pixel clear of the words, or
      its troughs would dip into them; the line reaches out to it. */
   const ripplePad = wavy ? POCKET_AMP + 1 : 0;
-  const cardRailOut = dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : ripplePad;
+  const ringsOut = Math.max(0, ((n.colors && n.colors.length) || 1) - 1) * (RING_STEP + (dbl ? 2 * dblOffOf(n) : 0));
+  const cardRailOut = ringsOut + (dbl ? 2 * dblOffOf(n) + dblLineOf(n) / 2 : wavy ? ripplePad : rimW / 2);
   const stub = {x1: flip ? n.x + rim : n.x + n.w - rim, y1: cy,
                 x2: flip ? x + w + cardRailOut : x - cardRailOut, y2: cy};
   const rippled = wavy;

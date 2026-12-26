@@ -1064,6 +1064,8 @@
       await freshPage();
       await page.evaluate((pin) => {
         if(!pin) pinCarriedShapes = () => {};
+        /* The shape is kept as carried; whether it may cross more is another check's. */
+        else crossingsOf = () => 0;
         fitToView(20); setSelection(['n4', 'n8'], 'n4');
         const r = document.querySelector('#canvas .node[data-id="n4"]').getBoundingClientRect();
         return {x: r.left + r.width / 2, y: r.top + r.height / 2};

@@ -375,7 +375,13 @@ function redrawEdges(){
     const before = routedSegments.length;
     firstRouted.set(e, {routed: routeEdge(a, b, style, ports.get(e)), registered: routedSegments.length > before});
   });
-  structEdges.forEach(e=>{
+  /* A line set behind is drawn first and one set in front last, so each
+     lies under or over what it crosses. */
+  const planeRank = (e)=>{ const p = edgeStyleFor(e.from, e.to).plane; return p === 'front' ? 1 : p === 'back' ? -1 : 0; };
+  const drawOrder = structEdges.some(e=> planeRank(e))
+    ? structEdges.map((e, i)=> ({e, i, r: planeRank(e)})).sort((p, q)=> p.r - q.r || p.i - q.i).map(p=> p.e)
+    : structEdges;
+  drawOrder.forEach(e=>{
     const key = 'e\u0001' + e.from + '\u0001' + e.to;
     const a0 = !merged.has(e) && nodes.get(e.from), b0 = a0 && nodes.get(e.to);
     const held = b0 ? heldRoute(e, a0, b0, edgeStyleFor(e.from, e.to), ports.get(e)) : null;
@@ -609,6 +615,7 @@ function hideTakenOwnPorts(ports){
   const text = rules.length ? rules.join(',\n') + '{display:none;}' : '';
   if(takenPortsSheet.textContent !== text) takenPortsSheet.textContent = text;
 }
+function planeRankOf(style){ return style && style.plane === 'front' ? 1 : style && style.plane === 'back' ? -1 : 0; }
 function drawHops(lines){
   hoppedLines = [];
   if(!lines.length) return;
@@ -663,9 +670,12 @@ function drawHops(lines){
         // Clear of the crossed line's ends and heads too.
         const onC = c.at + x.u * c.len;
         if(onC < ARROW_LEN + r || c.total - onC < ARROW_LEN + r) return;
-        /* Who goes over. Two lines that could both hop: the level one.
-           An upright line hops only over one that cannot. */
-        if(upright){
+        /* Who goes over: a line set in front of the other, else the level
+           one of two that could both hop; an upright line hops only over
+           one that cannot. */
+        const ahead = planeRankOf(line.style) - planeRankOf(edgeStyleFor(c.from, c.to));
+        if(ahead < 0) return;
+        if(!ahead && upright){
           const other = own.has(c.key) && lines.find(l=> calloutEdgeKey(l.from, l.to) === c.key);
           const otherLevel = Math.abs(c.b.y - c.a.y) < 0.01;
           if(other && otherLevel) return;

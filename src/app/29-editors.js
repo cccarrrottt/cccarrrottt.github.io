@@ -260,7 +260,7 @@ function clearStyleStatus(){ styleStatusEl.className = 'editor-status'; styleSta
 
 function isDefaultEdgeStyle(style){
   return style.routing===DEFAULT_EDGE_STYLE.routing && style.dash===DEFAULT_EDGE_STYLE.dash &&
-    style.arrow===DEFAULT_EDGE_STYLE.arrow && !style.arrowIn && !style.teeOut && !style.teeIn && !style.openOut && !style.openIn && !style.barEnd && !style.sinusoid &&
+    style.arrow===DEFAULT_EDGE_STYLE.arrow && !style.arrowIn && !style.teeOut && !style.teeIn && !style.openOut && !style.openIn && !style.barEnd && !style.plane && !style.sinusoid &&
     !style.note && !style.color &&
     !style.gradient && !style.fromSide && !style.toSide && !style.fromRing && !style.toRing &&
     style.fromPort == null && style.toPort == null &&

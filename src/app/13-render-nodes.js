@@ -795,7 +795,7 @@ const drawOne = (n)=>{
   const rawManual = (turned && n.size) ? {w: n.size.h, h: n.size.w} : n.size;
   /* A size set by hand on a figure card is the outline's; the bands are
      laid out in the box it holds, worked out back from it. */
-  const manual = (cardFig && rawManual) ? figureInnerOf(cardFig, rawManual.w, rawManual.h) : rawManual;
+  const manual = (cardFig && rawManual) ? figureInnerOf(cardFig, rawManual.w, rawManual.h, true) : rawManual;
   /* Text is never folded by the measurer: it breaks only where typed. The box
      widens to its maximum, then clips. */
   const noWrap = !isCalloutShape;
@@ -984,13 +984,14 @@ const drawOne = (n)=>{
   if(cardFig){
     /* …held to a figure's floor (figBox). */
     if(!manual){ w = Math.max(w, 2*GRID); h = Math.max(h, GRID); }
-    const O = figureFit(cardFig, w, h);
+    const O = figureFit(cardFig, w, h, true);
     const W = round2(O.w), H = round2(O.h);
     const L = figureLayout(cardFig, W, H);
-    cardIn = {dx: L.cx - w/2, dy: L.cy - h/2, w, h};
+    /* A template card keeps its bands in the middle, where its margin is. */
+    cardIn = cardFig.runs ? {dx: (W - w)/2, dy: (H - h)/2, w, h} : {dx: L.cx - w/2, dy: L.cy - h/2, w, h};
     n.w = w = W; h = H;
     if(minUpright){
-      const m = figureFit(cardFig, minUpright.w, minUpright.h);
+      const m = figureFit(cardFig, minUpright.w, minUpright.h, true);
       n.minSize = {w: round2(m.w), h: round2(m.h)};
     }
     if(!manual && !n.pos && typeof n.slotX === 'number') n.x = n.slotX + (n.slotW - w)/2;

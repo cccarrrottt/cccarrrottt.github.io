@@ -4846,7 +4846,7 @@
       await wait(150);
       const st = edgeStyleFor('fvA', 'fvB');
       out.edgeBarAt = JSON.stringify({groups, dash: st.dash, arrowIn: st.arrowIn, square: st.square});
-      out.edgeBar = groups.join() === 'edgeLine,edgeW,corners,endIn,endOut' && st.dash === 'dotted' &&
+      out.edgeBar = groups.join() === 'edgeLine,edgeW,corners,endIn,endOut,edgePlane' && st.dash === 'dotted' &&
         // Square to start with since 0.12.0, so the press rounds them.
         st.arrowIn === true && st.square === false && !styleBar.hidden;
       closeStyleBar();
@@ -5082,7 +5082,7 @@
     /* A long press on an entry nobody has picked opens the menu at once,
        with the entry picked; on a connector it offers Delete, and Delete
        takes the connector away and nothing else. */
-    await pp.evaluate(()=>{ deselect(); closeEdgePopover(); });
+    await pp.evaluate(()=>{ deselect(); closeEdgePopover(); closeStyleBar(); });
     await wait(200);
     const a2 = await pp.evaluate(()=>{ const r = document.querySelector('.node[data-id="tkA"] rect').getBoundingClientRect();
       return [r.left + r.width/2, r.top + r.height/2]; });
@@ -9385,3 +9385,41 @@
     check('…and in the colours the merged entry inherits', (out.inherited || []).join() === want, JSON.stringify(out));
   });
 
+
+  await scenario("a connector set in front or behind goes over or under the lines it crosses", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const X = 40000, Y = 40000, out = {};
+      applyEdit(() => {
+        workingNodes.push(['pl1', 'Left', null, null, null, null, {pos: [X, Y]}]);
+        workingNodes.push(['pl2', 'Right', 'pl1', null, null, null, {pos: [X + 500, Y]}]);
+        workingNodes.push(['pu1', 'Top', null, null, null, null, {pos: [X + 250, Y - 250]}]);
+        workingNodes.push(['pu2', 'Bottom', 'pu1', null, null, null, {pos: [X + 250, Y + 250]}]);
+      });
+      EDGE_STYLES.push({from: 'pl1', to: 'pl2', fromSide: 'right', toSide: 'left'});
+      EDGE_STYLES.push({from: 'pu1', to: 'pu2', fromSide: 'bottom', toSide: 'top'});
+      const hops = () => hoppedLines.map(h => h.line.from + '>' + h.line.to).sort().join();
+      const order = () => { const l = document.querySelector('.edge[data-from="pl1"]'), u = document.querySelector('.edge[data-from="pu1"]');
+        return l && u ? (u.compareDocumentPosition(l) & 4 ? 'level over' : 'upright over') : null; };
+      drawnEdges = new Map(); rebuildChart(); await wait(120);
+      out.plain = hops();
+      setEdgeStyleOverride('pl1', 'pl2', Object.assign({}, edgeStyleFor('pl1', 'pl2'), {plane: 'back'}));
+      drawnEdges = new Map(); rebuildChart(); await wait(120);
+      out.back = hops(); out.backOrder = order();
+      SETTINGS.hops = false;
+      setEdgeStyleOverride('pl1', 'pl2', Object.assign({}, edgeStyleFor('pl1', 'pl2'), {plane: undefined}));
+      drawnEdges = new Map(); rebuildChart(); await wait(120);
+      out.flatBefore = order();
+      setEdgeStyleOverride('pl1', 'pl2', Object.assign({}, edgeStyleFor('pl1', 'pl2'), {plane: 'front'}));
+      drawnEdges = new Map(); rebuildChart(); await wait(120);
+      out.flat = hops(); out.flatOrder = order();
+      delete SETTINGS.hops;
+      out.kept = EDGE_STYLES.find(s => s.from === 'pl1').plane;
+      out.button = !!document.querySelector('#styleBar [data-group="edgePlane"] button[data-value="front"]');
+      return out;
+    });
+    check('two lines crossing: the level one hops, as ever', out.plain === 'pl1>pl2', JSON.stringify(out));
+    check('…the level one set behind: the upright one hops over it, and is drawn over it', out.back === 'pu1>pu2' && out.backOrder === 'upright over', JSON.stringify(out));
+    check('…with no hops, a line set in front is drawn over the one it crosses', out.flat === '' && out.flatBefore === 'upright over' && out.flatOrder === 'level over', JSON.stringify(out));
+    check('…and the choice is kept in the chart, from a button of the style bar', out.kept === 'front' && out.button, JSON.stringify(out));
+  });

@@ -353,7 +353,7 @@ const TEXT_GAP = 1;
 const NODE_BORDER_W = 1.6;          // .node > rect in the stylesheet; see DOUBLE_LINE_W
 /* Border weights (NODE_BORDER_W is stored as nothing), shown as ×0.5 to ×3.
    Double borders and ripples take them too. */
-const BORDER_WEIGHTS = [0.8, 1.6, 2.4, 3.2, 4.8];
+const BORDER_WEIGHTS = [0.8, 1.6, 2.4, 3.2, 4, 4.8];
 function borderWOf(n){
   return (n && n.borderW > 0) ? n.borderW : NODE_BORDER_W;
 }

@@ -117,7 +117,9 @@ addFabBtn.addEventListener('click', ev=>{
   addFab.classList.add('pinned');
 });
 addFab.addEventListener('mousedown', ev=> ev.stopPropagation());
+/* A drawer's tab opens beside the menu, so pressing it leaves the menu open. */
 document.addEventListener('mousedown', ev=>{
+  if(ev.target.closest && ev.target.closest('.side-tab-handle')) return;
   if(!addFab.contains(ev.target) && !addFab.classList.contains('pinned')) closeAddFab();
 });
 
@@ -383,6 +385,8 @@ function figureLayout(fig, W, H){
       if(fig && fig.runs){
         const sc = (r)=> r.map(p=> P(p.x * W, p.y * H));
         outline = sc(fig.runs[0]);
+        const spot = templateSpotOf(fig).shape;
+        cx = W * spot.ux; cy = H * spot.uy;
         /* A template with several closed shapes: all are filled and picked as
            the entry, not only the largest. */
         fig.runs.slice(1).forEach(r=>{
@@ -398,10 +402,10 @@ function figureLayout(fig, W, H){
    round it, is iw by ih. */
 /* The inverse of figureFit, for a hand-set size: found by asking figureFit and
    scaling. */
-function figureInnerOf(fig, W, H){
+function figureInnerOf(fig, W, H, card){
   let iw = Math.max(1, W), ih = Math.max(1, H);
   for(let k = 0; k < 24; k++){
-    const f = figureFit(fig, iw, ih);
+    const f = figureFit(fig, iw, ih, card);
     if(!(f.w > 0 && f.h > 0)) break;
     const sw = W / f.w, sh = H / f.h;
     iw = Math.max(1, iw * sw); ih = Math.max(1, ih * sh);
@@ -409,7 +413,7 @@ function figureInnerOf(fig, W, H){
   }
   return {w: iw, h: ih};
 }
-function figureFit(fig, iw, ih){
+function figureFit(fig, iw, ih, card){
   switch(fig){
     case 'decision':    return {w: iw * 2, h: ih * 2};
     case 'terminator': {
@@ -446,12 +450,80 @@ function figureFit(fig, iw, ih){
     case 'extract': case 'merge': return {w: iw * 2, h: ih * 2};
     case 'process':     return {w: iw, h: ih};
     default: {
+      /* A template holds its words in the room it has, as a drawn figure
+         does. A card's bands and picture are far more than words, so a card
+         keeps the template's usual margin, never less than round one cell. */
+      const room = (a, ih)=>{ const t = templateRoomOf(fig, a); return t > 0 ? {w: (fig.ar || 1) * ih / t, h: ih / t} : null; };
+      const held = fig && fig.runs ? room(iw / ih, ih) : null;
+      if(held && !card) return held;
       let w = iw / 0.6, h = ih / 0.6;
-      const ar = fig && fig.ar;
+      const ar = fig && (fig.ar || (fig.runs ? 1 : 0));
       if(ar){ if(w / h < ar) w = h * ar; else h = w / ar; }
-      return {w, h};
+      const cell = fig && fig.runs ? room(1, GRID) : null;
+      return cell ? {w: Math.max(w, cell.w), h: Math.max(h, cell.h)} : {w, h};
     }
   }
+}
+/* Where a template's words stand, as fractions of its box, and how tall, in
+   heights of the box, the largest rectangle of aspect `a` there may be while
+   staying inside the outline: so a template holds its words, and one grid
+   cell when empty, as a drawn figure does. The middle of the box unless it
+   holds much less than the roomiest place (a hood whose middle is a hole). */
+var templateRooms = null;
+function templateShapeOf(fig){
+  const ar = fig.ar || 1, run = fig.runs[0].map(p=> ({x: p.x * ar, y: p.y}));
+  const inside = (x, y)=>{
+    let c = false;
+    for(let i = 0, j = run.length - 1; i < run.length; j = i++){
+      const p = run[i], q = run[j];
+      if((p.y > y) !== (q.y > y) && x < (q.x - p.x) * (y - p.y) / (q.y - p.y) + p.x) c = !c;
+    }
+    return c;
+  };
+  const fits = (cx, cy, h, a)=>{
+    const hw = h * a / 2, hh = h / 2, x0 = cx - hw, x1 = cx + hw, y0 = cy - hh, y1 = cy + hh;
+    if(![[x0,y0],[x1,y0],[x1,y1],[x0,y1]].every(([x, y])=> inside(x, y))) return false;
+    /* No stretch of the outline may pass through it, vertex or not. */
+    for(let i = 0, j = run.length - 1; i < run.length; j = i++){
+      const p = run[j], dx = run[i].x - p.x, dy = run[i].y - p.y;
+      let t0 = 0, t1 = 1;
+      const clip = (q, r)=>{
+        if(q === 0) return r > 0;
+        const t = r / q;
+        if(q < 0){ if(t > t1) return false; if(t > t0) t0 = t; }
+        else { if(t < t0) return false; if(t < t1) t1 = t; }
+        return true;
+      };
+      if(clip(-dx, p.x - x0) && clip(dx, x1 - p.x) && clip(-dy, p.y - y0) && clip(dy, y1 - p.y) && t1 - t0 > 1e-9) return false;
+    }
+    return true;
+  };
+  const most = (cx, cy, a, steps)=>{
+    if(run.length < 3 || !inside(cx, cy)) return 0;
+    let lo = 0, hi = Math.min(1, ar / a);
+    for(let k = 0; k < steps; k++){ const h = (lo + hi) / 2; if(fits(cx, cy, h, a)) lo = h; else hi = h; }
+    return lo;
+  };
+  let at = {x: ar / 2, y: 0.5}, best = most(at.x, at.y, 1, 16);
+  const mid = best, N = 20;
+  for(let i = 1; i < N; i++) for(let j = 1; j < N; j++){
+    const x = ar * i / N, y = j / N, h = most(x, y, 1, 16);
+    if(h > best){ best = h; at = {x, y}; }
+  }
+  if(mid >= best * 0.65) at = {x: ar / 2, y: 0.5};
+  return {ux: at.x / ar, uy: at.y, room: (a)=> most(at.x, at.y, a, 30)};
+}
+function templateSpotOf(fig){
+  if(!templateRooms || templateRooms.size > 4096) templateRooms = new Map();
+  const key = fig.d + '|' + fig.ar;
+  let t = templateRooms.get(key);
+  if(!t){ t = {shape: templateShapeOf(fig), rooms: new Map()}; templateRooms.set(key, t); }
+  return t;
+}
+function templateRoomOf(fig, a){
+  const t = templateSpotOf(fig), k = Math.round(Math.log(a) * 200);
+  if(!t.rooms.has(k)) t.rooms.set(k, t.shape.room(a));
+  return t.rooms.get(k);
 }
 /* A figure's outline as drawn: each ring and double line is the outline offset
    along its normals, not a scaled polygon. */

@@ -66,6 +66,10 @@ const STYLE_BAR_TURN = [['quarter', '<svg viewBox="0 0 16 16" width="15" height=
   '<path d="M3.4 5.6Q8 1.4 12.6 5.6"/><path d="M3.5 3.3L3.4 5.6L5.6 5.8"/><path d="M12.5 3.3L12.6 5.6L10.4 5.8"/>' +
   '<g transform="translate(' + round2(8 - strokeRun('90°').w * 0.4) + ' 8.2) scale(0.8 0.7)">' + strokeRun('90°').d + '</g></svg>',
   'Turn a quarter clockwise']];
+/* A connector over the lines it crosses, or under them. */
+const STYLE_BAR_EDGE_PLANE = [
+  ['front', barGlyph('<path d="M1.5 8h13"/><path d="M8 1.5v4M8 10.5v4" stroke-dasharray="1.6 1.6"/>'), 'In front of the lines it crosses — press again for neither'],
+  ['back', barGlyph('<path d="M8 1.5v13"/><path d="M1.5 8h4M10.5 8h4" stroke-dasharray="1.6 1.6"/>'), 'Behind the lines it crosses — press again for neither']];
 /* One button for the stack: lit, behind the chart; dark, over it. */
 const STYLE_BAR_STACK = [['behind', barGlyph('<rect x="2.5" y="2.5" width="7.5" height="7.5"/><path d="M10 6h3.5v7.5H6V10"/>'), 'Behind the entries and the arrows — press again to put it in front']];
 /* An entry's scenery has a look of its own (decorStyleOf): the same six styles. */
@@ -206,6 +210,7 @@ const styleBar = (()=>{
   group('decor', STYLE_BAR_DECOR);
   group('endIn', STYLE_BAR_END_IN);
   group('endOut', STYLE_BAR_END_OUT).classList.add('joins');
+  group('edgePlane', STYLE_BAR_EDGE_PLANE);
   /* The words' side stands just before the turn. */
   group('align', STYLE_BAR_ALIGN);
   group('turn', STYLE_BAR_TURN);

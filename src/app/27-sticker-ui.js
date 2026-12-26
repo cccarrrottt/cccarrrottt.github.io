@@ -924,9 +924,11 @@ tbDrop.hidden = true;
 tbDrop.setAttribute('role', 'listbox');
 document.body.appendChild(tbDrop);
 let tbDropFor = null;
-function openTbDrop(anchor, items, current, pick){
+function openTbDrop(anchor, items, current, pick, kind){
   if(tbDropFor === anchor && !tbDrop.hidden){ closeTbDrop(); return; }
   tbDrop.innerHTML = '';
+  /* A list of weights looks as the style bar's does. */
+  tbDrop.classList.toggle('weights', kind === 'weights');
   items.forEach(it=>{
     const b = document.createElement('button');
     b.type = 'button';

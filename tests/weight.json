@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 216754,
-  "page": 20370,
+  "reader": 218155,
+  "page": 20325,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -219,6 +219,14 @@
       "reader": 216754,
       "page": 20370,
       "why": "Several charts: About lists the owner's charts for readers (loadCharts), and every request names the chart it is about (siteUrl, CHART_SLUG); adding and renaming them is lazy (36e-charts.js)."
+    },
+    {
+      "date": "2026-12-26",
+      "version": "0.41.1",
+      "reader": 218155,
+      "page": 20325,
+      "why": "0.41.1 (list, 2026-12-25): a template's room for its words, a connector in front or behind, windows and menus that leave as they came, the pencil's weights",
+      "notLazy": "the room a template keeps for its words and where they stand (figureFit, figureLayout), the order lines are drawn in and who hops over whom, the leave animations every reader's windows use"
     }
   ]
 }

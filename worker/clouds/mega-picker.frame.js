@@ -192,7 +192,9 @@ function show(dir){
   const path = []; for(let d = dir; d; d = d.parent) path.unshift(d);
   path.forEach((d, i) => {
     const b = document.createElement('button');
-    b.textContent = (i ? '› ' : '') + (d === storage.root ? 'Cloud drive' : d.name);
+    /* As the site's own window shows a drive's folders (showCloudTrail). */
+    b.textContent = d === storage.root ? 'The top of the drive' : d.name;
+    b.disabled = i === path.length - 1;
     b.addEventListener('click', () => show(d));
     bar.appendChild(b);
   });

@@ -6,6 +6,19 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.41.1 — "Over and under" (2026-12-25)
+
+- A template made from an SVG is sized as a drawn figure is: empty, it is its outline round one grid cell, and with words it closes on them. The words stand in the middle of the template, or, where its middle is open or narrow, in the roomiest place it has.
+- The scenario studio, the connector's menu, the tags', the background's and the long-press menus, the menu of a free picture and the style bar's lists now go away as they came, as the top bar's lists do again: they were shut at once.
+- On a phone, the bar that says a heading can be dragged is on the entry's sheet only, not on About, the Node manager or the other windows.
+- On a phone, opening or closing a drawer leaves the menu of new entries open.
+- The pencil's thickness is offered by pressing the pencil again, as the border's weights are offered: ×0.5 to ×3, the last pick kept in this browser. Pressed with the list open, the pencil is put down.
+- A border and a line ×2.5 as heavy are kept: the style bar offered them, and the chart dropped them.
+- The stub between a portrait and its card starts at the edge of its outer ring and stops at the card's, instead of lying over a ring of another colour.
+- A connector can be set in front of the lines it crosses, or behind them, from the style bar. In front, it hops over them, or with hops off is drawn over them; behind, they hop over it.
+- MEGA's window shows the way down to a folder as the other drives' window does.
+- The overview shown again is its own size in its corner.
+
 ## 0.41.0 — "A logo of its own" (2026-12-25)
 
 - The owner gives the chart a logo of its own in About, under the chart's name: a picture, PNG, JPEG, GIF, WebP or SVG, shown on the top bar in place of the name, for readers too. Without one, the name is written there as before, and a logo that does not load gives the name back.

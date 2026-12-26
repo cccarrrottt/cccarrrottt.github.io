@@ -3243,7 +3243,9 @@
       out.cardOpened = !!document.querySelector('#bioCardLayer .bio-card-g');
       const line = document.querySelector('#bioCardLayer .bio-card-g line');
       const n = nodes.get('pb');
-      out.stubTouches = !!line && Math.abs(+line.getAttribute('x1') - (n.x + n.w)) < 0.01;
+      /* It starts on the rim's outer edge, set in by the curve's fall across its width. */
+      const R = n.w / 2 + bioRimWOf(n) / 2, half = bioRimWOf(n) / 2;
+      out.stubTouches = !!line && Math.abs(+line.getAttribute('x1') - (n.x + n.w / 2 + Math.sqrt(R * R - half * half))) < 0.01;
       g.dispatchEvent(new MouseEvent('mouseleave', {bubbles:true}));
       const card = document.querySelector('#bioCardLayer .bio-card-g');
       card.dispatchEvent(new MouseEvent('mouseenter', {bubbles:true}));
@@ -10564,3 +10566,42 @@
     check('a portrait\'s card with a heavy rim keeps its words clear of the rim', out.cardClear, JSON.stringify(out));
   });
 
+
+  await scenario("a template holds one grid cell when empty and its words where it has room, every weight is kept, a portrait's stub starts at its outer ring", async () => {
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const out = {};
+      /* An arch: its middle is open, so its words go where it is solid. */
+      const ring = figureOf({name: 'Arch', d: 'M0 0 L100 0 L100 100 L70 100 L70 30 L30 30 L30 100 L0 100 Z', ar: 1});
+      const square = figureOf({name: 'Square', d: 'M0 0 L100 0 L100 100 L0 100 Z', ar: 1});
+      const fits = (fig, iw, ih) => {
+        const b = figureFit(fig, iw, ih), L = figureLayout(fig, b.w, b.h);
+        return {b, cx: L.cx / b.w, cy: L.cy / b.h};
+      };
+      const sq = fits(square, GRID, GRID);
+      out.square = Math.abs(sq.b.w - GRID) < 0.05 && Math.abs(sq.b.h - GRID) < 0.05;
+      const rg = fits(ring, GRID, GRID);
+      out.ring = rg.b.w > GRID && rg.cy < 0.3;
+      out.wide = figureFit(square, 4 * GRID, GRID).w >= 4 * GRID - 0.05;
+      /* Every weight the style bar offers is one the chart keeps. */
+      out.borders = STYLE_BAR_BORDER_W.every(([v]) => +v === NODE_BORDER_W || BORDER_WEIGHTS.includes(+v));
+      out.lines = STYLE_BAR_EDGE_W.every(([v]) => +v === 1 || EDGE_WEIGHTS.includes(+v));
+      /* A portrait of two rings: the stub to its card starts at the outer
+         ring's edge and stops at the card's. */
+      const c = document.createElement('canvas'); c.width = c.height = 8;
+      const X = 44000, Y = 44000;
+      applyEdit(() => workingNodes.push(['pst', 'Hero', null, null, 'Words', 'ellipse', {pos: [X, Y], image: c.toDataURL(), colors: ['#e03030', '#30a030']}]));
+      await wait(80);
+      openBioCard('pst', true); await wait(80);
+      const n = nodes.get('pst'), stub = document.querySelector('.bio-card-g[data-id="pst"] .bio-stub');
+      const edge = n.w / 2 + RING_STEP + bioRimWOf(n) / 2;
+      const x1 = stub && +stub.getAttribute('x1');
+      out.stub = stub && Math.abs((x1 - (n.x + n.w / 2)) - edge) < 0.2;
+      closeBioCard();
+      return out;
+    });
+    check('an empty template is the outline round one grid cell', out.square && out.wide, JSON.stringify(out));
+    check('…and one whose middle is a hole puts its words where it is solid', out.ring, JSON.stringify(out));
+    check('every weight of the style bar\'s lists is one a border or a line keeps', out.borders && out.lines, JSON.stringify(out));
+    check('a portrait\'s stub starts at its outer ring, not over it', out.stub, JSON.stringify(out));
+  });
