@@ -30,7 +30,7 @@ function setBackground(change, typed){
   applyEdit(()=>{ if(clean) SETTINGS.background = clean; else delete SETTINGS.background; });
   if(!typed) buildBackgroundMenu();
 }
-function backgroundFromFile(file){
+function backgroundFromFile(file, max = BG_IMAGE_MAX){
   return new Promise((resolve, reject)=>{
     const reader = new FileReader();
     reader.onerror = ()=> reject(new Error('could not read "' + file.name + '".'));
@@ -38,10 +38,10 @@ function backgroundFromFile(file){
       const img = new Image();
       img.onerror = ()=> reject(new Error('"' + file.name + '" is not an image this browser can read.'));
       img.onload = ()=>{
-        const k = Math.min(1, BG_IMAGE_MAX / Math.max(img.width, img.height));
-        /* A GIF keeps its frames, and a picture already small enough is
-           kept byte for byte. */
-        if(k >= 1 || /gif/i.test(file.type)){ resolve(reader.result); return; }
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        /* A GIF keeps its frames, an SVG its lines, and a picture already
+           small enough is kept byte for byte. */
+        if(k >= 1 || /gif|svg/i.test(file.type)){ resolve(reader.result); return; }
         const c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(img.width * k));
         c.height = Math.max(1, Math.round(img.height * k));
@@ -176,3 +176,31 @@ document.addEventListener('pointerdown', ev=>{
 }, true);
 document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape' && !bgMenu.hidden) closeBackgroundMenu(); });
 (document.querySelector('.app > .main') || document.body).appendChild(bgMenu);
+
+/* The chart's logo (settings.logo), picked in About; kept no larger than
+   LOGO_IMAGE_MAX on its long side, which is twice the top bar's height many
+   times over. */
+const LOGO_IMAGE_MAX = 800;
+const logoFile = document.createElement('input');
+logoFile.type = 'file';
+/* An SVG stays inside the chart, never a file on the site (MEDIA_EXT). */
+logoFile.accept = 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml';
+logoFile.id = 'chartLogoFile';
+logoFile.hidden = true;
+document.body.appendChild(logoFile);
+function setChartLogo(src){
+  if(readOnlyView) return;
+  const was = typeof SETTINGS.logo === 'string' ? SETTINGS.logo : '';
+  if((src || '') === was) return;
+  applyEdit(()=>{ if(src) SETTINGS.logo = src; else delete SETTINGS.logo; });
+  showChartWords();
+}
+logoFile.addEventListener('change', ()=>{
+  const f = logoFile.files && logoFile.files[0];
+  logoFile.value = '';
+  if(!f) return;
+  backgroundFromFile(f, LOGO_IMAGE_MAX).then(setChartLogo)
+    .catch(err=> flashStatus(String(err && err.message || err)));
+});
+document.getElementById('chartLogoPick').addEventListener('click', ()=> logoFile.click());
+document.getElementById('chartLogoClear').addEventListener('click', ()=> setChartLogo(''));
