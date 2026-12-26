@@ -117,7 +117,8 @@ your site never touch anyone else's service.
 Anybody can open `/setup` before you do, but an app is kept only if the
 repository's owner or a listed owner made it; any other is deleted at once.
 Once an app is kept, `/setup` only says so. Editors (`RIZOMATICA_EDITORS`)
-need nothing more: the app's own key came with it.
+need nothing more than to be named, in About, on the charts they edit: the
+app's own key came with it.
 
 ### Making the app by hand
 

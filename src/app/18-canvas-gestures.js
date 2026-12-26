@@ -493,7 +493,11 @@ let chartCarriedAt = -1e9;
 function chartUnderHand(){
   return dragging || !!marqueeState || performance.now() - chartCarriedAt < 180;
 }
-svg.addEventListener('wheel', e=>{ chartCarriedAt = performance.now(); chartWheel(e); }, {passive:false});
+svg.addEventListener('wheel', e=>{
+  // In another page the wheel scrolls that page; Ctrl (and a pinch, which says Ctrl) zooms.
+  if(EMBED && window.top !== window.self && !e.ctrlKey && !e.metaKey){ embedWheelHint(); return; }
+  chartCarriedAt = performance.now(); chartWheel(e);
+}, {passive:false});
 /* The wheel zooms the chart over its menus too; what scrolls in a menu still
    scrolls as far as it goes. */
 const WHEEL_OVER_MENUS = '#styleBar, #edgePopover, #freeMenu, #touchMenu, #nodeEditor, .sticker-picker, #editTagsMenu, #picturePlayer, .tb-drop';
@@ -558,6 +562,7 @@ function themeIsDark(){ return document.documentElement.getAttribute('data-theme
 {
   let saved = null;
   try{ saved = localStorage.getItem(THEME_KEY); }catch(e){}
+  if(EMBED_THEME) saved = EMBED_THEME;
   setTheme(saved === 'dark');
   const btn = document.getElementById('themeToggle');
   /* Drawn again, since a see-through colour's ends are mixed with the

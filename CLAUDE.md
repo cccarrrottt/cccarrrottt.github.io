@@ -177,7 +177,7 @@ says nothing about the other; run both.
 
 ### Running less than all of it
 
-The suite is 252 named scenarios, and they do not depend on one another —
+The suite is 253 named scenarios, and they do not depend on one another —
 which is checked rather than assumed: four shards print exactly the checks
 one whole run prints, by name, and the wrapping that introduced them added
 two lines per scenario and moved no bodies. They do not depend on one
@@ -375,10 +375,35 @@ site") and `build_guard`:
   takes its own from `/chart`, and names it on every request to the
   service (`siteUrl`), which resolves it in `livePlace` — so a Save, the
   history, a suggestion (its marker's `chart`) and a picture are that
-  chart's. The owner and `EDITORS` edit all of them; only the main one is
+  chart's. The owner edits all of them; only the main one is
   moved from the page. About lists them (`loadCharts`); the owner adds,
   renames and takes them off the list there (`36e-charts.js`, lazy). The
-  copies job bakes every chart's `media/`.
+  copies job bakes every chart's `media/`. Each has a page at
+  `c/<slug>/` (`chart_pages`, `build.py`; CI hands the list over as
+  `RIZOMATICA_CHARTS`) that says its own title and description to a link's
+  preview, with a card `tools/chart-cards.js` draws from its logo, and sends
+  a reader on to `?c=<slug>`, keeping the rest of the address; its
+  `chart.json` is beside it, and the site's `404.html` sends an address of
+  a chart not yet built for the same way. A change to the list publishes
+  again.
+- **Who edits which chart is the owner's to say.** `EDITORS` is the pool;
+  an editor edits only a chart the owner has named them on in About
+  (`namedHere`, `worker/charts.js`: a chart's `editors` in
+  `RIZOMATICA_CHARTS`, the main one's in `RIZOMATICA_MAIN_EDITORS`), read as
+  the app, so an editor named nowhere — or a service with no app — edits
+  nothing.
+- **A chart may be shown in another site's page**: `?embed` (with `?c=`
+  for another chart, `theme=` to match the page around it), the code
+  About's Embed gives (`embedCode`, `20-about.js`). `EMBED` makes the page
+  a reader's wherever it is, without the bar, its name in a corner as the
+  way to its own page (`ownPageHref`); there the wheel scrolls the page
+  around it and Ctrl zooms. Pages sends no headers, so no
+  `frame-ancestors`: `settings.embed === false` is the page refusing to
+  draw in another site's frame, not a lock. In any such frame
+  (`IN_FRAME`, `01-store.js`), embedded or not, `siteSession` answers
+  nothing and nothing signs in: a request there could renew the session,
+  which GitHub allows once, and a page around the editor could lay its own
+  buttons over it.
 - **What the chart is called is the chart's**, not the platform's:
   `settings.title`, `settings.description`, `settings.tagline` (the line
   under the wordmark: none when the chart has none) and `settings.about`, written in

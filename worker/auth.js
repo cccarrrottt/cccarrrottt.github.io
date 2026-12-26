@@ -2,6 +2,7 @@ import {CLOUDS, cloudAccounts, cloudsReady, pickerReady} from './clouds/index.js
 import {RENEW_MARGIN, SESSION_DAYS, SESSION_HOURS, STATE_MINUTES, list} from './config.js';
 import {currentData, gh} from './github.js';
 import {esc, httpError, page} from './http.js';
+import {namedHere} from './charts.js';
 import {dataOf, livePlace, placeText} from './place.js';
 import {seal, unseal} from './seal.js';
 
@@ -46,6 +47,14 @@ export function roleOf(env, login){
   return isOwner(env, login) ? 'owner' : listed(env.EDITORS, login) ? 'editor' : null;
 }
 
+/* What a login is on the chart a request is about: an editor only where
+   the owner has named them (namedHere). */
+export async function roleHere(env, login, token){
+  const role = roleOf(env, login);
+  if(role !== 'editor') return role;
+  try{ return await namedHere(env, login, token) ? 'editor' : null; }catch(e){ return null; }
+}
+
 /* `who`: 'owner', 'editor' (a save, by an owner or editor) or 'reader'. `owner`
    and `editor` are worked out here, never taken from the session. */
 export async function session(env, request, ctx, who){
@@ -53,8 +62,8 @@ export async function session(env, request, ctx, who){
   const s = m && await unseal(env, 'session', m[1]);
   if(!s) throw httpError(401, 'not signed in.');
   // Checked again on every request, so taking a login out of OWNERS or
-  // EDITORS takes effect at once rather than when its sessions run out.
-  const role = roleOf(env, s.login);
+  // EDITORS takes effect at once, and off a chart within CHARTS_KEPT_MS.
+  const role = await roleHere(env, s.login, s.gh);
   const may = role === 'owner'
     || (who === 'editor' && role === 'editor')
     || (who === 'reader' && (role === 'editor' || s.as === 'reader'));

@@ -10,7 +10,7 @@ export const CHART_KEYS = ["$schema", "format", "nodes", "splits", "connectors",
 /* What each part is called where a person reads it. */
 export const CHART_PART_WORDS = {"format":"the chart’s form","nodes":"entries","splits":"split points","connectors":"connectors","edgeStyles":"connector styles","stickers":"stickers","media":"pictures","comments":"comments","tagCats":"tag categories","refs":"references","settings":"the chart’s settings"};
 /* Every setting a chart file carries, besides its format. */
-export const SETTINGS_FILE_KEYS = ["refColor", "legend", "legendNames", "legendHidden", "legendAdded", "legendOwn", "legendIcons", "tagColors", "groundColors", "figures", "mediaTypes", "ink", "fonts", "refStyle", "refBold", "refItalic", "presets", "scenarios", "hops", "background", "nodeTemplates", "formerIds", "title", "description", "tagline", "logo", "logoPlace", "about"];
+export const SETTINGS_FILE_KEYS = ["refColor", "legend", "legendNames", "legendHidden", "legendAdded", "legendOwn", "legendIcons", "tagColors", "groundColors", "figures", "mediaTypes", "ink", "fonts", "refStyle", "refBold", "refItalic", "presets", "scenarios", "hops", "embed", "background", "nodeTemplates", "formerIds", "title", "description", "tagline", "logo", "logoPlace", "about"];
 /* A template is an entry's look under a name, and only that. */
 export const TEMPLATE_KEYS = ["colors", "bg", "border", "decor", "square", "font", "fontSize", "align", "size", "card", "figure", "ports", "switch", "math", "multi", "popCard"];
 export const NODE_TEMPLATES_MAX = 60;

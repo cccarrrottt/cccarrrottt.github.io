@@ -140,6 +140,12 @@
       <defs id="svgDefs"><filter id="nsfw-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter><filter id="sel-halo" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="near"/><feFlood flood-color="rgb(194,59,34)" flood-opacity="0.95"/><feComposite in2="near" operator="in" result="tight"/><feMerge result="lit"><feMergeNode in="SourceAlpha"/><feMergeNode in="tight"/></feMerge><feGaussianBlur in="lit" stdDeviation="7" result="far"/><feFlood flood-color="rgb(194,59,34)" flood-opacity="0.5"/><feComposite in2="far" operator="in" result="wide"/><feMerge><feMergeNode in="wide"/><feMergeNode in="tight"/></feMerge></filter></defs>
       <g id="viewport"></g>
     </svg>
+    <!-- In another site's page (?embed): the way to the chart's own page,
+         what the wheel does there, and what is shown where the chart is
+         not let out (settings.embed). 20-about.js. -->
+    <a class="embed-open" id="embedOpen" target="_blank" rel="noopener" hidden><span id="embedOpenName" translate="no"></span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <div class="embed-hint" id="embedHint" aria-hidden="true" hidden></div>
+    <div class="embed-closed" id="embedClosed" hidden><p>This chart is not shown on other sites.</p><a id="embedClosedOpen" target="_blank" rel="noopener">Open it on its own page</a></div>
 
 
     <!-- The drawers down the left edge, each in its own third, so any can be open together and no tab moves. -->
@@ -450,7 +456,17 @@
              <!-- Every edit made to the chart, as a wiki's page history: 48-history.js. -->
              <button type="button" class="editor-btn" id="historyToggle"
                title="Every edit made to the chart: when, by whom, and what changed"
-               aria-expanded="false" aria-controls="historyOverlay"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 3.5V8h4.5"/><path d="M12 7.5V12l3 2"/></svg><span>History of edits</span></button></p>
+               aria-expanded="false" aria-controls="historyOverlay"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 3.5V8h4.5"/><path d="M12 7.5V12l3 2"/></svg><span>History of edits</span></button>
+             <!-- The code that shows this chart in another site's page (?embed, 20-about.js). -->
+             <button type="button" class="editor-btn" id="embedCodeToggle"
+               title="Show this chart in a page of another site"
+               aria-expanded="false" aria-controls="aboutEmbed"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7 3 12l5 5M16 7l5 5-5 5"/></svg><span>Embed</span></button></p>
+          <div class="about-embed" id="aboutEmbed" hidden>
+            <p>Put this in a page of your site, and the chart is shown there, read-only, with its pictures, and a link to its own page.</p>
+            <textarea id="embedCode" rows="3" readonly spellcheck="false" translate="no" aria-label="The code to embed the chart"></textarea>
+            <p class="about-embed-row"><button type="button" class="editor-btn" id="embedCopy">Copy</button>
+              <label><input type="checkbox" id="embedEntry"> Opened at the entry that is picked</label></p>
+          </div>
           <!-- What broke in readers' browsers, counted by the write service:
                for the owner, on the site, and nobody else (loadFaults,
                36-site-owner.js). -->
@@ -499,6 +515,7 @@
               <textarea id="chartTaglineField" rows="1" spellcheck="false" placeholder="A line under the name"></textarea>
             </div>
             <label>About the chart<textarea id="chartAboutField" rows="6"></textarea></label>
+            <label class="about-check"><input type="checkbox" id="chartEmbedField" checked> Other sites may show the chart in their pages (Embed)</label>
             <p class="about-chart-hint">Written as a note is: **bold**, *italic*, an empty line between paragraphs. The name and the sentence are what a link to the published site shows once it is published again.</p>
           </details>
           <p><b>Reading.</b> Drag to pan; scroll or pinch to zoom. Click an entry for its details; <b>Alt</b>+arrows walk its lines. Tags and references are tabs at the left edge: a tag's dot hides or shows what wears it, and a small raised number in any text opens the reference it cites.</p>
