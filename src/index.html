@@ -24,10 +24,12 @@
   <a class="skip-link" id="skipToText" href="#textViewOverlay">Skip to the chart as text</a>
   <div class="topbar">
     <div class="brand">
-      <!-- The chart's own logo, in place of its name (settings.logo,
-           showChartWords in 20-about.js). -->
-      <img class="logo" id="brandLogo" alt="" hidden>
-      <div class="mark" id="wordmark">Rizomatica<span>·</span><wbr>API</div>
+      <!-- The chart's own logo beside its name, or in place of it
+           (settings.logo and logoPlace, showLogo in 20-about.js). -->
+      <div class="brand-head" id="brandHead">
+        <img class="logo" id="brandLogo" alt="" hidden>
+        <div class="mark" id="wordmark">Rizomatica<span>·</span><wbr>API</div>
+      </div>
       <div class="sub" id="brandTagline" translate="no" hidden></div>
     </div>
     <!-- The bar: the view and the
@@ -468,14 +470,21 @@
             <summary>The chart's name and description</summary>
             <label>Name<input type="text" id="chartTitleField" maxlength="120" placeholder="Rizomatica API" autocomplete="off"></label>
             <label>One sentence, shown with a link to the chart<input type="text" id="chartDescField" maxlength="300" autocomplete="off"></label>
-            <!-- A picture of the chart's own on the top bar, in place of the
-                 name (49-background.js picks it). -->
+            <!-- A picture of the chart's own on the top bar, beside the name
+                 where the owner puts it (49-background.js picks it). -->
             <div class="about-logo-field">
-              <span>Logo, shown on the top bar in place of the name</span>
+              <span>Logo, shown on the top bar with the name</span>
               <div class="about-logo-row">
                 <div class="about-logo-preview" id="chartLogoPreview"><img id="chartLogoImage" alt="" hidden><span id="chartLogoEmpty">Logo</span></div>
-                <button type="button" class="btn" id="chartLogoPick">Choose…</button>
-                <button type="button" class="btn" id="chartLogoClear" hidden>Take it off</button>
+                <button type="button" class="editor-btn" id="chartLogoPick">Choose…</button>
+                <button type="button" class="editor-btn" id="chartLogoClear" hidden>Take it off</button>
+              </div>
+              <div class="about-logo-place" id="chartLogoPlace" role="group" aria-label="Where the logo stands" hidden>
+                <button type="button" class="editor-btn" data-logo-place="left" aria-pressed="false">Left of the name</button>
+                <button type="button" class="editor-btn" data-logo-place="right" aria-pressed="false">Right</button>
+                <button type="button" class="editor-btn" data-logo-place="above" aria-pressed="false">Above</button>
+                <button type="button" class="editor-btn" data-logo-place="below" aria-pressed="false">Below</button>
+                <button type="button" class="editor-btn" data-logo-place="alone" aria-pressed="false">Logo only</button>
               </div>
             </div>
             <!-- The line under the wordmark: the
