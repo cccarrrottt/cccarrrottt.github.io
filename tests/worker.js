@@ -77,6 +77,15 @@ function fakeGitHub(){
   };
   gh.mediaAt = (commit, dir) => new Map((gh.at(commit, (dir || 'src/') + 'media') || []).map(e => [e.path, gh.blobs.get(e.sha)]));
   gh.dataAt = (commit, path) => gh.at(commit, path || 'src/chart.json');
+  // A push from elsewhere: main moves to a commit holding this chart.
+  gh.put = text => {
+    const top = tree([{path: 'src', type: 'tree', sha: tree([{path: 'chart.json', type: 'blob', sha: blob(text)}])},
+                      {path: 'README.md', type: 'blob', sha: blob('readme')}]);
+    const sha = 'p' + String(gh.commits.size).padStart(6, '0');
+    gh.commits.set(sha, {tree: top, parents: [gh.head]});
+    gh.head = sha;
+    return gitSha(text);
+  };
   // The site repository's Actions variables, and whether the token may
   // write them (the app's Variables permission).
   gh.variables = new Map(); gh.variablesAllowed = true;
@@ -373,7 +382,7 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
   await refused('and a chart with no entries', chartWith(c => { delete c.nodes; }));
   await refused('and one with a part no chart has', DATA.replace(/\n\}\n$/, ',\n  "script": "alert(1)"\n}\n'));
   await refused('and one whose entries are not records', chartWith(c => { c.nodes.push(['an', 'old', 'list']); }));
-  await refused('and one whose connector styles are not a list', chartWith(c => { c.edgeStyles = {}; }));
+  await refused('and one whose connectors are not a list', chartWith(c => { c.connectors = {}; }));
   await refused('and settings that are not a record', chartWith(c => { c.settings = []; }));
   await refused('and a form that is not a whole number', chartWith(c => { c.format = '4'; }));
   r = await post(s, {base: gitSha(DATA), parts: {NODES: 'const NODES = [];'}});
@@ -522,14 +531,14 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
      twice, and collide even when the fields differ — as two edits to one
      entry always have. */
   {
-    const style = (chart, k, v) => edit(chart, c => { c.edgeStyles.find(x => x.from === ID('node-3') && x.to === ID('node-4'))[k] = v; });
+    const style = (chart, k, v) => edit(chart, c => { c.connectors.find(x => x.from === ID('node-3') && x.to === ID('node-4'))[k] = v; });
     const now = gh.dataAt(gh.head);
     r = await post(s, {base: gitSha(now), chart: style(now, 'dash', 'dotted')});
     const headE = gh.head;
     r = await post(s, {base: clean, chart: style(DATA, 'routing', 'curve')});
     body = await r.json();
-    check('a connector style changed on both is refused, and named by its two ends',
-          r.status === 409 && gh.head === headE && body.conflicts[0].region === 'edgeStyles' && body.conflicts[0].item === ID('node-3') + ' \u2192 ' + ID('node-4'),
+    check('a connector changed on both is refused, and named by its two ends',
+          r.status === 409 && gh.head === headE && body.conflicts[0].region === 'connectors' && body.conflicts[0].item === ID('node-3') + ' \u2192 ' + ID('node-4'),
           r.status + ' ' + JSON.stringify(body));
   }
   /* The settings are one record of unrelated choices, so each is merged
@@ -568,22 +577,74 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     r = await post(s, {base: withLone.sha, chart: edit(P2, c => { c.nodes = c.nodes.filter(n => n.id !== 'lone'); })});
     check('(one device takes an entry out)', r.status === 200 && !gh.dataAt(gh.head).includes('"id":"lone"'));
     const headGone = gh.head;
-    r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.nodes.push({id: 'kid', label: 'Kid', parent: 'lone'}))});
+    const hang = (c, id, ...from) => { c.nodes.push({id, label: id}); from.forEach(f => c.connectors.push(Object.assign({}, f, {to: id}))); };
+    r = await post(s, {base: withLone.sha, chart: edit(P2, c => hang(c, 'kid', {from: 'lone'}))});
     body = await r.json();
     check('a merge that would leave an entry under one that is gone is refused, and names the one that is gone',
           r.status === 409 && gh.head === headGone && body.conflicts && body.conflicts[0].region === 'nodes' &&
-          body.conflicts[0].item === 'lone' && body.conflicts[0].from.item === 'kid',
+          body.conflicts[0].item === 'lone' && body.conflicts[0].from.region === 'connectors' && body.conflicts[0].from.item === 'lone → kid',
           r.status + ' ' + JSON.stringify(body));
-    r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.edgeStyles.push({from: 'lone', to: ID('uprising'), routing: 'curve', dash: 'solid', arrow: true}))});
+    r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.connectors.push({from: 'lone', to: ID('uprising'), routing: 'curve', dash: 'solid', arrow: true}))});
     body = await r.json();
-    check('and so is one that would leave a connector style pointing at it', r.status === 409 && gh.head === headGone,
+    check('and so is one that would leave a connector pointing at it', r.status === 409 && gh.head === headGone,
           r.status + ' ' + JSON.stringify(body));
-    r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.nodes.push({id: 'kid', label: 'Kid', parent: ID('uprising')}))});
+    r = await post(s, {base: withLone.sha, chart: edit(P2, c => hang(c, 'kid', {from: ID('uprising')}))});
     check('while one that hangs it somewhere still there is merged', r.status === 200 && gh.head !== headGone);
-    /* A connector drawn again from one entry names it again ("A~~2"): a name of A, which is there, not a loose end. */
-    r = await post(s, {base: withLone.sha, chart: edit(P2, c => c.nodes.push({id: 'twice', label: 'Twice', parent: [ID('uprising'), ID('uprising') + '~~2']}))});
+    /* A second connector between the same two is `again: 2`: a name of the entry, which is there, not a loose end. */
+    r = await post(s, {base: withLone.sha, chart: edit(P2, c => hang(c, 'twice', {from: ID('uprising')}, {from: ID('uprising'), again: 2}))});
     body = await r.json();
     check('and one joined twice to an entry still there is merged, its second connector no loose end', r.status === 200, r.status + ' ' + JSON.stringify(body));
+  }
+
+  /* Form 8: a line is a record of its own. A chart of an older form is
+     brought to it where a save meets it, and a page of an older form may
+     not save over one. */
+  {
+    const core = await import(path.join(ROOT, 'src', 'core', 'chart.js'));
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const form7 = Object.assign(core.connectorsLowered(JSON.parse(DATA)), {format: 7});
+    check('a chart of form 8 brought down to parents and lifted again is the same file',
+          chartText(core.connectorsLifted(form7)) === DATA);
+    const two = form7.nodes.find(n => Array.isArray(n.parent));
+    const into = JSON.parse(DATA).connectors.filter(x => x.to === two.id).map(x => x.from);
+    check('brought down, an entry names the parents its lines come from, in the order they are listed',
+          same(two.parent, into), JSON.stringify({parent: two.parent, into}));
+    const lifted = core.connectorsLifted({format: 7, nodes: [{id: 'a', label: 'A'}, {id: 'b', label: 'B', parent: ['a', 'a~~2'], edgeLabel: 'w'}],
+      edgeStyles: [{from: 'a~~2', to: 'b', dash: 'dotted'}, {from: '', to: 'b', arrow: true}, {from: 'x', to: 'b', dash: 'dashed'}]});
+    check('lifted, a second line is again: 2, the entry\'s word is each line\'s label, a merge\'s arrow stays and a look with no line goes',
+          same(lifted.connectors, [{from: 'a', to: 'b', label: 'w'}, {from: 'a', to: 'b', again: 2, label: 'w', dash: 'dotted'}, {from: '', to: 'b', arrow: true}]) &&
+          !('parent' in lifted.nodes[1]) && !('edgeLabel' in lifted.nodes[1]) && !('edgeStyles' in lifted) && lifted.format === 8,
+          JSON.stringify(lifted));
+    const old = chartText(form7);
+    const oldSha = gh.put(old);
+    const withRef = edit(DATA, c => c.refs.push({key: 'f8', title: 'Form eight'}));
+    r = await post(s, {base: oldSha, chart: withRef});
+    check('a save of form 8 on the chart of form 7 it was made on is written as sent', r.status === 200 && gh.dataAt(gh.head) === withRef, String(r.status));
+    // Another device, still on form 7, had saved meanwhile.
+    gh.put(edit(old, c => c.nodes.find(n => n.id === two.id).label = 'Elsewhere'));
+    r = await post(s, {base: oldSha, chart: withRef});
+    body = await r.json();
+    const now = JSON.parse(gh.dataAt(gh.head));
+    check('and one on a form 7 that moved on is merged with it in form 8',
+          r.status === 200 && body.merged && now.format === 8 && !now.edgeStyles && now.refs.some(x => x.key === 'f8') &&
+          now.nodes.find(n => n.id === two.id).label === 'Elsewhere' && same(now.connectors, JSON.parse(DATA).connectors),
+          r.status + ' ' + JSON.stringify(body).slice(0, 200));
+    const headNow = gh.head;
+    r = await post(s, {base: gitSha(gh.dataAt(gh.head)), chart: old});
+    body = await r.json();
+    check('a page of form 7 is told to reload rather than save over a chart of form 8, which it reads with no lines',
+          r.status === 400 && /reload/.test(body.error) && gh.head === headNow, r.status + ' ' + JSON.stringify(body));
+    /* What the form is for: two lines drawn into one entry on two devices
+       are two records, not one entry's parent changed twice. */
+    const here = gh.dataAt(gh.head), hereSha = gitSha(here);
+    const ids = JSON.parse(here).nodes.map(n => n.id).filter(id => id !== two.id).slice(0, 2);
+    r = await post(s, {base: hereSha, chart: edit(here, c => c.connectors.push({from: ids[0], to: two.id}))});
+    check('(one device draws a line into an entry)', r.status === 200);
+    r = await post(s, {base: hereSha, chart: edit(here, c => c.connectors.push({from: ids[1], to: two.id}))});
+    body = await r.json();
+    const both = JSON.parse(gh.dataAt(gh.head)).connectors.filter(x => x.to === two.id).map(x => x.from);
+    check('and another draws a second one into it: both are kept',
+          r.status === 200 && body.merged && both.includes(ids[0]) && both.includes(ids[1]), r.status + ' ' + JSON.stringify(both));
   }
 
   /* Suggestions. A reader signs in by asking to; the same account through
@@ -1945,6 +2006,9 @@ const diffLines = (a, b) => { const A = a.split('\n'), B = new Set(b.split('\n')
     for(let i = 0; i < 8; i++) many.nodes.push({id: 'many-' + i, label: 'M' + i});
     check('and a save of many things counts them', w.saveTitle(DATA, w.chartText(many), 0) === 'Chart: 8 entries added', w.saveTitle(DATA, w.chartText(many), 0));
     check('and a save of only a picture says so', w.saveTitle(DATA, DATA, 1) === 'Chart: a picture');
+    const down = w.chartText(Object.assign((await import(path.join(ROOT, 'src', 'core', 'chart.js'))).connectorsLowered(JSON.parse(DATA)), {format: 7}));
+    check('a chart brought to form 8 is named as that, not as every line added',
+          w.saveTitle(down, DATA, 0) === 'Chart: lines as records (form 8)', w.saveTitle(down, DATA, 0));
     check('a file that does not read is named as it always was', w.saveTitle('nonsense', DATA, 0) === 'Save the chart from the site');
   }
 

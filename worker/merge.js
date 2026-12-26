@@ -128,6 +128,11 @@ export function namesIn(chart){
     if(typeof e.id === 'string') ids.add(e.id);
     say('splits', e.id, e.from);
   }
+  for(const s of chart.connectors || []){
+    if(!isRecord(s)) continue;
+    const item = `${s.from} → ${s.to}`;
+    say('connectors', item, s.from); say('connectors', item, s.to);
+  }
   for(const s of chart.edgeStyles || []){
     if(!isRecord(s)) continue;
     const item = `${s.from} → ${s.to}`;

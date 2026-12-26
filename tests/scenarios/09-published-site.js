@@ -599,7 +599,7 @@
     /* The regions a page before 0.23 wrote the chart in, each a JS literal
        (JSON is one), as the page still reads them. */
     const oldParts = ()=>{
-      const f = chartFileOf(), rows = (n, l)=> `const ${n} = [\n` + l.map(x=> '  ' + JSON.stringify(x) + ',').join('\n') + '\n];';
+      const f = connectorsLowered(chartFileOf()), rows = (n, l)=> `const ${n} = [\n` + l.map(x=> '  ' + JSON.stringify(x) + ',').join('\n') + '\n];';
       return {NODES: rows('NODES', fileNodes(workingNodes)), EDGESTYLES: rows('EDGE_STYLES', f.edgeStyles),
               STICKERS: rows('STICKERS', f.stickers), MEDIA: rows('MEDIA', f.media), COMMENTS: rows('COMMENTS', f.comments),
               TAGCATS: rows('TAG_CATS', f.tagCats), REFS: rows('REFS', f.refs),

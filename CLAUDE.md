@@ -52,8 +52,9 @@ So:
 ## How an entry is written
 
 In `src/chart.json` an entry is a record with its fields named —
-`{id, label, parent, edgeLabel, note, shape, …}`, every option beside them —
-and the file's `format` says so (inside the page, `SETTINGS.format`;
+`{id, label, note, shape, …}`, every option beside them — and each line
+is a record of its own in `connectors`, `{from, to, …its look}` (form 8);
+the file's `format` says so (inside the page, `SETTINGS.format`;
 `DATA_FORMAT`, `02-model.js`). Inside the page it has its fields named
 too (0.31.0): an `Entry` (the chart's core, `src/core/chart.js`), read
 and written through `idOf`, `labelOf`, `parentOf`, `noteOf`, `shapeOf`,
@@ -80,7 +81,18 @@ new step with the number it ends at, and `DATA_FORMAT` goes up by one.
 Tests write entries in the current form; one that means an old chart says
 so with `migrateChart(1)`.
 
-The file is JSON — `{$schema, format, nodes: [records], edgeStyles, …,
+Only the file holds lines as records. Inside the page an entry still
+names its parents (`parentOf`, `n.parents`, `structEdges`) and a line's
+look is still in `EDGE_STYLES`; the core's `connectorsLowered` and
+`connectorsLifted` carry a chart across where the page reads a file
+(`chartOfJson`) and writes one (`chartFileOf`, `chartJsonOf`), as splits
+were in form 6. The service lifts the base and the repository's chart to
+form 8 before it merges a save of form 8, and refuses a save of an older
+form over a chart of form 8, which such a page reads with no lines.
+Moving the page's own model to connectors was weighed and left: nothing
+measured asks for it.
+
+The file is JSON — `{$schema, format, nodes: [records], connectors, …,
 settings}`, one record to a line — and the same file is what "Export the
 contents" writes and Import reads; `src/site/chart.schema.json` (published
 at the site's root) describes it. A field added to an entry or a connector

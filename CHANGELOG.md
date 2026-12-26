@@ -6,6 +6,11 @@ chart's own About panel; both are generated from `VERSION_LOG` in
 
 Releases before 0.9.0 were not numbered.
 
+## 0.45.0 — "Lines of their own" (2026-12-26)
+
+- The chart's file is form 8: each line is a record of its own in connectors, from one entry to another with how it is drawn, rather than an entry naming its parent with its look kept apart in edgeStyles. A second line between the same two says again: 2, and an entry's word for its line is each line's label.
+- A chart of an older form opens as before and is written in form 8 at its next Save or Export, each of the owner's charts on its own; a draft, a Save waiting in the outbox and a look back at an old save read as they did.
+- Two lines drawn into one entry on two devices are merged as two records, where they used to collide as one entry changed twice; a save of form 8 on a chart still of form 7 is merged with it in form 8, and a page from before form 8 is asked to reload rather than save over one.
 ## 0.44.0 — "In another page" (2026-12-26)
 
 - A chart can be shown in a page of another site: About has an Embed button with the code to paste, for the main chart or any other, opened at the picked entry if asked. Inside that page the chart is read-only for everybody, with its pictures, without the top bar, and its name in the corner opens its own page.
@@ -20,6 +25,12 @@ Releases before 0.9.0 were not numbered.
 - A link to a chart added since the site was last built still opens it.
 - The service's EDITORS are the people who may be given a chart; the owner names, in About, which charts each of them edits, the main one included. An editor named on none edits nothing.
 - Adding, renaming or taking a chart off the list publishes the site again, so its page follows.
+## 0.42.5 — "Out of the cut" (2026-12-26)
+
+- A figure card cut to its picture is cut off at the rule, and the picture grows out of the cut as a box of its own proportions; the words stay in what is left of the figure.
+- A card with a picture can no longer be made so small that the picture is gone.
+- A split's ports are a portrait's: a thin strip on each side of a square standing a gap off the dot, caught along the whole side.
+- A template's words stand in the middle of the roomiest place the outline has for them, so the figure is no larger than it needs to be, and they keep clear of the outline.
 
 ## 0.42.4 — "Inside the figure" (2026-12-26)
 

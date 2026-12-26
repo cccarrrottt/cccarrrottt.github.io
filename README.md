@@ -1,6 +1,6 @@
 # Rizomatica API
 
-**Version 0.44.0** — see `CHANGELOG.md` (generated, like the history in the
+**Version 0.45.0** — see `CHANGELOG.md` (generated, like the history in the
 chart's About panel, from `VERSION_LOG` in `src/app/20-about.js`).
 
 Rizomatica API is a platform that draws, edits and publishes an interactive

@@ -78,7 +78,7 @@ const ROOT = path.join(__dirname, '..');
     console.log(`  note ${spare.length} file${spare.length === 1 ? '' : 's'} in ${path.relative(process.cwd(), dir) || dir}/ (${Math.round(bytes / 1024)} KB) the chart does not name:`);
     for (const f of spare) console.log(`       ${f}`);
   }
-  const counts = ['nodes', 'edgeStyles', 'stickers', 'media', 'comments', 'tagCats', 'refs']
+  const counts = ['nodes', 'connectors', 'edgeStyles', 'stickers', 'media', 'comments', 'tagCats', 'refs']
     .map(k => `${k} ${(chart[k] || []).length}`).join(', ');
   console.log(`${name} is the chart, as the schema describes (${counts}).`);
 })().catch(e => { console.error(e); process.exit(1); });

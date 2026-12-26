@@ -1,7 +1,7 @@
 {
   "$comment": "What a reader downloads, gzipped, in bytes, and every change of it with why. Read and written by tools/weight.py; held by tests/build_guard.py both ways (see tools/weight.py).",
-  "reader": 221798,
-  "page": 21156,
+  "reader": 223350,
+  "page": 21157,
   "ledger": [
     {
       "date": "2026-11-21",
@@ -257,6 +257,21 @@
       "page": 21156,
       "why": "0.44.0: the chart in another site's page (?embed: EMBED, IN_FRAME, ownPageHref, its corner link, wheel hint and closed notice), About's Embed code and the owner's box that keeps a chart to its site",
       "notLazy": "an embedded chart is a reader's page, so all of ?embed runs for readers; the Embed code in About is offered to every reader; only the owner's box handler (a few lines) could go lazy"
+    },
+    {
+      "date": "2026-12-26",
+      "version": "0.42.4",
+      "reader": 221247,
+      "page": 20673,
+      "why": "Form 8: lines as records in the file — the core reads and writes connectors (connectorsLifted, connectorsLowered); every reader reads the file, and Export writes it"
+    },
+    {
+      "date": "2026-12-26",
+      "version": "0.42.5",
+      "reader": 223350,
+      "page": 21157,
+      "why": "0.42.4 and 0.42.5: a figure card's picture in its room, cut at the rule with the picture growing out of the cut; a card picture's least depth; port dots by border; split ports as thin strips off the dot; template words in the roomiest place",
+      "notLazy": "every reader draws figures and their cards, so the cut, the room and the template places run for readers; the rest is the merge with 0.43.0 and 0.44.0, measured here against form 8's entry"
     }
   ]
 }

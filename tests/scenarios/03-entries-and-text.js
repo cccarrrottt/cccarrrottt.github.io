@@ -10365,7 +10365,7 @@
       const dot = splitEdgeAt('l8a', 'l8b', 0.5);
       await wait(150);
       const file = JSON.parse(chartFileText());
-      out.splitApart = !file.nodes.some(n=> n.id === dot) && (file.splits || []).some(sp=> sp.id === dot && sp.from === 'l8a') && file.format === DATA_FORMAT;
+      out.splitApart = !file.nodes.some(n=> n.id === dot) && (file.splits || []).some(sp=> sp.id === dot && !('from' in sp)) && file.connectors.some(x=> x.from === 'l8a' && x.to === dot) && file.format === DATA_FORMAT;
       const back = chartOfJson(file);
       out.splitRead = back.nodes.some(n=> n.id === dot && n.shape === 'split' && n.parent === 'l8a');
       out.splitBar = styleBarWants(nodes.get(dot));
@@ -10413,7 +10413,7 @@
     check('a switch\'s step is never nought and always fits its range, and runs down a range written from its larger end',
           r.laid === '1/1/3 1/1/3 -7/4.5/3 5/-2/3', r.laid);
     check('…and it is always square', r.leverSquare);
-    check('a split is kept in a list of its own in the file, and read back as the point it is', r.splitApart && r.splitRead, JSON.stringify([r.splitApart, r.splitRead]));
+    check('a split is kept in a list of its own in the file, its line in a connector, and read back as the point it is', r.splitApart && r.splitRead, JSON.stringify([r.splitApart, r.splitRead]));
     check('…with no bar of an entry\'s, and nothing to copy', !r.splitBar && r.splitCopied === false, JSON.stringify([r.splitBar, r.splitCopied]));
     check('an entry made with Multi-connecting on is joined to the same entry again, by a connector of its own',
           r.again === null && r.twice === '["l8s","l8s~~2"]' && r.apart && r.oneLineage === 'l8s' && r.templateKeeps,
@@ -10512,7 +10512,7 @@
       /* The file is made from the values: what it says is what the page holds, and it reads back the same. */
       const text = chartFileText(), file = JSON.parse(text);
       out.fromValues = file.nodes.length + file.splits.length === workingNodes.length && file.format === DATA_FORMAT
-        && file.edgeStyles.length === EDGE_STYLES.length && JSON.stringify(file) === JSON.stringify(chartFileOf());
+        && connectorsLowered(file).edgeStyles.length === EDGE_STYLES.length && JSON.stringify(file) === JSON.stringify(chartFileOf());
       out.noRegions = !/@@EDIT/.test(text) && typeof chartDataOnly === 'undefined' && typeof serializeNodes === 'undefined';
       return out;
     });
@@ -10656,7 +10656,23 @@
         return {x: +i.getAttribute('x') - n.x, y: +i.getAttribute('y') - n.y, w: +i.getAttribute('width'), h: +i.getAttribute('height'), W: n.w, H: n.h, top: n.cardTop,
                 back: !!document.querySelector(`.node[data-id="${id}"] .card-img-backdrop`)}; };
       const out = {a: pic1('fc1'), b: pic1('fc2'), c: pic1('fc3'), d: pic1('fc4')};
+      /* Wide words in a T stand in its bar, in the middle of it, not in the narrow stem. */
+      const tee = figureOf({name: 'Tee', d: 'M0 0 L100 0 L100 30 L60 30 L60 100 L40 100 L40 30 L0 30 Z', ar: 1});
+      const tb = figureFit(tee, 4 * GRID, GRID), tl = figureLayout(tee, tb.w, tb.h);
+      out.tee = {cx: +(tl.cx / tb.w).toFixed(3), cy: +(tl.cy / tb.h).toFixed(3)};
       out.pop = boxMayHaveCard('rect', fig) || hasSideCard(Object.assign({}, nodes.get('fc1'), {popCard: true, popText: 'Words'}));
+      /* Cut, the outline above the rule is the picture's own box, and the rest is the figure below it. */
+      const n4 = nodes.get('fc4'), cut = n4.y + n4.cardTop;
+      const run = n4.cardCutRun.map(p => ({x: n4.x + p.x * n4.w, y: n4.y + p.y * n4.h}));
+      const above = run.filter(p => p.y < cut - 0.5);
+      out.appendix = above.length === 2 && above.every(p => Math.abs(p.y - (cut - d4h(out)) ) < 1.6)
+        && Math.abs(Math.abs(above[1].x - above[0].x) - out.d.w) < 0.5;
+      function d4h(o){ return o.d.h; }
+      out.body = n4.cardBodyRun.every(p => n4.y + p.y * n4.h >= cut - 0.01);
+      /* A card's picture keeps a least depth, however small the card is made. */
+      applyEdit(() => { workingNodes.push(mk('fc5', 1500, [10, 10]), ['fc6', 'Knight', null, null, null, null, {pos: [48000, 46000], card: true, image: pic, size: [40, 10]}]); });
+      rebuildChart(); await wait(80);
+      out.least = ['fc5', 'fc6'].map(id => { const i = document.querySelector(`.node[data-id="${id}"] image:not(.card-img-backdrop image)`); return +i.getAttribute('height'); });
       return out;
     });
     const {a, b, c, d} = out;
@@ -10664,7 +10680,9 @@
       b.x > 0 && b.y > 0 && b.x + b.w < b.W && b.back, JSON.stringify(out));
     check('…and grows with the figure, a template kept to its proportion whatever size it is given',
       b.w > a.w * 1.6 && c.W === b.W && c.H === b.H && Math.abs(c.w - b.w) < 0.5 && Math.abs(c.top - b.top) < 0.5, JSON.stringify(out));
-    check('cut to the picture, a figure card shows the picture at its own proportions on the rule, nothing filled round it',
-      !d.back && Math.abs(d.w / d.h - 1.5) < 0.02 && Math.abs(d.y + d.h - d.top) < 1.5, JSON.stringify(out));
+    check('cut to the picture, a figure is cut off at the rule and the picture grows out of the cut at its own proportions, nothing filled round it',
+      !d.back && Math.abs(d.w / d.h - 1.5) < 0.02 && Math.abs(d.y + d.h - d.top) < 1.5 && out.appendix && out.body, JSON.stringify(out));
+    check('a card\'s picture is never made so small that it is gone', out.least.every(v => v >= 20), JSON.stringify(out));
     check('a figure is offered no pop-up card', out.pop === false, JSON.stringify(out));
+    check('a template\'s words stand in the middle of the roomiest place for their proportion', Math.abs(out.tee.cx - 0.5) < 0.02 && out.tee.cy < 0.3, JSON.stringify(out.tee));
   });

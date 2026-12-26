@@ -385,7 +385,8 @@ function figureLayout(fig, W, H){
       if(fig && fig.runs){
         const sc = (r)=> r.map(p=> P(p.x * W, p.y * H));
         outline = sc(fig.runs[0]);
-        const spot = templateSpotOf(fig).shape;
+        /* Its words stand where their own proportion has most room (figureFit). */
+        const spot = templatePlaceOf(fig, fig.wordsAspect || 1);
         cx = W * spot.ux; cy = H * spot.uy;
         /* A template with several closed shapes: all are filled and picked as
            the entry, not only the largest. */
@@ -453,22 +454,22 @@ function figureFit(fig, iw, ih, card){
       /* A template holds its words in the room it has, as a drawn figure
          does. A card's bands and picture are far more than words, so a card
          keeps the template's usual margin, never less than round one cell. */
-      const room = (a, ih)=>{ const t = templateRoomOf(fig, a); return t > 0 ? {w: (fig.ar || 1) * ih / t, h: ih / t} : null; };
-      const held = fig && fig.runs ? room(iw / ih, ih) : null;
+      const room = (a, ih, words)=>{ const t = templateRoomOf(fig, a, words); return t > 0 ? {w: (fig.ar || 1) * ih / t, h: ih / t} : null; };
+      if(fig && fig.runs && !card) fig.wordsAspect = iw / ih;
+      const held = fig && fig.runs ? room(iw / ih, ih, iw > GRID + 0.01 || ih > GRID + 0.01) : null;
       if(held && !card) return held;
       let w = iw / 0.6, h = ih / 0.6;
       const ar = fig && (fig.ar || (fig.runs ? 1 : 0));
       if(ar){ if(w / h < ar) w = h * ar; else h = w / ar; }
-      const cell = fig && fig.runs ? room(1, GRID) : null;
+      const cell = fig && fig.runs ? room(1, GRID, false) : null;
       return cell ? {w: Math.max(w, cell.w), h: Math.max(h, cell.h)} : {w, h};
     }
   }
 }
 /* Where a template's words stand, as fractions of its box, and how tall, in
-   heights of the box, the largest rectangle of aspect `a` there may be while
-   staying inside the outline: so a template holds its words, and one grid
-   cell when empty, as a drawn figure does. The middle of the box unless it
-   holds much less than the roomiest place (a hood whose middle is a hole). */
+   heights of the box, a rectangle of aspect `a` there may be: in the middle
+   of the roomiest rectangle the outline holds, so a template holds its
+   words, and one grid cell when empty, as a drawn figure does. */
 var templateRooms = null;
 function templateShapeOf(fig){
   const ar = fig.ar || 1, run = fig.runs[0].map(p=> ({x: p.x * ar, y: p.y}));
@@ -504,14 +505,26 @@ function templateShapeOf(fig){
     for(let k = 0; k < steps; k++){ const h = (lo + hi) / 2; if(fits(cx, cy, h, a)) lo = h; else hi = h; }
     return lo;
   };
-  let at = {x: ar / 2, y: 0.5}, best = most(at.x, at.y, 1, 16);
-  const mid = best, N = 20;
-  for(let i = 1; i < N; i++) for(let j = 1; j < N; j++){
-    const x = ar * i / N, y = j / N, h = most(x, y, 1, 16);
-    if(h > best){ best = h; at = {x, y}; }
-  }
-  if(mid >= best * 0.65) at = {x: ar / 2, y: 0.5};
-  return {ux: at.x / ar, uy: at.y, room: (a)=> most(at.x, at.y, a, 30)};
+  /* For words of aspect `a`, the place in the outline that holds the tallest
+     rectangle of that aspect, wherever it is: the words stand in its middle,
+     so the figure is never made larger than the outline needs. */
+  const best = (a)=>{
+    let at = {x: ar / 2, y: 0.5}, h = most(at.x, at.y, a, 16);
+    const N = 16;
+    for(let i = 1; i < N; i++) for(let j = 1; j < N; j++){
+      const t = most(ar * i / N, j / N, a, 14);
+      if(t > h + 1e-6){ h = t; at = {x: ar * i / N, y: j / N}; }
+    }
+    for(let pass = 0, d = 0.5 / N; pass < 4; pass++, d /= 2){
+      const b0 = at;
+      for(let i = -2; i <= 2; i++) for(let j = -2; j <= 2; j++){
+        const x = b0.x + i * d * ar, y = b0.y + j * d, t = most(x, y, a, 20);
+        if(t > h + 1e-6){ h = t; at = {x, y}; }
+      }
+    }
+    return {ux: at.x / ar, uy: at.y, h};
+  };
+  return {best};
 }
 function templateSpotOf(fig){
   if(!templateRooms || templateRooms.size > 4096) templateRooms = new Map();
@@ -520,11 +533,15 @@ function templateSpotOf(fig){
   if(!t){ t = {shape: templateShapeOf(fig), rooms: new Map()}; templateRooms.set(key, t); }
   return t;
 }
-function templateRoomOf(fig, a){
-  const t = templateSpotOf(fig), k = Math.round(Math.log(a) * 200);
-  if(!t.rooms.has(k)) t.rooms.set(k, t.shape.room(a));
+/* Where words of aspect `a` stand in a template, and how tall they may be. */
+function templatePlaceOf(fig, a){
+  const t = templateSpotOf(fig), k = Math.round(Math.log(a || 1) * 200);
+  if(!t.rooms.has(k)) t.rooms.set(k, t.shape.best(a || 1));
   return t.rooms.get(k);
 }
+/* …kept a little clear of the outline when it holds words, so they never
+   touch it; an empty one closes on its grid cell. */
+function templateRoomOf(fig, a, words){ return templatePlaceOf(fig, a).h * (words ? 0.88 : 1); }
 /* A figure's outline as drawn: each ring and double line is the outline offset
    along its normals, not a scaled polygon. */
 function figureOutlineD(fig, x, y, W, H, o){
@@ -568,6 +585,17 @@ function runNormals(pts){
 }
 /* Every side moved in by d, each corner where the two moved sides meet —
    held to four times d at a needle-sharp point, as a stroke's miter is. */
+/* The part of a closed run at or below `y`, closed along that line. */
+function clipRunBelow(pts, y){
+  const out = [];
+  pts.forEach((a, i)=>{
+    const b = pts[(i + 1) % pts.length];
+    const ina = a.y >= y, inb = b.y >= y;
+    if(ina) out.push(a);
+    if(ina !== inb) out.push({x: a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y), y});
+  });
+  return out;
+}
 function offsetRun(pts, d){
   const N = runNormals(pts);
   const out = [];

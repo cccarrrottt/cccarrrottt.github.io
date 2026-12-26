@@ -198,6 +198,8 @@ const CHART_ELEMENT_ID = 'chart-data';
    the top of the file and kept in SETTINGS.format. */
 function chartOfJson(d){
   if(!d || typeof d !== 'object' || Array.isArray(d) || !Array.isArray(d.nodes)) return null;
+  // A file's lines are records (form 8); the page keeps them as parents.
+  d = connectorsLowered(d);
   const list = v=> Array.isArray(v) ? v : null;
   const settings = (d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings)) ? Object.assign({}, d.settings) : {};
   if(typeof d.format === 'number') settings.format = d.format;

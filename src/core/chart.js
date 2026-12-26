@@ -6,9 +6,9 @@
 
 /* ---- from the schema: written by tools/fields.js, not by hand ---- */
 /* The parts of a chart, in the order the file is written. */
-export const CHART_KEYS = ["$schema", "format", "nodes", "splits", "edgeStyles", "stickers", "media", "comments", "tagCats", "refs", "settings"];
+export const CHART_KEYS = ["$schema", "format", "nodes", "splits", "connectors", "edgeStyles", "stickers", "media", "comments", "tagCats", "refs", "settings"];
 /* What each part is called where a person reads it. */
-export const CHART_PART_WORDS = {"format":"the chart’s form","nodes":"entries","splits":"split points","edgeStyles":"connector styles","stickers":"stickers","media":"pictures","comments":"comments","tagCats":"tag categories","refs":"references","settings":"the chart’s settings"};
+export const CHART_PART_WORDS = {"format":"the chart’s form","nodes":"entries","splits":"split points","connectors":"connectors","edgeStyles":"connector styles","stickers":"stickers","media":"pictures","comments":"comments","tagCats":"tag categories","refs":"references","settings":"the chart’s settings"};
 /* Every setting a chart file carries, besides its format. */
 export const SETTINGS_FILE_KEYS = ["refColor", "legend", "legendNames", "legendHidden", "legendAdded", "legendOwn", "legendIcons", "tagColors", "groundColors", "figures", "mediaTypes", "ink", "fonts", "refStyle", "refBold", "refItalic", "presets", "scenarios", "hops", "embed", "background", "nodeTemplates", "formerIds", "title", "description", "tagline", "logo", "logoPlace", "about"];
 /* A template is an entry's look under a name, and only that. */
@@ -104,4 +104,74 @@ export function recordOfEntry(it){
     Object.keys(opts).forEach(k=>{ if(opts[k] !== undefined && ENTRY_FIELDS.indexOf(k) < 0) rec[k] = opts[k]; });
   }
   return rec;
+}
+
+/* Form 8: a line is a record of its own in `connectors`, {from, to, …its
+   look}, rather than an entry naming its parent with the look kept apart.
+   Only the file changed: the page still holds parent and edgeStyles, and
+   these two carry a chart across. A second line between the same two is
+   `again: 2`; an entry's word for its line is each of its lines' `label`. */
+export const CONNECTORS_FORM = 8;
+const asRecord = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const without = (o, keys) => { const r = Object.assign({}, o); keys.forEach(k => delete r[k]); return r; };
+/* The chart with one part in place of another, where it stood. */
+const swapPart = (c, gone, k, v) => {
+  const out = {};
+  Object.keys(c).forEach(x => { if(x === gone) out[k] = v; else out[x] = c[x]; });
+  if(!(k in out)) out[k] = v;
+  return out;
+};
+/* Each record of a list, if it is one, as `fn` makes it. */
+const eachRecord = (list, fn) => Array.isArray(list) ? list.map(x => asRecord(x) ? fn(x) : x) : list;
+/* A chart of an older form with its lines made records; everything else as
+   it was. A look whose line no entry names is dropped, but for a merge's
+   arrow, which starts at its bar (`from: ""`). */
+export function connectorsLifted(c){
+  if(!asRecord(c) || Array.isArray(c.connectors)) return c;
+  const styles = (Array.isArray(c.edgeStyles) ? c.edgeStyles : []).filter(asRecord);
+  const connectors = [];
+  const line = (from, to, label) => {
+    if(typeof from !== 'string' || !from) return;
+    const rec = {from: baseIdOf(from), to};
+    if(from !== rec.from) rec.again = +from.slice(rec.from.length + AGAIN.length) || 2;
+    if(typeof label === 'string' && label) rec.label = label;
+    const i = styles.findIndex(s => s.from === from && s.to === to);
+    connectors.push(Object.assign(rec, i < 0 ? {} : without(styles.splice(i, 1)[0], ['from', 'to'])));
+  };
+  const out = swapPart(c, 'edgeStyles', 'connectors', null);
+  out.nodes = eachRecord(c.nodes, n => { [].concat(n.parent).forEach(p => line(p, n.id, n.edgeLabel)); return without(n, ['parent', 'edgeLabel']); });
+  if(c.splits !== undefined) out.splits = eachRecord(c.splits, sp => { line(sp.from, sp.id); return without(sp, ['from']); });
+  out.connectors = connectors.concat(styles.filter(s => s.from === ''));
+  if(typeof out.format === 'number' && out.format < CONNECTORS_FORM) out.format = CONNECTORS_FORM;
+  return out;
+}
+/* A chart of form 8 as the page holds it: each entry naming its parents in
+   the order its lines are listed, each split its one line in, and the looks
+   in edgeStyles. A form-8 file's own `parent` on an entry is not read. */
+export function connectorsLowered(c){
+  if(!asRecord(c) || !Array.isArray(c.connectors)) return c;
+  const into = new Map(), labels = new Map(), edgeStyles = [];
+  c.connectors.forEach(x => {
+    if(!asRecord(x)) return;
+    const from = typeof x.from === 'string' && x.from && x.again > 1 ? x.from + AGAIN + x.again : x.from;
+    const look = without(x, ['from', 'to', 'again', 'label']);
+    if(from && x.to && typeof x.to === 'string'){
+      into.set(x.to, (into.get(x.to) || []).concat(from));
+      if(typeof x.label === 'string' && x.label && !labels.has(x.to)) labels.set(x.to, x.label);
+    }
+    // A line with no end is left for the reader's checks to refuse.
+    if(!from || !x.to || Object.keys(look).length) edgeStyles.push(Object.assign({from, to: x.to}, look));
+  });
+  const out = swapPart(c, 'connectors', 'edgeStyles', edgeStyles);
+  out.nodes = eachRecord(c.nodes, n => {
+    const ps = into.get(n.id) || [], rec = {id: n.id, label: n.label};
+    if(ps.length) rec.parent = ps.length === 1 ? ps[0] : ps;
+    if(labels.has(n.id)) rec.edgeLabel = labels.get(n.id);
+    return Object.assign(rec, without(n, ['id', 'label', 'parent', 'edgeLabel']));
+  });
+  if(c.splits !== undefined) out.splits = eachRecord(c.splits, sp => {
+    const ps = into.get(sp.id);
+    return Object.assign({id: sp.id}, ps ? {from: ps[0]} : {}, without(sp, ['id', 'from']));
+  });
+  return out;
 }
