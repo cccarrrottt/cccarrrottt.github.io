@@ -1,7 +1,7 @@
 import {list} from './config.js';
 import {dataOf} from './place.js';
 import {PASSED_ON} from './clouds/index.js';
-import {roleOf} from './auth.js';
+import {roleHere} from './auth.js';
 import {unseal} from './seal.js';
 import {appReading} from './reading.js';
 
@@ -64,7 +64,7 @@ async function tooMany(env, request){
 async function mayHaveOriginals(env, request){
   const t = /^Bearer\s+(.+)$/.exec(request.headers.get('Authorization') || '');
   const s = t && await unseal(env, 'session', t[1]);
-  return !!(s && roleOf(env, s.login));
+  return !!(s && await roleHere(env, s.login, s.gh));
 }
 
 async function original(env, request, m, cache){

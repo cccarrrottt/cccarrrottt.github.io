@@ -158,12 +158,15 @@ jobs:
           if [ -n "$BASE" ] && git fetch --quiet --depth=1 origin "$BASE"; then
             files=$(git diff --name-only "$BASE" HEAD)
             echo "Changed: $files"
-            # The chart, and the pictures a Save puts beside it — when the
-            # chart is kept in this repository at all (tools/where.py); kept
-            # in another, every push here is code.
+            # The chart, and the pictures a Save puts beside it, and the same
+            # of the owner's other charts in charts/<slug>/ — when the chart
+            # is kept in this repository at all (tools/where.py); kept in
+            # another, every push here is code.
             if [ "$DATA_HERE" = true ]; then
-              others=$(printf '%s\n' "$files" | awk -v f="$DATA_PATH" -v m="$MEDIA_DIR/" \
-                '$0 != f && !(index($0, m) == 1 && index(substr($0, length(m) + 1), "/") == 0)')
+              case "$DATA_PATH" in */*) dir="${DATA_PATH%/*}/" ;; *) dir="" ;; esac
+              others=$(printf '%s\n' "$files" | awk -v f="$DATA_PATH" -v m="$MEDIA_DIR/" -v c="${dir}charts/" \
+                '$0 != f && !(index($0, m) == 1 && index(substr($0, length(m) + 1), "/") == 0) &&
+                 !(index($0, c) == 1 && substr($0, length(c) + 1) ~ /^[a-z0-9-]+\/(chart\.json|media\/[^\/]+)$/)')
             else
               others=$files
             fi
@@ -446,6 +449,9 @@ jobs:
       RIZOMATICA_REPO: ${{ needs.where.outputs.repo }}
       RIZOMATICA_DATA: ${{ needs.where.outputs.data }}
       RIZOMATICA_CHART: ${{ needs.where.outputs.data_here == 'true' && needs.where.outputs.data_path || format('_data/{0}', needs.where.outputs.data_path) }}
+      # The owner's other charts, each given a page of its own at c/<slug>/
+      # for a link's preview, and its chart.json beside it (chart_pages).
+      RIZOMATICA_CHARTS: ${{ vars.RIZOMATICA_CHARTS }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy-again.outputs.page_url }}
@@ -533,6 +539,15 @@ jobs:
           npm install --no-audit --no-fund --no-save --prefix "$RUNNER_TEMP/pw" "playwright@$v" \
             && NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tools/prerender.js \
             || echo "prerender: skipped, the page is published as built"
+
+      # The picture each of the other charts' previews shows, with its own
+      # name and logo (tools/chart-cards.js); without it, the site's card.
+      - name: Draw the other charts' cards
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tools/chart-cards.js \
+            || echo "chart-cards: skipped, each chart's preview shows the site's card"
 
       # The build's site: the page, with its program and stylesheet beside
       # it in files named by their hash, so a Save does not make every

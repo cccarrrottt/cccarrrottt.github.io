@@ -489,7 +489,8 @@ async function loadCharts(){
   const item = (slug, title)=>{
     const li = document.createElement('li');
     const a = document.createElement('a');
-    a.href = SITE_BASE + '/' + (slug ? '?c=' + slug : '');
+    // A chart's own page says its words to a link's preview (build_site).
+    a.href = SITE_BASE + '/' + (slug ? 'c/' + slug + '/' : '');
     a.textContent = title || slug || 'The main chart';
     if(slug === CHART_SLUG) a.setAttribute('aria-current', 'page');
     li.appendChild(a);
