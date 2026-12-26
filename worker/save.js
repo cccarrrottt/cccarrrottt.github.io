@@ -1,5 +1,5 @@
 import {session} from './auth.js';
-import {CHART_LISTS, chartText, isRecord, itemName, readChart} from './chart.js';
+import {CHART_LISTS, CONNECTORS_FORM, chartText, connectorsLifted, isRecord, itemName, readChart} from './chart.js';
 import {MAX_BODY} from './config.js';
 import {appReady, appToken, checkMedia, commitData, currentData, readBlob} from './github.js';
 import {httpError, readJson} from './http.js';
@@ -8,7 +8,7 @@ import {askToPublish, dataOf, livePlace, sameRepo} from './place.js';
 
 /* The commit's first line says what the save changed, counted by value; an
    unreadable file is not counted. */
-export const SAVE_WORDS = {nodes: ['entry', 'entries'], splits: ['split', 'splits'], edgeStyles: ['connector', 'connectors'], stickers: ['sticker', 'stickers'],
+export const SAVE_WORDS = {nodes: ['entry', 'entries'], splits: ['split', 'splits'], connectors: ['connector', 'connectors'], edgeStyles: ['connector style', 'connector styles'], stickers: ['sticker', 'stickers'],
                     media: ['picture', 'pictures'], comments: ['comment', 'comments'], tagCats: ['tag group', 'tag groups'],
                     refs: ['reference', 'references']};
 /* Up to SAVE_NAMED changes are named («entry "Optimus" added»); more are
@@ -25,7 +25,7 @@ export function plainWords(s){
 export function clip(s, n){ return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 /* What happened to an item that is in both: a move is a change of place
    alone, and a connector moved is one whose ends or corners alone changed. */
-export const PLACE_KEYS = {nodes: ['pos'], edgeStyles: ['fromSide', 'toSide', 'fromRing', 'toRing', 'bends', 'bendSides']};
+export const PLACE_KEYS = {nodes: ['pos'], connectors: ['fromSide', 'toSide', 'fromRing', 'toRing', 'bends', 'bendSides'], edgeStyles: ['fromSide', 'toSide', 'fromRing', 'toRing', 'bends', 'bendSides']};
 export function changeVerb(k, x, y){
   const keys = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(f => !same(x[f], y[f]));
   if(k === 'nodes' && keys.length === 1 && keys[0] === 'size') return 'resized';
@@ -35,13 +35,18 @@ export function changeVerb(k, x, y){
   if(place && keys.length && keys.every(f => place.includes(f))) return 'moved';
   return 'changed';
 }
+/* A chart's form; one with none is form 1. */
+export const formOf = c => (c && Number.isInteger(c.format)) ? c.format : 1;
 export function saveTitle(before, after, pictures){
   let a, b;
   try{ a = readChart(before); b = readChart(after); }catch(e){ return 'Save the chart from the site'; }
+  // A chart brought to form 8 is counted as the lines it already had.
+  const lifted = formOf(a) < CONNECTORS_FORM && formOf(b) >= CONNECTORS_FORM;
+  if(lifted) a = connectorsLifted(a);
   const labels = new Map([...(a.nodes || []), ...(b.nodes || [])].map(n => [n.id, clip(plainWords(n.label) || n.id, 32)]));
   const nameOf = (k, x) => {
     if(k === 'nodes') return labels.get(x.id) || x.id;
-    if(k === 'edgeStyles') return `${labels.get(x.from) || x.from} → ${labels.get(x.to) || x.to}`;
+    if(k === 'edgeStyles' || k === 'connectors') return `${labels.get(x.from) || x.from} → ${labels.get(x.to) || x.to}`;
     if(k === 'tagCats') return String(x.name);
     return String(itemName(k, x));
   };
@@ -66,6 +71,7 @@ export function saveTitle(before, after, pictures){
   if(!same(sa.ink, sb.ink)) bits.push('notes in the margin');
   const others = [...new Set([...Object.keys(sa), ...Object.keys(sb)])].filter(k => k !== 'ink' && !same(sa[k], sb[k]));
   if(others.length) bits.push('settings (' + others.join(', ') + ')');
+  if(lifted) bits.push('lines as records (form ' + CONNECTORS_FORM + ')');
   if(!bits.length && pictures) bits.push(pictures === 1 ? 'a picture' : pictures + ' pictures');
   if(!bits.length) return 'Save the chart from the site';
   const line = 'Chart: ' + bits.join('; ');
@@ -91,6 +97,13 @@ export async function save(env, request, ctx){
   const writer = s.editor && appReady(env) ? await appToken(env) : s.gh;
   const now = await currentData(env, writer);
   const file = await readBlob(env, writer, now.sha);
+  let theirs = null;
+  try{ theirs = readChart(file); }catch(e){}
+  /* A page from before form 8 would read such a chart with no lines, and
+     its save would take them all out. */
+  if(theirs && formOf(mine) < CONNECTORS_FORM && formOf(theirs) >= CONNECTORS_FORM){
+    throw httpError(400, 'the chart is newer than this page; reload it to save.');
+  }
   /* An editor's save takes the repository's settings (they are the owner's) and
      says so (`settingsKept`). */
   const kept = s.editor ? keepSettings(mine, file) : false;
@@ -107,12 +120,14 @@ export async function save(env, request, ctx){
     const read = async sha => {
       try{ return readChart(await readBlob(env, writer, sha)); }catch(e){ return null; }
     };
-    const base = /^[0-9a-f]{40}$/.test(body.base) ? await read(body.base) : null;
-    let theirs = null;
-    try{ theirs = readChart(file); }catch(e){}
+    let base = /^[0-9a-f]{40}$/.test(body.base) ? await read(body.base) : null;
     if(!base || !theirs) throw httpError(409, 'the repository has a newer chart.');
-    const together = mergeCharts(base, theirs, mine);
-    const loose = mergeLeftLooseEnds(together, theirs, mine);
+    // All three in one form: a save of form 8 on a chart that was older.
+    const lift = c => formOf(mine) >= CONNECTORS_FORM ? connectorsLifted(c) : c;
+    base = lift(base);
+    const other = lift(theirs);
+    const together = mergeCharts(base, other, mine);
+    const loose = mergeLeftLooseEnds(together, other, mine);
     if(loose.length){
       const e = httpError(409, 'the repository has a newer chart, and put together with this save it would leave ' +
         (loose.length === 1 ? 'a name' : loose.length + ' names') + ' pointing at an entry that is no longer there.');

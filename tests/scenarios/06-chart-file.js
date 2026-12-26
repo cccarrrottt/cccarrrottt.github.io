@@ -550,7 +550,7 @@
       /* The regions a page before 0.23 wrote the chart in, each a JS literal
          (JSON is one), as the page still reads them. */
       const oldParts = ()=>{
-        const f = chartFileOf(), rows = (n, l)=> `const ${n} = [\n` + l.map(x=> '  ' + JSON.stringify(x) + ',').join('\n') + '\n];';
+        const f = connectorsLowered(chartFileOf()), rows = (n, l)=> `const ${n} = [\n` + l.map(x=> '  ' + JSON.stringify(x) + ',').join('\n') + '\n];';
         return {NODES: rows('NODES', fileNodes(workingNodes)), EDGESTYLES: rows('EDGE_STYLES', f.edgeStyles),
                 STICKERS: rows('STICKERS', f.stickers), MEDIA: rows('MEDIA', f.media), COMMENTS: rows('COMMENTS', f.comments),
                 TAGCATS: rows('TAG_CATS', f.tagCats), REFS: rows('REFS', f.refs),
@@ -561,7 +561,8 @@
       const norm = it=> { const a = Array.from({length: 6}, (_, i)=> it[i] === undefined ? null : it[i]); if(it[6] && Object.keys(it[6]).length) a.push(it[6]); return JSON.stringify(a); };
       out.roundTrip = workingNodes.every(it=> norm(entryInMemory(recordOfEntry(it))) === norm(it));
       out.trips = workingNodes.filter(it=> norm(entryInMemory(recordOfEntry(it))) !== norm(it)).map(it=> [norm(it), norm(entryInMemory(recordOfEntry(it)))]);
-      out.named = out.lines[1] === '    {"id":"fb","label":"Second","parent":"fa","edgeLabel":"via","shape":"callout","pos":[200,0],"leader":{"from":"fa","to":"fc","at":0.5}},';
+      out.named = out.lines[1] === '    {"id":"fb","label":"Second","shape":"callout","pos":[200,0],"leader":{"from":"fa","to":"fc","at":0.5}},';
+      out.lineRecords = chartFileText().split('\n').filter(l=> /^    \{"from":/.test(l));
       const regions = oldParts();
       const file = Object.keys(regions).map(k=> `/* @@EDIT:${k}:START@@ */\n${regions[k]}\n/* @@EDIT:${k}:END@@ */`).join('\n\n') + '\n';
       out.settingsSay = JSON.parse(chartFileText()).format === DATA_FORMAT && file.includes('const SETTINGS = {"format":' + DATA_FORMAT + ',');
@@ -590,6 +591,9 @@
     return out;
   });
   check('each entry is written as a record with its fields named, one to a line', r.records && r.named, JSON.stringify(r.lines));
+  check('and each line into it as a record of its own, in its parents\' order, its word for the line on each',
+        JSON.stringify(r.lineRecords) === JSON.stringify(['    {"from":"fa","to":"fb","label":"via"},', '    {"from":"fa","to":"fc"},', '    {"from":"fb","to":"fc"}']),
+        JSON.stringify(r.lineRecords));
   check('and comes back from it exactly as it was', r.roundTrip, JSON.stringify(r.trips));
   check('the settings say which form the entries are written in', r.settingsSay);
   check('a file of records opens', r.readsRecords, JSON.stringify(r.got));
@@ -741,12 +745,16 @@
       applyEdit(()=>{ workingNodes.length = 0; workingNodes.push(['zz', 'Empty']); EDGE_STYLES.length = 0; });
       importChartFromText(text);
       out.back = norm() === wanted;
+      // The same chart as a page of form 7 wrote it: parents, and the looks apart.
+      applyEdit(()=>{ workingNodes.length = 0; workingNodes.push(['zz', 'Empty']); EDGE_STYLES.length = 0; });
+      importChartFromText(JSON.stringify(Object.assign(connectorsLowered(JSON.parse(text)), {format: 7})));
+      out.backFrom7 = norm() === wanted;
       if(!out.back){ const got = norm(); let i = 0; while(i < got.length && got[i] === wanted[i]) i++;
                      out.diff = [wanted.slice(Math.max(0, i - 120), i + 120), got.slice(Math.max(0, i - 120), i + 120)]; }
       const newer = JSON.parse(text); newer.format = DATA_FORMAT + 1;
       try{ importChartFromText(JSON.stringify(newer)); out.newer = 'taken'; }catch(e){ out.newer = e.message; }
       try{ importChartFromText('{"nodes": 3}'); out.notChart = 'taken'; }catch(e){ out.notChart = e.message; }
-      const noEnd = JSON.parse(text); noEnd.edgeStyles.push({from: 'js_a', to: ''});
+      const noEnd = JSON.parse(text); noEnd.connectors.push({from: 'js_a', to: ''});
       try{ importChartFromText(JSON.stringify(noEnd)); out.noEnd = 'taken'; }catch(e){ out.noEnd = e.message; }
       try{ importChartFromText('{"nodes": ['); out.broken = 'taken'; }catch(e){ out.broken = e.message; }
     } finally {
@@ -762,20 +770,23 @@
         JSON.stringify(errsOwners && errsOwners.slice(0, 3).map(e => [e.dataPath, e.message, JSON.stringify(e.dataPath.split(/[.[\]]+/).filter(Boolean).reduce((o, k) => o && o[k], owners))])));
   check('and so is one with every kind of thing a chart holds', okFull, JSON.stringify(errsFull && errsFull.slice(0, 3)));
   check('it names its schema and its form, at the top', full.$schema === 'https://encyclopediarizomatica.github.io/chart.schema.json' &&
-        full.format === 7 && !('format' in full.settings), JSON.stringify({s: full.$schema, f: full.format}));
+        full.format === 8 && !('format' in full.settings), JSON.stringify({s: full.$schema, f: full.format}));
   check('one entry to a line, so two exports compare line by line', r.oneToALine);
   check('Import reads it back to the same chart', r.back, JSON.stringify(r.diff));
+  check('and reads the same chart written in form 7, its lines as parents, to the same file of form 8', r.backFrom7);
   check('a JSON chart from a newer page is refused', /newer version/.test(r.newer), r.newer);
   check('and JSON that is not a chart, or does not parse, says so', /no Rizomatica API chart/.test(r.notChart) && /not a chart/.test(r.broken),
         JSON.stringify([r.notChart, r.broken]));
   check('a merged arrow\'s style, with no entry at its start, is read back, and a style with no end is not',
-        r.back && JSON.parse(r.full).edgeStyles.some(st=> st.from === '' && st.to === 'js_c') && /needs the ids/.test(r.noEnd),
+        r.back && JSON.parse(r.full).connectors.some(st=> st.from === '' && st.to === 'js_c') && /needs the ids/.test(r.noEnd),
         r.noEnd);
   check('and the schema refuses what the page would refuse',
         !validate({format: 2, nodes: []}) && !validate({format: 2, nodes: [{id: 'a'}]}) &&
         !validate({format: 2, nodes: [{id: 'a', label: 'A', pos: [1]}]}) &&
         !validate({format: 2, nodes: [{id: 'a', label: 'A'}], edgeStyles: [{from: 'a', to: 'b', bends: [[1, 'x']]}]}) &&
-        !validate({format: 2, nodes: [{id: 'a', label: 'A'}], edgeStyles: [{from: 'a', to: ''}]}));
+        !validate({format: 2, nodes: [{id: 'a', label: 'A'}], edgeStyles: [{from: 'a', to: ''}]}) &&
+        !validate({format: 8, nodes: [{id: 'a', label: 'A'}], connectors: [{from: 'a', to: ''}]}) &&
+        !validate({format: 8, nodes: [{id: 'a', label: 'A'}], connectors: [{from: 'a', to: 'a', again: 1}]}));
   });
   await scenario("a chart that opens with a coloured tag and a picture from the web", async () => {
   /* Both are asked about while the first chart is built, in part 02 — and
